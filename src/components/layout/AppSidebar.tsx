@@ -189,6 +189,12 @@ const NAV_ITEMS: NavItem[] = [
     roles: ['STUDENT'],
   },
   {
+    label: 'Thành Tựu & Huy Hiệu',
+    href: '/student/achievements',
+    icon: <Trophy className="w-5 h-5" />,
+    roles: ['STUDENT'],
+  },
+  {
     label: 'Khóa Học Của Tôi',
     href: '/student/my-courses',
     icon: <BookOpen className="w-5 h-5" />,

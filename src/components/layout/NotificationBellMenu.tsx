@@ -20,6 +20,7 @@ import {
   type AppNotificationItem,
   type AppNotificationType,
 } from '@/store/notifications.store';
+import { useAuthStore } from '@/store/auth.store';
 import { cn } from '@/lib/utils';
 
 function extractSonnerText(value: unknown): string {
@@ -151,8 +152,10 @@ export function NotificationBellMenu() {
   const [isMounted, setIsMounted] = React.useState(false);
   const containerRef = React.useRef<HTMLDivElement>(null);
 
+  const { isAuthenticated } = useAuthStore();
   const items = useNotificationsStore((s) => s.items);
   const hydrate = useNotificationsStore((s) => s.hydrate);
+  const syncFromBackend = useNotificationsStore((s) => s.syncFromBackend);
   const markAsRead = useNotificationsStore((s) => s.markAsRead);
   const markAllAsRead = useNotificationsStore((s) => s.markAllAsRead);
   const clearAll = useNotificationsStore((s) => s.clearAll);
@@ -192,7 +195,16 @@ export function NotificationBellMenu() {
   }, [hydrate]);
 
   React.useEffect(() => {
+    if (isAuthenticated) {
+      syncFromBackend();
+    }
+  }, [isAuthenticated, syncFromBackend]);
+
+  React.useEffect(() => {
     if (!isOpen) return;
+    if (isAuthenticated) {
+      syncFromBackend();
+    }
     const handleOutside = (e: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setIsOpen(false);
