@@ -28,7 +28,6 @@ import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { MathRenderer } from '@/components/ui/math-renderer';
 import { cn } from '@/lib/utils';
-import { useNotificationsStore } from '@/store/notifications.store';
 import { useAuthStore } from '@/store/auth.store';
 import { ReportModal } from './ReportModal';
 
@@ -128,16 +127,6 @@ export function ForumCommentSection({
     (authUser as any)?.role === 'ADMIN' ||
     (authUser as any)?.role === 'TEACHER';
 
-  const effectivePostAuthorId = postAuthorId || postAuthorIdState;
-  const isPostAuthor = Boolean(
-    effectivePostAuthorId &&
-      (currentUserId === effectivePostAuthorId ||
-        (effectivePostAuthorId === 'seed-student-01' && currentUserName === 'Bạn (Học Sinh)'))
-  );
-
-  // Chỉ Chủ bài viết hoặc Thầy cô / Quản trị viên mới có quyền công nhận Lời giải đúng
-  const canAcceptComment = isPostAuthor || isPrivileged;
-
   const [highlightedCommentId, setHighlightedCommentId] = React.useState<string | null>(null);
 
   const [comments, setComments] = React.useState<ForumCommentItem[]>(() => {
@@ -229,8 +218,6 @@ export function ForumCommentSection({
   const [isUploadingImage, setIsUploadingImage] = React.useState(false);
   const [isUploadingReplyImage, setIsUploadingReplyImage] = React.useState(false);
   const [uploadProgressText, setUploadProgressText] = React.useState<string | null>(null);
-
-  const addNotification = useNotificationsStore((s) => s.addNotification);
 
   // Modal báo cáo vi phạm
   const [isReportModalOpen, setIsReportModalOpen] = React.useState(false);
@@ -526,82 +513,6 @@ export function ForumCommentSection({
     }
   };
 
-  // Chốt Lời giải chuẩn nhất & Thưởng Ngọc Tri Thức (kèm chống gian lận)
-  const handleAcceptComment = async (commentId: string) => {
-    if (!canAcceptComment) {
-      alert('Chỉ chủ bài viết hoặc Thầy cô / Quản trị viên mới có quyền công nhận Lời giải đúng.');
-      return;
-    }
-
-    const targetComment = comments.find((c) => c.id === commentId);
-    const isOwn = Boolean(
-      targetComment &&
-        (targetComment.author.id === currentUserId ||
-          targetComment.author.name === currentUserName ||
-          (currentUserName === 'Bạn (Học Sinh)' && targetComment.author.name === 'Bạn (Học Sinh)'))
-    );
-
-    if (isOwn) {
-      alert(
-        'Cảnh báo chống gian lận điểm thưởng: Bạn không thể tự công nhận câu trả lời của chính mình để nhận thưởng Ngọc Tri Thức!'
-      );
-      return;
-    }
-
-    try {
-      const idOrSlug = postSlug || postId;
-      const res = await fetch(
-        `/api/v1/forum/posts/${idOrSlug}/accept-comment/${commentId}`,
-        {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            userId: currentUserId,
-            rewardGems: 10,
-          }),
-        }
-      );
-
-      const json = await res.json().catch(() => null);
-
-      if (!res.ok) {
-        alert(
-          json?.message ||
-            'Không thể công nhận lời giải này (lỗi quyền hạn hoặc chống gian lận).'
-        );
-        return;
-      }
-
-      const isAcceptedNow = Boolean(json?.data?.is_accepted);
-      updateAndPersistComments((prev) =>
-        prev.map((c) => ({
-          ...c,
-          isAccepted: c.id === commentId ? isAcceptedNow : false,
-        }))
-      );
-
-      if (isAcceptedNow) {
-        setApiSuccessMessage(
-          '🎉 Chúc mừng bạn đã công nhận lời giải đúng! Đã cộng thưởng +10 Ngọc Tri Thức cho tác giả bài giải.'
-        );
-        const targetSlugOrId = postSlug || postId;
-        addNotification({
-          id: `notif-reward-${Date.now()}`,
-          type: 'success',
-          title: '🎉 Nhận thưởng +10 Ngọc Tri Thức!',
-          description: `Lời giải trong bài "${postTitle || 'Hỏi đáp diễn đàn'}" đã được công nhận là Lời giải chuẩn nhất (+10 Ngọc).`,
-          link: `/forum?post=${targetSlugOrId}#comment-${commentId}`,
-          category: 'FORUM_REWARD',
-        });
-      } else {
-        setApiSuccessMessage('Đã hủy công nhận lời giải đúng.');
-      }
-      setTimeout(() => setApiSuccessMessage(null), 4000);
-    } catch {
-      // fallback
-    }
-  };
-
   // Xóa bình luận / phản hồi an toàn
   const handleDeleteComment = async (commentId: string, parentId?: string | null) => {
     if (!confirm('Bạn có chắc chắn muốn xóa bình luận / lời giải này không?')) return;
@@ -751,16 +662,6 @@ export function ForumCommentSection({
     }, 250);
     setTimeout(() => setHighlightedCommentId(null), 5000);
 
-    const targetSlugOrId = postSlug || postId;
-    addNotification({
-      id: `notif-cmt-${Date.now()}`,
-      type: 'info',
-      title: '💬 Bạn vừa gửi lời giải mới',
-      description: `Đã gửi lời giải cho bài viết "${postTitle || 'Hỏi đáp diễn đàn'}".`,
-      link: `/forum?post=${targetSlugOrId}#comment-${createdCommentId}`,
-      category: 'FORUM_COMMENT',
-    });
-
     if (typeof window !== 'undefined') {
       window.dispatchEvent(
         new CustomEvent('schoolify:forum-comment-added', {
@@ -887,16 +788,6 @@ export function ForumCommentSection({
     }, 250);
     setTimeout(() => setHighlightedCommentId(null), 5000);
 
-    const targetSlugOrId = postSlug || postId;
-    addNotification({
-      id: `notif-reply-${Date.now()}`,
-      type: 'info',
-      title: `💬 Đã gửi phản hồi cho ${replyToName}`,
-      description: `Đã gửi câu trả lời cấp 2 trong bài "${postTitle || 'Hỏi đáp diễn đàn'}".`,
-      link: `/forum?post=${targetSlugOrId}#comment-${createdReplyId}`,
-      category: 'FORUM_COMMENT',
-    });
-
     if (typeof window !== 'undefined') {
       window.dispatchEvent(
         new CustomEvent('schoolify:forum-comment-added', {
@@ -942,16 +833,6 @@ export function ForumCommentSection({
             </p>
           </div>
         </div>
-
-        {acceptedComment && (
-          <Badge
-            variant="success"
-            className="self-start sm:self-auto bg-emerald-50 dark:bg-emerald-950/60 text-[#10B981] border-[#10B981]/40 font-bold px-3 py-1 text-xs"
-            icon={<CheckCircle2 className="w-3.5 h-3.5 text-[#10B981]" />}
-          >
-            Đã có lời giải chuẩn xác
-          </Badge>
-        )}
       </div>
 
       {/* Thông báo thao tác thành công */}
@@ -1266,57 +1147,13 @@ export function ForumCommentSection({
                         className={cn(
                           'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border',
                           rootCmt.isLiked
-                            ? isAccepted
-                              ? 'bg-emerald-500 text-white border-emerald-500 shadow-sm'
-                              : 'bg-[#00B8DD] text-white border-[#00B8DD] shadow-sm'
+                            ? 'bg-[#00B8DD] text-white border-[#00B8DD] shadow-sm'
                             : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-[#00B8DD]/15 hover:text-[#007D99] hover:border-[#00B8DD]/30 dark:hover:text-[#00B8DD]'
                         )}
                       >
                         <ThumbsUp className="w-3.5 h-3.5" />
                         <span>Hữu ích ({rootCmt.likesCount})</span>
                       </button>
-
-                      {/* ── Trạng thái / Nút Chốt Lời giải chuẩn nhất (+10 Ngọc) ── */}
-                      {isAccepted ? (
-                        // ĐÃ ĐƯỢC DUYỆT: Hiển thị huy hiệu xanh lá trang trọng cho TẤT CẢ mọi người
-                        <div className="inline-flex items-center gap-1.5">
-                          <span
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 text-white border border-emerald-600 shadow-xs"
-                            title="Lời giải này đã được công nhận là Lời giải chuẩn nhất (+10 Ngọc Tri Thức)"
-                          >
-                            <ShieldCheck className="w-3.5 h-3.5 text-white" />
-                            <span>Lời giải được công nhận (+10 Ngọc) ✓</span>
-                          </span>
-
-                          {/* Chủ bài viết hoặc Thầy cô có thể hủy công nhận nếu muốn */}
-                          {canAcceptComment && !isLockedState && (
-                            <button
-                              type="button"
-                              onClick={() => handleAcceptComment(rootCmt.id)}
-                              className="text-[11px] text-slate-400 hover:text-rose-500 underline transition-colors cursor-pointer px-1"
-                              title="Hủy công nhận lời giải này"
-                            >
-                              Hủy duyệt
-                            </button>
-                          )}
-                        </div>
-                      ) : (
-                        // CHƯA ĐƯỢC DUYỆT:
-                        // 1. Chỉ hiển thị NÚT DUYỆT nếu là Chủ câu hỏi hoặc Giáo viên/Admin, VÀ KHÔNG PHẢI bài của chính mình!
-                        // 2. Không tô xanh lá khi chưa duyệt để tránh nhầm lẫn; dùng style trung tính rõ ràng.
-                        // 3. Học sinh khác & chính người bình luận: TUYỆT ĐỐI KHÔNG HIỂN THỊ (không có dòng xanh)
-                        canAcceptComment && !isCommentAuthor && !isLockedState && (
-                          <button
-                            type="button"
-                            onClick={() => handleAcceptComment(rootCmt.id)}
-                            title="Bạn là chủ câu hỏi / Thầy cô: Bấm để duyệt lời giải này và thưởng 10 Ngọc Tri Thức cho người giải"
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:border-emerald-500 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-50/50 dark:hover:bg-emerald-950/20 transition-all cursor-pointer shadow-2xs"
-                          >
-                            <CheckCircle2 className="w-3.5 h-3.5 text-slate-400" />
-                            <span>Duyệt lời giải đúng (+10 Ngọc)</span>
-                          </button>
-                        )
-                      )}
 
                       {/* Nút phản hồi mở form Cấp 2 (chỉ hiện khi chưa khóa) */}
                       {!isLockedState && (

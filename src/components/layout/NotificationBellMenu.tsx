@@ -93,31 +93,6 @@ export function SonnerNotificationSync() {
 }
 
 function NotificationTypeBadge({ item }: { item: AppNotificationItem }) {
-  if (
-    item.category === 'FORUM_REWARD' ||
-    item.title.includes('Ngọc') ||
-    item.title.includes('thưởng')
-  ) {
-    return (
-      <span className="w-8 h-8 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 shadow-xs">
-        <Award className="w-4 h-4" />
-      </span>
-    );
-  }
-
-  if (
-    item.category === 'FORUM_COMMENT' ||
-    item.title.toLowerCase().includes('lời giải') ||
-    item.title.toLowerCase().includes('bình luận') ||
-    item.title.toLowerCase().includes('phản hồi')
-  ) {
-    return (
-      <span className="w-8 h-8 rounded-xl bg-[#00B8DD]/15 text-[#007D99] dark:text-[#00B8DD] flex items-center justify-center shrink-0 shadow-xs">
-        <MessageSquare className="w-4 h-4" />
-      </span>
-    );
-  }
-
   if (item.type === 'success') {
     return (
       <span className="w-8 h-8 rounded-xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
@@ -164,27 +139,6 @@ export function NotificationBellMenu() {
     markAsRead(item.id);
     if (item.link) {
       setIsOpen(false);
-
-      if (typeof window !== 'undefined') {
-        try {
-          const url = new URL(item.link, window.location.origin);
-          const postSlug =
-            url.searchParams.get('post') ||
-            (url.pathname.startsWith('/forum/') ? url.pathname.replace('/forum/', '') : null);
-
-          if (postSlug && window.location.pathname === '/forum') {
-            if (url.hash) {
-              window.location.hash = url.hash;
-            }
-            window.dispatchEvent(
-              new CustomEvent('schoolify:open-forum-post', {
-                detail: { postSlug, hash: url.hash },
-              })
-            );
-          }
-        } catch {}
-      }
-
       router.push(item.link);
     }
   };
