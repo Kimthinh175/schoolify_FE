@@ -28,6 +28,7 @@ import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { MathRenderer } from '@/components/ui/math-renderer';
 import { cn } from '@/lib/utils';
+import { useNotificationsStore } from '@/store/notifications.store';
 import { useAuthStore } from '@/store/auth.store';
 import { ReportModal } from './ReportModal';
 
@@ -218,6 +219,8 @@ export function ForumCommentSection({
   const [isUploadingImage, setIsUploadingImage] = React.useState(false);
   const [isUploadingReplyImage, setIsUploadingReplyImage] = React.useState(false);
   const [uploadProgressText, setUploadProgressText] = React.useState<string | null>(null);
+
+  const addNotification = useNotificationsStore((s) => s.addNotification);
 
   // Modal báo cáo vi phạm
   const [isReportModalOpen, setIsReportModalOpen] = React.useState(false);
@@ -662,6 +665,16 @@ export function ForumCommentSection({
     }, 250);
     setTimeout(() => setHighlightedCommentId(null), 5000);
 
+    const targetSlugOrId = postSlug || postId;
+    addNotification({
+      id: `notif-cmt-${Date.now()}`,
+      type: 'info',
+      title: '💬 Bạn vừa gửi lời giải mới',
+      description: `Đã gửi lời giải cho bài viết "${postTitle || 'Hỏi đáp diễn đàn'}".`,
+      link: `/forum?post=${targetSlugOrId}#comment-${createdCommentId}`,
+      category: 'FORUM_COMMENT',
+    });
+
     if (typeof window !== 'undefined') {
       window.dispatchEvent(
         new CustomEvent('schoolify:forum-comment-added', {
@@ -787,6 +800,16 @@ export function ForumCommentSection({
       }
     }, 250);
     setTimeout(() => setHighlightedCommentId(null), 5000);
+
+    const targetSlugOrId = postSlug || postId;
+    addNotification({
+      id: `notif-reply-${Date.now()}`,
+      type: 'info',
+      title: `💬 Có phản hồi mới cho ${replyToName}`,
+      description: `Đã gửi câu trả lời cấp 2 trong bài "${postTitle || 'Hỏi đáp diễn đàn'}".`,
+      link: `/forum?post=${targetSlugOrId}#comment-${createdReplyId}`,
+      category: 'FORUM_COMMENT',
+    });
 
     if (typeof window !== 'undefined') {
       window.dispatchEvent(
