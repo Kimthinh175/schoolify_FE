@@ -21,7 +21,7 @@ const FOOTER_NAV = {
       { label: 'Bảng Xếp Hạng Toàn Quốc', href: '/leaderboard' },
       { label: 'Diễn Đàn Học Thuật', href: '/forum' },
       { label: 'Gói Năng Lượng Tia Sáng', href: '/pricing' },
-      { label: 'Khám Phá Khóa Học', href: '/courses' },
+      { label: 'Hồ Sơ & Thành Tựu', href: '/student/achievements' },
       { label: 'Cửa Hàng Ngọc Tri Thức', href: '/student/rewards' },
     ],
   },

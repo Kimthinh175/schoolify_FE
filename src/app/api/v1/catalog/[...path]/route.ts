@@ -39,7 +39,7 @@ export async function GET(
 
   try {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 2000);
+    const timeoutId = setTimeout(() => controller.abort(), 10000);
 
     const beRes = await fetch(`${BE_BASE_URL}/catalog/${subPath}${search}`, {
       method: 'GET',
@@ -49,11 +49,9 @@ export async function GET(
     });
     clearTimeout(timeoutId);
 
-    if (beRes.ok) {
-      const data = await beRes.json();
-      return NextResponse.json(data, { status: beRes.status });
-    }
-  } catch (_error: any) {
+    const data = await beRes.json().catch(() => ({ success: beRes.ok }));
+    return NextResponse.json(data, { status: beRes.status });
+  } catch {
     // Backend offline / connection refused -> handle graceful fallback
   }
 
@@ -118,7 +116,7 @@ export async function POST(
       body: JSON.stringify(body),
     });
 
-    const data = await beRes.json();
+    const data = await beRes.json().catch(() => ({ success: beRes.ok }));
     return NextResponse.json(data, { status: beRes.status });
   } catch (error: any) {
     return NextResponse.json(
@@ -146,7 +144,7 @@ export async function PATCH(
       body: JSON.stringify(body),
     });
 
-    const data = await beRes.json();
+    const data = await beRes.json().catch(() => ({ success: beRes.ok }));
     return NextResponse.json(data, { status: beRes.status });
   } catch (error: any) {
     return NextResponse.json(
@@ -172,7 +170,7 @@ export async function DELETE(
       headers: buildHeaders(req),
     });
 
-    const data = await beRes.json();
+    const data = await beRes.json().catch(() => ({ success: beRes.ok }));
     return NextResponse.json(data, { status: beRes.status });
   } catch (error: any) {
     return NextResponse.json(

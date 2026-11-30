@@ -39,7 +39,7 @@ export async function proxyToBackend(
 
   try {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 2000);
+    const timeoutId = setTimeout(() => controller.abort(), 10000);
 
     const beRes = await fetch(
       `${BE_BASE_URL}/${resourcePrefix}${subPath}${search}`,
@@ -53,15 +53,13 @@ export async function proxyToBackend(
     );
     clearTimeout(timeoutId);
 
-    if (beRes.ok) {
-      const data = await beRes.json().catch(() => ({
-        success: beRes.ok,
-        statusCode: beRes.status,
-      }));
-      return NextResponse.json(data, { status: beRes.status });
-    }
-  } catch (_error: any) {
-    // Backend offline / error
+    const data = await beRes.json().catch(() => ({
+      success: beRes.ok,
+      statusCode: beRes.status,
+    }));
+    return NextResponse.json(data, { status: beRes.status });
+  } catch {
+    // Backend offline / network error -> graceful fallback below
   }
 
   // Graceful Fallback cho News CMS khi backend offline
