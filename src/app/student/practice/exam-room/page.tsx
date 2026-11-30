@@ -49,7 +49,7 @@ import {
   QuestionDifficulty,
 } from '@/services/mock/practice-flow-data';
 import { permuteQuestionChoicesGuaranteedShift } from '@/services/mock/question-matrix-engine';
-import { PracticeLevel } from '@/types/subject';
+import { ExamTrackType, PracticeLevel } from '@/types/subject';
 import { useAuthStore } from '@/store/auth.store';
 import {
   getGuestOnboarding,
@@ -60,6 +60,7 @@ import { chapterRoadmapService } from '@/services/chapter-roadmap.service';
 import { buildTopicRoadmapHref } from '@/lib/topic-route-utils';
 import { GradeOnboardingModal } from '@/components/features/student/practice/GradeOnboardingModal';
 import { ExamTransitionOverlay } from '@/components/features/student/practice/DiagnosticGateOverlay';
+import { PostExamReviewCard } from '@/components/features/student/practice/PostExamReviewCard';
 import { ExamRoomSkeleton } from '@/components/skeletons/page-skeletons';
 import { RequireLoginModal } from '@/components/features/auth/RequireLoginModal';
 import { cn } from '@/lib/utils';
@@ -213,6 +214,19 @@ function StandardExamRoomContent() {
   const quizCountParam = searchParams.get('quizCount') ? Number(searchParams.get('quizCount')) : undefined;
   const practiceModeParam: PracticeMode =
     searchParams.get('practiceMode')?.toUpperCase() === 'MOCK_EXAM' ? 'MOCK_EXAM' : 'TOPIC';
+  const rawExamTrackParam = (searchParams.get('examTrack') || '').trim().toUpperCase();
+  const examTrackParam: ExamTrackType =
+    rawExamTrackParam === 'DGNL_PRACTICE' ||
+    rawExamTrackParam === 'DGNL_TEST' ||
+    rawExamTrackParam === 'GRADUATION_REVIEW' ||
+    rawExamTrackParam === 'GRADUATION_EXAM'
+      ? (rawExamTrackParam as ExamTrackType)
+      : 'STANDARD';
+  const formatFilterParam = (searchParams.get('formatFilter') || 'ALL').toUpperCase() as
+    | 'ALL'
+    | 'SINGLE_CHOICE'
+    | 'TRUE_FALSE'
+    | 'SHORT_ANSWER';
   const difficultyParam = (searchParams.get('difficulty')?.toUpperCase() || 'ALL') as
     | QuestionDifficulty
     | 'ALL';
@@ -222,9 +236,27 @@ function StandardExamRoomContent() {
   const useDiamondsParam =
     searchParams.get('useDiamonds') === '1' || searchParams.get('useDiamonds') === 'true';
   const isAssessment = levelParam === 'ASSESSMENT' || modeParam === 'diagnostic';
+  const isIndependentGrade12Track = examTrackParam !== 'STANDARD';
+  const isPracticeCheckMode =
+    examTrackParam === 'DGNL_PRACTICE' || examTrackParam === 'GRADUATION_REVIEW';
+  const effectiveCostKey = isAssessment
+    ? 'ASSESSMENT'
+    : isIndependentGrade12Track
+      ? examTrackParam
+      : levelParam;
 
   const canonicalTopicSubject = subjectSlug.includes('tin') ? 'tin-hoc' : 'toan';
   const canonicalTopicMapHref = `/luyen-thi/chuyen-de/${canonicalTopicSubject}?grade=${gradeParam}`;
+  const canonicalBackHref = examTrackParam.startsWith('DGNL')
+    ? `/luyen-thi/danh-gia-nang-luc?subject=${subjectSlug}`
+    : examTrackParam.startsWith('GRADUATION')
+      ? `/luyen-thi/tot-nghiep-thpt?subject=${subjectSlug}`
+      : canonicalTopicMapHref;
+  const canonicalBackLabel = examTrackParam.startsWith('DGNL')
+    ? 'Về Đánh Giá Năng Lực 12'
+    : examTrackParam.startsWith('GRADUATION')
+      ? 'Về Thi Tốt Nghiệp 12'
+      : 'Về Bản Đồ Chuyên Đề';
 
   const activeChapterMeta = React.useMemo(() => {
     const list = getChaptersBySubject(subjectSlug, gradeParam);
@@ -247,7 +279,7 @@ function StandardExamRoomContent() {
   );
   const [guestLoginReturnUrl, setGuestLoginReturnUrl] = React.useState<string>('');
 
-  const computedExamId = `exam-${subjectSlug}-${levelParam.toLowerCase()}-g${gradeParam}-ch${chapterParam}-${formatParam.toLowerCase()}-${practiceModeParam.toLowerCase()}-${difficultyParam.toLowerCase()}-${quizCountParam || countParam || 'def'}`;
+  const computedExamId = `exam-${subjectSlug}-${levelParam.toLowerCase()}-${examTrackParam.toLowerCase()}-ff${formatFilterParam.toLowerCase()}-g${gradeParam}-ch${chapterParam}-${formatParam.toLowerCase()}-${practiceModeParam.toLowerCase()}-${difficultyParam.toLowerCase()}-${quizCountParam || countParam || 'def'}`;
   const attemptTokenParam = searchParams.get('attemptToken') || searchParams.get('token');
 
   // Submission & Confirmation modal state
@@ -399,6 +431,8 @@ function StandardExamRoomContent() {
           totalQuestions: quizCountParam || countParam || 10,
           durationMinutes: durationParam,
           practiceMode: practiceModeParam,
+          examTrack: examTrackParam,
+          questionFormatFilter: formatFilterParam,
           targetDifficulty: difficultyParam,
           topicTagFilter: topicTagParam,
           level: isAssessment ? ('ASSESSMENT' as any) : levelParam,
@@ -421,7 +455,7 @@ function StandardExamRoomContent() {
         }
       } catch (err: any) {
         if (!isCancelled && (err?.isInsufficientPoints || err?.errorCode === 'INSUFFICIENT_EXAM_POINTS')) {
-          const costInfo = getExamLevelCost(isAssessment ? 'ASSESSMENT' : levelParam);
+          const costInfo = getExamLevelCost(effectiveCostKey);
           examOfflineStorage.clearActiveExamSession().catch(() => {});
           if (typeof window !== 'undefined') {
             try {
@@ -700,6 +734,7 @@ function StandardExamRoomContent() {
   const [shortAnswers, setShortAnswers] = React.useState<Record<string, string>>({});
   const [flaggedIds, setFlaggedIds] = React.useState<Record<string, boolean>>({});
   const [reportedIds, setReportedIds] = React.useState<Record<string, boolean>>({});
+  const [checkedQuestionIds, setCheckedQuestionIds] = React.useState<Record<string, boolean>>({});
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = React.useState(false);
   const [lastSaved, setLastSaved] = React.useState<string>('Đã lưu an toàn');
   const saveTimeoutRef = React.useRef<NodeJS.Timeout | null>(null);
@@ -1313,6 +1348,8 @@ function StandardExamRoomContent() {
         totalQuestions: quizCountParam || countParam || 10,
         durationMinutes: durationParam,
         practiceMode: practiceModeParam,
+        examTrack: examTrackParam,
+        questionFormatFilter: formatFilterParam,
         targetDifficulty: difficultyParam,
         topicTagFilter: topicTagParam,
         level: isAssessment ? ('ASSESSMENT' as any) : levelParam,
@@ -1324,7 +1361,7 @@ function StandardExamRoomContent() {
     } catch (err: any) {
       if (err?.isInsufficientPoints || err?.errorCode === 'INSUFFICIENT_EXAM_POINTS') {
         setExamTransitionOverlay((prev) => ({ ...prev, isOpen: false }));
-        const costInfo = getExamLevelCost(isAssessment ? 'ASSESSMENT' : levelParam);
+        const costInfo = getExamLevelCost(effectiveCostKey);
         setOutOfPointsBlocked({
           isBlocked: true,
           currentPoints: Math.max(0, Number(err?.data?.currentPoints ?? 0)),
@@ -1444,6 +1481,7 @@ function StandardExamRoomContent() {
         chapterName: exam.chapterName,
         level: isAssessment ? ('ASSESSMENT' as any) : levelParam,
         practiceMode: isAssessment ? 'ASSESSMENT' : practiceModeParam,
+        examTrack: examTrackParam,
         track: activeChapterTrack,
         createdAt: new Date().toISOString(),
         durationMinutes: exam.durationMinutes,
@@ -1475,7 +1513,7 @@ function StandardExamRoomContent() {
 
       // Nếu là Khách làm thử (chưa đăng nhập) -> Lưu tiến độ hoặc kết quả Test năng lực vào localStorage để đồng bộ vào PostgreSQL khi Login
       if (!user?.id) {
-        if (isAssessment) {
+        if (isAssessment && !isIndependentGrade12Track) {
           const subjChapters = getChaptersBySubject(exam.subjectSlug, exam.grade);
           const chTrackMap = new Map(subjChapters.map((c) => [c.id, c.track || 'DEFAULT']));
           const trackAgg: Record<string, { correct: number; total: number }> =
@@ -2274,7 +2312,11 @@ function StandardExamRoomContent() {
     // Khách chưa đăng nhập: cho phép làm thử miễn phí 1 đề CƠ BẢN (không tạo user ảo hay trừ ví PostgreSQL)
     if (!user?.id) {
       const guest = getGuestOnboarding();
-      if (guest && guest.trialUsedCount < 1 && (levelParam === 'BASIC' || isAssessment)) {
+      if (
+        guest &&
+        guest.trialUsedCount < 1 &&
+        (levelParam === 'BASIC' || isAssessment || isPracticeCheckMode)
+      ) {
         if (typeof window !== 'undefined') {
           sessionStorage.setItem(deductedKey, '1');
           sessionStorage.setItem(examDeductedKey, '1');
@@ -2288,7 +2330,7 @@ function StandardExamRoomContent() {
       return;
     }
 
-    const costInfo = getExamLevelCost(isAssessment ? 'ASSESSMENT' : levelParam);
+    const costInfo = getExamLevelCost(effectiveCostKey);
     const cachedPoints = getCachedPointsBalance();
     const cachedDiamonds = Number(getCachedDiamondsBalance() ?? 0);
     const shouldAutoUseDiamonds =
@@ -2317,7 +2359,7 @@ function StandardExamRoomContent() {
     examPointsService
       .startExamWithPoints({
         userId: user?.id,
-        level: isAssessment ? 'ASSESSMENT' : levelParam,
+        level: effectiveCostKey,
         examTitle: exam.title,
         subjectSlug,
         grade: gradeParam,
@@ -2350,7 +2392,7 @@ function StandardExamRoomContent() {
         }
       })
       .catch((err) => {
-        const costInfo = getExamLevelCost(levelParam);
+        const costInfo = getExamLevelCost(effectiveCostKey);
         examOfflineStorage.clearActiveExamSession().catch(() => {});
         setIsPointsVerified(false);
         setOutOfPointsBlocked({
@@ -2421,7 +2463,7 @@ function StandardExamRoomContent() {
         .settleSubmissionPoints({
           userId: user?.id,
           score: examResult.finalScore,
-          level: isAssessment ? 'ASSESSMENT' : levelParam,
+          level: effectiveCostKey,
           examTitle: exam.title,
         })
         .then((res) => {
@@ -2493,17 +2535,17 @@ function StandardExamRoomContent() {
           isOpen={true}
           onClose={() => {
             examOfflineStorage.clearActiveExamSession().catch(() => {});
-            router.replace(canonicalTopicMapHref);
+            router.replace(canonicalBackHref);
           }}
           currentPoints={outOfPointsBlocked.currentPoints}
           currentDiamonds={outOfPointsBlocked.currentDiamonds}
           requiredPoints={outOfPointsBlocked.requiredPoints}
           levelLabel={outOfPointsBlocked.levelLabel}
-          secondaryLabel="Quay lại Bản Đồ Chuyên Đề"
+          secondaryLabel={canonicalBackLabel}
           onUseDiamonds={async () => {
             const res = await examPointsService.startExamWithPoints({
               userId: user?.id,
-              level: isAssessment ? 'ASSESSMENT' : levelParam,
+              level: effectiveCostKey,
               examTitle: exam.title,
               subjectSlug,
               grade: gradeParam,
@@ -3413,8 +3455,8 @@ function StandardExamRoomContent() {
                 </div>
               </div>
 
-              {/* 3. AI COMPETENCY ASSESSMENT DIAGNOSIS (Nếu là bài đánh giá năng lực) */}
-              {isAssessment && (
+              {/* 3. AI COMPETENCY ASSESSMENT DIAGNOSIS (Nếu là bài đánh giá năng lực đầu vào) */}
+              {isAssessment && !isIndependentGrade12Track && (
                 <Card className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#0B1324] border border-[#00B8DD]/40 shadow-none text-left space-y-3">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="space-y-1.5">
@@ -3516,7 +3558,7 @@ function StandardExamRoomContent() {
 
                 <div className="flex flex-wrap items-center gap-2.5">
                   <Link
-                    href={canonicalTopicMapHref}
+                    href={canonicalBackHref}
                     onClick={() => {
                       examOfflineStorage.clearActiveExamSession().catch(() => {});
                     }}
@@ -3526,7 +3568,7 @@ function StandardExamRoomContent() {
                       leftIcon={<Compass className="w-4 h-4 text-[#00B8DD]" />}
                       className="rounded-xl font-semibold min-h-[42px] text-xs sm:text-sm border-[#00B8DD]/40 text-[#00B8DD]"
                     >
-                      Về Bản Đồ Chuyên Đề
+                      {canonicalBackLabel}
                     </Button>
                   </Link>
                   <Link
@@ -3545,6 +3587,37 @@ function StandardExamRoomContent() {
                   </Link>
                 </div>
               </div>
+
+              {examTrackParam === 'DGNL_TEST' && (
+                <Card className="p-5 rounded-2xl bg-cyan-50/70 dark:bg-cyan-950/25 border border-[#00B8DD]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <h4 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+                      Hoàn thành Bài test Đánh giá năng lực 12 ({examResult.finalScore}/10)
+                    </h4>
+                    <p className="text-xs text-slate-600 dark:text-slate-300">
+                      Xem Bản đồ lỗ hổng ở Bước 2 để biết mảng cần củng cố rồi luyện tiếp trong mục Bài ôn luyện ĐGNL 12.
+                    </p>
+                  </div>
+                  <Link
+                    href={`/luyen-thi/danh-gia-nang-luc?mode=practice&subject=${subjectSlug}`}
+                    onClick={() => {
+                      examOfflineStorage.clearActiveExamSession().catch(() => {});
+                    }}
+                    className="shrink-0"
+                  >
+                    <Button className="min-h-[42px] px-4 rounded-xl bg-[#00B8DD] hover:bg-[#009bbd] text-white font-bold text-xs cursor-pointer">
+                      Ôn luyện ĐGNL 12 ngay
+                    </Button>
+                  </Link>
+                </Card>
+              )}
+
+              <PostExamReviewCard
+                isAssessment={isAssessment || examTrackParam.startsWith('DGNL')}
+                isSubmitted={isSubmitted}
+                isSyncReady={!examTransitionOverlay.isOpen}
+                examTitle={exam.title}
+              />
             </div>
           )}
 
@@ -5485,7 +5558,7 @@ function StandardExamRoomContent() {
                     </button>
                   )}
 
-                  {practiceModeParam === 'TOPIC' && !isAssessment && (
+                  {(practiceModeParam === 'TOPIC' || isPracticeCheckMode) && !isAssessment && (
                     <button
                       type="button"
                       data-testid="ask-socratic-ai-btn"
@@ -5945,8 +6018,8 @@ function StandardExamRoomContent() {
                   </div>
                 )}
 
-                {/* Khung Trợ giúp 1 lần/câu trong Chế độ Chuyên đề */}
-                {practiceModeParam === 'TOPIC' &&
+                {/* Khung Trợ giúp 1 lần/câu trong Chế độ Chuyên đề / Ôn luyện */}
+                {(practiceModeParam === 'TOPIC' || isPracticeCheckMode) &&
                   !isAssessment &&
                   activeHintQuestionId === currentQ.id && (
                     <div className="p-3.5 sm:p-4 rounded-xl bg-cyan-50/70 dark:bg-cyan-950/25 border border-[#00B8DD]/35 space-y-3 animate-in fade-in slide-in-from-top-1 duration-150">
@@ -6029,6 +6102,13 @@ function StandardExamRoomContent() {
 
                 {/* Title & Content */}
                 <div className="space-y-2 w-full min-w-0 overflow-hidden">
+                  {currentQ.partTitle && (
+                    <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-bold text-[#007D99] dark:text-[#5CE1FF] border border-slate-200 dark:border-slate-700">
+                      <span>{currentQ.partTitle}</span>
+                      <span>·</span>
+                      <span>{currentQ.score} điểm</span>
+                    </div>
+                  )}
                   <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white leading-relaxed break-words">
                     <MathRenderer text={currentQ.title} />
                   </h3>
@@ -6181,6 +6261,56 @@ function StandardExamRoomContent() {
                         </p>
                       )}
                     </div>
+                  </div>
+                )}
+
+                {/* Kiểm tra đáp án & giải thích ngay trong chế độ Ôn luyện ĐGNL 12 / Ôn tập Tốt nghiệp 12 */}
+                {isPracticeCheckMode && (
+                  <div className="pt-3 border-t border-slate-200/80 dark:border-slate-800 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        data-testid="practice-instant-check-btn"
+                        onClick={() =>
+                          setCheckedQuestionIds((prev) => ({
+                            ...prev,
+                            [currentQ.id]: !prev[currentQ.id],
+                          }))
+                        }
+                        className="rounded-xl text-xs font-bold border-[#00B8DD]/45 text-[#007D99] dark:text-[#5CE1FF] cursor-pointer"
+                        leftIcon={<CheckCircle2 className="w-3.5 h-3.5" />}
+                      >
+                        {checkedQuestionIds[currentQ.id]
+                          ? 'Ẩn đáp án & giải thích'
+                          : 'Kiểm tra đáp án & giải thích ngay'}
+                      </Button>
+                    </div>
+
+                    {checkedQuestionIds[currentQ.id] && (
+                      <div className="p-3.5 sm:p-4 rounded-xl bg-emerald-50/75 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 space-y-2 text-xs sm:text-sm">
+                        <div className="font-bold text-emerald-800 dark:text-emerald-300 flex flex-wrap items-center gap-2">
+                          <CheckCircle2 className="w-4 h-4 shrink-0" />
+                          <span>
+                            {currentQ.type === 'MULTIPLE_CHOICE'
+                              ? `Đáp án chuẩn: ${currentQ.correctChoice || 'A'}`
+                              : currentQ.type === 'SHORT_ANSWER'
+                                ? `Đáp số chuẩn: ${currentQ.shortAnswerCorrect || ''}`
+                                : `Đáp án Đúng/Sai: ${
+                                    currentQ.statements
+                                      ?.map((s) => `${s.subId}: ${s.isCorrect ? 'Đúng' : 'Sai'}`)
+                                      .join(' · ') || ''
+                                  }`}
+                          </span>
+                        </div>
+                        {currentQ.explanation && (
+                          <div className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-line">
+                            <MathRenderer text={currentQ.explanation} />
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -6597,10 +6727,12 @@ function ExamRoomContent() {
   const gradeParam = searchParams.get('grade') || '12';
   const chapterParam = searchParams.get('chapter') || '1';
   const practiceModeParam = searchParams.get('practiceMode') || 'TOPIC';
+  const examTrackRaw = (searchParams.get('examTrack') || 'STANDARD').toUpperCase();
+  const formatFilterRaw = (searchParams.get('formatFilter') || 'ALL').toUpperCase();
   const formatParam = searchParams.get('format') || 'quiz';
   const attemptTokenParam = searchParams.get('attemptToken') || searchParams.get('token');
 
-  const roomInstanceKey = `${subjectSlug}-${levelParam}-${gradeParam}-${chapterParam}-${practiceModeParam}-${formatParam}`;
+  const roomInstanceKey = `${subjectSlug}-${levelParam}-${examTrackRaw}-${formatFilterRaw}-${gradeParam}-${chapterParam}-${practiceModeParam}-${formatParam}`;
 
   const isOlympiad =
     !!olympiadId ||
@@ -6608,7 +6740,11 @@ function ExamRoomContent() {
     levelParam === 'NATIONAL_EXCELLENT';
 
   const isGuestEligibleBasicExam =
-    !isOlympiad && (levelParam === 'BASIC' || levelParam === 'ASSESSMENT');
+    !isOlympiad &&
+    (levelParam === 'BASIC' ||
+      levelParam === 'ASSESSMENT' ||
+      examTrackRaw === 'DGNL_PRACTICE' ||
+      examTrackRaw === 'GRADUATION_REVIEW');
 
   const [guestOnboardingSnapshot, setGuestOnboardingSnapshot] = React.useState(() =>
     typeof window !== 'undefined' ? getGuestOnboarding() : null
