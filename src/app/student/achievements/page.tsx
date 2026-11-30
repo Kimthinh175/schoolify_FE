@@ -135,7 +135,7 @@ export default function StudentAchievementsPage() {
             <span>Thành Tựu & Danh Hiệu</span>
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-3xl">
-            Chinh phục 5 cấp bậc danh hiệu: <strong>Đồng</strong> (+2 Sét ⚡), <strong>Bạc</strong> (+5 Sét ⚡), <strong>Vàng</strong> (+2 Ngọc 💎), <strong>Bạch Kim</strong> (+2 Ngọc 💎), <strong>Huyền Thoại</strong> (+3 Ngọc 💎) thông qua làm bài giải, học chuyên cần và đóng góp diễn đàn.
+            Chinh phục 5 cấp bậc danh hiệu: <strong>Đồng</strong> (+2 Sét ⚡), <strong>Bạc</strong> (+5 Sét ⚡), <strong>Vàng</strong> (+2 Ngọc 💎), <strong>Bạch Kim</strong> (+2 Ngọc 💎), <strong>Huyền Thoại</strong> (+3 Ngọc 💎). Chỉ cần hoàn thành <strong>1 trong 3 điều kiện</strong> ở mỗi cấp là bạn mở khóa ngay danh hiệu và phần thưởng!
           </p>
         </div>
 
@@ -299,9 +299,14 @@ export default function StudentAchievementsPage() {
                   {/* 3 Composite Tasks List (if Tier) */}
                   {ach.tasks && ach.tasks.length > 0 && (
                     <div className="space-y-2 bg-slate-50/80 dark:bg-slate-800/50 p-2.5 rounded-xl border border-slate-100 dark:border-slate-800/80 mb-2">
-                      <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                        Điều kiện hoàn thành ({ach.completedTasksCount || 0}/{ach.totalTasksCount || ach.tasks.length}):
-                      </p>
+                      <div className="flex items-center justify-between gap-1 mb-1">
+                        <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                          Nhiệm vụ mở khóa:
+                        </p>
+                        <span className="text-[10px] font-bold text-[#009BBD] bg-[#00B8DD]/10 px-2 py-0.5 rounded-full border border-[#00B8DD]/20">
+                          Đạt 1 trong 3 điều kiện
+                        </span>
+                      </div>
                       {ach.tasks.map((task) => (
                         <div key={task.id} className="text-xs flex items-center justify-between gap-2">
                           <div className="flex items-center gap-1.5 min-w-0">
@@ -313,8 +318,8 @@ export default function StudentAchievementsPage() {
                             <span
                               className={cn(
                                 'truncate',
-                                task.completed || ach.unlocked
-                                  ? 'text-slate-700 dark:text-slate-200 font-medium'
+                                task.completed
+                                  ? 'text-emerald-700 dark:text-emerald-400 font-bold'
                                   : 'text-slate-500 dark:text-slate-400'
                               )}
                             >
@@ -324,12 +329,12 @@ export default function StudentAchievementsPage() {
                           <span
                             className={cn(
                               'text-[11px] tabular-nums shrink-0 font-bold',
-                              task.completed || ach.unlocked
+                              task.completed
                                 ? 'text-emerald-600 dark:text-emerald-400'
                                 : 'text-slate-400'
                             )}
                           >
-                            {ach.unlocked ? `${task.target}/${task.target}` : `${task.current}/${task.target}`}
+                            {task.completed ? `${task.target}/${task.target} ✓` : `${task.current}/${task.target}`}
                           </span>
                         </div>
                       ))}
