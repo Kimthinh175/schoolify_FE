@@ -418,15 +418,15 @@ export default function PricingPage() {
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-4xl h-[280px] bg-[#00B8DD]/8 blur-[110px] rounded-full pointer-events-none -z-10" />
 
       {/* Header đồng nhất với Trang chủ */}
-      <div className="text-center max-w-2xl mx-auto space-y-3">
+      <div className="text-center max-w-4xl mx-auto space-y-3">
         <span className="inline-block text-xs font-bold uppercase tracking-widest text-[#007D99] dark:text-[#00B8DD]">
           Đặc quyền Học viên &amp; Ngọc Tri Thức
         </span>
-        <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-          Nâng cấp năng lượng Tia Sáng &amp; Gia Sư AI 24/7
+        <h1 className="text-2xl sm:text-3xl lg:text-[34px] font-extrabold tracking-tight text-slate-900 dark:text-white text-balance leading-tight">
+          Nâng cấp năng lượng Tia Sáng &amp; Gia Sư AI&nbsp;24/7
         </h1>
-        <p className="text-sm text-slate-500 dark:text-slate-400">
-          Chọn gói luyện thi phù hợp mục tiêu điểm số. Mọi gói trả phí đều bao gồm trọn vẹn quyền lợi của gói Miễn Phí.
+        <p className="text-sm text-slate-500 dark:text-slate-400 text-balance max-w-3xl mx-auto">
+          Chọn gói luyện thi phù hợp mục tiêu điểm số. Mọi gói trả phí đều bao gồm trọn vẹn quyền lợi của gói Miễn&nbsp;Phí.
         </p>
 
         {/* Monthly / Yearly Billing Toggle */}
