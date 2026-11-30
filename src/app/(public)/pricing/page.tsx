@@ -102,7 +102,6 @@ const STUDENT_PACKAGES: StudentPackage[] = [
       { text: 'Tổng 18 Tia Sáng / ngày (+9 Tia Sáng cộng thêm mỗi ngày)', isPoints: true },
       { text: 'Tích lũy tự động +5 Ngọc Tri Thức / ngày (150 Ngọc/tháng)', isPoints: true },
       { text: 'Mở khóa Gia Sư AI 24/7 & Sinh đề thi ma trận 2025', isAi: true },
-      { text: '100% không quảng cáo & Phòng thi tập trung' },
     ],
     ctaText: 'Nâng Cấp Gói Bứt Phá',
   },
@@ -150,7 +149,6 @@ const COMPARISON_ROWS = [
       { title: 'Gia Sư AI 24/7', free: 'Không hỗ trợ', pro: '✓ Đầy đủ', vip: '✓ Đầy đủ' },
       { title: 'Sinh đề thi theo ma trận 2025', free: 'Không hỗ trợ', pro: '✓ Chuẩn ma trận 2025', vip: '✓ Chuẩn ma trận 2025' },
       { title: 'AI Suy Luận Sâu (VDC & mẹo Casio)', free: 'Không hỗ trợ', pro: '—', vip: '✓ Deep-Reasoning' },
-      { title: 'Trải nghiệm không quảng cáo', free: '—', pro: '✓ 100% không quảng cáo', vip: '✓ 100% không quảng cáo' },
     ],
   },
 ];
