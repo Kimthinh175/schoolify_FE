@@ -16,6 +16,11 @@ import {
   HelpCircle,
   Eye,
   Trash2,
+  ZoomIn,
+  ZoomOut,
+  RotateCcw,
+  X,
+  Maximize2,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -55,6 +60,21 @@ export default function ForumDetailPage() {
   const [allPostsList, setAllPostsList] = React.useState<ForumPost[]>(
     (ALL_FORUM_SEED_POSTS as any[]) || []
   );
+
+  // Phóng to ảnh đính kèm toàn màn hình (Lightbox)
+  const [selectedZoomImage, setSelectedZoomImage] = React.useState<string | null>(null);
+  const [zoomScale, setZoomScale] = React.useState<number>(1);
+
+  React.useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setSelectedZoomImage(null);
+        setZoomScale(1);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
 
   // Xác định xem bài viết này có phải là bài viết Top 1 tháng toàn diễn đàn hay không (nhiều Like, Xem & Bình luận nhất -> Thưởng 5 Ngọc)
   const isTopPostOfMonth = React.useMemo(() => {
@@ -322,24 +342,49 @@ export default function ForumDetailPage() {
               <MathRenderer text={post.content} />
             </div>
 
-            {/* Hiển thị ảnh chụp đề bài đính kèm (nếu có) */}
-            {post.attachments && post.attachments.length > 0 && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-                {post.attachments.map((imgUrl, idx) => (
-                  <div
-                    key={idx}
-                    className="rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={imgUrl}
-                      alt={`Ảnh chụp đề bài ${idx + 1}`}
-                      className="w-full max-h-80 object-contain"
-                    />
-                  </div>
-                ))}
-              </div>
-            )}
+            {/* Hiển thị ảnh chụp đề bài đính kèm (To rõ nét, full-width nếu 1 ảnh, hỗ trợ phóng to toàn màn hình) */}
+            {post.attachments && post.attachments.length > 0 && (() => {
+              const attachments = post.attachments;
+              const isSingle = attachments.length === 1;
+              return (
+                <div
+                  className={cn(
+                    'pt-2',
+                    isSingle ? 'w-full' : 'grid grid-cols-1 sm:grid-cols-2 gap-4'
+                  )}
+                >
+                  {attachments.map((imgUrl, idx) => (
+                    <div
+                      key={idx}
+                      onClick={() => {
+                        setSelectedZoomImage(imgUrl);
+                        setZoomScale(1);
+                      }}
+                      title="Bấm vào để phóng to xem toàn màn hình"
+                      className="group relative rounded-2xl overflow-hidden border border-slate-200/90 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/80 shadow-xs hover:shadow-md hover:border-[#00B8DD]/60 transition-all cursor-zoom-in flex items-center justify-center p-1 sm:p-2"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={imgUrl}
+                        alt={`Ảnh chụp đề bài ${idx + 1}`}
+                        className={cn(
+                          'w-full object-contain transition-transform duration-300 group-hover:scale-[1.01]',
+                          isSingle
+                            ? 'max-h-[650px] sm:max-h-[800px] min-h-[300px]'
+                            : 'max-h-[480px]'
+                        )}
+                      />
+
+                      {/* Nút gợi ý phóng to ảnh */}
+                      <div className="absolute bottom-3 right-3 opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity bg-slate-900/80 hover:bg-slate-900 text-white backdrop-blur-md px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-lg pointer-events-none">
+                        <ZoomIn className="w-3.5 h-3.5 text-[#00B8DD]" />
+                        <span>Bấm để phóng to</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
 
             {/* Tags & Action Buttons */}
             <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-3">
@@ -451,6 +496,72 @@ export default function ForumDetailPage() {
           </Card>
         </div>
       </div>
+
+      {/* ── LIGHTBOX MODAL: PHÓNG TO ẢNH ĐỀ BÀI TOÀN MÀN HÌNH ── */}
+      {selectedZoomImage && (
+        <div
+          className="fixed inset-0 z-[100] bg-black/85 backdrop-blur-md flex items-center justify-center p-2 sm:p-6 select-none animate-in fade-in duration-200"
+          onClick={() => {
+            setSelectedZoomImage(null);
+            setZoomScale(1);
+          }}
+        >
+          {/* Thanh công cụ điều khiển Lightbox */}
+          <div
+            className="absolute top-4 right-4 sm:top-6 sm:right-6 flex items-center gap-2 z-10"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setZoomScale((s) => Math.min(s + 0.25, 3))}
+              title="Phóng to"
+              className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center backdrop-blur-sm transition-all"
+            >
+              <ZoomIn className="w-5 h-5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setZoomScale((s) => Math.max(s - 0.25, 0.5))}
+              title="Thu nhỏ"
+              className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center backdrop-blur-sm transition-all"
+            >
+              <ZoomOut className="w-5 h-5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setZoomScale(1)}
+              title="Đặt lại kích thước"
+              className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center backdrop-blur-sm transition-all"
+            >
+              <RotateCcw className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedZoomImage(null);
+                setZoomScale(1);
+              }}
+              title="Đóng (ESC)"
+              className="w-10 h-10 rounded-full bg-rose-500/80 hover:bg-rose-600 text-white flex items-center justify-center backdrop-blur-sm transition-all shadow-lg ml-2"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+
+          <div
+            className="relative max-w-[95vw] max-h-[92vh] overflow-auto flex items-center justify-center p-2"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={selectedZoomImage}
+              alt="Ảnh phóng to chi tiết"
+              style={{ transform: `scale(${zoomScale})` }}
+              className="max-w-full max-h-[88vh] object-contain rounded-xl shadow-2xl transition-transform duration-200 cursor-grab active:cursor-grabbing"
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

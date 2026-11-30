@@ -22,6 +22,7 @@ import {
   Loader2,
   AlertCircle,
   Calendar,
+  ZoomIn,
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -326,6 +327,7 @@ export function ForumCommentSection({
     setIsReportModalOpen(true);
   };
 
+  const [selectedCommentZoomImage, setSelectedCommentZoomImage] = React.useState<string | null>(null);
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
   const replyFileInputRef = React.useRef<HTMLInputElement | null>(null);
   const textareaRef = React.useRef<HTMLTextAreaElement | null>(null);
@@ -1347,15 +1349,23 @@ export function ForumCommentSection({
 
                   {/* Ảnh đính kèm (nếu có) */}
                   {rootCmt.attachments && rootCmt.attachments.length > 0 && (
-                    <div className="flex flex-wrap gap-2.5 pt-3">
+                    <div className="flex flex-wrap gap-3 pt-3">
                       {rootCmt.attachments.map((img, i) => (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
+                        <div
                           key={i}
-                          src={img}
-                          alt="Ảnh bài giải đính kèm"
-                          className="max-h-56 rounded-xl border border-slate-200 dark:border-slate-700 object-contain shadow-xs"
-                        />
+                          onClick={() => setSelectedCommentZoomImage(img)}
+                          className="group relative rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950/60 cursor-zoom-in hover:border-[#00B8DD]/60 shadow-xs transition-all"
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={img}
+                            alt="Ảnh bài giải đính kèm"
+                            className="max-h-72 sm:max-h-80 w-auto object-contain transition-transform duration-300 group-hover:scale-[1.02]"
+                          />
+                          <div className="absolute bottom-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity bg-black/75 text-white p-1 rounded-md">
+                            <ZoomIn className="w-3.5 h-3.5" />
+                          </div>
+                        </div>
                       ))}
                     </div>
                   )}
@@ -1591,15 +1601,23 @@ export function ForumCommentSection({
 
                         {/* Ảnh đính kèm cấp 2 */}
                         {reply.attachments && reply.attachments.length > 0 && (
-                          <div className="flex flex-wrap gap-2 pt-1 pl-1">
+                          <div className="flex flex-wrap gap-2.5 pt-1 pl-1">
                             {reply.attachments.map((img, i) => (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img
+                              <div
                                 key={i}
-                                src={img}
-                                alt="Ảnh đính kèm thảo luận"
-                                className="max-h-40 rounded-lg border border-slate-200 dark:border-slate-700 object-contain"
-                              />
+                                onClick={() => setSelectedCommentZoomImage(img)}
+                                className="group relative rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950/60 cursor-zoom-in hover:border-[#00B8DD]/60 shadow-xs transition-all"
+                              >
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                  src={img}
+                                  alt="Ảnh đính kèm thảo luận"
+                                  className="max-h-56 w-auto object-contain transition-transform duration-300 group-hover:scale-[1.02]"
+                                />
+                                <div className="absolute bottom-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity bg-black/75 text-white p-0.5 rounded">
+                                  <ZoomIn className="w-3 h-3" />
+                                </div>
+                              </div>
                             ))}
                           </div>
                         )}
@@ -1684,6 +1702,34 @@ export function ForumCommentSection({
           setTimeout(() => setApiSuccessMessage(null), 4000);
         }}
       />
+
+      {/* Lightbox xem ảnh đính kèm của bình luận */}
+      {selectedCommentZoomImage && (
+        <div
+          className="fixed inset-0 z-[110] bg-black/85 backdrop-blur-md flex items-center justify-center p-4 select-none animate-in fade-in duration-200"
+          onClick={() => setSelectedCommentZoomImage(null)}
+        >
+          <button
+            type="button"
+            onClick={() => setSelectedCommentZoomImage(null)}
+            title="Đóng (ESC)"
+            className="absolute top-4 right-4 sm:top-6 sm:right-6 w-10 h-10 rounded-full bg-rose-500/80 hover:bg-rose-600 text-white flex items-center justify-center backdrop-blur-sm transition-all shadow-lg"
+          >
+            <X className="w-5 h-5" />
+          </button>
+          <div
+            className="relative max-w-[95vw] max-h-[92vh] overflow-auto flex items-center justify-center"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={selectedCommentZoomImage}
+              alt="Ảnh bài giải phóng to"
+              className="max-w-full max-h-[88vh] object-contain rounded-xl shadow-2xl"
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
