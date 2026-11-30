@@ -22,16 +22,19 @@ export interface ForumAuthor {
 
 export function isPostInTimeRange(
   post: { createdAt?: string; timeAgo?: string },
-  range: 'DAY' | 'WEEK' | 'MONTH'
+  range: 'DAY' | 'WEEK' | 'MONTH',
+  value: number = 1
 ): boolean {
+  const safeValue = Math.max(1, Number(value) || 1);
+
   if (post.createdAt) {
     const postTime = new Date(post.createdAt).getTime();
     if (!isNaN(postTime)) {
       const now = Date.now();
       const diffMs = Math.max(0, now - postTime);
-      if (range === 'DAY') return diffMs <= 24 * 3600 * 1000;
-      if (range === 'WEEK') return diffMs <= 7 * 24 * 3600 * 1000;
-      if (range === 'MONTH') return diffMs <= 30 * 24 * 3600 * 1000;
+      if (range === 'DAY') return diffMs <= safeValue * 24 * 3600 * 1000;
+      if (range === 'WEEK') return diffMs <= safeValue * 7 * 24 * 3600 * 1000;
+      if (range === 'MONTH') return diffMs <= safeValue * 30 * 24 * 3600 * 1000;
     }
   }
 
@@ -52,24 +55,25 @@ export function isPostInTimeRange(
   const matchDay = t.match(/(\d+)\s*ngày/);
   if (matchDay) {
     const days = parseInt(matchDay[1], 10);
-    if (range === 'DAY') return days <= 1;
-    if (range === 'WEEK') return days <= 7;
-    if (range === 'MONTH') return days <= 30;
+    if (range === 'DAY') return days <= safeValue;
+    if (range === 'WEEK') return days <= safeValue * 7;
+    if (range === 'MONTH') return days <= safeValue * 30;
   }
 
   const matchWeek = t.match(/(\d+)\s*tuần/);
   if (matchWeek) {
     const weeks = parseInt(matchWeek[1], 10);
-    if (range === 'DAY') return false;
-    if (range === 'WEEK') return weeks <= 1;
-    if (range === 'MONTH') return weeks <= 4;
+    if (range === 'DAY') return weeks * 7 <= safeValue;
+    if (range === 'WEEK') return weeks <= safeValue;
+    if (range === 'MONTH') return weeks * 7 <= safeValue * 30;
   }
 
   const matchMonth = t.match(/(\d+)\s*tháng/);
   if (matchMonth) {
     const months = parseInt(matchMonth[1], 10);
-    if (range === 'DAY' || range === 'WEEK') return false;
-    if (range === 'MONTH') return months <= 1;
+    if (range === 'DAY') return months * 30 <= safeValue;
+    if (range === 'WEEK') return months * 30 <= safeValue * 7;
+    if (range === 'MONTH') return months <= safeValue;
   }
 
   return false;
@@ -107,6 +111,7 @@ export interface ForumQueryParams {
   subject?: string;
   grade?: number | 'ALL';
   status?: ForumTabStatus;
+  timeValue?: number;
   search?: string;
   tag?: string;
   page?: number;
@@ -682,7 +687,9 @@ function getSeedPostsFallback(params?: ForumQueryParams): ForumPostsListResponse
   }
   if (params?.status && params.status !== 'ALL') {
     if (params.status === 'DAY' || params.status === 'WEEK' || params.status === 'MONTH') {
-      list = list.filter((p) => isPostInTimeRange(p, params.status as 'DAY' | 'WEEK' | 'MONTH'));
+      list = list.filter((p) =>
+        isPostInTimeRange(p, params.status as 'DAY' | 'WEEK' | 'MONTH', params.timeValue)
+      );
     } else if (params.status === 'SAVED') {
       list = list.filter((p) => Boolean(p.isBookmarked));
     } else if (params.status === 'UNSOLVED') {
@@ -792,6 +799,9 @@ export const forumService = {
         else if (params.status === 'SAVED') qs.set('bookmarked', 'true');
         qs.set('status', params.status);
       }
+      if (params?.timeValue && params.timeValue > 0) {
+        qs.set('timeValue', String(params.timeValue));
+      }
       if (params?.search?.trim()) {
         qs.set('search', params.search.trim());
       }
@@ -859,7 +869,9 @@ export const forumService = {
       }
       if (params?.status && params.status !== 'ALL') {
         if (params.status === 'DAY' || params.status === 'WEEK' || params.status === 'MONTH') {
-          list = list.filter((p) => isPostInTimeRange(p, params.status as 'DAY' | 'WEEK' | 'MONTH'));
+          list = list.filter((p) =>
+            isPostInTimeRange(p, params.status as 'DAY' | 'WEEK' | 'MONTH', params.timeValue)
+          );
         } else if (params.status === 'SAVED') {
           list = list.filter((p) => Boolean(p.isBookmarked));
         } else if (params.status === 'UNSOLVED') {
