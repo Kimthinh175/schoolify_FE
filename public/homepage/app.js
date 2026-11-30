@@ -1678,47 +1678,7 @@
       });
     }
 
-    // -----------------------------------------------------------------------
-    // ACT IV: Vertical Top-to-Bottom Origami Glider Dive & Live Pillar FX
-    // -----------------------------------------------------------------------
-    const voyageArena = document.getElementById('voyageArena');
-    const verticalCraft = document.getElementById('verticalCraft');
-    const voyageWake = document.getElementById('voyageWake');
-    const voyageItems = gsap.utils.toArray('.v-item');
-
-    // Animate #cong-nghe section header words on scroll down & reverse on scroll up
-    const voyageHead = document.querySelector('#cong-nghe .editorial-head');
-    if (voyageHead) {
-      const h2 = voyageHead.querySelector('h2');
-      if (h2 && !h2.dataset.wordsWrapped) {
-        h2.dataset.wordsWrapped = '1';
-        const rawText = h2.textContent.trim();
-        const words = rawText.split(/\s+/);
-        h2.innerHTML = words
-          .map((w) => `<span class="voyage-head-word">${w}</span>`)
-          .join(' ');
-        applyLineSteppedCssDelays(h2, '.voyage-head-word', 36, 800);
-      }
-      ScrollTrigger.create({
-        trigger: voyageHead,
-        start: 'top 84%',
-        end: 'bottom 15%',
-        onEnter: () => {
-          if (h2) applyLineSteppedCssDelays(h2, '.voyage-head-word', 36, 800);
-          voyageHead.classList.add('is-head-unlocked');
-        },
-        onEnterBack: () => {
-          if (h2) applyLineSteppedCssDelays(h2, '.voyage-head-word', 36, 800);
-          voyageHead.classList.add('is-head-unlocked');
-        },
-        onLeaveBack: () => {
-          if (h2) resetLineSteppedCssDelays(h2, '.voyage-head-word');
-          voyageHead.classList.remove('is-head-unlocked');
-        }
-      });
-    }
-
-    // Helper: Forward Typewriter effect (instant on mobile to prevent text reflow thrashing during touch scroll)
+    // Typewriter helpers used by #tac-dong dials
     const runTypewriter = (el, fullText, durationMs = 750, delayMs = 0) => {
       if (!el || !fullText) return;
       if (el._twTimer) clearInterval(el._twTimer);
@@ -1746,7 +1706,6 @@
       }, delayMs);
     };
 
-    // Helper: Reverse Typewriter (backspace) when scrolling up
     const runReverseTypewriter = (el, durationMs = 280) => {
       if (!el) return;
       if (el._twTimer) clearInterval(el._twTimer);
@@ -1773,347 +1732,6 @@
         }
       }, stepMs);
     };
-
-    // Preserve original fullText on all pillar titles/snippets before hiding
-    voyageItems.forEach((item) => {
-      const h3 = item.querySelector('.v-card__body h3');
-      if (h3 && !h3.dataset.fullText) h3.dataset.fullText = h3.textContent.trim();
-      item.querySelectorAll('.v-snippet code').forEach((c) => {
-        if (!c.dataset.fullText) c.dataset.fullText = c.textContent.trim();
-      });
-      item.querySelectorAll('.v-aistep p').forEach((pEl) => {
-        if (!pEl.dataset.fullText) pEl.dataset.fullText = pEl.textContent.trim();
-      });
-    });
-
-    // Forward animation when scrolling DOWN and reaching a pillar (chỉ chạy đúng 1 lần mỗi lượt mở khóa)
-    const animateVoyagePillar = (item, idx) => {
-      if (!item || prefersReducedMotion) return;
-      if (item._isPillarUnlocked) return;
-      item._isPillarUnlocked = true;
-      const isMobile = window.innerWidth < 768;
-
-      if (item._revTimers) {
-        item._revTimers.forEach((t) => clearTimeout(t));
-        item._revTimers = [];
-      }
-      item._fwdTimers = item._fwdTimers || [];
-      item._fwdTimers.forEach((t) => clearTimeout(t));
-      item._fwdTimers = [];
-
-      item.classList.remove('is-reversing');
-      item.classList.add('is-unlocked', 'is-live-animating');
-
-      // Typewriter on card h3 title
-      const h3 = item.querySelector('.v-card__body h3');
-      if (h3) {
-        if (!h3.dataset.fullText) h3.dataset.fullText = h3.textContent.trim();
-        runTypewriter(h3, h3.dataset.fullText, 640, 40);
-      }
-
-      // Sequential pop-in on .v-gtag pills
-      const tags = item.querySelectorAll('.v-gtag');
-      tags.forEach((tag, tIdx) => {
-        tag.style.transition = 'none';
-        tag.style.opacity = '0';
-        tag.style.transform = 'translateY(10px) scale(0.92)';
-        const tid = setTimeout(() => {
-          tag.style.transition = 'opacity 0.35s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1)';
-          tag.style.opacity = '1';
-          tag.style.transform = 'translateY(0) scale(1)';
-        }, (isMobile ? 80 : 220) + tIdx * (isMobile ? 70 : 140));
-        item._fwdTimers.push(tid);
-      });
-
-      if (idx === 0) {
-        // Pillar 01: Progress bars (.v-mbar) animate from 0% -> target% (40%, 30%, 20%, 10%)
-        const mbars = item.querySelectorAll('.v-mbar');
-        const targets = [
-          { pct: 40, scale: 0.88 },
-          { pct: 30, scale: 0.68 },
-          { pct: 20, scale: 0.48 },
-          { pct: 10, scale: 0.28 }
-        ];
-        mbars.forEach((mbar, bIdx) => {
-          const fill = mbar.querySelector('.v-mbar__track i');
-          const numEl = mbar.querySelector('.v-mbar__label strong');
-          const cfg = targets[bIdx] || { pct: 25, scale: 0.5 };
-          if (fill) {
-            fill.style.transition = 'none';
-            fill.style.transform = 'scaleX(0)';
-          }
-          if (numEl) numEl.textContent = isMobile ? `${cfg.pct}%` : '0%';
-
-          const tid = setTimeout(() => {
-            const dur = isMobile ? 650 : 1050;
-            if (fill) {
-              fill.style.transition = `transform ${dur}ms cubic-bezier(0.22, 1, 0.36, 1)`;
-              fill.style.transform = `scaleX(${cfg.scale})`;
-            }
-            if (!isMobile) {
-              const startT = performance.now();
-              const tickPct = (tNow) => {
-                if (!item._isPillarUnlocked) return;
-                const p = Math.min(1, (tNow - startT) / dur);
-                const eased = 1 - Math.pow(1 - p, 3);
-                if (numEl) numEl.textContent = `${Math.round(cfg.pct * eased)}%`;
-                if (p < 1) requestAnimationFrame(tickPct);
-              };
-              requestAnimationFrame(tickPct);
-            }
-          }, (isMobile ? 50 : 90) + bIdx * (isMobile ? 70 : 120));
-          item._fwdTimers.push(tid);
-        });
-      } else if (idx === 1) {
-        // Pillar 02: Typewriter on Math & Python code snippets + pop-in format pills
-        const codes = item.querySelectorAll('.v-snippet code');
-        codes.forEach((codeEl, cIdx) => {
-          if (!codeEl.dataset.fullText) codeEl.dataset.fullText = codeEl.textContent.trim();
-          runTypewriter(codeEl, codeEl.dataset.fullText, 820, 60 + cIdx * 180);
-        });
-        const fpills = item.querySelectorAll('.v-fpill');
-        fpills.forEach((fp, fIdx) => {
-          fp.style.transition = 'none';
-          fp.style.opacity = '0';
-          fp.style.transform = 'translateY(8px) scale(0.92)';
-          const tid = setTimeout(() => {
-            fp.style.transition = 'opacity 0.35s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1)';
-            fp.style.opacity = '1';
-            fp.style.transform = 'translateY(0) scale(1)';
-          }, (isMobile ? 100 : 260) + fIdx * (isMobile ? 80 : 160));
-          item._fwdTimers.push(tid);
-        });
-      } else if (idx === 2) {
-        // Pillar 03: Sequential Casio keypresses + Typewriter on AI solution steps
-        const kbds = item.querySelectorAll('.v-casio-row kbd');
-        kbds.forEach((kbd, kIdx) => {
-          kbd.classList.remove('is-key-pressed');
-          const tid = setTimeout(() => {
-            kbd.classList.add('is-key-pressed');
-            setTimeout(() => kbd.classList.remove('is-key-pressed'), 340);
-          }, 100 + kIdx * (isMobile ? 110 : 190));
-          item._fwdTimers.push(tid);
-        });
-        const steps = item.querySelectorAll('.v-aistep p');
-        steps.forEach((pEl, sIdx) => {
-          if (!pEl.dataset.fullText) pEl.dataset.fullText = pEl.textContent.trim();
-          runTypewriter(pEl, pEl.dataset.fullText, 780, 180 + sIdx * 320);
-        });
-      } else if (idx === 3) {
-        // Pillar 04: Podium bars grow from scaleY(0) -> scaleY(1) & Gem count-up
-        const gemPill = item.querySelector('.v-gem-pill');
-        if (gemPill) {
-          if (isMobile) {
-            gemPill.textContent = '◆ +15 Ngọc';
-          } else {
-            const startG = performance.now();
-            const tickGem = (tNow) => {
-              if (!item._isPillarUnlocked) return;
-              const p = Math.min(1, (tNow - startG) / 980);
-              gemPill.textContent = `◆ +${Math.round(15 * p)} Ngọc`;
-              if (p < 1) requestAnimationFrame(tickGem);
-            };
-            requestAnimationFrame(tickGem);
-          }
-        }
-        const bars = item.querySelectorAll('.v-podium__bar');
-        bars.forEach((bar, bIdx) => {
-          bar.style.transition = 'none';
-          bar.style.transform = 'scaleY(0)';
-          const tid = setTimeout(() => {
-            bar.style.transition = 'transform 0.85s cubic-bezier(0.22, 1, 0.36, 1)';
-            bar.style.transform = 'scaleY(1)';
-          }, (isMobile ? 60 : 100) + bIdx * (isMobile ? 80 : 130));
-          item._fwdTimers.push(tid);
-        });
-      }
-    };
-
-    // Reverse animation when scrolling UP above a pillar ("lướt lên thì animation ngược cho mất nội dung")
-    const reverseVoyagePillar = (item, idx) => {
-      if (!item || !item._isPillarUnlocked) return;
-      item._isPillarUnlocked = false;
-
-      if (item._fwdTimers) {
-        item._fwdTimers.forEach((t) => clearTimeout(t));
-        item._fwdTimers = [];
-      }
-      item._revTimers = item._revTimers || [];
-      item._revTimers.forEach((t) => clearTimeout(t));
-      item._revTimers = [];
-
-      const card = item.querySelector('.v-card');
-      if (card) {
-        card.classList.remove('is-tilting');
-        card.style.transform = '';
-      }
-
-      // Reverse typewriter on h3 and internal snippets
-      const h3 = item.querySelector('.v-card__body h3');
-      if (h3) runReverseTypewriter(h3, 240);
-
-      // Reverse pop-out on .v-gtag pills (from last to first)
-      const tags = Array.from(item.querySelectorAll('.v-gtag')).reverse();
-      tags.forEach((tag, tIdx) => {
-        const tid = setTimeout(() => {
-          tag.style.transition = 'opacity 0.24s ease, transform 0.24s ease';
-          tag.style.opacity = '0';
-          tag.style.transform = 'translateY(10px) scale(0.92)';
-        }, tIdx * 45);
-        item._revTimers.push(tid);
-      });
-
-      if (idx === 0) {
-        item.querySelectorAll('.v-mbar').forEach((mbar) => {
-          const fill = mbar.querySelector('.v-mbar__track i');
-          const numEl = mbar.querySelector('.v-mbar__label strong');
-          if (fill) {
-            fill.style.transition = 'transform 0.35s cubic-bezier(0.22, 1, 0.36, 1)';
-            fill.style.transform = 'scaleX(0)';
-          }
-          if (numEl && window.innerWidth >= 768) numEl.textContent = '0%';
-        });
-      } else if (idx === 1) {
-        item.querySelectorAll('.v-snippet code').forEach((c) => runReverseTypewriter(c, 220));
-        item.querySelectorAll('.v-fpill').forEach((fp) => {
-          fp.style.transition = 'opacity 0.25s ease, transform 0.25s ease';
-          fp.style.opacity = '0';
-          fp.style.transform = 'translateY(8px) scale(0.92)';
-        });
-      } else if (idx === 2) {
-        item.querySelectorAll('.v-aistep p').forEach((pEl) => runReverseTypewriter(pEl, 220));
-      } else if (idx === 3) {
-        item.querySelectorAll('.v-podium__bar').forEach((bar) => {
-          bar.style.transition = 'transform 0.32s ease';
-          bar.style.transform = 'scaleY(0)';
-        });
-        const gemPill = item.querySelector('.v-gem-pill');
-        if (gemPill && window.innerWidth >= 768) gemPill.textContent = '◆ +0 Ngọc';
-      }
-
-      item.classList.add('is-reversing');
-      item.classList.remove('is-unlocked', 'is-live-animating');
-    };
-
-    window.__triggerVoyagePillar = animateVoyagePillar;
-    window.__reverseVoyagePillar = reverseVoyagePillar;
-
-    if (voyageArena && verticalCraft) {
-      if (voyageWake) {
-        voyageWake.style.height = '100%';
-        voyageWake.style.transformOrigin = 'top center';
-        voyageWake.style.transform = 'scaleY(0)';
-      }
-
-      // Desktop Voyage Tracking (min-width: 768px)
-      mm.add('(min-width: 768px)', () => {
-        let arenaH = 800;
-        let craftH = 200;
-        let maxTravel = 600;
-        let waypointYs = [];
-
-        const updateVoyageMetrics = () => {
-          if (!voyageArena || !verticalCraft) return;
-          arenaH = voyageArena.offsetHeight || 800;
-          craftH = verticalCraft.offsetHeight || 200;
-          maxTravel = Math.max(0, arenaH - craftH);
-          waypointYs = voyageItems.map((item) => item.offsetTop + 46);
-        };
-        updateVoyageMetrics();
-        window.addEventListener('resize', updateVoyageMetrics, { passive: true });
-
-        verticalCraft.style.top = '0px';
-
-        ScrollTrigger.create({
-          trigger: voyageArena,
-          start: 'top 56%',
-          end: 'bottom 46%',
-          scrub: 0.18,
-          onUpdate: (self) => {
-            const p = self.progress;
-            const currentY = p * maxTravel;
-            const bankAngle = prefersReducedMotion ? 0 : Math.sin(p * Math.PI * 5) * 3.4;
-
-            verticalCraft.style.transform = `translate3d(-50%, ${currentY.toFixed(1)}px, 0) rotate(${bankAngle.toFixed(2)}deg)`;
-
-            const wakeTipY = currentY + craftH * 0.55;
-            if (voyageWake) {
-              const wakeRatio = Math.max(0, Math.min(1, wakeTipY / Math.max(1, arenaH)));
-              voyageWake.style.transform = `scaleY(${wakeRatio.toFixed(3)})`;
-            }
-
-            voyageItems.forEach((item, idx) => {
-              const waypointY = waypointYs[idx] || 0;
-              const wasUnlocked = Boolean(item._isPillarUnlocked);
-              // Hysteresis 18px để tránh nhấp nháy kích hoạt 2 lần tại biên
-              const nowUnlocked = wasUnlocked
-                ? p > 0.005 && wakeTipY >= waypointY - 18
-                : p > 0.01 && wakeTipY >= waypointY;
-              if (nowUnlocked !== wasUnlocked) {
-                if (nowUnlocked) {
-                  animateVoyagePillar(item, idx);
-                } else {
-                  reverseVoyagePillar(item, idx);
-                }
-              }
-            });
-          }
-        });
-
-        return () => window.removeEventListener('resize', updateVoyageMetrics);
-      });
-
-      // Mobile Voyage Tracking & Card Entrance Triggers (max-width: 767px)
-      mm.add('(max-width: 767px)', () => {
-        let mobileArenaH = 800;
-        let mobileCraftH = 120;
-        let mobileMaxTravel = Math.max(0, mobileArenaH - mobileCraftH);
-
-        const updateMobileVoyageMetrics = () => {
-          if (!voyageArena || !verticalCraft) return;
-          mobileArenaH = voyageArena.offsetHeight || 800;
-          mobileCraftH = verticalCraft.offsetHeight || 120;
-          mobileMaxTravel = Math.max(0, mobileArenaH - mobileCraftH);
-        };
-        updateMobileVoyageMetrics();
-        window.addEventListener('resize', updateMobileVoyageMetrics, { passive: true });
-
-        verticalCraft.style.top = '0px';
-
-        ScrollTrigger.create({
-          trigger: voyageArena,
-          start: 'top 70%',
-          end: 'bottom 25%',
-          scrub: true,
-          onUpdate: (self) => {
-            const p = self.progress;
-            const currentY = p * mobileMaxTravel;
-            verticalCraft.style.transform = `translate3d(-50%, ${currentY.toFixed(1)}px, 0)`;
-            if (voyageWake) {
-              const wakeRatio = Math.max(
-                0,
-                Math.min(1, (currentY + mobileCraftH * 0.5) / Math.max(1, mobileArenaH))
-              );
-              voyageWake.style.transform = `scaleY(${wakeRatio.toFixed(3)})`;
-            }
-          }
-        });
-
-        // Robust individual ScrollTrigger for each pillar card on mobile
-        voyageItems.forEach((item, idx) => {
-          ScrollTrigger.create({
-            trigger: item,
-            start: 'top 78%',
-            end: 'bottom 15%',
-            onEnter: () => animateVoyagePillar(item, idx),
-            onEnterBack: () => animateVoyagePillar(item, idx),
-            onLeaveBack: () => reverseVoyagePillar(item, idx)
-          });
-        });
-
-        return () => window.removeEventListener('resize', updateMobileVoyageMetrics);
-      });
-    }
 
     // -----------------------------------------------------------------------
     // ACT V: Night Observatory Parallax + 3 Circular Dials Reversible Animation
@@ -2379,12 +1997,7 @@
     const beforeLayer = document.getElementById('textBeforeLayer');
     const afterLayer = document.getElementById('textAfterLayer');
     const swarmSection = document.getElementById('doi-hinh');
-    const swarmConvoy = document.getElementById('swarmConvoy');
-    const voyageArena = document.getElementById('voyageArena');
-    const verticalCraft = document.getElementById('verticalCraft');
-    const voyageWake = document.getElementById('voyageWake');
-    const voyageItems = Array.from(document.querySelectorAll('.v-item'));
-    const impactSection = document.getElementById('tac-dong');
+    const swarmConvoy = document.getElementById('swarmConvoy');    const impactSection = document.getElementById('tac-dong');
     const isoGliderRig = document.getElementById('isoGliderRig');
     const isoWingmanHigh = document.getElementById('isoWingmanHigh');
     const isoWingmanLow = document.getElementById('isoWingmanLow');
@@ -2444,20 +2057,6 @@
         }
       }
 
-      if (voyageArena && verticalCraft) {
-        const r = voyageArena.getBoundingClientRect();
-        const p = clamp01((vh * 0.62 - r.top) / Math.max(1, r.height));
-        const maxY = Math.max(0, voyageArena.offsetHeight - verticalCraft.offsetHeight);
-        const curY = p * maxY;
-        verticalCraft.style.top = `${curY.toFixed(1)}px`;
-        if (voyageWake) voyageWake.style.height = `${(curY + 90).toFixed(1)}px`;
-
-        const noseY = verticalCraft.getBoundingClientRect().top + 120;
-        voyageItems.forEach((item) => {
-          item.classList.toggle('is-unlocked', noseY >= item.getBoundingClientRect().top + 40);
-        });
-      }
-
       if (impactSection && isoGliderRig) {
         const r = impactSection.getBoundingClientRect();
         const p = clamp01((vh * 0.85 - r.top) / Math.max(1, r.height + vh * 0.7));
@@ -2481,6 +2080,639 @@
 
     window.addEventListener('scroll', onScroll, { passive: true });
     onScroll();
+  }
+
+  // =========================================================================
+  // 4B. RIGID ORIGAMI 4 PILLARS (#cong-nghe)
+  // =========================================================================
+  const ORIGAMI_GEO = (() => {
+    const PHI = (1 + Math.sqrt(5)) / 2;
+    const sub = (a, b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]];
+    const dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+    const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+    const vlen = (a) => Math.hypot(a[0], a[1], a[2]);
+    const unit = (a) => { const l = vlen(a) || 1; return [a[0]/l, a[1]/l, a[2]/l]; };
+    
+    function uniquePts(list) {
+      const seen = new Set(), out = [];
+      list.forEach((p) => { const k = p.map((v) => Math.round(v * 1e5)).join(','); if (!seen.has(k)) { seen.add(k); out.push(p); } });
+      return out;
+    }
+    function signCombos(p) {
+      const out = [];
+      for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) out.push([p[0]*sx, p[1]*sy, p[2]*sz]);
+      return out;
+    }
+    const cyc = (p) => [[p[0], p[1], p[2]], [p[1], p[2], p[0]], [p[2], p[0], p[1]]];
+    const allPerms = (p) => [[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]].map((q) => [p[q[0]], p[q[1]], p[q[2]]]);
+    
+    const SOLIDS = {
+      truncOcta: () => uniquePts(allPerms([0, 1, 2]).flatMap(signCombos)),
+      great: () => uniquePts(allPerms([1, 1 + Math.SQRT2, 1 + 2 * Math.SQRT2]).flatMap(signCombos)),
+      soccer: () => uniquePts([...cyc([0, 1, 3 * PHI]), ...cyc([1, 2 + PHI, 2 * PHI]), ...cyc([PHI, 2, 2 * PHI + 1])].flatMap(signCombos)),
+      gem: () => {
+        const pts = [];
+        for (let k = 0; k < 8; k++) {
+          const a = k * Math.PI / 4, b = a + Math.PI / 8;
+          pts.push([Math.cos(b) * 0.58, -0.44, Math.sin(b) * 0.58]);
+          pts.push([Math.cos(a) * 1.0, 0, Math.sin(a) * 1.0]);
+          pts.push([Math.cos(b) * 0.545, 0.62, Math.sin(b) * 0.545]);
+        }
+        pts.push([0, 1.2, 0]);
+        return pts;
+      },
+    };
+    
+    // tờ trải (cây cha-con) đã dò sẵn: không chồng lấn
+    const TREES = {
+      truncOcta: { root: 3, parent: [6,0,7,-1,1,2,7,9,3,11,1,8,4,2] },
+      great: { root: 3, parent: [7,14,24,-1,11,14,12,15,9,24,14,14,18,3,2,13,24,24,10,11,14,15,10,12,7,13] },
+      soccer: { root: 3, parent: [18,6,1,-1,23,25,11,4,2,8,8,13,31,27,8,12,25,19,17,16,22,30,1,29,16,9,11,3,1,20,15,7] },
+      gem: { root: 3, parent: [4,6,0,-1,8,4,37,6,13,8,9,12,16,14,18,14,18,16,19,23,19,23,21,24,28,30,28,26,29,30,35,27,31,34,38,34,37,3,36,7,39] },
+    };
+    
+    function hull(points) {
+      const n = points.length, eps = 1e-6, planes = new Map();
+      for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) for (let k = j + 1; k < n; k++) {
+        let nr = cross(sub(points[j], points[i]), sub(points[k], points[i]));
+        const l = vlen(nr); if (l < 1e-9) continue;
+        nr = [nr[0]/l, nr[1]/l, nr[2]/l];
+        let pos = false, neg = false;
+        for (let m = 0; m < n; m++) {
+          const d = dot(nr, sub(points[m], points[i]));
+          if (d > eps) pos = true; else if (d < -eps) neg = true;
+          if (pos && neg) break;
+        }
+        if (pos && neg) continue;
+        if (pos) nr = [-nr[0], -nr[1], -nr[2]];
+        const off = dot(nr, points[i]);
+        const key = nr.map((v) => Math.round(v * 1e4)).join(',') + '|' + Math.round(off * 1e4);
+        if (!planes.has(key)) planes.set(key, { n: nr, off });
+      }
+      const faces = [], seenSets = new Set();
+      planes.forEach(({ n: nr, off }) => {
+        const idx = [];
+        points.forEach((p, i) => { if (Math.abs(dot(nr, p) - off) < 1e-5) idx.push(i); });
+        if (idx.length < 3) return;
+        const setKey = idx.join(',');
+        if (seenSets.has(setKey)) return;
+        seenSets.add(setKey);
+        const c = [0, 0, 0];
+        idx.forEach((i) => { c[0] += points[i][0]; c[1] += points[i][1]; c[2] += points[i][2]; });
+        c[0] /= idx.length; c[1] /= idx.length; c[2] /= idx.length;
+        let u = sub(points[idx[0]], c); u = unit(sub(u, [nr[0]*dot(u, nr), nr[1]*dot(u, nr), nr[2]*dot(u, nr)]));
+        const v = cross(nr, u);
+        idx.sort((a, b) => {
+          const pa = sub(points[a], c), pb = sub(points[b], c);
+          return Math.atan2(dot(pa, v), dot(pa, u)) - Math.atan2(dot(pb, v), dot(pb, u));
+        });
+        faces.push({ vi: idx, n: nr, c });
+      });
+      return faces;
+    }
+    
+    function adjacency(faces) {
+      const edge = new Map();
+      faces.forEach((f, fi) => f.vi.forEach((a, k) => {
+        const b = f.vi[(k + 1) % f.vi.length];
+        const key = Math.min(a, b) + '_' + Math.max(a, b);
+        if (!edge.has(key)) edge.set(key, []);
+        edge.get(key).push(fi);
+      }));
+      const nb = faces.map(() => []);
+      edge.forEach((fs, key) => {
+        if (fs.length === 2) {
+          const [a, b] = key.split('_').map(Number);
+          nb[fs[0]].push({ g: fs[1], a, b }); nb[fs[1]].push({ g: fs[0], a, b });
+        }
+      });
+      return nb;
+    }
+    
+    function polyCenter(poly) {
+      return [poly.reduce((s, p) => s + p[0], 0) / poly.length, poly.reduce((s, p) => s + p[1], 0) / poly.length];
+    }
+    function childPlace(faces, points, pts2, f, g, a, b) {
+      const A = pts2[f].get(a), B = pts2[f].get(b);
+      let ex = B[0] - A[0], ey = B[1] - A[1]; const el = Math.hypot(ex, ey); ex /= el; ey /= el;
+      let px = -ey, py = ex;
+      const c2 = polyCenter([...pts2[f].values()]);
+      if (px * (c2[0] - A[0]) + py * (c2[1] - A[1]) > 0) { px = -px; py = -py; }
+      const p1 = points[a], e3 = unit(sub(points[b], p1));
+      let w3 = unit(cross(faces[g].n, e3));
+      if (dot(w3, sub(faces[g].c, p1)) < 0) w3 = [-w3[0], -w3[1], -w3[2]];
+      const m = new Map();
+      faces[g].vi.forEach((vi) => {
+        const rel = sub(points[vi], p1);
+        const s = dot(rel, e3), t = dot(rel, w3);
+        m.set(vi, [A[0] + ex * s + px * t, A[1] + ey * s + py * t]);
+      });
+      return m;
+    }
+    function rootPlace(faces, points, r) {
+      const f = faces[r], n = f.n;
+      let u = sub(points[f.vi[0]], f.c); u = unit(sub(u, [n[0]*dot(u, n), n[1]*dot(u, n), n[2]*dot(u, n)]));
+      const v = cross(n, u);
+      const m = new Map();
+      f.vi.forEach((vi) => { const rel = sub(points[vi], f.c); m.set(vi, [dot(rel, u), dot(rel, v)]); });
+      return m;
+    }
+    function layoutFromTree(faces, points, root, parent) {
+      const n = faces.length, pts2 = new Array(n).fill(null), nb = adjacency(faces);
+      pts2[root] = rootPlace(faces, points, root);
+      const order = [root], kids = faces.map(() => []);
+      parent.forEach((p, i) => { if (p >= 0) kids[p].push(i); });
+      for (let k = 0; k < order.length; k++) {
+        for (const g of kids[order[k]]) {
+          const f = order[k];
+          const e = nb[f].find((x) => x.g === g);
+          pts2[g] = childPlace(faces, points, pts2, f, g, e.a, e.b);
+          order.push(g);
+        }
+      }
+      return { pts2, order };
+    }
+    
+    const near2 = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1e-4;
+    function buildNetFromLayout(faces, root, parent, lay, toneOf) {
+      const net = { root, order: lay.order, faces: [] };
+      for (let i = 0; i < faces.length; i++) {
+        const poly = faces[i].vi.map((vi) => lay.pts2[i].get(vi));
+        net.faces.push({ poly, c: polyCenter(poly), n: faces[i].n, parent: parent[i], hinge: null, side: 1, fold: 0, depth: 0, rank: 0, tone: toneOf(faces[i]) });
+      }
+      const perDepth = {};
+      for (const i of lay.order) {
+        if (i === root) continue;
+        const f = net.faces[i], p = net.faces[parent[i]];
+        const [a, b] = f.poly.filter((q) => p.poly.some((r) => near2(q, r)));
+        const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy);
+        const d = [dx / l, dy / l, 0];
+        f.hinge = { a, b, d };
+        f.side = ((-d[1]) * (f.c[0] - a[0]) + d[0] * (f.c[1] - a[1])) > 0 ? 1 : -1;
+        f.depth = p.depth + 1;
+        perDepth[f.depth] = perDepth[f.depth] || 0;
+        f.rank = perDepth[f.depth]++;
+        f.fold = Math.acos(Math.max(-1, Math.min(1, dot(faces[i].n, faces[parent[i]].n))));
+      }
+      net.maxDepth = Math.max(...net.faces.map((f) => f.depth));
+      return net;
+    }
+    
+    const I4 = () => [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1];
+    function mul(A, B) {
+      const R = new Array(16).fill(0);
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+        let s = 0; for (let k = 0; k < 4; k++) s += A[i*4+k] * B[k*4+j];
+        R[i*4+j] = s;
+      }
+      return R;
+    }
+    function hingeMat(a, d, th) {
+      const c = Math.cos(th), s = Math.sin(th), t = 1 - c, [x, y, z] = d;
+      const R = [t*x*x + c, t*x*y - s*z, t*x*z + s*y, t*x*y + s*z, t*y*y + c, t*y*z - s*x, t*x*z - s*y, t*y*z + s*x, t*z*z + c];
+      const ax = a[0], ay = a[1];
+      return [R[0],R[1],R[2], ax - (R[0]*ax + R[1]*ay), R[3],R[4],R[5], ay - (R[3]*ax + R[4]*ay), R[6],R[7],R[8], -(R[6]*ax + R[7]*ay), 0,0,0,1];
+    }
+    function pose(net, angles) {
+      const M = new Array(net.faces.length);
+      M[net.root] = I4();
+      for (const idx of net.order) {
+        if (idx === net.root) continue;
+        const f = net.faces[idx];
+        M[idx] = mul(M[f.parent], hingeMat(f.hinge.a, f.hinge.d, f.side * angles[idx]));
+      }
+      return M;
+    }
+    const apply = (M, x, y) => [M[0]*x + M[1]*y + M[3], M[4]*x + M[5]*y + M[7], M[8]*x + M[9]*y + M[11]];
+    
+    function toneFor(name) {
+      if (name === 'truncOcta') return (f) => (f.vi.length === 4 ? 2 : 0);
+      if (name === 'soccer') return (f) => (f.vi.length === 5 ? 4 : 0);
+      if (name === 'great') return (f) => (f.vi.length === 8 ? 1 : f.vi.length === 6 ? 2 : 3);
+      return (f) => (f.n[1] < -0.99 ? 1 : 1 + ((Math.round(Math.atan2(f.n[2], f.n[0]) / (Math.PI / 8)) % 2 + 2) % 2));
+    }
+    function makeNet(name) {
+      const { root, parent } = TREES[name];
+      const points = SOLIDS[name]();
+      const faces = hull(points);
+      const lay = layoutFromTree(faces, points, root, parent);
+      return buildNetFromLayout(faces, root, parent, lay, toneFor(name));
+    }
+    return { makeNet, pose, apply };
+  })();
+
+  function initOrigamiPolyhedra() {
+    const { makeNet, pose, apply } = ORIGAMI_GEO;
+
+  const root = document.getElementById('cong-nghe');
+  if (!root) return;
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+  const ease = (x) => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const mixRgb = (a, b, t) => a.map((v, i) => Math.round(v * (1 - t) + b[i] * t));
+  const rgb = (c, k = 1) => `rgb(${Math.round(c[0] * k)},${Math.round(c[1] * k)},${Math.round(c[2] * k)})`;
+  const reduce = prefersReducedMotion;
+  const cssPx = (v) => { const t = document.createElement('div'); t.style.cssText = `position:absolute;visibility:hidden;height:${v}`; root.appendChild(t); const h = t.getBoundingClientRect().height; t.remove(); return h; };
+  let BAR = 80, FOLD_PX = 300;
+  const syncHeaderBar = () => {
+    const hdr = document.querySelector('header');
+    if (hdr) {
+      const h = Math.round(hdr.getBoundingClientRect().height);
+      if (h >= 40 && h <= 120) root.style.setProperty('--ori-bar', h + 'px');
+    }
+  };
+  const readVars = () => { syncHeaderBar(); BAR = cssPx('var(--ori-bar)') || 80; FOLD_PX = cssPx('var(--ori-fold)') || 300; };
+  readVars();
+
+  // hạt giấy: sinh một lần bằng canvas nhỏ (nhẹ hơn nhiều so với ảnh SVG có bộ lọc nhiễu)
+  try {
+    const c = document.createElement('canvas'); c.width = c.height = 160;
+    const g = c.getContext('2d'), img = g.createImageData(160, 160);
+    for (let i = 0; i < img.data.length; i += 4) {
+      img.data[i] = 110; img.data[i + 1] = 88; img.data[i + 2] = 52; img.data[i + 3] = Math.floor(Math.random() * 24);
+    }
+    g.putImageData(img, 0, 0);
+    root.style.setProperty('--ori-noise', `url(${c.toDataURL()})`);
+  } catch (e) { /* bỏ qua: nền trơn */ }
+
+  /* ───── nội dung in trên mặt giấy: mỗi loại mặt mang một ý của trụ cột ───── */
+  const FONT = 'system-ui, "Segoe UI", Roboto, sans-serif';
+  function makeLabel(name, f, cnt) {
+    const k = f.poly.length;
+    const j = cnt[k] = cnt[k] || 0; cnt[k]++;
+    if (name === 'truncOcta') {                       // 01 · ma trận: 4 mức Bloom + 3 khối lớp
+      if (k === 4) return { type: 'bt', big: ['LỚP 10', 'LỚP 11', 'LỚP 12'][j % 3], small: '' };
+      const b = [['40%', 'NHẬN BIẾT'], ['30%', 'THÔNG HIỂU'], ['20%', 'VẬN DỤNG'], ['10%', 'VD CAO']][j % 4];
+      return { type: 'bt', big: b[0], small: b[1] };
+    }
+    if (name === 'great') {                           // 02 · 3 loại mặt = 3 dạng câu
+      if (k === 8) return { type: 'bubbles', n: 4, on: [2], small: '1 ĐÁP ÁN' };
+      if (k === 6) return { type: 'bubbles', n: 4, on: [0, 3], box: true, small: 'NHIỀU ĐÁP ÁN' };
+      return { type: 'ts', small: 'ĐÚNG / SAI' };
+    }
+    if (name === 'soccer') {                          // 03 · gia sư AI
+      if (k === 5) return { type: 'bt', big: 'AI', small: '24/7' };
+      const h = [['?', 'GỢI Ý TỪNG BƯỚC'], ['✗', 'KHOANH BƯỚC SAI'], ['fx', 'BẤM CASIO'], ['O(n)', 'TỐI ƯU CODE'], ['1s', 'TRẢ LỜI NHANH']][j % 5];
+      return { type: 'bt', big: h[0], small: h[1] };
+    }
+    if (k === 8) return { type: 'bt', big: '8,5+', small: '+20 NGỌC' };   // 04 · ngọc
+    return { type: 'diamond' };
+  }
+  // đo độ rộng chữ chỉ một lần cho mỗi (chữ, cỡ, độ rộng tối đa) rồi nhớ lại
+  const fitCache = new Map();
+  function fitSize(ctx, txt, size, maxW, weight) {
+    const key = txt + '|' + weight + '|' + size.toFixed(3) + '|' + maxW.toFixed(3);
+    let v = fitCache.get(key);
+    if (v === undefined) {
+      ctx.font = `${weight} ${size}px ${FONT}`;
+      const w = ctx.measureText(txt).width;
+      v = w > maxW ? size * maxW / w : size;
+      fitCache.set(key, v);
+    }
+    return v;
+  }
+  function drawLabel(ctx, L, r, tone, accent) {
+    const dark = tone === 4;
+    const ink = dark ? '#ffffff' : '#1c2b3a';
+    const soft = dark ? 'rgba(255,255,255,0.8)' : 'rgba(28,43,58,0.74)';
+    const maxW = r * 1.7;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    const small = (txt, y) => {
+      const s = fitSize(ctx, txt, r * 0.25, maxW, 700);
+      ctx.font = `700 ${s}px ${FONT}`; ctx.fillStyle = soft; ctx.fillText(txt, 0, y);
+    };
+    if (L.type === 'bt') {
+      const s1 = fitSize(ctx, L.big, r * 0.74, maxW, 800);
+      ctx.font = `800 ${s1}px ${FONT}`; ctx.fillStyle = ink; ctx.fillText(L.big, 0, -r * 0.12);
+      if (L.small) small(L.small, r * 0.54);
+    } else if (L.type === 'bubbles') {
+      const gap = r * 0.42, rad = r * 0.15, y = -r * 0.1;
+      for (let k = 0; k < L.n; k++) {
+        const x = (k - (L.n - 1) / 2) * gap, on = L.on.includes(k);
+        ctx.beginPath();
+        if (L.box) ctx.rect(x - rad, y - rad, rad * 2, rad * 2); else ctx.arc(x, y, rad, 0, Math.PI * 2);
+        ctx.fillStyle = on ? accent : 'rgba(255,255,255,0.7)'; ctx.fill();
+        ctx.lineWidth = r * 0.04; ctx.strokeStyle = ink; ctx.stroke();
+        ctx.font = `800 ${rad * 1.15}px ${FONT}`; ctx.fillStyle = on ? '#ffffff' : ink;
+        ctx.fillText(L.box ? (on ? '✓' : '') : 'ABCD'[k], x, y + rad * 0.06);
+      }
+      small(L.small, r * 0.52);
+    } else if (L.type === 'ts') {
+      const w = r * 0.5;
+      for (let q = 0; q < 2; q++) {
+        const ch = q ? 'S' : 'Đ', x = q ? r * 0.36 : -r * 0.36, on = q === 0;
+        ctx.beginPath(); ctx.rect(x - w / 2, -r * 0.1 - w / 2, w, w);
+        ctx.fillStyle = on ? accent : 'rgba(255,255,255,0.7)'; ctx.fill();
+        ctx.lineWidth = r * 0.04; ctx.strokeStyle = ink; ctx.stroke();
+        ctx.font = `800 ${w * 0.66}px ${FONT}`; ctx.fillStyle = on ? '#ffffff' : ink; ctx.fillText(ch, x, -r * 0.1 + w * 0.04);
+      }
+      small(L.small, r * 0.5);
+    } else if (L.type === 'diamond') {
+      const s = r * 0.62;
+      ctx.beginPath(); ctx.moveTo(0, -s); ctx.lineTo(s * 0.72, 0); ctx.lineTo(0, s); ctx.lineTo(-s * 0.72, 0); ctx.closePath();
+      ctx.fillStyle = accent; ctx.globalAlpha *= 0.55; ctx.fill(); ctx.globalAlpha /= 0.55;
+      ctx.lineWidth = r * 0.05; ctx.strokeStyle = 'rgba(28,43,58,0.55)'; ctx.stroke();
+    }
+  }
+
+  const LIGHT = [-0.35, -0.55, -0.76], LL = Math.hypot(...LIGHT);
+
+  class Sheet {
+    constructor(section) {
+      this.section = section;
+      this.canvas = section.querySelector('canvas');
+      this.ctx = this.canvas.getContext('2d');
+      this.net = makeNet(section.dataset.sheet);
+      this.accent = getComputedStyle(section).getPropertyValue('--accent').trim() || '#0097b8';
+      const acc = hexRgb(this.accent), white = [255, 255, 255];
+      this.palette = [[255, 253, 247], mixRgb(acc, white, 0.78), mixRgb(acc, white, 0.52), mixRgb(acc, white, 0.28), [34, 48, 64]];
+      this.innerRgb = mixRgb(acc, white, 0.66);
+      // kim cương: đặt bàn hướng lên, xoay quanh trục của nó; các khối khác xoay quanh trục đứng
+      this.cfg = section.dataset.sheet === 'gem'
+        ? { yaw: 0, pitch: -1.22, spinZ: true }
+        : { yaw: 1.05, pitch: 0.55, spinZ: false };
+
+      const faces = this.net.faces;
+      const key = faces.map((f) => (f.depth === 0 ? 0 : (f.depth - 1) + 0.14 * Math.min(f.rank, 6)));
+      const maxKey = Math.max(...key);
+      this.win = clamp(0.64 - 0.03 * this.net.maxDepth, 0.28, 0.6);
+      this.starts = key.map((k) => (maxKey > 0 ? (1 - this.win) * k / maxKey : 0));
+
+      // diện tích + bán kính nội tiếp của từng mặt (đơn vị tờ phẳng) và nội dung in lên mặt
+      this.info = faces.map((f) => {
+        const P = f.poly; let a = 0;
+        for (let q = 0; q < P.length; q++) { const [x1, y1] = P[q], [x2, y2] = P[(q + 1) % P.length]; a += x1 * y2 - x2 * y1; }
+        let r = Infinity;
+        for (let q = 0; q < P.length; q++) {
+          const [x1, y1] = P[q], [x2, y2] = P[(q + 1) % P.length];
+          const ex = x2 - x1, ey = y2 - y1;
+          r = Math.min(r, Math.abs(ex * (f.c[1] - y1) - ey * (f.c[0] - x1)) / Math.hypot(ex, ey));
+        }
+        return { area: Math.abs(a) / 2, r };
+      });
+      const cnt = {};
+      this.labels = faces.map((f) => makeLabel(section.dataset.sheet, f, cnt));
+
+      this.cur = reduce ? 1 : 0; this.spin = 0; this.last = NaN;
+      this.poseKey = NaN; this.M = null; this.V3 = null; this.angles = null; this.c3 = [0, 0, 0];
+      this.q = 1; this.ema = 0; this.drawn = 0; this.vis = false;
+      this.top = 0; this.height = 0;
+      this.w = 0; this.h = 0;
+      this.resize();
+      this._ro = new ResizeObserver(() => { this.resize(); this.last = NaN; });
+      this._ro.observe(this.canvas);
+    }
+    resize() {
+      const dpr = Math.min(1.5, window.devicePixelRatio || 1) * this.q;
+      const cw = this.canvas.clientWidth || 300;
+      const ch = this.canvas.clientHeight || cw;
+      this.w = cw; this.h = ch;
+      this.canvas.width = Math.round(cw * dpr); this.canvas.height = Math.round(ch * dpr);
+      this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const isDark = document.documentElement.classList.contains('dark') || document.documentElement.getAttribute('data-theme') === 'dark';
+      const g = this.ctx.createRadialGradient(cw / 2, ch * 0.92, 2, cw / 2, ch * 0.92, Math.min(cw, ch) * 0.34);
+      g.addColorStop(0, isDark ? 'rgba(0,0,0,0.44)' : 'rgba(28,43,58,0.22)'); g.addColorStop(1, isDark ? 'rgba(0,0,0,0)' : 'rgba(28,43,58,0)');
+      this.shadow = g;
+    }
+    measure() {
+      const r = this.section.getBoundingClientRect();
+      this.top = r.top + window.scrollY; this.height = r.height;
+    }
+    // ma trận gấp chỉ tính lại khi độ gấp đổi; lúc chỉ xoay thì dùng lại
+    updatePose() {
+      if (this.poseKey === this.cur) return;
+      this.poseKey = this.cur;
+      const net = this.net, foldT = this.cur;
+      this.angles = net.faces.map((f, i) => (i === net.root ? 0 : ease(clamp((foldT - this.starts[i]) / this.win)) * f.fold));
+      this.M = pose(net, this.angles);
+      this.V3 = net.faces.map((f, i) => f.poly.map(([x, y]) => apply(this.M[i], x, y)));
+      let cx = 0, cy = 0, cz = 0, cnt = 0;
+      this.V3.forEach((vs) => vs.forEach((v) => { cx += v[0]; cy += v[1]; cz += v[2]; cnt++; }));
+      this.c3 = [cx / cnt, cy / cnt, cz / cnt];
+    }
+    draw() {
+      this.updatePose();
+      const { ctx, w, h, net, cfg, M, V3, angles } = this;
+      const [cx, cy, cz] = this.c3;
+      ctx.clearRect(0, 0, w, h);
+      const n = net.faces.length;
+      const ez = ease(this.cur);
+      const yaw = cfg.spinZ ? 0 : cfg.yaw * ez + this.spin, pitch = cfg.pitch * ez;
+      const spZ = cfg.spinZ ? this.spin : 0;
+      const cS = Math.cos(spZ), sS = Math.sin(spZ);
+      const cY = Math.cos(yaw), sY = Math.sin(yaw), cP = Math.cos(pitch), sP = Math.sin(pitch);
+      const cam = (p) => {
+        let x = p[0] - cx, y = p[1] - cy, z = p[2] - cz;
+        if (spZ) { const xs = x * cS - y * sS; y = x * sS + y * cS; x = xs; }
+        const x1 = x * cY + z * sY, z1 = -x * sY + z * cY;
+        return [x1, y * cP - z1 * sP, y * sP + z1 * cP];
+      };
+      let R = 0;
+      const zs = new Array(n);
+      const C3 = V3.map((vs, i) => {
+        let zsum = 0;
+        const out = vs.map((v) => { const q = cam(v); R = Math.max(R, Math.hypot(q[0], q[1], q[2])); zsum += q[2]; return q; });
+        zs[i] = zsum / vs.length;
+        return out;
+      });
+      const fit = 0.40 - 0.05 * ez;
+      const scale = (Math.min(w, h) * fit) / R, camD = R * 7;
+      const prj = (q) => { const k = camD / (camD + q[2]); return [w / 2 + q[0] * scale * k, h / 2 + q[1] * scale * k]; };
+      const ptOf = (i, x, y) => prj(cam(apply(M[i], x, y)));
+
+      if (ez > 0.02) {
+        ctx.save();
+        ctx.globalAlpha = ez;
+        ctx.translate(0, h * 0.92); ctx.scale(1, 0.18); ctx.translate(0, -h * 0.92);
+        ctx.fillStyle = this.shadow;
+        ctx.beginPath(); ctx.arc(w / 2, h * 0.92, w * 0.34, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      const order = new Array(n);
+      for (let i = 0; i < n; i++) order[i] = i;
+      order.sort((a, b) => zs[b] - zs[a]);
+      const acc = this.accent;
+      ctx.lineJoin = 'round';
+
+      for (let oi = 0; oi < n; oi++) {
+        const i = order[oi];
+        const f = net.faces[i];
+        const pts = C3[i].map(prj);
+        let area = 0;
+        for (let k = 0; k < pts.length; k++) {
+          const [x1, y1] = pts[k], [x2, y2] = pts[(k + 1) % pts.length];
+          area += x1 * y2 - x2 * y1;
+        }
+        const front = area > 0;
+
+        const a = C3[i][0], b = C3[i][1], c = C3[i][2];
+        let nx = (b[1]-a[1])*(c[2]-a[2]) - (b[2]-a[2])*(c[1]-a[1]);
+        let ny = (b[2]-a[2])*(c[0]-a[0]) - (b[0]-a[0])*(c[2]-a[2]);
+        let nz = (b[0]-a[0])*(c[1]-a[1]) - (b[1]-a[1])*(c[0]-a[0]);
+        const nl = Math.hypot(nx, ny, nz) || 1;
+        nx /= nl; ny /= nl; nz /= nl;
+        if (nz > 0) { nx = -nx; ny = -ny; nz = -nz; }
+        const lam = clamp((nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2]) / LL);
+        const k = 0.58 + 0.42 * lam;
+
+        ctx.beginPath();
+        for (let q = 0; q < pts.length; q++) (q ? ctx.lineTo(pts[q][0], pts[q][1]) : ctx.moveTo(pts[q][0], pts[q][1]));
+        ctx.closePath();
+        ctx.fillStyle = rgb(front ? this.palette[f.tone] : this.innerRgb, k);
+        ctx.fill();
+        const isDarkTheme = document.documentElement.classList.contains('dark') || document.documentElement.getAttribute('data-theme') === 'dark';
+        ctx.lineWidth = 1.2;
+        ctx.strokeStyle = isDarkTheme && front && f.tone === 4 ? 'rgba(148,210,255,0.58)' : (isDarkTheme ? 'rgba(12,34,56,0.85)' : 'rgba(28,43,58,0.9)');
+        ctx.stroke();
+
+        if (front && f.tone !== 4) {
+          const cc = f.c;
+          ctx.beginPath();
+          for (let q = 0; q < f.poly.length; q++) {
+            const p = ptOf(i, cc[0] + (f.poly[q][0] - cc[0]) * 0.7, cc[1] + (f.poly[q][1] - cc[1]) * 0.7);
+            q ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]);
+          }
+          ctx.closePath();
+          ctx.globalAlpha = 0.4; ctx.strokeStyle = acc; ctx.lineWidth = 1; ctx.stroke(); ctx.globalAlpha = 1;
+        }
+
+        // nội dung in trên mặt ngoài: LUÔN NẰM NGANG theo màn hình, co vừa khít trong mặt đang hiển thị
+        const L = this.labels[i];
+        if (front && L) {
+          const rr = this.info[i].r;
+          const pc = ptOf(i, f.c[0], f.c[1]);
+          const inside = (x, y, m) => {
+            let sg = 0;
+            for (let q = 0; q < pts.length; q++) {
+              const x1 = pts[q][0], y1 = pts[q][1], x2 = pts[(q + 1) % pts.length][0], y2 = pts[(q + 1) % pts.length][1];
+              const ex = x2 - x1, ey = y2 - y1, cr = (ex * (y - y1) - ey * (x - x1)) / (Math.hypot(ex, ey) || 1);
+              if (sg === 0) sg = cr >= 0 ? 1 : -1;
+              if (cr * sg < m) return false;
+            }
+            return true;
+          };
+          const dia = L.type === 'diamond';
+          const bw = dia ? 0.55 : 0.88, btop = dia ? 0.6 : 0.64, bbot = dia ? 0.6 : 0.72;
+          const fitsAt = (s) =>
+            inside(pc[0] - bw * rr * s, pc[1] - btop * rr * s, 2) && inside(pc[0] + bw * rr * s, pc[1] - btop * rr * s, 2) &&
+            inside(pc[0] - bw * rr * s, pc[1] + bbot * rr * s, 2) && inside(pc[0] + bw * rr * s, pc[1] + bbot * rr * s, 2);
+          let lo = 0, hi = scale * 1.15;
+          if (fitsAt(hi)) lo = hi;
+          else for (let it = 0; it < 8; it++) { const mid = (lo + hi) / 2; if (fitsAt(mid)) lo = mid; else hi = mid; }
+          const s = lo;
+          const al = clamp((s * rr * 0.25 - 5.5) / 2.5);   // chữ nhỏ nhất < ~6px thì tắt hẳn, không để vệt mờ
+          if (al > 0.02 && s > 0) {
+            ctx.save();
+            ctx.translate(pc[0], pc[1]);
+            ctx.scale(s, s);
+            ctx.globalAlpha = al;
+            drawLabel(ctx, L, rr, f.tone, acc);
+            ctx.restore();
+          }
+        }
+
+        if (f.hinge && angles[i] < f.fold * 0.995) {
+          const p = ptOf(i, f.hinge.a[0], f.hinge.a[1]), q = ptOf(i, f.hinge.b[0], f.hinge.b[1]);
+          ctx.save();
+          ctx.setLineDash([5, 4]); ctx.lineCap = 'round';
+          ctx.strokeStyle = acc; ctx.lineWidth = 1.7;
+          ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+  }
+
+
+
+  const sheets = Array.from(root.querySelectorAll('.ori-pillar[data-sheet]')).map((s) => new Sheet(s));
+  if (!sheets.length) return;
+  const measureAll = () => sheets.forEach((s) => s.measure());
+  measureAll();
+  // làm nóng trước: lần vẽ đầu tiên tốn thêm (đo phông, JIT) nên làm ngay lúc tải để lúc cuộn không bị khựng
+  sheets.forEach((s) => {
+    const c0 = s.cur;
+    s.cur = 0.55; s.draw(); s.cur = 1; s.draw();
+    s.cur = c0; s.poseKey = NaN; s.draw();
+  });
+  const onResize = () => { readVars(); measureAll(); sheets.forEach((s) => { s.last = NaN; }); };
+  const onLoad = () => { measureAll(); sheets.forEach((s) => { s.last = NaN; }); };
+  window.addEventListener('resize', onResize, { passive: true });
+  window.addEventListener('load', onLoad, { passive: true });
+  if (typeof window.ScrollTrigger !== 'undefined') {
+    window.ScrollTrigger.addEventListener('refresh', onLoad);
+  }
+  const bodyRo = new ResizeObserver(() => measureAll());
+  bodyRo.observe(document.body);
+  const themeObs = new MutationObserver(() => {
+    sheets.forEach((s) => { s.resize(); s.last = NaN; });
+  });
+  themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme'] });
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => {
+      if (!isHomepageActive) return;
+      measureAll();
+      sheets.forEach((s) => { s.last = NaN; });
+    }).catch(() => {});
+  }
+
+  let lastT = performance.now(), animFrames = 0, slowFrames = 0;
+  let oriRaf = 0;
+  let oriDisposed = false;
+  function frame(now) {
+    if (oriDisposed || document.hidden) {
+      if (!oriDisposed) oriRaf = requestAnimationFrame(frame);
+      return;
+    }
+    const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+    let drewSheet = null;
+    const sy = window.scrollY, vh = window.innerHeight || 800;
+    // hệ số làm mượt theo THỜI GIAN (không theo số khung) => mượt đều ở mọi tốc độ khung hình
+    const kS = 1 - Math.exp(-dt * 24), decay = Math.exp(-dt * 9);
+
+    for (let idx = 0; idx < sheets.length; idx++) {
+      const s = sheets[idx], nxt = sheets[idx + 1];
+      const top = s.top - sy, bottom = top + s.height;
+      const nextTop = nxt ? nxt.top - sy : Infinity;
+      // chỉ vẽ tờ đang hiển thị: còn trong khung hình và chưa bị section sau phủ kín
+      const visible = bottom > BAR && top < vh && nextTop > BAR + 2;
+      if (!visible) { s.vis = false; continue; }
+
+      const tgt = reduce ? 1 : clamp((BAR - top) / (FOLD_PX * 0.78));
+      if (!s.vis) { s.cur = tgt; s.vis = true; s.last = NaN; }          // vừa hiện lại: vào thẳng đúng tư thế, không trễ
+      else { s.cur += (tgt - s.cur) * kS; if (Math.abs(tgt - s.cur) < 0.0006) s.cur = tgt; }
+
+      if (!reduce && s.cur > 0.985) s.spin += dt * 0.5; else s.spin *= decay;
+
+      const key = s.cur + s.spin * 7;
+      if (key !== s.last) { s.draw(); s.last = key; drewSheet = s; }
+    }
+    // tự hạ độ phân giải canvas nếu NHỊP KHUNG HÌNH thực tế bị chậm (đo trên máy người dùng, không đoán)
+    if (drewSheet) {
+      animFrames++; if (dt > 0.026) slowFrames++;
+      if (animFrames >= 40) {
+        if (slowFrames >= 7 && drewSheet.q > 0.5) { drewSheet.q = Math.max(0.5, drewSheet.q * 0.8); drewSheet.resize(); drewSheet.last = NaN; }
+        animFrames = 0; slowFrames = 0;
+      }
+    }
+    oriRaf = requestAnimationFrame(frame);
+  }
+  oriRaf = requestAnimationFrame(frame);
+
+  addCleanup(() => {
+    oriDisposed = true;
+    if (oriRaf) cancelAnimationFrame(oriRaf);
+    window.removeEventListener('resize', onResize);
+    window.removeEventListener('load', onLoad);
+    if (typeof window.ScrollTrigger !== 'undefined') {
+      window.ScrollTrigger.removeEventListener('refresh', onLoad);
+    }
+    bodyRo.disconnect();
+    themeObs.disconnect();
+    sheets.forEach((s) => { if (s._ro) s._ro.disconnect(); });
+  });
+
   }
 
   // =========================================================================
@@ -3739,22 +3971,18 @@
 
       // 3. Các điểm dừng tạm (Dwell Stops): 4 trụ cột công nghệ, #tac-dong 3 đĩa tròn & Phòng thí nghiệm Gia Sư AI
       const dwellStops = [];
-      const pillarEls = document.querySelectorAll('#voyageArena .v-item');
-      pillarEls.forEach((el, idx) => {
+      const oriSection = document.getElementById('cong-nghe');
+      const oriBarPx = oriSection ? parseFloat(getComputedStyle(oriSection).getPropertyValue('--ori-bar')) || 80 : 80;
+      const oriFoldPx = oriSection ? parseFloat(getComputedStyle(oriSection).getPropertyValue('--ori-fold')) || 300 : 300;
+      const pillarEls = document.querySelectorAll('#cong-nghe .ori-pillar[data-sheet]');
+      pillarEls.forEach((el) => {
         const r = el.getBoundingClientRect();
-        const stopY = Math.round(
-          r.top + y - Math.max(60, (vh - Math.min(r.height, vh * 0.78)) * 0.48)
-        );
+        const stopY = Math.round(r.top + y - oriBarPx + oriFoldPx * 0.85);
         if (stopY > cdEnd + 20 && stopY < ctaTargetY - 180) {
           dwellStops.push({
             targetY: stopY,
-            dwellMs: isMobile ? 1400 : 2000,
-            visited: false,
-            onArrive: () => {
-              if (typeof window.__triggerVoyagePillar === 'function') {
-                window.__triggerVoyagePillar(el, idx);
-              }
-            }
+            dwellMs: isMobile ? 1600 : 2100,
+            visited: false
           });
         }
       });
@@ -4152,7 +4380,7 @@
     if (prefersReducedMotion || isLowEndDevice) return;
     if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
 
-    document.querySelectorAll('.v-card, .tilt-card').forEach((card) => {
+    document.querySelectorAll('.tilt-card').forEach((card) => {
       let rafPending = false;
       let lastX = 0;
       let lastY = 0;
@@ -4329,6 +4557,7 @@
     initSmoothScrollAndNav();
     initAuthAndWallet();
     initOrigamiChoreography();
+    initOrigamiPolyhedra();
     initRevealsAndCounters();
     initInteractiveMiniDemo();
     initGradeCatalogTabs();
