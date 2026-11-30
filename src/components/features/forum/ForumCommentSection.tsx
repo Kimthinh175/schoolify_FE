@@ -1011,84 +1011,7 @@ export function ForumCommentSection({
         </div>
       </div>
 
-      {/* ── BANNER VINH DANH BÀI VIẾT TOP 1 THEO THÁNG (CHỈ HIỂN THỊ KHI BÀI NÀY LÀ BÀI VIẾT TOP 1 THÁNG CỦA TOÀN DIỄN ĐÀN) ── */}
-      {isGlobalTopPostOfMonth && (
-        <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-amber-500/15 via-amber-500/10 to-amber-500/5 border-2 border-amber-400/80 dark:border-amber-600/60 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm relative overflow-hidden">
-          <div className="flex items-start sm:items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-400 to-amber-600 text-white flex items-center justify-center shrink-0 font-bold shadow-md shadow-amber-500/25">
-              <Award className="w-5 h-5 fill-white" />
-            </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h4 className="text-xs sm:text-sm font-black text-amber-950 dark:text-amber-100 flex items-center gap-1.5 uppercase tracking-wide">
-                  <span>🏆 Bài Viết Dẫn Đầu {activeMonthLabel}</span>
-                </h4>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-gradient-to-r from-amber-500 to-amber-600 text-white shadow-xs">
-                  +10 Ngọc Tri Thức
-                </span>
-              </div>
-              <p className="text-[11px] text-amber-900/80 dark:text-amber-200/80 mt-0.5">
-                Đây là bài viết có lượt <strong>Thích (Like)</strong> và <strong>Bình luận (Phản hồi)</strong> nhiều nhất toàn diễn đàn trong tháng nên được trao tặng 10 Ngọc!
-              </p>
-            </div>
-          </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            {/* Bộ chọn tháng xét Top */}
-            <div className="flex items-center bg-white/90 dark:bg-slate-900/90 p-1 rounded-xl border border-amber-300 dark:border-amber-700/60 shadow-2xs">
-              <button
-                type="button"
-                onClick={() => setRankingMonth('CURRENT')}
-                className={cn(
-                  'px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer',
-                  rankingMonth === 'CURRENT'
-                    ? 'bg-amber-500 text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-amber-600'
-                )}
-              >
-                Tháng này ({currentMonthNum})
-              </button>
-              <button
-                type="button"
-                onClick={() => setRankingMonth('PREVIOUS')}
-                className={cn(
-                  'px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer',
-                  rankingMonth === 'PREVIOUS'
-                    ? 'bg-amber-500 text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-amber-600'
-                )}
-              >
-                Tháng trước
-              </button>
-              <button
-                type="button"
-                onClick={() => setRankingMonth('ALL')}
-                className={cn(
-                  'px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer',
-                  rankingMonth === 'ALL'
-                    ? 'bg-amber-500 text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-amber-600'
-                )}
-              >
-                Tất cả
-              </button>
-            </div>
-
-            {topComment && (
-              <div className="flex items-center gap-2 bg-white/95 dark:bg-slate-900/95 px-3 py-1.5 rounded-xl border border-amber-300/80 dark:border-amber-700/80 text-xs shadow-2xs">
-                <span className="text-amber-600 font-extrabold flex items-center gap-1">
-                  <Sparkles className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
-                  <span>Lời giải Top 1:</span>
-                </span>
-                <span className="font-bold text-slate-800 dark:text-slate-100">{topComment.author.name}</span>
-                <span className="text-[11px] text-amber-700 dark:text-amber-300 font-bold bg-amber-50 dark:bg-amber-950/50 px-1.5 py-0.5 rounded">
-                  {topComment.likesCount} 👍 • {topComment.replies?.length || 0} 💬
-                </span>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
 
       {/* Thông báo thao tác thành công */}
       {apiSuccessMessage && (
@@ -1298,7 +1221,7 @@ export function ForumCommentSection({
           </div>
         ) : (
           sortedComments.map((rootCmt) => {
-            const isTopComment = Boolean(isGlobalTopPostOfMonth && topComment && topComment.id === rootCmt.id);
+            const isTopComment = Boolean(topComment && topComment.id === rootCmt.id);
             const rootViews = rootCmt.viewsCount || Math.max(15, (rootCmt.likesCount || 0) * 4 + 18);
             const isCommentAuthor = Boolean(
               (rootCmt.author.id && rootCmt.author.id === currentUserId) ||
@@ -1317,7 +1240,7 @@ export function ForumCommentSection({
                 <Card
                   id={domId}
                   className={cn(
-                    'p-5 sm:p-6 rounded-2xl transition-all relative overflow-hidden',
+                    'p-5 sm:p-6 rounded-2xl transition-all relative',
                     isHighlighted &&
                       'ring-4 ring-[#00B8DD] border-[#00B8DD] shadow-xl animate-pulse scale-[1.005]',
                     // Khung nổi bật Lời giải Top 1 nhiều like & xem nhất (+10 Ngọc) viền hổ phách vàng
@@ -1326,11 +1249,13 @@ export function ForumCommentSection({
                       : 'border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700'
                   )}
                 >
-                  {/* Huy hiệu xác thực Lời giải Top 1 tháng nhiều like & comment nhất (+10 Ngọc Tri Thức) */}
+                  {/* Huy hiệu xác thực Lời giải Top 1 ở góc trái trên (ảnh 2) */}
                   {isTopComment && (
-                    <div className="mb-4 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-black bg-gradient-to-r from-amber-500 via-amber-600 to-amber-500 text-white shadow-md shadow-amber-500/25">
-                      <Award className="w-4 h-4 fill-white text-white" />
-                      <span>TOP 1 LỜI GIẢI {activeMonthLabel.toUpperCase()} — NHIỀU LIKE &amp; BÌNH LUẬN NHẤT (+10 NGỌC)</span>
+                    <div
+                      className="absolute -top-2.5 -left-2.5 z-10 w-8 h-8 rounded-2xl bg-gradient-to-br from-amber-400 to-amber-600 text-white flex items-center justify-center font-bold shadow-md shadow-amber-500/35 ring-2 ring-white dark:ring-slate-900"
+                      title={`Lời giải Top 1 ${activeMonthLabel} (+10 Ngọc Tri Thức)`}
+                    >
+                      <Award className="w-4 h-4 fill-white" />
                     </div>
                   )}
 
@@ -1365,12 +1290,6 @@ export function ForumCommentSection({
                         </span>
                       </div>
                     </div>
-
-                    {isTopComment && (
-                      <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-bold text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2.5 py-1 rounded-full border border-amber-300/60 dark:border-amber-700/60">
-                        <Award className="w-4 h-4 text-amber-500" /> Top 1 {activeMonthLabel} (+10 Ngọc)
-                      </span>
-                    )}
                   </div>
 
                   {/* Nội dung lời giải (hỗ trợ KaTeX bằng MathRenderer) */}

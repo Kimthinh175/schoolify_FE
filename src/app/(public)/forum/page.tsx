@@ -1004,7 +1004,7 @@ export default function ForumPage() {
                     id={`forum-post-${post.id}`}
                     data-slug={post.slug}
                     className={cn(
-                      'p-5 sm:p-6 rounded-2xl border transition-all bg-white dark:bg-slate-900',
+                      'p-5 sm:p-6 rounded-2xl border transition-all bg-white dark:bg-slate-900 relative',
                       isGlobalTopPost
                         ? 'border-2 border-amber-400/90 bg-gradient-to-r from-amber-500/[0.05] via-white to-amber-500/[0.02] dark:from-amber-950/20 dark:to-slate-900 shadow-md shadow-amber-500/10'
                         : post.isPinned
@@ -1015,6 +1015,16 @@ export default function ForumPage() {
                         'ring-4 ring-[#00B8DD] border-[#00B8DD] shadow-xl animate-pulse'
                     )}
                   >
+                    {/* Huy hiệu Top 1 ở góc trái trên (ảnh 2) */}
+                    {isGlobalTopPost && (
+                      <div
+                        className="absolute -top-2.5 -left-2.5 z-10 w-8 h-8 rounded-2xl bg-gradient-to-br from-amber-400 to-amber-600 text-white flex items-center justify-center font-bold shadow-md shadow-amber-500/35 ring-2 ring-white dark:ring-slate-900"
+                        title={`Bài viết Top 1 ${activeRankingMonthLabel} (+10 Ngọc Tri Thức)`}
+                      >
+                        <Award className="w-4 h-4 fill-white" />
+                      </div>
+                    )}
+
                     <div className="space-y-3">
                       {/* Header info */}
                       <div className="flex items-center justify-between gap-3">
@@ -1037,12 +1047,6 @@ export default function ForumPage() {
                         </div>
 
                         <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
-                          {isGlobalTopPost && (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-gradient-to-r from-amber-500 via-amber-600 to-amber-500 text-white shadow-xs animate-pulse">
-                              <Award className="w-3.5 h-3.5 fill-white" />
-                              <span>TOP 1 THÁNG {currentMonthNum} (+10 NGỌC)</span>
-                            </span>
-                          )}
                           {post.isPinned && (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#00B8DD]/15 text-[#007D99] dark:text-[#00B8DD] border border-[#00B8DD]/30">
                               <Pin className="w-3 h-3 rotate-45" /> Đã ghim
