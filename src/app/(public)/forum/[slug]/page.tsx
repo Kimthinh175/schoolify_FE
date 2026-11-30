@@ -117,15 +117,17 @@ export default function ForumDetailPage() {
     };
   }, [post]);
 
-  // Tự động cuộn mượt xuống phần bình luận khi mở trang chi tiết
+  // Tự động cuộn mượt xuống phần bình luận nếu truy cập theo link thảo luận #forum-comments-section
   React.useEffect(() => {
-    const timer = setTimeout(() => {
-      const cmtSection = document.getElementById('forum-comments-section');
-      if (cmtSection) {
-        cmtSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
-    }, 400);
-    return () => clearTimeout(timer);
+    if (typeof window !== 'undefined' && window.location.hash === '#forum-comments-section') {
+      const timer = setTimeout(() => {
+        const cmtSection = document.getElementById('forum-comments-section');
+        if (cmtSection) {
+          cmtSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }, 400);
+      return () => clearTimeout(timer);
+    }
   }, [post]);
 
   const togglePostLike = async () => {
@@ -204,7 +206,17 @@ export default function ForumDetailPage() {
         {/* Main Content (8 cols) */}
         <div className="lg:col-span-8 space-y-8">
           {/* Card Đề Bài / Câu Hỏi */}
-          <Card className="p-6 sm:p-7 rounded-2xl border-2 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-5 shadow-sm">
+          <Card className="p-6 sm:p-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-5 shadow-sm relative">
+            {/* Huy hiệu Top 1 ở góc trái trên (màu xanh) */}
+            {isTopPostOfMonth && (
+              <div
+                className="absolute -top-2.5 -left-2.5 z-10 w-8 h-8 rounded-2xl bg-gradient-to-br from-[#00B8DD] to-[#007D99] text-white flex items-center justify-center font-bold shadow-md shadow-[#00B8DD]/35 ring-2 ring-white dark:ring-slate-900"
+                title="Bài viết Top 1 dẫn đầu (+10 Ngọc Tri Thức)"
+              >
+                <Award className="w-4 h-4 fill-white" />
+              </div>
+            )}
+
             {/* Header: Author info & Badges */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
               <div className="flex items-center gap-3">
@@ -229,12 +241,6 @@ export default function ForumDetailPage() {
               </div>
 
               <div className="flex items-center gap-2 flex-wrap justify-end">
-                {isTopPostOfMonth && (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-gradient-to-r from-amber-500 via-amber-600 to-amber-500 text-white shadow-md shadow-amber-500/25 animate-pulse">
-                    <Award className="w-4 h-4 fill-white" />
-                    <span>BÀI VIẾT TOP 1 THÁNG (+10 NGỌC)</span>
-                  </span>
-                )}
                 {post.isPinned && (
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#00B8DD]/15 text-[#007D99] dark:text-[#00B8DD] border border-[#00B8DD]/30">
                     <Pin className="w-3 h-3 rotate-45" /> Đã ghim
