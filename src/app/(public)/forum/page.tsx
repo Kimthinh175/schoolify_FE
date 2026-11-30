@@ -160,6 +160,22 @@ export default function ForumPage() {
     readInitialSavedPosts
   );
 
+  // ── XÁC ĐỊNH BÀI VIẾT TOP 1 THÁNG (Nhiều Like & Thảo Luận Nhất Toàn Diễn Đàn -> Thưởng 10 Ngọc) ──
+  const currentSysDate = React.useMemo(() => new Date(), []);
+  const currentMonthNum = currentSysDate.getMonth() + 1;
+  const currentYearNum = currentSysDate.getFullYear();
+
+  const topPostOfMonth = React.useMemo(() => {
+    if (!posts || posts.length === 0) return null;
+    const sorted = [...posts].sort((a, b) => {
+      const scoreA = (a.likesCount || 0) * 2 + (a.repliesCount || 0) * 3;
+      const scoreB = (b.likesCount || 0) * 2 + (b.repliesCount || 0) * 3;
+      if (scoreB !== scoreA) return scoreB - scoreA;
+      return (b.likesCount || 0) - (a.likesCount || 0);
+    });
+    return sorted[0] || null;
+  }, [posts]);
+
   React.useEffect(() => {
     let isMounted = true;
     async function fetchInitialPosts() {
@@ -768,6 +784,39 @@ export default function ForumPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Main Feed (8 cols) */}
         <div className="lg:col-span-8 space-y-4">
+          {/* ── BANNER VINH DANH BÀI VIẾT TOP 1 THÁNG TOÀN DIỄN ĐÀN (+10 NGỌC) ── */}
+          {!isLoading && topPostOfMonth && (
+            <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-amber-500/15 via-amber-500/10 to-amber-500/5 border-2 border-amber-400/80 dark:border-amber-600/60 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="flex items-start sm:items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-400 to-amber-600 text-white flex items-center justify-center shrink-0 font-bold shadow-md shadow-amber-500/25">
+                  <Award className="w-5 h-5 fill-white" />
+                </div>
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h4 className="text-xs sm:text-sm font-black text-amber-950 dark:text-amber-100 flex items-center gap-1.5 uppercase tracking-wide">
+                      <span>🏆 BÀI VIẾT TOP 1 THÁNG {currentMonthNum}/{currentYearNum}</span>
+                    </h4>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-gradient-to-r from-amber-500 to-amber-600 text-white shadow-xs">
+                      +10 Ngọc Tri Thức
+                    </span>
+                  </div>
+                  <p className="text-xs text-amber-900/80 dark:text-amber-200/80 mt-1">
+                    Duy nhất bài viết có nhiều lượt Thích &amp; Bình luận nhất trong tháng được thưởng <strong>10 Ngọc Tri Thức</strong>. Đang dẫn đầu:{' '}
+                    <strong className="text-amber-950 dark:text-amber-100 font-bold">&ldquo;{topPostOfMonth.title}&rdquo;</strong> ({topPostOfMonth.likesCount} 👍 • {topPostOfMonth.repliesCount} 💬).
+                  </p>
+                </div>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => focusAndExpandPost(topPostOfMonth.id)}
+                className="bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white font-bold rounded-xl text-xs px-3.5 shadow-sm shrink-0 cursor-pointer"
+              >
+                Xem Bài Top 1
+              </Button>
+            </div>
+          )}
+
           {isLoading ? (
             <div className="space-y-4">
               {[1, 2, 3].map((skeletonIdx) => (
@@ -832,6 +881,7 @@ export default function ForumPage() {
               const isExpanded = expandedPostId === post.id;
               const hasLiked = Boolean(likedPosts[post.id] ?? post.isLiked);
               const isSaved = Boolean(savedPostIds[post.id] ?? post.isBookmarked);
+              const isGlobalTopPost = Boolean(topPostOfMonth && topPostOfMonth.id === post.id);
 
               return (
                 <motion.div key={post.id} {...fadeUp(idx * 0.03)}>
@@ -840,7 +890,9 @@ export default function ForumPage() {
                     data-slug={post.slug}
                     className={cn(
                       'p-5 sm:p-6 rounded-2xl border transition-all bg-white dark:bg-slate-900',
-                      post.isPinned
+                      isGlobalTopPost
+                        ? 'border-2 border-amber-400/90 bg-gradient-to-r from-amber-500/[0.05] via-white to-amber-500/[0.02] dark:from-amber-950/20 dark:to-slate-900 shadow-md shadow-amber-500/10'
+                        : post.isPinned
                         ? 'border-[#00B8DD]/50 bg-gradient-to-r from-[#E6F8FC]/30 to-white dark:from-slate-850 dark:to-slate-900'
                         : 'border-slate-200 dark:border-slate-800 hover:border-[#00B8DD]/40',
                       isExpanded && 'ring-2 ring-[#00B8DD]/30 shadow-md',
@@ -869,7 +921,13 @@ export default function ForumPage() {
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-1.5 shrink-0">
+                        <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+                          {isGlobalTopPost && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-gradient-to-r from-amber-500 via-amber-600 to-amber-500 text-white shadow-xs animate-pulse">
+                              <Award className="w-3.5 h-3.5 fill-white" />
+                              <span>TOP 1 THÁNG {currentMonthNum} (+10 NGỌC)</span>
+                            </span>
+                          )}
                           {post.isPinned && (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#00B8DD]/15 text-[#007D99] dark:text-[#00B8DD] border border-[#00B8DD]/30">
                               <Pin className="w-3 h-3 rotate-45" /> Đã ghim
@@ -1060,6 +1118,7 @@ export default function ForumPage() {
                               postAuthorId={(post as any).author?.id || (post as any).author_id}
                               initialComments={post.initialComments}
                               isLocked={Boolean(post.isLocked)}
+                              isGlobalTopPostOfMonth={isGlobalTopPost}
                             />
                           </motion.div>
                         )}
@@ -1126,6 +1185,34 @@ export default function ForumPage() {
 
         {/* Right Sidebar Widget (4 cols) */}
         <div className="lg:col-span-4 space-y-6">
+          {/* Thưởng Ngọc Tháng Box */}
+          {topPostOfMonth && (
+            <Card className="p-5 rounded-2xl border-2 border-amber-400/80 dark:border-amber-600/60 bg-gradient-to-br from-amber-500/10 via-white to-amber-500/5 dark:from-slate-900 dark:to-amber-950/20 space-y-3.5 shadow-sm">
+              <div className="flex items-center gap-2 text-amber-900 dark:text-amber-100 font-bold text-sm">
+                <Award className="w-4 h-4 text-amber-500" />
+                <span>Thưởng Ngọc Tháng {currentMonthNum}</span>
+              </div>
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                Trong mỗi tháng, <strong>chỉ duy nhất 1 bài viết</strong> có nhiều lượt Thích &amp; Bình luận nhất được trao tặng <strong>+10 Ngọc Tri Thức (💎)</strong>.
+              </p>
+              <div
+                onClick={() => focusAndExpandPost(topPostOfMonth.id)}
+                className="p-3 rounded-xl bg-white dark:bg-slate-850 border border-amber-300/80 dark:border-amber-700/80 text-xs space-y-1.5 cursor-pointer hover:border-amber-500 transition-all shadow-2xs"
+              >
+                <div className="font-bold text-slate-900 dark:text-white line-clamp-1 flex items-center gap-1.5">
+                  <span className="text-amber-500">🏆</span>
+                  <span>{topPostOfMonth.title}</span>
+                </div>
+                <div className="flex items-center justify-between text-[11px] text-amber-700 dark:text-amber-400 font-semibold">
+                  <span>{topPostOfMonth.author.name}</span>
+                  <span>
+                    {topPostOfMonth.likesCount} 👍 • {topPostOfMonth.repliesCount} 💬
+                  </span>
+                </div>
+              </div>
+            </Card>
+          )}
+
           {/* Top Helpers Box */}
           <Card className="p-5 rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-4 shadow-sm">
             <div className="flex items-center gap-2 text-slate-900 dark:text-white font-bold text-sm">

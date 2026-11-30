@@ -48,6 +48,20 @@ export default function ForumDetailPage() {
   const [hasLikedPost, setHasLikedPost] = React.useState(Boolean(seedFallback?.isLiked));
   const [isBookmarked, setIsBookmarked] = React.useState(false);
 
+  // Xác định xem bài viết này có phải là bài viết Top 1 tháng toàn diễn đàn hay không
+  const isTopPostOfMonth = React.useMemo(() => {
+    if (!post) return false;
+    const allPosts = (ALL_FORUM_SEED_POSTS as any[]) || [];
+    if (allPosts.length === 0) return false;
+    const topSeed = [...allPosts].sort((a, b) => {
+      const scoreA = (a.likesCount || 0) * 2 + (a.repliesCount || 0) * 3;
+      const scoreB = (b.likesCount || 0) * 2 + (b.repliesCount || 0) * 3;
+      if (scoreB !== scoreA) return scoreB - scoreA;
+      return (b.likesCount || 0) - (a.likesCount || 0);
+    })[0];
+    return Boolean(topSeed && (topSeed.id === post.id || topSeed.slug === post.slug));
+  }, [post]);
+
   React.useEffect(() => {
     let isMounted = true;
     async function loadDetail() {
@@ -206,7 +220,13 @@ export default function ForumDetailPage() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap justify-end">
+                {isTopPostOfMonth && (
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-gradient-to-r from-amber-500 via-amber-600 to-amber-500 text-white shadow-md shadow-amber-500/25 animate-pulse">
+                    <Award className="w-4 h-4 fill-white" />
+                    <span>BÀI VIẾT TOP 1 THÁNG (+10 NGỌC)</span>
+                  </span>
+                )}
                 {post.isPinned && (
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#00B8DD]/15 text-[#007D99] dark:text-[#00B8DD] border border-[#00B8DD]/30">
                     <Pin className="w-3 h-3 rotate-45" /> Đã ghim
@@ -319,6 +339,7 @@ export default function ForumDetailPage() {
               postAuthorId={(post as any).author?.id || (post as any).author_id || 'seed-student-01'}
               initialComments={(post as any).initialComments}
               isLocked={Boolean((post as any).isLocked || (post as any).is_locked)}
+              isGlobalTopPostOfMonth={isTopPostOfMonth}
             />
           </div>
         </div>
@@ -344,14 +365,14 @@ export default function ForumDetailPage() {
             </ul>
           </Card>
 
-          {/* Top Người Giải */}
+          {/* Quy chế thưởng ngọc */}
           <Card className="p-5 rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-3 shadow-xs">
             <div className="flex items-center gap-2 text-slate-900 dark:text-white font-bold text-sm">
               <Award className="w-4 h-4 text-amber-500" />
-              <span>Thưởng Điểm Cho Lời Giải Chuẩn</span>
+              <span>Quy Chế Thưởng Ngọc Diễn Đàn</span>
             </div>
             <p className="text-xs text-slate-500 leading-relaxed">
-              Lời giải được chủ câu hỏi hoặc thầy cô xác nhận là <strong>&quot;Lời giải được công nhận&quot;</strong> sẽ được cộng ngay <strong>+10 Ngọc Tri Thức (💎)</strong> và ghim nổi bật trên đầu!
+              Trong mỗi tháng, <strong>chỉ duy nhất bài viết có nhiều lượt thích và bình luận nhất toàn diễn đàn</strong> mới được vinh danh và trao thưởng <strong>+10 Ngọc Tri Thức (💎)</strong>!
             </p>
           </Card>
         </div>
