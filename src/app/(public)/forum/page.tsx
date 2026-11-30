@@ -36,6 +36,7 @@ import {
   Image as ImageIcon,
   X,
   SlidersHorizontal,
+  Trash2,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -47,11 +48,13 @@ import { MathRenderer } from '@/components/ui/math-renderer';
 import { cn } from '@/lib/utils';
 import { ReportModal } from '@/components/features/forum/ReportModal';
 import { ForumAskQuestionModal } from '@/components/features/forum/ForumAskQuestionModal';
+import { useAuthStore } from '@/store/auth.store';
 import {
   ForumPost,
   ForumTabStatus,
   forumService,
   applyViewOverrides,
+  isUserPostAuthor,
 } from '@/services/forum.service';
 
 const fadeUp = (delay = 0) => ({
@@ -145,6 +148,7 @@ export default function ForumPage() {
   const [activeTab, setActiveTab] = React.useState<ForumTabStatus>('ALL');
   const [searchQuery, setSearchQuery] = React.useState('');
   const [currentPage, setCurrentPage] = React.useState(1);
+  const { user: authUser } = useAuthStore();
 
   // ── DỮ LIỆU TỪ FORUM.SERVICE.TS (Task #14) ──
   const [posts, setPosts] = React.useState<ForumPost[]>([]);
@@ -160,6 +164,20 @@ export default function ForumPage() {
   const [savedPostIds, setSavedPostIds] = React.useState<Record<string, boolean>>(
     readInitialSavedPosts
   );
+
+  const handleDeletePost = async (postId: string, postTitle?: string) => {
+    if (
+      !confirm(
+        `Bạn có chắc chắn muốn xóa bài đăng "${postTitle || 'này'}" không? Sau khi xóa bài viết sẽ không thể khôi phục.`
+      )
+    ) {
+      return;
+    }
+    setPosts((prev) => prev.filter((p) => p.id !== postId));
+    try {
+      await forumService.deletePost(postId);
+    } catch {}
+  };
 
   // ── XÁC ĐỊNH BÀI VIẾT TOP 1 THEO THÁNG (Nhiều Like, Xem & Bình Luận Nhất -> Thưởng 5 Ngọc) ──
   const currentSysDate = React.useMemo(() => new Date(), []);
@@ -227,8 +245,42 @@ export default function ForumPage() {
       }
     }
     void fetchInitialPosts();
+
+    const handleCommentsUpdated = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (!detail) return;
+      setPosts((prev) =>
+        prev.map((p) => {
+          if (p.id === detail.postId || (detail.postSlug && p.slug === detail.postSlug)) {
+            return { ...p, repliesCount: detail.count };
+          }
+          return p;
+        })
+      );
+    };
+
+    const handlePostDeleted = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (!detail?.id) return;
+      const clean = String(detail.id).toLowerCase();
+      setPosts((prev) =>
+        prev.filter((p) => p.id.toLowerCase() !== clean && p.slug?.toLowerCase() !== clean)
+      );
+    };
+
+    const handlePostCreated = () => {
+      void fetchInitialPosts();
+    };
+
+    window.addEventListener('schoolify:forum-comments-updated', handleCommentsUpdated);
+    window.addEventListener('schoolify:forum-post-deleted', handlePostDeleted);
+    window.addEventListener('schoolify:forum-post-created', handlePostCreated);
+
     return () => {
       isMounted = false;
+      window.removeEventListener('schoolify:forum-comments-updated', handleCommentsUpdated);
+      window.removeEventListener('schoolify:forum-post-deleted', handlePostDeleted);
+      window.removeEventListener('schoolify:forum-post-created', handlePostCreated);
     };
   }, []);
 
@@ -1067,6 +1119,22 @@ export default function ForumPage() {
                             <Flag className="w-3.5 h-3.5" />
                             <span className="hidden md:inline">Báo cáo</span>
                           </button>
+
+                          {/* Nút Xóa bài viết (Chỉ hiện khi là tác giả bài viết hoặc Admin) */}
+                          {isUserPostAuthor(post, authUser) && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleDeletePost(post.id, post.title);
+                              }}
+                              title="Xóa bài đăng của bạn"
+                              className="flex items-center gap-1 text-rose-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 px-2 py-1 rounded-xl transition-all cursor-pointer text-[11px] font-semibold"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span className="hidden sm:inline">Xóa bài</span>
+                            </button>
+                          )}
                         </div>
                       </div>
                     </div>

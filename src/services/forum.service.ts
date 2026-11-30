@@ -378,6 +378,135 @@ export function saveCustomPost(post: ForumPost): void {
   } catch {}
 }
 
+export function removeCustomStoredPost(postIdOrSlug: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const clean = postIdOrSlug.trim().toLowerCase();
+    const existing = getCustomStoredPosts();
+    const updated = existing.filter(
+      (p) => p.id.toLowerCase() !== clean && p.slug?.toLowerCase() !== clean
+    );
+    window.localStorage.setItem(FORUM_CUSTOM_POSTS_STORAGE_KEY, JSON.stringify(updated));
+  } catch {}
+}
+
+export const FORUM_DELETED_POSTS_KEY = 'schoolify_forum_deleted_post_ids';
+
+export function getDeletedPostIds(): Set<string> {
+  if (typeof window === 'undefined') return new Set();
+  try {
+    const raw = window.localStorage.getItem(FORUM_DELETED_POSTS_KEY);
+    return raw ? new Set(JSON.parse(raw) as string[]) : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+export function markPostAsDeleted(postIdOrSlug: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const clean = postIdOrSlug.trim().toLowerCase();
+    const set = getDeletedPostIds();
+    set.add(clean);
+    window.localStorage.setItem(FORUM_DELETED_POSTS_KEY, JSON.stringify(Array.from(set)));
+    removeCustomStoredPost(clean);
+    window.dispatchEvent(
+      new CustomEvent('schoolify:forum-post-deleted', { detail: { id: postIdOrSlug } })
+    );
+  } catch {}
+}
+
+export const FORUM_COMMENTS_STORAGE_PREFIX = 'schoolify_forum_comments_';
+export const FORUM_REPLIES_COUNT_PREFIX = 'schoolify_forum_replies_count_';
+
+export function getPostCommentCountOverride(postIdOrSlug: string): number | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const rawCount = window.localStorage.getItem(`${FORUM_REPLIES_COUNT_PREFIX}${postIdOrSlug}`);
+    if (rawCount !== null && !isNaN(Number(rawCount))) {
+      return Number(rawCount);
+    }
+    const rawComments = window.localStorage.getItem(`${FORUM_COMMENTS_STORAGE_PREFIX}${postIdOrSlug}`);
+    if (rawComments) {
+      const parsed = JSON.parse(rawComments);
+      if (Array.isArray(parsed)) {
+        return parsed.reduce((sum: number, c: any) => sum + 1 + (c?.replies?.length || 0), 0);
+      }
+    }
+  } catch {}
+  return null;
+}
+
+export function savePostCommentCountOverride(
+  postId: string,
+  postSlug: string | undefined,
+  count: number
+): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (postId) {
+      window.localStorage.setItem(`${FORUM_REPLIES_COUNT_PREFIX}${postId}`, String(count));
+    }
+    if (postSlug) {
+      window.localStorage.setItem(`${FORUM_REPLIES_COUNT_PREFIX}${postSlug}`, String(count));
+    }
+    const customPosts = getCustomStoredPosts();
+    let hasChanged = false;
+    for (const p of customPosts) {
+      if (p.id === postId || (postSlug && p.slug === postSlug)) {
+        p.repliesCount = count;
+        hasChanged = true;
+      }
+    }
+    if (hasChanged) {
+      window.localStorage.setItem(FORUM_CUSTOM_POSTS_STORAGE_KEY, JSON.stringify(customPosts));
+    }
+    window.dispatchEvent(
+      new CustomEvent('schoolify:forum-comments-updated', {
+        detail: { postId, postSlug, count },
+      })
+    );
+  } catch {}
+}
+
+export function applyCommentCountOverrides<
+  T extends { id: string; slug?: string; repliesCount: number }
+>(post: T): T {
+  if (typeof window === 'undefined') return post;
+  try {
+    const countById = post.id ? getPostCommentCountOverride(post.id) : null;
+    const countBySlug = post.slug ? getPostCommentCountOverride(post.slug) : null;
+    const resolved = countById !== null ? countById : countBySlug;
+    if (resolved !== null && resolved >= 0) {
+      return {
+        ...post,
+        repliesCount: resolved,
+      };
+    }
+  } catch {}
+  return post;
+}
+
+export function isUserPostAuthor(post: ForumPost, authUser?: any): boolean {
+  if (!post) return false;
+  if (authUser?.role === 'SUPER_ADMIN' || authUser?.role === 'ADMIN') return true;
+  if (post.id && post.id.startsWith('custom-post-')) return true;
+  if (authUser?.id && (post.author as any)?.id && (post.author as any).id === authUser.id) return true;
+  const currentName = authUser?.fullname || authUser?.name;
+  if (currentName && post.author?.name) {
+    const a = post.author.name.toLowerCase();
+    const b = currentName.toLowerCase();
+    if (a === b || a.includes(b) || b.includes(a)) return true;
+  }
+  if (typeof window !== 'undefined') {
+    try {
+      const customPosts = getCustomStoredPosts();
+      if (customPosts.some((p) => p.id === post.id || p.slug === post.slug)) return true;
+    } catch {}
+  }
+  return false;
+}
+
 export function slugifyVietnamese(str: string): string {
   return str
     .toLowerCase()
@@ -454,6 +583,7 @@ export function createLocalForumPost(payload: CreateForumPostPayload): ForumPost
 function getSeedPostsFallback(params?: ForumQueryParams): ForumPostsListResponse {
   const customPosts = getCustomStoredPosts();
   const seedList = ALL_FORUM_SEED_POSTS as unknown as ForumPost[];
+  const deletedIds = getDeletedPostIds();
 
   const seenIds = new Set<string>();
   const seenSlugs = new Set<string>();
@@ -462,6 +592,7 @@ function getSeedPostsFallback(params?: ForumQueryParams): ForumPostsListResponse
   for (const p of [...customPosts, ...seedList]) {
     const idLower = (p.id || '').toLowerCase();
     const slugLower = (p.slug || '').toLowerCase();
+    if (deletedIds.has(idLower) || deletedIds.has(slugLower)) continue;
     if (idLower && seenIds.has(idLower)) continue;
     if (slugLower && seenSlugs.has(slugLower)) continue;
     if (idLower) seenIds.add(idLower);
@@ -471,7 +602,8 @@ function getSeedPostsFallback(params?: ForumQueryParams): ForumPostsListResponse
 
   let list = combinedList
     .map(applyModerationOverrides)
-    .map(applyViewOverrides);
+    .map(applyViewOverrides)
+    .map(applyCommentCountOverrides);
 
   if (params?.subject && params.subject !== 'Tất cả') {
     list = list.filter((p) => p.subject === params.subject);
@@ -520,6 +652,9 @@ function getSeedPostsFallback(params?: ForumQueryParams): ForumPostsListResponse
 
 export function getSeedPostBySlugOrIdFallback(idOrSlug: string): ForumPost | null {
   const clean = idOrSlug.trim().toLowerCase();
+  const deletedIds = getDeletedPostIds();
+  if (deletedIds.has(clean)) return null;
+
   const customPosts = getCustomStoredPosts();
   const customFound = customPosts.find(
     (p) =>
@@ -528,7 +663,10 @@ export function getSeedPostBySlugOrIdFallback(idOrSlug: string): ForumPost | nul
       (clean.length > 5 && p.slug && (p.slug.toLowerCase().includes(clean) || clean.includes(p.slug.toLowerCase())))
   );
   if (customFound) {
-    return applyViewOverrides(applyModerationOverrides(customFound));
+    if (deletedIds.has(customFound.id.toLowerCase()) || (customFound.slug && deletedIds.has(customFound.slug.toLowerCase()))) {
+      return null;
+    }
+    return applyCommentCountOverrides(applyViewOverrides(applyModerationOverrides(customFound)));
   }
   const found = (ALL_FORUM_SEED_POSTS as unknown as ForumPost[]).find(
     (p) =>
@@ -536,10 +674,27 @@ export function getSeedPostBySlugOrIdFallback(idOrSlug: string): ForumPost | nul
       p.slug?.toLowerCase() === clean ||
       (clean.length > 5 && p.slug && (p.slug.toLowerCase().includes(clean) || clean.includes(p.slug.toLowerCase())))
   );
-  return found ? applyViewOverrides(applyModerationOverrides(found)) : null;
+  if (found && (deletedIds.has(found.id.toLowerCase()) || (found.slug && deletedIds.has(found.slug.toLowerCase())))) {
+    return null;
+  }
+  return found ? applyCommentCountOverrides(applyViewOverrides(applyModerationOverrides(found))) : null;
 }
 
 export const forumService = {
+  /**
+   * Xóa câu hỏi thảo luận (cho phép tác giả của bài viết hoặc Admin xóa)
+   */
+  async deletePost(idOrSlug: string): Promise<boolean> {
+    markPostAsDeleted(idOrSlug);
+    try {
+      await fetch(`/api/v1/forum/posts/${encodeURIComponent(idOrSlug)}`, {
+        method: 'DELETE',
+        headers: getAuthHeaders(false),
+      });
+    } catch {}
+    return true;
+  },
+
   /**
    * Lấy danh sách câu hỏi diễn đàn từ Backend API (`GET /api/v1/forum/posts`)
    */
@@ -598,6 +753,7 @@ export const forumService = {
       const customPosts = getCustomStoredPosts();
       const backendMapped = rawArray.map(mapBackendPostToForumPost);
       const seedList = ALL_FORUM_SEED_POSTS as unknown as ForumPost[];
+      const deletedIds = getDeletedPostIds();
 
       const seenIds = new Set<string>();
       const seenSlugs = new Set<string>();
@@ -607,6 +763,7 @@ export const forumService = {
       for (const p of [...customPosts, ...backendMapped, ...seedList]) {
         const idLower = (p.id || '').toLowerCase();
         const slugLower = (p.slug || '').toLowerCase();
+        if (deletedIds.has(idLower) || deletedIds.has(slugLower)) continue;
         if (idLower && seenIds.has(idLower)) continue;
         if (slugLower && seenSlugs.has(slugLower)) continue;
         if (idLower) seenIds.add(idLower);
@@ -616,7 +773,8 @@ export const forumService = {
 
       let list = combinedAll
         .map(applyModerationOverrides)
-        .map(applyViewOverrides);
+        .map(applyViewOverrides)
+        .map(applyCommentCountOverrides);
 
       if (params?.subject && params.subject !== 'Tất cả') {
         list = list.filter((p) => p.subject === params.subject);
@@ -684,7 +842,7 @@ export const forumService = {
         const raw = (dataObj?.post || dataObj || json?.post) as
           | Record<string, unknown>
           | undefined;
-        if (raw) return applyViewOverrides(applyModerationOverrides(mapBackendPostToForumPost(raw)));
+        if (raw) return applyCommentCountOverrides(applyViewOverrides(applyModerationOverrides(mapBackendPostToForumPost(raw))));
       }
       return getSeedPostBySlugOrIdFallback(idOrSlug);
     } catch (err) {

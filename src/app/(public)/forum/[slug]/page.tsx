@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import {
   ArrowLeft,
   Clock,
@@ -15,6 +15,7 @@ import {
   ChevronRight,
   HelpCircle,
   Eye,
+  Trash2,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -23,17 +24,21 @@ import { Avatar } from '@/components/ui/avatar';
 import { MathRenderer } from '@/components/ui/math-renderer';
 import { ForumCommentSection } from '@/components/features/forum/ForumCommentSection';
 import { cn } from '@/lib/utils';
+import { useAuthStore } from '@/store/auth.store';
 import {
   ForumPost,
   forumService,
   applyModerationOverrides,
   applyViewOverrides,
   getSeedPostBySlugOrIdFallback,
+  isUserPostAuthor,
 } from '@/services/forum.service';
 import { ALL_FORUM_SEED_POSTS } from '@/data/forum-seed-posts';
 
 export default function ForumDetailPage() {
+  const router = useRouter();
   const params = useParams();
+  const { user: authUser } = useAuthStore();
   const rawSlug = (params?.slug as string) || '';
   const decodedSlug = decodeURIComponent(rawSlug);
 
@@ -190,6 +195,19 @@ export default function ForumDetailPage() {
     const next = !isBookmarked;
     setIsBookmarked(next);
     await forumService.toggleBookmarkPost(post.id);
+  };
+
+  const handleDeletePost = async () => {
+    if (!post) return;
+    if (
+      !confirm(
+        `Bạn có chắc chắn muốn xóa bài đăng "${post.title}" không? Sau khi xóa bài viết sẽ không thể khôi phục.`
+      )
+    ) {
+      return;
+    }
+    await forumService.deletePost(post.id);
+    router.push('/forum');
   };
 
   if (isLoading) {
@@ -369,6 +387,19 @@ export default function ForumDetailPage() {
                 >
                   {isBookmarked ? 'Đã lưu bài' : 'Lưu bài'}
                 </Button>
+
+                {isUserPostAuthor(post, authUser) && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={handleDeletePost}
+                    leftIcon={<Trash2 className="w-3.5 h-3.5 text-rose-500" />}
+                    className="rounded-xl text-xs font-bold text-rose-600 border-rose-200 hover:bg-rose-50 dark:border-rose-900/50 dark:hover:bg-rose-950/30 transition-all"
+                  >
+                    Xóa bài
+                  </Button>
+                )}
               </div>
             </div>
           </Card>

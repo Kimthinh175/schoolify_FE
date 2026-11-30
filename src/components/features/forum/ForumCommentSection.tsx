@@ -32,6 +32,7 @@ import { cn } from '@/lib/utils';
 import { useNotificationsStore } from '@/store/notifications.store';
 import { useAuthStore } from '@/store/auth.store';
 import { ReportModal } from './ReportModal';
+import { savePostCommentCountOverride } from '@/services/forum.service';
 
 export type ForumReactionType = 'LIKE' | 'HELPFUL' | 'LOVE' | 'HAHA';
 
@@ -187,15 +188,42 @@ export function ForumCommentSection({
   const [highlightedCommentId, setHighlightedCommentId] = React.useState<string | null>(null);
 
   const [comments, setComments] = React.useState<ForumCommentItem[]>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const rawKey =
+          (postSlug && localStorage.getItem(`schoolify_forum_comments_${postSlug}`)) ||
+          (postId && localStorage.getItem(`schoolify_forum_comments_${postId}`));
+        if (rawKey) {
+          const parsed = JSON.parse(rawKey);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            return parsed;
+          }
+        }
+      } catch {}
+    }
     return initialComments && initialComments.length > 0 ? initialComments : [];
   });
 
   // Luôn đồng bộ khi initialComments thay đổi (khi mở bất kỳ câu nào trong 20 câu seed)
   React.useEffect(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const rawKey =
+          (postSlug && localStorage.getItem(`schoolify_forum_comments_${postSlug}`)) ||
+          (postId && localStorage.getItem(`schoolify_forum_comments_${postId}`));
+        if (rawKey) {
+          const parsed = JSON.parse(rawKey);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setComments(parsed);
+            return;
+          }
+        }
+      } catch {}
+    }
     if (initialComments && initialComments.length > 0) {
       setComments(initialComments);
     }
-  }, [initialComments]);
+  }, [initialComments, postId, postSlug]);
 
   const updateAndPersistComments = React.useCallback(
     (updater: (prev: ForumCommentItem[]) => ForumCommentItem[]) => {
@@ -203,12 +231,15 @@ export function ForumCommentSection({
         const next = updater(prev);
         if (typeof window !== 'undefined') {
           try {
+            const raw = JSON.stringify(next);
             if (postSlug) {
-              localStorage.setItem(`schoolify_forum_comments_${postSlug}`, JSON.stringify(next));
+              localStorage.setItem(`schoolify_forum_comments_${postSlug}`, raw);
             }
             if (postId) {
-              localStorage.setItem(`schoolify_forum_comments_${postId}`, JSON.stringify(next));
+              localStorage.setItem(`schoolify_forum_comments_${postId}`, raw);
             }
+            const totalCount = next.reduce((sum, c) => sum + 1 + (c.replies?.length || 0), 0);
+            savePostCommentCountOverride(postId, postSlug, totalCount);
           } catch {}
         }
         return next;
@@ -303,12 +334,30 @@ export function ForumCommentSection({
   React.useEffect(() => {
     let isMounted = true;
     async function fetchComments() {
+      let savedLocalComments: ForumCommentItem[] = [];
+      if (typeof window !== 'undefined') {
+        try {
+          const rawKey =
+            (postSlug && localStorage.getItem(`schoolify_forum_comments_${postSlug}`)) ||
+            (postId && localStorage.getItem(`schoolify_forum_comments_${postId}`));
+          if (rawKey) {
+            const parsed = JSON.parse(rawKey);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              savedLocalComments = parsed;
+              if (isMounted) setComments(savedLocalComments);
+            }
+          }
+        } catch {}
+      }
+
       try {
         const idOrSlug = postSlug || postId;
         const res = await fetch(
-          `/api/v1/forum/posts/${idOrSlug}/comments?sort=best`
+          `/api/v1/forum/posts/${encodeURIComponent(idOrSlug)}/comments?sort=best`
         );
-        if (!res.ok) return;
+        if (!res.ok) {
+          return;
+        }
         const json = await res.json();
         if (json?.data?.post?.is_locked !== undefined && isMounted) {
           setLockedByApi(Boolean(json.data.post.is_locked));
@@ -319,19 +368,11 @@ export function ForumCommentSection({
         if (json?.data?.items && Array.isArray(json.data.items)) {
           if (!isMounted) return;
           if (json.data.items.length === 0) {
-            let savedLocalComments: ForumCommentItem[] = [];
-            if (typeof window !== 'undefined') {
-              try {
-                const rawKey =
-                  (postSlug && localStorage.getItem(`schoolify_forum_comments_${postSlug}`)) ||
-                  (postId && localStorage.getItem(`schoolify_forum_comments_${postId}`));
-                if (rawKey) savedLocalComments = JSON.parse(rawKey);
-              } catch {}
+            if (savedLocalComments.length > 0) {
+              setComments(savedLocalComments);
+            } else if (!initialComments || initialComments.length === 0) {
+              setComments([]);
             }
-            const localOnly = savedLocalComments.filter(
-              (p) => p.id.startsWith('user-') || p.id.startsWith('reply-') || p.id.startsWith('cmt-')
-            );
-            setComments(localOnly);
             return;
           }
 
@@ -403,16 +444,21 @@ export function ForumCommentSection({
             };
           });
           setComments((prev) => {
-            const localOnly = prev.filter(
-              (p) =>
-                !mapped.some((m) => m.id === p.id) &&
-                (p.id.startsWith('user-') || p.id.startsWith('reply-') || p.id.startsWith('cmt-'))
-            );
-            return [...localOnly, ...mapped];
+            const base = savedLocalComments.length > 0 ? savedLocalComments : prev;
+            const merged = [...base];
+            for (const m of mapped) {
+              const idx = merged.findIndex((c) => c.id === m.id);
+              if (idx >= 0) {
+                merged[idx] = { ...m, ...merged[idx] };
+              } else {
+                merged.push(m);
+              }
+            }
+            return merged;
           });
         }
       } catch {
-        // Fallback giữ nguyên initialComments
+        // Fallback giữ nguyên savedLocalComments
       }
     }
 
