@@ -119,6 +119,10 @@ export async function POST(
     const data = await beRes.json().catch(() => ({ success: beRes.ok }));
     return NextResponse.json(data, { status: beRes.status });
   } catch (error: any) {
+    const { path } = await context.params;
+    if (path.join('/') === 'analytics/visit') {
+      return NextResponse.json({ success: true, fallback: true }, { status: 200 });
+    }
     return NextResponse.json(
       {
         success: false,
@@ -147,6 +151,10 @@ export async function PATCH(
     const data = await beRes.json().catch(() => ({ success: beRes.ok }));
     return NextResponse.json(data, { status: beRes.status });
   } catch (error: any) {
+    const { path } = await context.params;
+    if (path.join('/') === 'analytics/visit') {
+      return NextResponse.json({ success: true, fallback: true }, { status: 200 });
+    }
     return NextResponse.json(
       {
         success: false,
@@ -173,6 +181,10 @@ export async function DELETE(
     const data = await beRes.json().catch(() => ({ success: beRes.ok }));
     return NextResponse.json(data, { status: beRes.status });
   } catch (error: any) {
+    const { path } = await context.params;
+    if (path.join('/') === 'analytics/visit') {
+      return NextResponse.json({ success: true, fallback: true }, { status: 200 });
+    }
     return NextResponse.json(
       {
         success: false,

@@ -37,7 +37,10 @@ import {
   TrueFalseStatement,
 } from '@/services/mock/practice-flow-data';
 import { examSnapshotService } from '@/services/exam-snapshot.service';
-import { NgocIcon } from '@/components/ui/point-icons';
+import { examPointsService } from '@/services/exam-points.service';
+import { useAuthStore } from '@/store/auth.store';
+import { useNotificationsStore } from '@/store/notifications.store';
+import { TiaSangIcon } from '@/components/ui/point-icons';
 
 const REMEDIATION_STORAGE_KEY = 'schoolify_remediation_exam_data';
 
@@ -299,27 +302,45 @@ export default function RemediationExamPage() {
       .then(() => toast.success('Đã lưu kết quả bài khắc phục & cập nhật lộ trình thành công!'))
       .catch(() => {});
 
-    // Tặng thưởng khích lệ Ngọc Tri Thức vì tinh thần rèn luyện
-    try {
-      const curDiamonds = parseInt(
-        localStorage.getItem('schoolify_user_diamonds') || '100',
-        10
-      );
-      const newDiamonds = curDiamonds + 5;
-      localStorage.setItem('schoolify_user_diamonds', String(newDiamonds));
-      window.dispatchEvent(
-        new CustomEvent('tokens-updated', { detail: { diamonds: newDiamonds } })
-      );
-    } catch {}
+    // Tính thưởng Tia Sáng khi hoàn thành bài luyện khắc phục (KHÔNG cộng Ngọc Tri Thức khi làm đề; Ngọc chỉ nhận từ Thành Tựu & Top BXH)
+    const earnedTiaSang = finalScore >= 10 ? 2 : finalScore >= 8.5 ? 1 : 0;
+    const authUser = useAuthStore.getState().user;
+
+    if (authUser?.id && earnedTiaSang > 0) {
+      examPointsService
+        .settleSubmissionPoints({
+          userId: authUser.id,
+          score: finalScore,
+          level: 'BASIC',
+          examTitle: `Bài luyện khắc phục: ${remediationExam.title || 'Chuyên đề'}`,
+          deductEntryCost: false,
+        })
+        .catch(() => {});
+    }
+
+    const notifTitle =
+      finalScore >= 5.0
+        ? earnedTiaSang > 0
+          ? `🎉 Chúc mừng! Bạn đạt ${finalScore}/10đ (${correct}/${remediationExam.questions.length} câu đúng) và nhận +${earnedTiaSang} Tia Sáng ✨!`
+          : `🎉 Chúc mừng! Bạn đạt ${finalScore}/10đ (${correct}/${remediationExam.questions.length} câu đúng) bài khắc phục!`
+        : `💙 Bài khắc phục đạt ${finalScore}/10đ (${correct}/${remediationExam.questions.length} câu đúng). Hãy xem lời giải chi tiết để gỡ điểm nhé!`;
+
+    useNotificationsStore.getState().addNotification({
+      id: `remediation-result-${data?.attemptToken || Date.now()}`,
+      type: finalScore >= 5.0 ? 'success' : 'info',
+      category: 'LEARNING',
+      title: notifTitle,
+      message:
+        earnedTiaSang > 0
+          ? `Đã cộng +${earnedTiaSang} Tia Sáng tích lũy và cập nhật độ thành thạo lộ trình.`
+          : 'Đạt từ 8.5đ trở lên để nhận thưởng +1 đến +2 Tia Sáng tích lũy.',
+      link: '/student/exams',
+    });
 
     if (finalScore >= 5.0) {
-      toast.success(
-        `🎉 Chúc mừng! Bạn đạt ${finalScore}/10đ (${correct}/${remediationExam.questions.length} câu đúng) và nhận +5 Ngọc Tri Thức 💎!`
-      );
+      toast.success(notifTitle);
     } else {
-      toast.info(
-        `💙 Chia buồn cùng bạn! Bài khắc phục đạt ${finalScore}/10đ. Đừng nản lòng — bạn vẫn nhận +5 Ngọc Tri Thức 💎 khích lệ tinh thần học tập!`
-      );
+      toast.info(notifTitle);
     }
   };
 
@@ -580,8 +601,13 @@ export default function RemediationExamPage() {
                   </div>
                 </div>
                 <div className="border-l border-slate-200 dark:border-slate-700 pl-3 text-left">
-                  <span className="text-[10px] text-amber-600 dark:text-amber-400 font-bold block">
-                    +5 Ngọc Tri Thức 💎
+                  <span className="text-[10px] text-amber-600 dark:text-amber-400 font-bold flex items-center gap-1">
+                    <TiaSangIcon className="w-3 h-3 shrink-0" flat />
+                    {result.score >= 10
+                      ? '+2 Tia Sáng'
+                      : result.score >= 8.5
+                      ? '+1 Tia Sáng'
+                      : 'Tích lũy Tia Sáng (≥ 8.5đ)'}
                   </span>
                   <span className="text-[10px] text-slate-400">
                     Thời gian: {submittedDuration}

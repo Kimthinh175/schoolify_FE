@@ -41,7 +41,7 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Avatar } from '@/components/ui/avatar';
 import { AvatarFrame, AvatarFrameSelector, useActiveAvatarFrame } from '@/components/ui/avatar-frame';
-import { useAuthStore } from '@/store/auth.store';
+import { useAuthStore, notifyProfileUpdated } from '@/store/auth.store';
 import { cn } from '@/lib/utils';
 
 const PRESET_AVATARS = [
@@ -309,34 +309,41 @@ export function StudentAccountHub() {
         phone: phone.trim() || undefined,
         avatar_url: avatarUrl.trim() || undefined,
         grade_level: grade,
-        date_of_birth: dateOfBirth.trim() || undefined,
-        school_name: school.trim() || undefined,
-        province: city.trim() || undefined,
-        bio: bio.trim() || undefined,
+        date_of_birth: dateOfBirth.trim(),
+        school_name: school.trim(),
+        province: city.trim(),
+        bio: bio.trim(),
         equipped_frame: frameTier,
       });
 
       const currentSp = (user as any)?.student_profile || {};
-      updateUser({
+      const nextUserPatch = {
         fullname: updated?.fullname || fullname.trim(),
         phone: updated?.phone ?? (phone.trim() || undefined),
         avatar_url: updated?.avatar_url ?? (avatarUrl.trim() || undefined),
         student_profile: {
           ...currentSp,
           grade_level: updated?.gradeLevel || grade,
-          date_of_birth: dateOfBirth.trim() || currentSp.date_of_birth || null,
-          school_name: school.trim() || currentSp.school_name || null,
-          province: city.trim() || currentSp.province || null,
-          bio: bio.trim() || currentSp.bio || null,
+          date_of_birth: dateOfBirth.trim() || null,
+          school_name: school.trim() || null,
+          province: city.trim() || null,
+          bio: bio.trim() || null,
           equipped_frame: frameTier,
         },
-      } as any);
+      };
+      updateUser(nextUserPatch as any);
+      notifyProfileUpdated(nextUserPatch as any);
       await fetchMe().catch(() => {});
       setSavedSuccess(true);
-      toast.success('Cập nhật thông tin cá nhân thành công!');
+      toast.success('Cập nhật thông tin cá nhân thành công!', {
+        description: `Đã đồng bộ hồ sơ (${nextUserPatch.fullname} • ${nextUserPatch.student_profile.grade_level}) trên toàn hệ thống.`,
+      });
       setTimeout(() => setSavedSuccess(false), 3500);
     } catch (err: any) {
-      toast.error(err?.message || 'Có lỗi xảy ra khi lưu hồ sơ');
+      const detailMsg = err?.message || 'Không thể kết nối máy chủ để lưu thông tin cá nhân.';
+      toast.error('Cập nhật hồ sơ thất bại', {
+        description: detailMsg,
+      });
     } finally {
       setIsSaving(false);
     }

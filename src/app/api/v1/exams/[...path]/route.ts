@@ -1018,6 +1018,98 @@ export async function POST(
         },
       });
     }
+    if (subPath === 'points/start-exam') {
+      const lp = getLocalPointsState();
+      const levelNorm = String(body?.level || 'BASIC').toUpperCase();
+      const cost = levelNorm.includes('ADVANCED') || levelNorm.includes('GIOI') ? 9 : levelNorm.includes('MEDIUM') ? 4 : 3;
+      const useDiamonds = Boolean(body?.useDiamonds);
+      if (useDiamonds) {
+        if (lp.diamonds < cost) {
+          return NextResponse.json(
+            {
+              success: false,
+              message: `Số dư Ngọc Tri Thức không đủ (cần ${cost} Ngọc, hiện có ${lp.diamonds} Ngọc).`,
+              data: { currentPoints: lp.currentPoints, currentDiamonds: lp.diamonds, diamonds: lp.diamonds },
+            },
+            { status: 400 }
+          );
+        }
+        lp.diamonds -= cost;
+        return NextResponse.json({
+          success: true,
+          fallback: true,
+          message: `Đã mở đề bằng ${cost} Ngọc Tri Thức!`,
+          data: { currentPoints: lp.currentPoints, currentDiamonds: lp.diamonds, diamonds: lp.diamonds },
+        });
+      }
+      if (lp.currentPoints < cost) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: `Bạn cần ${cost} Tia Sáng để mở đề này (hiện có ${lp.currentPoints} Tia Sáng).`,
+            data: { currentPoints: lp.currentPoints, currentDiamonds: lp.diamonds, diamonds: lp.diamonds },
+          },
+          { status: 400 }
+        );
+      }
+      const prev = lp.currentPoints;
+      lp.currentPoints = Math.max(0, prev - cost);
+      lp.logs.unshift({
+        id: `log-start-${Date.now()}`,
+        actionType: 'START_EXAM',
+        examLevel: levelNorm,
+        examTitle: String(body?.examTitle || 'Mở đề luyện thi'),
+        pointsBefore: prev,
+        pointsDelta: -cost,
+        pointsAfter: lp.currentPoints,
+        note: `Trừ ${cost} Tia Sáng mở đề`,
+        createdAt: new Date().toISOString(),
+      });
+      return NextResponse.json({
+        success: true,
+        fallback: true,
+        data: { currentPoints: lp.currentPoints, currentDiamonds: lp.diamonds, diamonds: lp.diamonds },
+      });
+    }
+    if (subPath === 'points/settle-submission') {
+      const lp = getLocalPointsState();
+      const score = Number(body?.score ?? 0);
+      const delta = score >= 10 ? 2 : score > 8.5 ? 1 : score < 5.0 && body?.deductEntryCost !== false ? -1 : 0;
+      const prev = lp.currentPoints;
+      lp.currentPoints = Math.max(0, prev + delta);
+      if (delta !== 0) {
+        lp.logs.unshift({
+          id: `log-settle-${Date.now()}`,
+          actionType: delta > 0 ? 'SCORE_REWARD' : 'SCORE_PENALTY',
+          examLevel: String(body?.level || 'BASIC'),
+          examTitle: String(body?.examTitle || 'Kết quả làm đề'),
+          examScore: score,
+          pointsBefore: prev,
+          pointsDelta: delta,
+          pointsAfter: lp.currentPoints,
+          note:
+            delta > 0
+              ? `Bài thi đạt ${score}/10 điểm: thưởng +${delta} Tia Sáng!`
+              : `Bài thi đạt ${score}/10 điểm (dưới 5.0đ): trừ 1 Tia Sáng (-1 Tia Sáng).`,
+          createdAt: new Date().toISOString(),
+        });
+      }
+      return NextResponse.json({
+        success: true,
+        fallback: true,
+        message:
+          delta > 0
+            ? `Bài thi đạt ${score}/10 điểm: cộng +${delta} Tia Sáng tích lũy!`
+            : delta < 0
+            ? `Bài thi đạt ${score}/10 điểm (dưới 5.0đ): trừ 1 Tia Sáng (-1 Tia Sáng).`
+            : `Bài thi đạt ${score}/10 điểm: giữ nguyên số dư Tia Sáng.`,
+        data: {
+          pointsDelta: delta,
+          currentPoints: lp.currentPoints,
+          diamonds: lp.diamonds,
+        },
+      });
+    }
     if (subPath === 'sync-guest-onboarding' || subPath === 'chapter-roadmap/jump') {
       return NextResponse.json({
         success: true,

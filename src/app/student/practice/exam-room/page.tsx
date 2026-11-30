@@ -1225,36 +1225,36 @@ function StandardExamRoomContent() {
     // Scale to standard 10-point scale
     const finalScore = Math.min(10, Math.round((totalScore / exam.totalPoints) * 10 * 10) / 10);
 
-    // Quy chế tích lũy điểm thưởng / Token luyện thi:
-    // - Làm 10 điểm tuyệt đối: +2 điểm (+2 💎)
-    // - Làm > 8.5 điểm (và < 10): +1 điểm (+1 💎)
-    // - Làm từ 5.0 - 8.5 điểm: 0 điểm (không được gì, 0 💎)
-    // - Dưới 5.0 điểm: -1 điểm (bị trừ 1 điểm, -1 💎)
+    // Quy chế tích lũy Tia Sáng khi làm đề (Ngọc Tri Thức chỉ cộng từ Thành Tựu & Top BXH):
+    // - Làm 10 điểm tuyệt đối: +2 Tia Sáng
+    // - Làm > 8.5 điểm (và < 10): +1 Tia Sáng
+    // - Làm từ 5.0 - 8.5 điểm: 0 Tia Sáng (giữ nguyên)
+    // - Dưới 5.0 điểm: -1 Tia Sáng
     let rewardPoints = 0;
     let rewardTier: 'PERFECT' | 'EXCELLENT' | 'NEUTRAL' | 'PENALTY' = 'NEUTRAL';
-    let rewardLabel = '0 Điểm';
-    let rewardNote = 'Mức 5.0 - 8.5: Không cộng/trừ';
+    let rewardLabel = '0 Tia Sáng';
+    let rewardNote = 'Mức 5.0 - 8.5đ: Giữ nguyên Tia Sáng';
 
     if (finalScore === 10) {
       rewardPoints = 2;
       rewardTier = 'PERFECT';
-      rewardLabel = '+2 Điểm Thưởng';
-      rewardNote = 'Điểm 10 tuyệt đối: Thưởng tối đa +2 điểm';
+      rewardLabel = '+2 Tia Sáng';
+      rewardNote = 'Điểm 10 tuyệt đối: Thưởng tối đa +2 Tia Sáng';
     } else if (finalScore > 8.5) {
       rewardPoints = 1;
       rewardTier = 'EXCELLENT';
-      rewardLabel = '+1 Điểm Thưởng';
-      rewardNote = 'Điểm thi > 8.5: Thưởng +1 điểm';
+      rewardLabel = '+1 Tia Sáng';
+      rewardNote = 'Điểm thi > 8.5đ: Thưởng +1 Tia Sáng';
     } else if (finalScore >= 5.0) {
       rewardPoints = 0;
       rewardTier = 'NEUTRAL';
-      rewardLabel = '0 Điểm';
-      rewardNote = 'Mức 5.0 - 8.5: Giữ nguyên điểm (0đ)';
+      rewardLabel = '0 Tia Sáng';
+      rewardNote = 'Mức 5.0 - 8.5đ: Giữ nguyên Tia Sáng';
     } else {
       rewardPoints = -1;
       rewardTier = 'PENALTY';
-      rewardLabel = '-1 Điểm Phạt';
-      rewardNote = 'Dưới 5.0: Bị trừ 1 điểm (-1 điểm)';
+      rewardLabel = '-1 Tia Sáng';
+      rewardNote = 'Dưới 5.0đ: Trừ 1 Tia Sáng';
     }
 
     return {
@@ -2426,8 +2426,11 @@ function StandardExamRoomContent() {
         })
         .then((res) => {
           if (res?.message) {
+            const cleanMsg = String(res.message)
+              .replace(/điểm Free/gi, 'Tia Sáng')
+              .replace(/\((-?\d+)đ\)/g, '($1 Tia Sáng)');
             toast.success('Đã cập nhật Tia Sáng làm đề!', {
-              description: res.message,
+              description: cleanMsg,
             });
           }
         })
@@ -3397,13 +3400,13 @@ function StandardExamRoomContent() {
                     </div>
                   </Card>
 
-                  {/* 4. Điểm thưởng */}
+                  {/* 4. Tia Sáng thưởng */}
                   <Card className="p-5 rounded-2xl bg-white dark:bg-[#0B1324] border border-slate-200 dark:border-slate-800 shadow-none flex flex-col justify-between gap-4">
-                    <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Điểm thưởng</span>
+                    <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Tia Sáng thưởng</span>
                     <div>
                       <div className="text-3xl font-semibold text-slate-900 dark:text-white tabular-nums">
                         {examResult.rewardPoints > 0 ? `+${examResult.rewardPoints}` : examResult.rewardPoints}
-                        <span className="text-sm font-medium text-slate-400 ml-1.5">điểm</span>
+                        <span className="text-sm font-medium text-amber-500 ml-1.5">Tia Sáng</span>
                       </div>
                       <p className="text-xs text-slate-500 mt-1 line-clamp-1">
                         {examResult.rewardNote}

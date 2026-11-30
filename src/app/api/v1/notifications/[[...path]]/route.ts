@@ -13,6 +13,7 @@ function buildHeaders(req: NextRequest): Record<string, string> {
     'cookie',
     'authorization',
     'x-user-id',
+    'x-user-role',
     'x-school-id',
     'user-agent',
     'accept-language',
@@ -106,16 +107,68 @@ async function forwardNotifications(req: NextRequest, ctx: Context) {
       statusCode: beRes.status,
     }));
 
+    // Nếu BE thật chưa triển khai 2 endpoint mới (/preferences, /report) -> fallback an toàn thay vì trả 404 đỏ cho người dùng
+    if (beRes.status === 404 && (subPath === '/preferences' || subPath === '/report')) {
+      if (subPath === '/preferences' && method === 'GET') {
+        return NextResponse.json({
+          success: true,
+          fallback: true,
+          data: { mutedCategories: [] },
+        });
+      }
+      if (subPath === '/preferences') {
+        return NextResponse.json({
+          success: true,
+          fallback: true,
+          message: 'Đã lưu tùy chọn bật/tắt nhóm thông báo trên trình duyệt (đang chờ đồng bộ BE).',
+        });
+      }
+      return NextResponse.json({
+        success: true,
+        fallback: true,
+        data: {
+          reportId: `notif-report-${Date.now()}`,
+          status: 'RECEIVED_LOCAL',
+        },
+        message: 'Đã ghi nhận báo cáo sự cố thông báo gửi tới đội ngũ phụ trách.',
+      });
+    }
+
     return NextResponse.json(data, { status: beRes.status });
   } catch {
     // Fallback an toàn theo đúng cấu trúc bảng `notifications` trong ERD khi BE (port 3005) chưa bật
     if (method === 'GET') {
+      if (subPath === '/preferences') {
+        return NextResponse.json({
+          success: true,
+          fallback: true,
+          data: { mutedCategories: [] },
+        });
+      }
       return NextResponse.json({
         success: true,
         data: {
           items: LOCAL_FALLBACK_NOTIFICATIONS,
           total: LOCAL_FALLBACK_NOTIFICATIONS.length,
         },
+      });
+    }
+
+    if (subPath === '/preferences') {
+      return NextResponse.json({
+        success: true,
+        message: 'Đã lưu tùy chọn bật/tắt nhóm thông báo (Local Demo)',
+      });
+    }
+
+    if (subPath === '/report') {
+      return NextResponse.json({
+        success: true,
+        data: {
+          reportId: `notif-report-${Date.now()}`,
+          status: 'RECEIVED',
+        },
+        message: 'Đã ghi nhận báo cáo sự cố thông báo gửi tới đội ngũ phụ trách (Local Demo)',
       });
     }
 

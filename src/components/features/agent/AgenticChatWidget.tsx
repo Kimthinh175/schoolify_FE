@@ -757,8 +757,8 @@ export function AgenticChatWidget() {
               {
                 type: 'NAVIGATE',
                 payload: {
-                  url: '/student/practice',
-                  label: '🎯 Luyện đề để cày Ngọc Tri Thức miễn phí (> 8.5đ)',
+                  url: '/student/achievements',
+                  label: '🏆 Săn Thành Tựu & Top BXH nhận Ngọc Tri Thức',
                 },
               },
               {
@@ -1524,7 +1524,13 @@ export function AgenticChatWidget() {
                 </div>
 
                 {/* Danh sách phiên trò chuyện phân nhóm */}
-                <div className="flex-1 overflow-y-auto p-2 space-y-2">
+                <div
+                  data-lenis-prevent=""
+                  data-lenis-prevent-wheel=""
+                  data-lenis-prevent-touch=""
+                  onWheel={(e) => e.stopPropagation()}
+                  className="flex-1 overflow-y-auto p-2 space-y-2"
+                >
                   {isLoadingSessions && sessions.length === 0 ? (
                     <div className="py-8 flex flex-col items-center justify-center gap-2 text-slate-400 text-xs">
                       <Loader2 className="w-4 h-4 animate-spin text-[#00B8DD]" />
@@ -1555,7 +1561,13 @@ export function AgenticChatWidget() {
             {/* Main Chat Canvas chuẩn Gemini */}
             <div className="flex-1 flex flex-col min-w-0 bg-white dark:bg-[#0B111E]">
               {/* Khu vực hiển thị hội thoại hoặc Màn hình chào mừng Gemini */}
-              <div className="flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-3.5 sm:px-5 py-3.5 sm:py-4 space-y-4">
+              <div
+                data-lenis-prevent=""
+                data-lenis-prevent-wheel=""
+                data-lenis-prevent-touch=""
+                onWheel={(e) => e.stopPropagation()}
+                className="flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-3.5 sm:px-5 py-3.5 sm:py-4 space-y-4"
+              >
                 {messages.length === 0 ? (
                   /* Màn hình Chào mừng kiểu Gemini khi mở Phiên mới */
                   <div className="min-h-full flex flex-col items-center justify-start sm:justify-center max-w-xl mx-auto py-2 sm:py-4 text-center">
@@ -1659,7 +1671,7 @@ export function AgenticChatWidget() {
                                       className="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 font-semibold text-[11px] flex items-center gap-1 transition-all cursor-pointer"
                                     >
                                       <Compass className="w-3 h-3" />
-                                      <span>Luyện đề nhận +5 💎</span>
+                                      <span>Luyện đề tích Tia Sáng ✨</span>
                                     </button>
                                     <button
                                       type="button"

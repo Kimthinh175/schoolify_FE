@@ -429,7 +429,7 @@ export default function StudentRewardsStorePage() {
             )}
           </div>
           <div className="text-[11px] text-slate-500 dark:text-slate-400">
-            {alreadyClaimedToday ? 'Đã điểm danh hôm nay (+9 Tia)' : 'Cấp miễn phí 9 Tia Sáng/ngày'}
+            {alreadyClaimedToday ? 'Đã nhận +9 Tia hôm nay • Tích lũy vô hạn' : 'Cộng +9 Tia/ngày • Tích lũy không giới hạn'}
           </div>
         </Card>
 

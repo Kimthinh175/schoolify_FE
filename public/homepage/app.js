@@ -647,7 +647,25 @@
       lenisInstance = new window.Lenis({
         duration: 1.12,
         easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-        smoothWheel: true
+        smoothWheel: true,
+        prevent: (node) => {
+          if (!node || !(node instanceof HTMLElement)) return false;
+          if (
+            node.hasAttribute('data-lenis-prevent') ||
+            node.hasAttribute('data-lenis-prevent-wheel') ||
+            node.getAttribute('role') === 'dialog' ||
+            node.getAttribute('role') === 'menu' ||
+            node.getAttribute('role') === 'listbox'
+          ) {
+            return true;
+          }
+          const style = window.getComputedStyle(node);
+          const overflowY = style.overflowY;
+          if ((overflowY === 'auto' || overflowY === 'scroll') && node.scrollHeight > node.clientHeight + 1) {
+            return true;
+          }
+          return false;
+        }
       });
 
       if (typeof window.gsap !== 'undefined' && typeof window.ScrollTrigger !== 'undefined') {
