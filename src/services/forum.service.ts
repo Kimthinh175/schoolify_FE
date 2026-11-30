@@ -9,6 +9,7 @@ export interface ForumAuthor {
   avatar: string;
   role: string;
   grade: string;
+  badgeTitle?: string | null;
 }
 
 export interface ForumPost {
@@ -177,6 +178,11 @@ export function mapBackendPostToForumPost(item: Record<string, unknown>): ForumP
             ? 'Tổ Chuyên Môn'
             : `Lớp ${gradeNumber}`)
       ),
+      badgeTitle:
+        (rawAuthor as any).badge_title ||
+        (rawAuthor as any).badgeTitle ||
+        (rawAuthor as any).student_profile?.equipped_frame ||
+        null,
     },
     subject: resolvedSubject,
     grade: [10, 11, 12].includes(gradeNumber) ? gradeNumber : 12,

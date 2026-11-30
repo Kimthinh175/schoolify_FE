@@ -977,10 +977,15 @@ export default function ForumPage() {
                         <div className="flex items-center gap-2.5">
                           <Avatar src={post.author.avatar} alt={post.author.name} size="sm" />
                           <div>
-                            <div className="flex items-center gap-2 flex-wrap">
+                            <div className="flex items-center gap-1.5 flex-wrap">
                               <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
                                 {post.author.name}
                               </h4>
+                              {post.author.badgeTitle && (
+                                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-gradient-to-r from-amber-500/15 to-purple-500/15 text-amber-700 dark:text-amber-300 border border-amber-400/40 shadow-xs">
+                                  👑 {post.author.badgeTitle}
+                                </span>
+                              )}
                             </div>
                             <span className="text-[10px] text-slate-400 flex items-center gap-1">
                               <Clock className="w-3 h-3" />

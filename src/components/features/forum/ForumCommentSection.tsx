@@ -43,6 +43,7 @@ export interface ForumCommentAuthor {
   avatar?: string;
   role: string;
   grade?: string;
+  badgeTitle?: string | null;
 }
 
 export interface ForumReplyItem {
@@ -401,6 +402,10 @@ export function ForumCommentSection({
                   rawAuthor.role === 'TEACHER'
                     ? 'Tổ Chuyên Môn'
                     : String(rawAuthor.grade || 'Lớp 12'),
+                badgeTitle:
+                  ((rawAuthor.student_profile as Record<string, unknown>)?.equipped_frame as string | undefined) ||
+                  ((rawAuthor.badge_title || rawAuthor.badgeTitle) as string | undefined) ||
+                  null,
               },
               content: String(item.content || ''),
               attachments: Array.isArray(item.attachments)
@@ -433,6 +438,10 @@ export function ForumCommentSection({
                         ? 'Giáo viên'
                         : String(rAuthor.role || 'Học sinh'),
                     grade: String(rAuthor.grade || 'Lớp 12'),
+                    badgeTitle:
+                      ((rAuthor.student_profile as Record<string, unknown>)?.equipped_frame as string | undefined) ||
+                      ((rAuthor.badge_title || rAuthor.badgeTitle) as string | undefined) ||
+                      null,
                   },
                   content: String(r.content || ''),
                   attachments: Array.isArray(r.attachments)
@@ -1329,10 +1338,15 @@ export function ForumCommentSection({
                         size="md"
                       />
                       <div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-1.5 flex-wrap">
                           <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
                             {rootCmt.author.name}
                           </h4>
+                          {rootCmt.author.badgeTitle && (
+                            <span className="inline-flex items-center gap-1 text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-gradient-to-r from-amber-500/15 to-purple-500/15 text-amber-700 dark:text-amber-300 border border-amber-400/40 shadow-xs">
+                              👑 {rootCmt.author.badgeTitle}
+                            </span>
+                          )}
                         </div>
                         <span className="text-[10px] text-slate-400 flex items-center gap-1 mt-0.5">
                           <Clock className="w-3 h-3" />
@@ -1580,6 +1594,11 @@ export function ForumCommentSection({
                                 <h5 className="text-xs font-bold text-slate-900 dark:text-white">
                                   {reply.author.name}
                                 </h5>
+                                {reply.author.badgeTitle && (
+                                  <span className="inline-flex items-center gap-1 text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-gradient-to-r from-amber-500/15 to-purple-500/15 text-amber-700 dark:text-amber-300 border border-amber-400/40 shadow-xs">
+                                    👑 {reply.author.badgeTitle}
+                                  </span>
+                                )}
                               </div>
                               <span className="text-[10px] text-slate-400 flex items-center gap-1">
                                 <Clock className="w-3 h-3" />
