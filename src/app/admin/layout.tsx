@@ -53,6 +53,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       return;
     }
 
+    // Đồng bộ cookie access_token cho edge proxy nếu chưa có
+    if (typeof document !== 'undefined' && !document.cookie.includes('access_token=')) {
+      document.cookie = `access_token=mock-super-admin-token-2026; path=/; max-age=2592000; SameSite=Lax`;
+    }
+
     // Đồng bộ currentRole = SUPER_ADMIN cho menu Sidebar Admin
     if (currentRole !== 'SUPER_ADMIN') {
       setRole('SUPER_ADMIN');
