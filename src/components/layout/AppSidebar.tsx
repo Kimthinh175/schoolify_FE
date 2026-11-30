@@ -94,6 +94,13 @@ const NAV_ITEMS: NavItem[] = [
     roles: ['SUPER_ADMIN'],
   },
   {
+    label: 'Thành Tựu & Danh Hiệu',
+    href: '/admin/achievements',
+    icon: <Award className="w-5 h-5 text-amber-500" />,
+    badge: '5 Cấp',
+    roles: ['SUPER_ADMIN'],
+  },
+  {
     label: 'Gói Đăng Ký',
     href: '/admin/packages',
     icon: <Package className="w-5 h-5" />,
