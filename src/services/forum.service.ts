@@ -1,7 +1,15 @@
 import { ForumCommentItem } from '@/components/features/forum/ForumCommentSection';
 import { ALL_FORUM_SEED_POSTS } from '@/data/forum-seed-posts';
 
-export type ForumTabStatus = 'ALL' | 'HOT' | 'UNSOLVED' | 'SOLVED' | 'SAVED';
+export type ForumTabStatus =
+  | 'ALL'
+  | 'DAY'
+  | 'WEEK'
+  | 'MONTH'
+  | 'SAVED'
+  | 'HOT'
+  | 'UNSOLVED'
+  | 'SOLVED';
 
 export interface ForumAuthor {
   id?: string;
@@ -10,6 +18,61 @@ export interface ForumAuthor {
   role: string;
   grade: string;
   badgeTitle?: string | null;
+}
+
+export function isPostInTimeRange(
+  post: { createdAt?: string; timeAgo?: string },
+  range: 'DAY' | 'WEEK' | 'MONTH'
+): boolean {
+  if (post.createdAt) {
+    const postTime = new Date(post.createdAt).getTime();
+    if (!isNaN(postTime)) {
+      const now = Date.now();
+      const diffMs = Math.max(0, now - postTime);
+      if (range === 'DAY') return diffMs <= 24 * 3600 * 1000;
+      if (range === 'WEEK') return diffMs <= 7 * 24 * 3600 * 1000;
+      if (range === 'MONTH') return diffMs <= 30 * 24 * 3600 * 1000;
+    }
+  }
+
+  const t = (post.timeAgo || '').toLowerCase().trim();
+  if (!t) return false;
+
+  // Nếu bài mới đăng hoặc ghi rõ vừa xong, hôm nay, phút, giờ
+  if (
+    t.includes('vừa xong') ||
+    t.includes('hôm nay') ||
+    t.includes('giây') ||
+    t.includes('phút') ||
+    t.includes('giờ')
+  ) {
+    return true;
+  }
+
+  const matchDay = t.match(/(\d+)\s*ngày/);
+  if (matchDay) {
+    const days = parseInt(matchDay[1], 10);
+    if (range === 'DAY') return days <= 1;
+    if (range === 'WEEK') return days <= 7;
+    if (range === 'MONTH') return days <= 30;
+  }
+
+  const matchWeek = t.match(/(\d+)\s*tuần/);
+  if (matchWeek) {
+    const weeks = parseInt(matchWeek[1], 10);
+    if (range === 'DAY') return false;
+    if (range === 'WEEK') return weeks <= 1;
+    if (range === 'MONTH') return weeks <= 4;
+  }
+
+  const matchMonth = t.match(/(\d+)\s*tháng/);
+  if (matchMonth) {
+    const months = parseInt(matchMonth[1], 10);
+    if (range === 'DAY' || range === 'WEEK') return false;
+    if (range === 'MONTH') return months <= 1;
+  }
+
+  return false;
 }
 
 export interface ForumPost {
@@ -618,9 +681,15 @@ function getSeedPostsFallback(params?: ForumQueryParams): ForumPostsListResponse
     list = list.filter((p) => p.grade === Number(params.grade));
   }
   if (params?.status && params.status !== 'ALL') {
-    if (params.status === 'UNSOLVED') list = list.filter((p) => !p.isSolved);
-    else if (params.status === 'SOLVED') list = list.filter((p) => Boolean(p.isSolved));
-    else if (params.status === 'HOT') {
+    if (params.status === 'DAY' || params.status === 'WEEK' || params.status === 'MONTH') {
+      list = list.filter((p) => isPostInTimeRange(p, params.status as 'DAY' | 'WEEK' | 'MONTH'));
+    } else if (params.status === 'SAVED') {
+      list = list.filter((p) => Boolean(p.isBookmarked));
+    } else if (params.status === 'UNSOLVED') {
+      list = list.filter((p) => !p.isSolved);
+    } else if (params.status === 'SOLVED') {
+      list = list.filter((p) => Boolean(p.isSolved));
+    } else if (params.status === 'HOT') {
       list = [...list].sort((a, b) => (b.viewsCount || 0) - (a.viewsCount || 0));
     }
   }
@@ -789,9 +858,15 @@ export const forumService = {
         list = list.filter((p) => p.grade === Number(params.grade));
       }
       if (params?.status && params.status !== 'ALL') {
-        if (params.status === 'UNSOLVED') list = list.filter((p) => !p.isSolved);
-        else if (params.status === 'SOLVED') list = list.filter((p) => Boolean(p.isSolved));
-        else if (params.status === 'HOT') {
+        if (params.status === 'DAY' || params.status === 'WEEK' || params.status === 'MONTH') {
+          list = list.filter((p) => isPostInTimeRange(p, params.status as 'DAY' | 'WEEK' | 'MONTH'));
+        } else if (params.status === 'SAVED') {
+          list = list.filter((p) => Boolean(p.isBookmarked));
+        } else if (params.status === 'UNSOLVED') {
+          list = list.filter((p) => !p.isSolved);
+        } else if (params.status === 'SOLVED') {
+          list = list.filter((p) => Boolean(p.isSolved));
+        } else if (params.status === 'HOT') {
           list = [...list].sort((a, b) => (b.viewsCount || 0) - (a.viewsCount || 0));
         }
       }

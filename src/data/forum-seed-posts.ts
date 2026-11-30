@@ -1098,6 +1098,31 @@ export const ALL_FORUM_SEED_POSTS: ForumPostItem[] = FORUM_SEED_TOPICS.map((topi
     (topic.root_comment ? 1 + (topic.root_comment.nested_reply ? 1 : 0) : 0) +
     (topic.extra_comment ? 1 : 0);
 
+  const nowMs = Date.now();
+  let timeAgo = 'Hôm nay';
+  let createdAt = new Date(nowMs).toISOString();
+
+  if (topic.is_pinned) {
+    timeAgo = 'Đã ghim';
+    createdAt = new Date(nowMs - 2 * 3600 * 1000).toISOString();
+  } else if (index % 4 === 0) {
+    const hours = ((index + 2) % 10) + 1;
+    timeAgo = `${hours} giờ trước`;
+    createdAt = new Date(nowMs - hours * 3600 * 1000).toISOString();
+  } else if (index % 4 === 1) {
+    const days = (index % 4) + 2;
+    timeAgo = `${days} ngày trước`;
+    createdAt = new Date(nowMs - days * 24 * 3600 * 1000).toISOString();
+  } else if (index % 4 === 2) {
+    const days = 10 + (index % 5) * 3;
+    timeAgo = `${Math.floor(days / 7)} tuần trước`;
+    createdAt = new Date(nowMs - days * 24 * 3600 * 1000).toISOString();
+  } else {
+    const days = 35 + index * 2;
+    timeAgo = `${Math.floor(days / 30)} tháng trước`;
+    createdAt = new Date(nowMs - days * 24 * 3600 * 1000).toISOString();
+  }
+
   return {
     id: postId,
     slug: topic.slug,
@@ -1119,8 +1144,8 @@ export const ALL_FORUM_SEED_POSTS: ForumPostItem[] = FORUM_SEED_TOPICS.map((topi
     isSolved: Boolean(topic.is_solved),
     isPinned: Boolean(topic.is_pinned),
     isLocked: Boolean(topic.is_locked),
-    timeAgo: topic.is_pinned ? 'Đã ghim' : 'Hôm nay',
-    createdAt: index % 2 === 1 ? '2026-10-25T10:00:00.000Z' : '2026-11-20T10:00:00.000Z',
+    timeAgo,
+    createdAt,
     tags: topic.tags,
     initialComments,
   };

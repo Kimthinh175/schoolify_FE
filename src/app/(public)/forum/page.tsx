@@ -9,6 +9,8 @@ import {
   Eye,
   CheckCircle2,
   Clock,
+  Calendar,
+  CalendarDays,
   PlusCircle,
   Search,
   Flame,
@@ -55,6 +57,7 @@ import {
   forumService,
   applyViewOverrides,
   isUserPostAuthor,
+  isPostInTimeRange,
 } from '@/services/forum.service';
 
 const fadeUp = (delay = 0) => ({
@@ -571,20 +574,20 @@ export default function ForumPage() {
   const tabCounts = React.useMemo(() => {
     return {
       ALL: baseMatchedPosts.length,
-      UNSOLVED: baseMatchedPosts.filter((p) => !p.isSolved).length,
-      SOLVED: baseMatchedPosts.filter((p) => Boolean(p.isSolved)).length,
+      DAY: baseMatchedPosts.filter((p) => isPostInTimeRange(p, 'DAY')).length,
+      WEEK: baseMatchedPosts.filter((p) => isPostInTimeRange(p, 'WEEK')).length,
+      MONTH: baseMatchedPosts.filter((p) => isPostInTimeRange(p, 'MONTH')).length,
       SAVED: baseMatchedPosts.filter((p) => Boolean(savedPostIds[p.id] || p.isBookmarked)).length,
-      HOT: baseMatchedPosts.filter((p) => p.likesCount >= 15 || p.repliesCount >= 3).length,
     };
   }, [baseMatchedPosts, savedPostIds]);
 
   // Lọc theo Tab trạng thái đang chọn và ưu tiên đưa bài Ghim (isPinned) lên trên đầu
   const filteredPosts = React.useMemo(() => {
     const list = baseMatchedPosts.filter((post) => {
-      if (activeTab === 'UNSOLVED') return !post.isSolved;
-      if (activeTab === 'SOLVED') return Boolean(post.isSolved);
+      if (activeTab === 'DAY') return isPostInTimeRange(post, 'DAY');
+      if (activeTab === 'WEEK') return isPostInTimeRange(post, 'WEEK');
+      if (activeTab === 'MONTH') return isPostInTimeRange(post, 'MONTH');
       if (activeTab === 'SAVED') return Boolean(savedPostIds[post.id] || post.isBookmarked);
-      if (activeTab === 'HOT') return post.likesCount >= 15 || post.repliesCount >= 3;
       return true;
     });
 
@@ -643,9 +646,9 @@ export default function ForumPage() {
           icon: React.ComponentType<{ className?: string }>;
         }> = [
           { id: 'ALL', label: 'Tất cả', count: tabCounts.ALL, icon: SlidersHorizontal },
-          { id: 'HOT', label: 'Sôi nổi', count: tabCounts.HOT, icon: Flame },
-          { id: 'UNSOLVED', label: 'Chưa giải', count: tabCounts.UNSOLVED, icon: Clock },
-          { id: 'SOLVED', label: 'Đã giải', count: tabCounts.SOLVED, icon: CheckCircle2 },
+          { id: 'DAY', label: 'Theo ngày', count: tabCounts.DAY, icon: Clock },
+          { id: 'WEEK', label: 'Theo tuần', count: tabCounts.WEEK, icon: Calendar },
+          { id: 'MONTH', label: 'Theo tháng', count: tabCounts.MONTH, icon: CalendarDays },
           { id: 'SAVED', label: 'Đã lưu', count: tabCounts.SAVED, icon: Bookmark },
         ];
 
@@ -914,12 +917,20 @@ export default function ForumPage() {
                 <h4 className="text-base font-bold text-slate-700 dark:text-slate-300">
                   {activeTab === 'SAVED'
                     ? 'Bạn chưa lưu câu hỏi nào'
-                    : 'Chưa có câu hỏi nào khớp với bộ lọc hiện tại'}
+                    : activeTab === 'DAY'
+                      ? 'Chưa có câu hỏi nào được gửi trong hôm nay'
+                      : activeTab === 'WEEK'
+                        ? 'Chưa có câu hỏi nào được gửi trong tuần này'
+                        : activeTab === 'MONTH'
+                          ? 'Chưa có câu hỏi nào được gửi trong tháng này'
+                          : 'Chưa có câu hỏi nào khớp với bộ lọc hiện tại'}
                 </h4>
                 <p className="text-xs text-slate-500 max-w-md mx-auto">
                   {activeTab === 'SAVED'
                     ? 'Hãy bấm vào nút "Lưu" trên các bài toán hay để xem lại nhanh khi ôn thi nhé!'
-                    : 'Hãy thử đặt lại bộ lọc hoặc là người đầu tiên đặt câu hỏi mới để nhận sự trợ giúp từ thầy cô và bạn bè!'}
+                    : activeTab === 'DAY' || activeTab === 'WEEK' || activeTab === 'MONTH'
+                      ? 'Hãy thử chuyển sang tab "Tất cả" hoặc đặt câu hỏi mới ngay để mọi người cùng thảo luận!'
+                      : 'Hãy thử đặt lại bộ lọc hoặc là người đầu tiên đặt câu hỏi mới để nhận sự trợ giúp từ thầy cô và bạn bè!'}
                 </p>
               </div>
               <div className="pt-2 flex items-center justify-center gap-2.5">
