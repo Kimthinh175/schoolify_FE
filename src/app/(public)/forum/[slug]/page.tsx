@@ -23,7 +23,13 @@ import { Avatar } from '@/components/ui/avatar';
 import { MathRenderer } from '@/components/ui/math-renderer';
 import { ForumCommentSection } from '@/components/features/forum/ForumCommentSection';
 import { cn } from '@/lib/utils';
-import { ForumPost, forumService, applyModerationOverrides, applyViewOverrides } from '@/services/forum.service';
+import {
+  ForumPost,
+  forumService,
+  applyModerationOverrides,
+  applyViewOverrides,
+  getSeedPostBySlugOrIdFallback,
+} from '@/services/forum.service';
 import { ALL_FORUM_SEED_POSTS } from '@/data/forum-seed-posts';
 
 export default function ForumDetailPage() {
@@ -32,15 +38,7 @@ export default function ForumDetailPage() {
   const decodedSlug = decodeURIComponent(rawSlug);
 
   const seedFallback = React.useMemo(() => {
-    const cleanSlug = decodedSlug.trim().toLowerCase();
-    const raw = (ALL_FORUM_SEED_POSTS as any[]).find(
-      (p: any) =>
-        p.slug?.toLowerCase() === cleanSlug ||
-        p.id.toLowerCase() === cleanSlug ||
-        (p.slug && p.slug.toLowerCase().includes(cleanSlug)) ||
-        (p.slug && cleanSlug.includes(p.slug.toLowerCase()))
-    );
-    return raw ? applyViewOverrides(applyModerationOverrides(raw)) : null;
+    return getSeedPostBySlugOrIdFallback(decodedSlug);
   }, [decodedSlug]);
 
   const [post, setPost] = React.useState<ForumPost | null>(seedFallback);
@@ -56,9 +54,17 @@ export default function ForumDetailPage() {
   // Xác định xem bài viết này có phải là bài viết Top 1 tháng toàn diễn đàn hay không (nhiều Like, Xem & Bình luận nhất -> Thưởng 5 Ngọc)
   const isTopPostOfMonth = React.useMemo(() => {
     if (!post) return false;
+    const postScore = (post.likesCount || 0) * 3 + (post.repliesCount || 0) * 3 + (post.viewsCount || 0);
+    if ((post.likesCount || 0) < 10 && postScore < 50) return false;
+
     const pool = allPostsList.length > 0 ? allPostsList : (ALL_FORUM_SEED_POSTS as any[]) || [];
-    if (pool.length === 0) return false;
-    const sorted = [...pool].sort((a, b) => {
+    const eligiblePool = pool.filter((p) => {
+      const s = (p.likesCount || 0) * 3 + (p.repliesCount || 0) * 3 + (p.viewsCount || 0);
+      return (p.likesCount || 0) >= 10 || s >= 50;
+    });
+    if (eligiblePool.length === 0) return false;
+
+    const sorted = [...eligiblePool].sort((a, b) => {
       const scoreA = (a.likesCount || 0) * 3 + (a.repliesCount || 0) * 3 + (a.viewsCount || 0);
       const scoreB = (b.likesCount || 0) * 3 + (b.repliesCount || 0) * 3 + (b.viewsCount || 0);
       if (scoreB !== scoreA) return scoreB - scoreA;

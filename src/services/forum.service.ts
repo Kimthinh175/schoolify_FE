@@ -518,15 +518,14 @@ function getSeedPostsFallback(params?: ForumQueryParams): ForumPostsListResponse
   };
 }
 
-function getSeedPostBySlugOrIdFallback(idOrSlug: string): ForumPost | null {
+export function getSeedPostBySlugOrIdFallback(idOrSlug: string): ForumPost | null {
   const clean = idOrSlug.trim().toLowerCase();
   const customPosts = getCustomStoredPosts();
   const customFound = customPosts.find(
     (p) =>
       p.id.toLowerCase() === clean ||
       p.slug?.toLowerCase() === clean ||
-      (p.slug && p.slug.toLowerCase().includes(clean)) ||
-      (p.slug && clean.includes(p.slug.toLowerCase()))
+      (clean.length > 5 && p.slug && (p.slug.toLowerCase().includes(clean) || clean.includes(p.slug.toLowerCase())))
   );
   if (customFound) {
     return applyViewOverrides(applyModerationOverrides(customFound));
@@ -535,8 +534,7 @@ function getSeedPostBySlugOrIdFallback(idOrSlug: string): ForumPost | null {
     (p) =>
       p.id.toLowerCase() === clean ||
       p.slug?.toLowerCase() === clean ||
-      (p.slug && p.slug.toLowerCase().includes(clean)) ||
-      (p.slug && clean.includes(p.slug.toLowerCase()))
+      (clean.length > 5 && p.slug && (p.slug.toLowerCase().includes(clean) || clean.includes(p.slug.toLowerCase())))
   );
   return found ? applyViewOverrides(applyModerationOverrides(found)) : null;
 }

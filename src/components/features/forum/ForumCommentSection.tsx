@@ -316,8 +316,25 @@ export function ForumCommentSection({
         if (json?.data?.post?.author_id) {
           setPostAuthorIdState(json.data.post.author_id);
         }
-        if (json?.data?.items && Array.isArray(json.data.items) && json.data.items.length > 0) {
+        if (json?.data?.items && Array.isArray(json.data.items)) {
           if (!isMounted) return;
+          if (json.data.items.length === 0) {
+            let savedLocalComments: ForumCommentItem[] = [];
+            if (typeof window !== 'undefined') {
+              try {
+                const rawKey =
+                  (postSlug && localStorage.getItem(`schoolify_forum_comments_${postSlug}`)) ||
+                  (postId && localStorage.getItem(`schoolify_forum_comments_${postId}`));
+                if (rawKey) savedLocalComments = JSON.parse(rawKey);
+              } catch {}
+            }
+            const localOnly = savedLocalComments.filter(
+              (p) => p.id.startsWith('user-') || p.id.startsWith('reply-') || p.id.startsWith('cmt-')
+            );
+            setComments(localOnly);
+            return;
+          }
+
           const mapped: ForumCommentItem[] = json.data.items.map((item: Record<string, unknown>) => {
             const rawAuthor = (item.author as Record<string, unknown>) || {};
             const rawReaction = (item.reaction_summary as Record<string, unknown>) || {};
@@ -951,9 +968,10 @@ export function ForumCommentSection({
     if (monthPool.length === 0) return null;
 
     const candidates = monthPool.filter(
-      (c) => (c.likesCount || 0) > 0 || (c.replies?.length || 0) > 0
+      (c) => (c.likesCount || 0) >= 2 || (c.replies?.length || 0) >= 1
     );
-    const pool = candidates.length > 0 ? candidates : monthPool;
+    if (candidates.length === 0) return null;
+    const pool = candidates;
 
     return [...pool].sort((a, b) => {
       const scoreA = getCommentInteractions(a);

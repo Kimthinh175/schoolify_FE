@@ -178,8 +178,16 @@ export default function ForumPage() {
 
   const topPostOfMonth = React.useMemo(() => {
     if (!posts || posts.length === 0) return null;
-    const filtered = posts.filter(isPostInCurrentMonth);
-    const pool = filtered.length > 0 ? filtered : posts;
+
+    // Chỉ những bài viết có lượng tương tác thực sự (tối thiểu 10 lượt like hoặc 50 điểm tương tác) mới được xét Top 1
+    const eligiblePosts = posts.filter((p) => {
+      const score = (p.likesCount || 0) * 3 + (p.repliesCount || 0) * 3 + (p.viewsCount || 0);
+      return (p.likesCount || 0) >= 10 || score >= 50;
+    });
+    if (eligiblePosts.length === 0) return null;
+
+    const filtered = eligiblePosts.filter(isPostInCurrentMonth);
+    const pool = filtered.length > 0 ? filtered : eligiblePosts;
 
     const sorted = [...pool].sort((a, b) => {
       const scoreA = (a.likesCount || 0) * 3 + (a.repliesCount || 0) * 3 + (a.viewsCount || 0);
@@ -189,7 +197,10 @@ export default function ForumPage() {
       if ((b.repliesCount || 0) !== (a.repliesCount || 0)) return (b.repliesCount || 0) - (a.repliesCount || 0);
       return (b.viewsCount || 0) - (a.viewsCount || 0);
     });
-    return sorted[0] || null;
+
+    const best = sorted[0];
+    if (!best || (best.likesCount || 0) < 5) return null;
+    return best;
   }, [posts, isPostInCurrentMonth]);
 
   React.useEffect(() => {
