@@ -49,19 +49,26 @@ export default function ForumDetailPage() {
   const [hasLikedPost, setHasLikedPost] = React.useState(Boolean(seedFallback?.isLiked));
   const [isBookmarked, setIsBookmarked] = React.useState(false);
 
-  // Xác định xem bài viết này có phải là bài viết Top 1 tháng toàn diễn đàn hay không
+  const [allPostsList, setAllPostsList] = React.useState<ForumPost[]>(
+    (ALL_FORUM_SEED_POSTS as any[]) || []
+  );
+
+  // Xác định xem bài viết này có phải là bài viết Top 1 tháng toàn diễn đàn hay không (nhiều Like, Xem & Bình luận nhất -> Thưởng 5 Ngọc)
   const isTopPostOfMonth = React.useMemo(() => {
     if (!post) return false;
-    const allPosts = (ALL_FORUM_SEED_POSTS as any[]) || [];
-    if (allPosts.length === 0) return false;
-    const topSeed = [...allPosts].sort((a, b) => {
-      const scoreA = (a.likesCount || 0) * 2 + (a.repliesCount || 0) * 3;
-      const scoreB = (b.likesCount || 0) * 2 + (b.repliesCount || 0) * 3;
+    const pool = allPostsList.length > 0 ? allPostsList : (ALL_FORUM_SEED_POSTS as any[]) || [];
+    if (pool.length === 0) return false;
+    const sorted = [...pool].sort((a, b) => {
+      const scoreA = (a.likesCount || 0) * 3 + (a.repliesCount || 0) * 3 + (a.viewsCount || 0);
+      const scoreB = (b.likesCount || 0) * 3 + (b.repliesCount || 0) * 3 + (b.viewsCount || 0);
       if (scoreB !== scoreA) return scoreB - scoreA;
-      return (b.likesCount || 0) - (a.likesCount || 0);
-    })[0];
-    return Boolean(topSeed && (topSeed.id === post.id || topSeed.slug === post.slug));
-  }, [post]);
+      if ((b.likesCount || 0) !== (a.likesCount || 0)) return (b.likesCount || 0) - (a.likesCount || 0);
+      if ((b.repliesCount || 0) !== (a.repliesCount || 0)) return (b.repliesCount || 0) - (a.repliesCount || 0);
+      return (b.viewsCount || 0) - (a.viewsCount || 0);
+    });
+    const top = sorted[0];
+    return Boolean(top && (top.id === post.id || (top.slug && top.slug === post.slug)));
+  }, [post, allPostsList]);
 
   React.useEffect(() => {
     let isMounted = true;
@@ -78,6 +85,13 @@ export default function ForumDetailPage() {
           setHasLikedPost(Boolean(data.isLiked));
           setIsBookmarked(Boolean(data.isBookmarked));
         }
+
+        try {
+          const listRes = await forumService.getPosts({ page: 1, limit: 100 });
+          if (listRes?.items?.length) {
+            setAllPostsList(listRes.items);
+          }
+        } catch {}
       } catch {
         // use seedFallback
       } finally {
@@ -211,7 +225,7 @@ export default function ForumDetailPage() {
             {isTopPostOfMonth && (
               <div
                 className="absolute -top-2.5 -left-2.5 z-10 w-8 h-8 rounded-2xl bg-gradient-to-br from-[#00B8DD] to-[#007D99] text-white flex items-center justify-center font-bold shadow-md shadow-[#00B8DD]/35 ring-2 ring-white dark:ring-slate-900"
-                title="Bài viết Top 1 dẫn đầu (+10 Ngọc Tri Thức)"
+                title="Bài viết Top 1 dẫn đầu (+5 Ngọc Tri Thức)"
               >
                 <Award className="w-4 h-4 fill-white" />
               </div>
@@ -386,7 +400,7 @@ export default function ForumDetailPage() {
               <span>Quy Chế Thưởng Ngọc Diễn Đàn</span>
             </div>
             <p className="text-xs text-slate-500 leading-relaxed">
-              Trong mỗi tháng, <strong>chỉ duy nhất bài viết có nhiều lượt thích và bình luận nhất toàn diễn đàn</strong> mới được vinh danh và trao thưởng <strong>+10 Ngọc Tri Thức (💎)</strong>!
+              Trong mỗi tháng, bài viết có nhiều lượt thích, xem và bình luận nhất toàn diễn đàn được trao thưởng <strong>+5 Ngọc Tri Thức (💎)</strong> và gắn huy hiệu. Bình luận có nhiều lượt thích và phản hồi nhất trong bài viết đó được trao thưởng <strong>+2 Ngọc Tri Thức (💎)</strong> và gắn huy hiệu!
             </p>
           </Card>
         </div>

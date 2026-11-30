@@ -537,7 +537,7 @@ export function ForumCommentSection({
 
         if (newScore > otherMaxScore) {
           setApiSuccessMessage(
-            `🎉 Lời giải của "${targetCmt.author.name}" đạt Top 1 nhiều Like & Bình luận nhất ${activeMonthLabel} (+10 Ngọc Tri Thức)!`
+            `🎉 Lời giải của "${targetCmt.author.name}" đạt Top 1 nhiều Like & Bình luận nhất của bài viết (+2 Ngọc Tri Thức)!`
           );
           setTimeout(() => setApiSuccessMessage(null), 4500);
 
@@ -545,9 +545,9 @@ export function ForumCommentSection({
           addNotification({
             id: `notif-top-${Date.now()}`,
             type: 'success',
-            title: `🎉 Nhận thưởng +10 Ngọc Tri Thức (Top 1 ${activeMonthLabel})`,
-            description: `Lời giải của ${targetCmt.author.name} trong bài viết Top 1 tháng "${postTitle || 'Hỏi đáp diễn đàn'}" (+10 Ngọc)!`,
-            link: `/forum?post=${targetSlugOrId}#comment-${targetCmt.id}`,
+            title: `🎉 Nhận thưởng +2 Ngọc Tri Thức (Bình luận Top 1)`,
+            description: `Lời giải của ${targetCmt.author.name} trong bài viết Top 1 "${postTitle || 'Hỏi đáp diễn đàn'}" (+2 Ngọc)!`,
+            link: `/forum/${targetSlugOrId}#comment-${targetCmt.id}`,
             category: 'REWARD',
           });
         }
@@ -919,16 +919,17 @@ export function ForumCommentSection({
       );
       if (newScore > otherMaxScore) {
         setApiSuccessMessage(
-          `🎉 Thảo luận sôi nổi! Lời giải của "${targetRoot.author.name}" đạt Top 1 nhiều Like & Bình luận nhất ${activeMonthLabel} (+10 Ngọc Tri Thức)!`
+          `🎉 Thảo luận sôi nổi! Lời giải của "${targetRoot.author.name}" đạt Top 1 nhiều Like & Bình luận nhất của bài viết (+2 Ngọc Tri Thức)!`
         );
         setTimeout(() => setApiSuccessMessage(null), 4500);
 
+        const targetSlugOrId = postSlug || postId;
         addNotification({
           id: `notif-top-reply-${Date.now()}`,
           type: 'success',
-          title: `🎉 Nhận thưởng +10 Ngọc Tri Thức (Top 1 ${activeMonthLabel})`,
-          description: `Lời giải của ${targetRoot.author.name} vừa nhận thêm phản hồi và vươn lên dẫn đầu Top 1 ${activeMonthLabel} (+10 Ngọc)!`,
-          link: `/forum?post=${targetSlugOrId}#comment-${targetRoot.id}`,
+          title: `🎉 Nhận thưởng +2 Ngọc Tri Thức (Bình luận Top 1)`,
+          description: `Lời giải của ${targetRoot.author.name} vừa nhận thêm phản hồi và vươn lên dẫn đầu bình luận của bài viết (+2 Ngọc)!`,
+          link: `/forum/${targetSlugOrId}#comment-${targetRoot.id}`,
           category: 'REWARD',
         });
       }
@@ -967,13 +968,15 @@ export function ForumCommentSection({
     })[0];
   }, [comments, rankingMonth, isCommentInSelectedMonth, getCommentInteractions]);
 
-  // Sắp xếp: Luôn đưa Lời giải Top 1 tháng (nhiều like & comment nhất) lên trên cùng
+  // Sắp xếp: Luôn đưa Bình luận Top 1 lên trên cùng nếu là bài viết Top 1
   const sortedComments = React.useMemo(() => {
     return [...comments].sort((a, b) => {
-      const isTopA = topComment?.id === a.id;
-      const isTopB = topComment?.id === b.id;
-      if (isTopA !== isTopB) {
-        return isTopA ? -1 : 1;
+      if (isGlobalTopPostOfMonth) {
+        const isTopA = topComment?.id === a.id;
+        const isTopB = topComment?.id === b.id;
+        if (isTopA !== isTopB) {
+          return isTopA ? -1 : 1;
+        }
       }
       const scoreA = getCommentInteractions(a).totalScore;
       const scoreB = getCommentInteractions(b).totalScore;
@@ -982,7 +985,7 @@ export function ForumCommentSection({
       }
       return (b.likesCount || 0) - (a.likesCount || 0);
     });
-  }, [comments, topComment, getCommentInteractions]);
+  }, [comments, topComment, getCommentInteractions, isGlobalTopPostOfMonth]);
 
   const totalCommentsCount = comments.reduce(
     (acc, curr) => acc + 1 + (curr.replies?.length || 0),
@@ -1241,11 +1244,11 @@ export function ForumCommentSection({
                       'ring-4 ring-[#00B8DD] border-[#00B8DD] shadow-xl animate-pulse scale-[1.005]'
                   )}
                 >
-                  {/* Huy hiệu xác thực Lời giải Top 1 ở góc trái trên (màu xanh) */}
-                  {isTopComment && (
+                  {/* Huy hiệu xác thực Bình luận Top 1 ở góc trái trên (màu xanh) - CHỈ hiển thị trong bài viết Top 1 */}
+                  {isGlobalTopPostOfMonth && isTopComment && (
                     <div
                       className="absolute -top-2.5 -left-2.5 z-10 w-8 h-8 rounded-2xl bg-gradient-to-br from-[#00B8DD] to-[#007D99] text-white flex items-center justify-center font-bold shadow-md shadow-[#00B8DD]/35 ring-2 ring-white dark:ring-slate-900"
-                      title={`Lời giải Top 1 ${activeMonthLabel} (+10 Ngọc Tri Thức)`}
+                      title="Bình luận Top 1 nhiều Like & Bình luận nhất của bài viết (+2 Ngọc Tri Thức)"
                     >
                       <Award className="w-4 h-4 fill-white" />
                     </div>

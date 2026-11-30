@@ -160,7 +160,7 @@ export default function ForumPage() {
     readInitialSavedPosts
   );
 
-  // ── XÁC ĐỊNH BÀI VIẾT TOP 1 THEO THÁNG (Nhiều Like & Thảo Luận Nhất -> Thưởng 10 Ngọc) ──
+  // ── XÁC ĐỊNH BÀI VIẾT TOP 1 THEO THÁNG (Nhiều Like, Xem & Bình Luận Nhất -> Thưởng 5 Ngọc) ──
   const currentSysDate = React.useMemo(() => new Date(), []);
   const currentMonthNum = currentSysDate.getMonth() + 1;
   const currentYearNum = currentSysDate.getFullYear();
@@ -181,10 +181,12 @@ export default function ForumPage() {
     const pool = filtered.length > 0 ? filtered : posts;
 
     const sorted = [...pool].sort((a, b) => {
-      const scoreA = (a.likesCount || 0) * 2 + (a.repliesCount || 0) * 3;
-      const scoreB = (b.likesCount || 0) * 2 + (b.repliesCount || 0) * 3;
+      const scoreA = (a.likesCount || 0) * 3 + (a.repliesCount || 0) * 3 + (a.viewsCount || 0);
+      const scoreB = (b.likesCount || 0) * 3 + (b.repliesCount || 0) * 3 + (b.viewsCount || 0);
       if (scoreB !== scoreA) return scoreB - scoreA;
-      return (b.likesCount || 0) - (a.likesCount || 0);
+      if ((b.likesCount || 0) !== (a.likesCount || 0)) return (b.likesCount || 0) - (a.likesCount || 0);
+      if ((b.repliesCount || 0) !== (a.repliesCount || 0)) return (b.repliesCount || 0) - (a.repliesCount || 0);
+      return (b.viewsCount || 0) - (a.viewsCount || 0);
     });
     return sorted[0] || null;
   }, [posts, isPostInCurrentMonth]);
@@ -877,7 +879,7 @@ export default function ForumPage() {
                     {isGlobalTopPost && (
                       <div
                         className="absolute -top-2.5 -left-2.5 z-10 w-8 h-8 rounded-2xl bg-gradient-to-br from-[#00B8DD] to-[#007D99] text-white flex items-center justify-center font-bold shadow-md shadow-[#00B8DD]/35 ring-2 ring-white dark:ring-slate-900"
-                        title="Bài viết Top 1 dẫn đầu (+10 Ngọc Tri Thức)"
+                        title="Bài viết Top 1 dẫn đầu (+5 Ngọc Tri Thức)"
                       >
                         <Award className="w-4 h-4 fill-white" />
                       </div>
