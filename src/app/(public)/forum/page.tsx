@@ -904,18 +904,16 @@ export default function ForumPage() {
                     data-slug={post.slug}
                     className={cn(
                       'p-5 sm:p-6 rounded-2xl border transition-all bg-white dark:bg-slate-900 relative',
-                      post.isPinned
-                        ? 'border-[#00B8DD]/50 bg-gradient-to-r from-[#E6F8FC]/30 to-white dark:from-slate-850 dark:to-slate-900'
-                        : 'border-slate-200 dark:border-slate-800 hover:border-[#00B8DD]/40',
-                      isExpanded && 'ring-2 ring-[#00B8DD]/30 shadow-md',
+                      'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700',
+                      isExpanded && 'shadow-md',
                       highlightedPostId === post.id &&
                         'ring-4 ring-[#00B8DD] border-[#00B8DD] shadow-xl animate-pulse'
                     )}
                   >
-                    {/* Huy hiệu Top 1 ở góc trái trên (ảnh 2) */}
+                    {/* Huy hiệu Top 1 ở góc trái trên (màu xanh) */}
                     {isGlobalTopPost && (
                       <div
-                        className="absolute -top-2.5 -left-2.5 z-10 w-8 h-8 rounded-2xl bg-gradient-to-br from-amber-400 to-amber-600 text-white flex items-center justify-center font-bold shadow-md shadow-amber-500/35 ring-2 ring-white dark:ring-slate-900"
+                        className="absolute -top-2.5 -left-2.5 z-10 w-8 h-8 rounded-2xl bg-gradient-to-br from-[#00B8DD] to-[#007D99] text-white flex items-center justify-center font-bold shadow-md shadow-[#00B8DD]/35 ring-2 ring-white dark:ring-slate-900"
                         title="Bài viết Top 1 dẫn đầu (+10 Ngọc Tri Thức)"
                       >
                         <Award className="w-4 h-4 fill-white" />

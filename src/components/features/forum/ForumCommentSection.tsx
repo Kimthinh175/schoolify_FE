@@ -1242,10 +1242,10 @@ export function ForumCommentSection({
                       'ring-4 ring-[#00B8DD] border-[#00B8DD] shadow-xl animate-pulse scale-[1.005]'
                   )}
                 >
-                  {/* Huy hiệu xác thực Lời giải Top 1 ở góc trái trên (ảnh 2) */}
+                  {/* Huy hiệu xác thực Lời giải Top 1 ở góc trái trên (màu xanh) */}
                   {isTopComment && (
                     <div
-                      className="absolute -top-2.5 -left-2.5 z-10 w-8 h-8 rounded-2xl bg-gradient-to-br from-amber-400 to-amber-600 text-white flex items-center justify-center font-bold shadow-md shadow-amber-500/35 ring-2 ring-white dark:ring-slate-900"
+                      className="absolute -top-2.5 -left-2.5 z-10 w-8 h-8 rounded-2xl bg-gradient-to-br from-[#00B8DD] to-[#007D99] text-white flex items-center justify-center font-bold shadow-md shadow-[#00B8DD]/35 ring-2 ring-white dark:ring-slate-900"
                       title={`Lời giải Top 1 ${activeMonthLabel} (+10 Ngọc Tri Thức)`}
                     >
                       <Award className="w-4 h-4 fill-white" />
