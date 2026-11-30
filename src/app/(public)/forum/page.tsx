@@ -973,7 +973,8 @@ export default function ForumPage() {
                       </Link>
 
                       {/* Tags & Engagement metrics */}
-                      <div className="pt-2 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
+                      <div className="pt-2 space-y-2.5 text-xs text-slate-500">
+                        {/* Hàng 1: Tags */}
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#00B8DD]/10 text-[#007D99] dark:text-[#00B8DD]">
                             {post.subject} • Khối {post.grade}
@@ -993,7 +994,8 @@ export default function ForumPage() {
                           ))}
                         </div>
 
-                        <div className="flex items-center gap-2 text-xs font-semibold">
+                        {/* Hàng 2: Nút tương tác (Like, Lưu, Thảo luận, Lượt xem, Báo cáo) */}
+                        <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
                           {/* Nút Like trên Card */}
                           <button
                             type="button"
@@ -1036,7 +1038,7 @@ export default function ForumPage() {
                           </Link>
 
                           {/* Lượt xem */}
-                          <span className="hidden sm:flex items-center gap-1 text-slate-400 text-[11px]">
+                          <span className="flex items-center gap-1 text-slate-400 text-[11px]">
                             <Eye className="w-3.5 h-3.5" />
                             {post.viewsCount}
                           </span>

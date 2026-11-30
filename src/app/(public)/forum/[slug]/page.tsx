@@ -318,7 +318,7 @@ export default function ForumDetailPage() {
             )}
 
             {/* Tags & Action Buttons */}
-            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-3">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="px-2.5 py-1 rounded-md text-[11px] font-bold bg-[#00B8DD]/10 text-[#007D99] dark:text-[#00B8DD]">
                   {post.subject} • Khối {post.grade}
