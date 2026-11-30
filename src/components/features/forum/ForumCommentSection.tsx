@@ -1219,7 +1219,6 @@ export function ForumCommentSection({
         ) : (
           sortedComments.map((rootCmt) => {
             const isTopComment = Boolean(topComment && topComment.id === rootCmt.id);
-            const rootViews = rootCmt.viewsCount || Math.max(15, (rootCmt.likesCount || 0) * 4 + 18);
             const isCommentAuthor = Boolean(
               (rootCmt.author.id && rootCmt.author.id === currentUserId) ||
               rootCmt.author.name === currentUserName ||
@@ -1316,12 +1315,6 @@ export function ForumCommentSection({
                       <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60">
                         <MessageSquare className="w-3.5 h-3.5 text-slate-400" />
                         <span>{rootCmt.replies?.length || 0} bình luận</span>
-                      </div>
-
-                      {/* Lượt xem của lời giải */}
-                      <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60">
-                        <Eye className="w-3.5 h-3.5 text-slate-400" />
-                        <span>{rootViews} xem</span>
                       </div>
 
                       {/* Nút phản hồi mở form Cấp 2 (chỉ hiện khi chưa khóa) */}
@@ -1560,11 +1553,6 @@ export function ForumCommentSection({
                               <ThumbsUp className="w-3 h-3" />
                               <span>Hữu ích ({reply.likesCount})</span>
                             </button>
-
-                            <span className="inline-flex items-center gap-1 text-[11px] text-slate-400 font-medium">
-                              <Eye className="w-3 h-3 text-slate-400" />
-                              <span>{reply.viewsCount || Math.max(5, (reply.likesCount || 0) * 3 + 8)} xem</span>
-                            </span>
                           </div>
 
                           <div className="flex items-center gap-2.5">
