@@ -88,11 +88,8 @@ export interface MonthlyRevenueStat {
 export interface SystemStats {
   totalUsers: number;
   totalStudents: number;
-  totalTeachers: number;
   totalQuestions: number;
   totalQuestionBanks?: number;
-  totalCourses?: number;
-  totalLessons?: number;
   totalSubmissions: number;
   totalPackages: number;
   totalOrders: number;
@@ -330,14 +327,27 @@ export const catalogService = {
   },
 
   /** Lấy bảng xếp hạng học sinh từ PostgreSQL (`GET /api/v1/catalog/leaderboard`) */
-  async getLeaderboard(): Promise<LeaderboardEntry[]> {
+  async getLeaderboard(params?: {
+    timeframe?: string;
+    grade?: string;
+    subject?: string;
+    search?: string;
+  }): Promise<LeaderboardEntry[]> {
     try {
-      const res = await fetch('/api/v1/catalog/leaderboard', {
+      const qs = new URLSearchParams();
+      if (params?.timeframe) qs.set('timeframe', params.timeframe);
+      if (params?.grade && params.grade !== 'ALL') qs.set('grade', params.grade);
+      if (params?.subject && params.subject !== 'ALL') qs.set('subject', params.subject);
+      if (params?.search?.trim()) qs.set('search', params.search.trim());
+      const queryStr = qs.toString() ? `?${qs.toString()}` : '';
+
+      const res = await fetch(`/api/v1/catalog/leaderboard${queryStr}`, {
         method: 'GET',
+        credentials: 'include',
         cache: 'no-store',
       });
       if (!res.ok) return [];
-      const json = await res.json();
+      const json = await res.json().catch(() => null);
       return Array.isArray(json?.data) ? json.data : [];
     } catch (err) {
       console.warn('[catalogService.getLeaderboard] Failed:', err);
@@ -722,13 +732,9 @@ export interface BehaviorAnalyticsData {
       grade10Count?: number;
       otherGradesCount?: number;
       incompleteProfileCount?: number;
-      teachersCount: number;
-      parentsCount: number;
       adminsCount: number;
     };
     contentAndCourses: {
-      totalCourses: number;
-      totalLessons: number;
       totalQuestionBanks: number;
       totalQuestions: number;
     };

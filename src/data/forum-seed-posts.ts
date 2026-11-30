@@ -16,6 +16,7 @@ export interface ForumCommentItemDef {
   attachments?: string[] | null;
   timeAgo: string;
   likesCount: number;
+  viewsCount?: number;
   isLiked?: boolean;
   isAccepted?: boolean;
   replies?: ForumCommentItemDef[];
@@ -1058,6 +1059,7 @@ export const ALL_FORUM_SEED_POSTS: ForumPostItem[] = FORUM_SEED_TOPICS.map((topi
       attachments: null,
       timeAgo: '1 giờ trước',
       likesCount: topic.root_comment.likes_count,
+      viewsCount: Math.round(topic.root_comment.likes_count * 4.2 + 25),
       isLiked: false,
       isAccepted: Boolean(topic.root_comment.is_accepted),
       replies,
@@ -1080,6 +1082,7 @@ export const ALL_FORUM_SEED_POSTS: ForumPostItem[] = FORUM_SEED_TOPICS.map((topi
       attachments: null,
       timeAgo: '30 phút trước',
       likesCount: topic.extra_comment.likes_count,
+      viewsCount: Math.round(topic.extra_comment.likes_count * 3.6 + 18),
       isLiked: false,
       isAccepted: false,
       replies: [],

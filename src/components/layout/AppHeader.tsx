@@ -12,6 +12,7 @@ import { AvatarFrame, useActiveAvatarFrame } from '@/components/ui/avatar-frame'
 import { DropdownMenu, DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { NotificationBellMenu } from '@/components/layout/NotificationBellMenu';
+import { ChatHeaderButton } from '@/components/layout/ChatHeaderButton';
 import { useAuthStore } from '@/store/auth.store';
 
 export function AppHeader({ onOpenMobileSidebar }: { onOpenMobileSidebar: () => void }) {
@@ -36,7 +37,7 @@ export function AppHeader({ onOpenMobileSidebar }: { onOpenMobileSidebar: () => 
   };
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 min-h-[64px] shrink-0 w-full items-center justify-between border-b border-slate-200/80 bg-white/95 px-4 sm:px-6 backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-950/95">
+    <header className="sticky top-0 z-40 flex h-16 min-h-[64px] shrink-0 w-full items-center justify-between border-b border-slate-200/80 bg-white/95 px-4 sm:px-6 backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-950/95">
       {/* Left: Mobile hamburger */}
       <div className="flex items-center gap-3">
         <button
@@ -49,6 +50,8 @@ export function AppHeader({ onOpenMobileSidebar }: { onOpenMobileSidebar: () => 
 
       {/* Right Controls: Theme Toggle + Notifications + Profile */}
       <div className="flex items-center gap-3">
+        <ChatHeaderButton />
+
         <ThemeToggle />
 
         <NotificationBellMenu />

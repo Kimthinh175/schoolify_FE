@@ -53,6 +53,7 @@ export interface ForumReplyItem {
   attachments?: string[] | null;
   timeAgo: string;
   likesCount: number;
+  viewsCount?: number;
   isLiked?: boolean;
 }
 
@@ -66,6 +67,7 @@ export interface ForumCommentItem {
   attachments?: string[] | null;
   timeAgo: string;
   likesCount: number;
+  viewsCount?: number;
   isLiked?: boolean;
   isAccepted?: boolean;
   replies?: ForumReplyItem[];
@@ -120,10 +122,10 @@ export function ForumCommentSection({
   }, [postAuthorId]);
 
   const isPrivileged =
-    currentRole === 'SUPER_ADMIN' ||
-    currentRole === 'TEACHER' ||
-    currentRole === 'PRINCIPAL' ||
-    currentRole === 'HEAD_OF_DEPARTMENT' ||
+    (currentRole as string) === 'SUPER_ADMIN' ||
+    (currentRole as string) === 'TEACHER' ||
+    (currentRole as string) === 'PRINCIPAL' ||
+    (currentRole as string) === 'HEAD_OF_DEPARTMENT' ||
     (authUser as any)?.role === 'SUPER_ADMIN' ||
     (authUser as any)?.role === 'ADMIN' ||
     (authUser as any)?.role === 'TEACHER';
@@ -448,8 +450,10 @@ export function ForumCommentSection({
 
   // Toggle Hữu ích (ThumbsUp) cho lời giải cấp 1 (Atomic update không race condition)
   const handleToggleLike = async (commentId: string) => {
-    updateAndPersistComments((prev) =>
-      prev.map((c) => {
+    updateAndPersistComments((prev) => {
+      const targetCmt = prev.find((c) => c.id === commentId);
+      const isLiking = targetCmt ? !targetCmt.isLiked : false;
+      const updated = prev.map((c) => {
         if (c.id === commentId) {
           const nextIsLiked = !c.isLiked;
           return {
@@ -459,8 +463,33 @@ export function ForumCommentSection({
           };
         }
         return c;
-      })
-    );
+      });
+
+      if (isLiking && targetCmt) {
+        const newLikes = (targetCmt.likesCount || 0) + 1;
+        const otherMaxLikes = Math.max(
+          0,
+          ...prev.filter((c) => c.id !== commentId).map((c) => c.likesCount || 0)
+        );
+        if (newLikes > otherMaxLikes) {
+          setApiSuccessMessage(
+            `🎉 Lời giải của "${targetCmt.author.name}" đạt Top 1 nhiều lượt like & xem nhất (+10 Ngọc Tri Thức)!`
+          );
+          setTimeout(() => setApiSuccessMessage(null), 4500);
+
+          const targetSlugOrId = postSlug || postId;
+          addNotification({
+            id: `notif-top-${Date.now()}`,
+            type: 'success',
+            title: '🎉 Nhận thưởng +10 Ngọc Tri Thức!',
+            description: `Lời giải của ${targetCmt.author.name} trong "${postTitle || 'Hỏi đáp diễn đàn'}" đạt nhiều lượt like & xem nhất (+10 Ngọc)!`,
+            link: `/forum?post=${targetSlugOrId}#comment-${targetCmt.id}`,
+            category: 'REWARD',
+          });
+        }
+      }
+      return updated;
+    });
 
     try {
       await fetch('http://localhost:3005/api/v1/forum/reactions/toggle', {
@@ -635,7 +664,7 @@ export function ForumCommentSection({
         avatar:
           authUser?.avatar_url ||
           'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120&auto=format&fit=crop&q=80',
-        role: currentRole === 'TEACHER' ? 'Giáo viên' : 'Học sinh',
+        role: (currentRole as string) === 'TEACHER' ? 'Giáo viên' : 'Học sinh',
         grade: 'Lớp 12',
       },
       content: trimmed,
@@ -672,7 +701,7 @@ export function ForumCommentSection({
       title: '💬 Bạn vừa gửi lời giải mới',
       description: `Đã gửi lời giải cho bài viết "${postTitle || 'Hỏi đáp diễn đàn'}".`,
       link: `/forum?post=${targetSlugOrId}#comment-${createdCommentId}`,
-      category: 'FORUM_COMMENT',
+      category: 'COMMUNITY',
     });
 
     if (typeof window !== 'undefined') {
@@ -762,7 +791,7 @@ export function ForumCommentSection({
         avatar:
           authUser?.avatar_url ||
           'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120&auto=format&fit=crop&q=80',
-        role: currentRole === 'TEACHER' ? 'Giáo viên' : 'Học sinh',
+        role: (currentRole as string) === 'TEACHER' ? 'Giáo viên' : 'Học sinh',
         grade: 'Lớp 12',
       },
       content: replyContent.trim(),
@@ -808,7 +837,7 @@ export function ForumCommentSection({
       title: `💬 Có phản hồi mới cho ${replyToName}`,
       description: `Đã gửi câu trả lời cấp 2 trong bài "${postTitle || 'Hỏi đáp diễn đàn'}".`,
       link: `/forum?post=${targetSlugOrId}#comment-${createdReplyId}`,
-      category: 'FORUM_COMMENT',
+      category: 'COMMUNITY',
     });
 
     if (typeof window !== 'undefined') {
@@ -820,17 +849,35 @@ export function ForumCommentSection({
     }
   };
 
-  // Sắp xếp: Luôn đưa Lời giải được công nhận (isAccepted = true) lên trên cùng
-  const sortedComments = React.useMemo(() => {
-    return [...comments].sort((a, b) => {
-      if (a.isAccepted !== b.isAccepted) {
-        return a.isAccepted ? -1 : 1;
-      }
-      return 0;
-    });
+  // Xác định Lời giải / Bình luận có nhiều lượt like & lượt xem nhất để cộng thưởng 10 Ngọc
+  const topComment = React.useMemo(() => {
+    if (!comments || comments.length === 0) return null;
+    const candidates = [...comments].filter(
+      (c) => (c.likesCount || 0) > 0 || (c.viewsCount || 0) > 0
+    );
+    if (candidates.length === 0) return null;
+    return candidates.sort((a, b) => {
+      const likesA = a.likesCount || 0;
+      const likesB = b.likesCount || 0;
+      if (likesB !== likesA) return likesB - likesA;
+      const viewsA = a.viewsCount || Math.max(10, likesA * 5 + 15);
+      const viewsB = b.viewsCount || Math.max(10, likesB * 5 + 15);
+      return viewsB - viewsA;
+    })[0];
   }, [comments]);
 
-  const acceptedComment = sortedComments.find((c) => c.isAccepted);
+  // Sắp xếp: Luôn đưa Lời giải nhiều like & xem nhất (Top 1 được thưởng 10 Ngọc) lên trên cùng
+  const sortedComments = React.useMemo(() => {
+    return [...comments].sort((a, b) => {
+      const isTopA = topComment?.id === a.id;
+      const isTopB = topComment?.id === b.id;
+      if (isTopA !== isTopB) {
+        return isTopA ? -1 : 1;
+      }
+      return (b.likesCount || 0) - (a.likesCount || 0);
+    });
+  }, [comments, topComment]);
+
   const totalCommentsCount = comments.reduce(
     (acc, curr) => acc + 1 + (curr.replies?.length || 0),
     0
@@ -856,6 +903,36 @@ export function ForumCommentSection({
             </p>
           </div>
         </div>
+      </div>
+
+      {/* ── BANNER VINH DANH BÌNH LUẬN TOP 1 NHIỀU LƯỢT XEM & LIKE ĐƯỢC THƯỞNG 10 NGỌC ── */}
+      <div className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent border border-amber-300/80 dark:border-amber-700/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 font-bold shadow-2xs">
+            <Sparkles className="w-4 h-4 fill-amber-500 text-amber-500" />
+          </div>
+          <div>
+            <h4 className="text-xs sm:text-sm font-bold text-amber-950 dark:text-amber-200 flex items-center gap-1.5">
+              <span>Quy chế thưởng: Lời giải có nhiều lượt Xem &amp; Thích nhất</span>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-500 text-white shadow-2xs">
+                +10 Ngọc
+              </span>
+            </h4>
+            <p className="text-[11px] text-amber-900/70 dark:text-amber-300/70">
+              Bình luận có tổng lượt xem và lượt thích cao nhất sẽ tự động nhận thưởng 10 Ngọc Tri Thức!
+            </p>
+          </div>
+        </div>
+
+        {topComment && (
+          <div className="flex items-center gap-2 self-start sm:self-auto bg-white/80 dark:bg-slate-900/80 backdrop-blur-xs px-3 py-1.5 rounded-xl border border-amber-300/60 dark:border-amber-700/60 text-xs shadow-2xs">
+            <span className="text-amber-600 font-bold">🏆 Đang dẫn đầu:</span>
+            <span className="font-bold text-slate-800 dark:text-slate-100">{topComment.author.name}</span>
+            <span className="text-[11px] text-slate-500 font-medium">
+              ({topComment.likesCount} 👍 • {topComment.viewsCount || Math.max(15, (topComment.likesCount || 0) * 4 + 18)} 👁️)
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Thông báo thao tác thành công */}
@@ -1066,7 +1143,8 @@ export function ForumCommentSection({
           </div>
         ) : (
           sortedComments.map((rootCmt) => {
-            const isAccepted = Boolean(rootCmt.isAccepted);
+            const isTopComment = Boolean(topComment && topComment.id === rootCmt.id);
+            const rootViews = rootCmt.viewsCount || Math.max(15, (rootCmt.likesCount || 0) * 4 + 18);
             const isCommentAuthor = Boolean(
               (rootCmt.author.id && rootCmt.author.id === currentUserId) ||
               rootCmt.author.name === currentUserName ||
@@ -1087,17 +1165,17 @@ export function ForumCommentSection({
                     'p-5 sm:p-6 rounded-2xl transition-all relative overflow-hidden',
                     isHighlighted &&
                       'ring-4 ring-[#00B8DD] border-[#00B8DD] shadow-xl animate-pulse scale-[1.005]',
-                    // Khung nổi bật Lời giải được công nhận có viền xanh ngọc lục bảo #10B981
-                    isAccepted
-                      ? 'border-2 border-[#10B981] bg-gradient-to-br from-emerald-50/70 via-white to-emerald-50/30 dark:from-emerald-950/30 dark:via-slate-900 dark:to-emerald-950/20 shadow-lg shadow-emerald-500/10'
+                    // Khung nổi bật Lời giải Top 1 nhiều like & xem nhất (+10 Ngọc) viền hổ phách vàng
+                    isTopComment
+                      ? 'border-2 border-amber-400/90 bg-gradient-to-br from-amber-50/70 via-white to-amber-50/30 dark:from-amber-950/30 dark:via-slate-900 dark:to-amber-950/20 shadow-lg shadow-amber-500/10'
                       : 'border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700'
                   )}
                 >
-                  {/* Huy hiệu xác thực Lời giải được công nhận */}
-                  {isAccepted && (
-                    <div className="mb-4 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-[#10B981] text-white shadow-md shadow-emerald-600/20">
-                      <ShieldCheck className="w-4 h-4" />
-                      <span>LỜI GIẢI ĐÃ ĐƯỢC CÔNG NHẬN (BEST ANSWER)</span>
+                  {/* Huy hiệu xác thực Lời giải Top 1 nhiều like & xem nhất (+10 Ngọc Tri Thức) */}
+                  {isTopComment && (
+                    <div className="mb-4 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-gradient-to-r from-amber-500 to-amber-600 text-white shadow-md shadow-amber-500/25">
+                      <Sparkles className="w-4 h-4 fill-white text-white" />
+                      <span>TOP 1 LỜI GIẢI NHIỀU LIKE &amp; XEM NHẤT (+10 NGỌC TRI THỨC)</span>
                     </div>
                   )}
 
@@ -1108,7 +1186,7 @@ export function ForumCommentSection({
                         src={rootCmt.author.avatar}
                         alt={rootCmt.author.name}
                         size="md"
-                        className={cn(isAccepted && 'ring-2 ring-[#10B981]')}
+                        className={cn(isTopComment && 'ring-2 ring-amber-400')}
                       />
                       <div>
                         <div className="flex items-center gap-2">
@@ -1133,9 +1211,9 @@ export function ForumCommentSection({
                       </div>
                     </div>
 
-                    {isAccepted && (
-                      <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-bold text-[#10B981]">
-                        <Award className="w-4 h-4 text-[#10B981]" /> Huy hiệu kiểm định
+                    {isTopComment && (
+                      <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-bold text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2.5 py-1 rounded-full border border-amber-300/60 dark:border-amber-700/60">
+                        <Award className="w-4 h-4 text-amber-500" /> +10 Ngọc Tri Thức
                       </span>
                     )}
                   </div>
@@ -1177,6 +1255,12 @@ export function ForumCommentSection({
                         <ThumbsUp className="w-3.5 h-3.5" />
                         <span>Hữu ích ({rootCmt.likesCount})</span>
                       </button>
+
+                      {/* Lượt xem của lời giải */}
+                      <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60">
+                        <Eye className="w-3.5 h-3.5 text-slate-400" />
+                        <span>{rootViews} xem</span>
+                      </div>
 
                       {/* Nút phản hồi mở form Cấp 2 (chỉ hiện khi chưa khóa) */}
                       {!isLockedState && (
@@ -1401,21 +1485,28 @@ export function ForumCommentSection({
                           </div>
                         )}
 
-                        {/* Nút Hữu ích cấp 2 */}
+                        {/* Nút Hữu ích cấp 2 & Lượt xem */}
                         <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-200/50 dark:border-slate-800/50">
-                          <button
-                            type="button"
-                            onClick={() => handleToggleReplyLike(rootCmt.id, reply.id)}
-                            className={cn(
-                              'inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer',
-                              reply.isLiked
-                                ? 'bg-[#00B8DD]/15 text-[#007D99] dark:text-[#00B8DD] font-bold'
-                                : 'text-slate-500 hover:bg-[#00B8DD]/15 hover:text-[#007D99] dark:hover:text-[#00B8DD]'
-                            )}
-                          >
-                            <ThumbsUp className="w-3 h-3" />
-                            <span>Hữu ích ({reply.likesCount})</span>
-                          </button>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleReplyLike(rootCmt.id, reply.id)}
+                              className={cn(
+                                'inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer',
+                                reply.isLiked
+                                  ? 'bg-[#00B8DD]/15 text-[#007D99] dark:text-[#00B8DD] font-bold'
+                                  : 'text-slate-500 hover:bg-[#00B8DD]/15 hover:text-[#007D99] dark:hover:text-[#00B8DD]'
+                              )}
+                            >
+                              <ThumbsUp className="w-3 h-3" />
+                              <span>Hữu ích ({reply.likesCount})</span>
+                            </button>
+
+                            <span className="inline-flex items-center gap-1 text-[11px] text-slate-400 font-medium">
+                              <Eye className="w-3 h-3 text-slate-400" />
+                              <span>{reply.viewsCount || Math.max(5, (reply.likesCount || 0) * 3 + 8)} xem</span>
+                            </span>
+                          </div>
 
                           <div className="flex items-center gap-2.5">
                             {(reply.author.id === 'seed-student-01' ||
