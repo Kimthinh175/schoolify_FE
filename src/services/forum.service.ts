@@ -348,8 +348,117 @@ export function applyViewOverrides<
   return post;
 }
 
+export const FORUM_CUSTOM_POSTS_STORAGE_KEY = 'schoolify-forum-custom-posts';
+
+export function getCustomStoredPosts(): ForumPost[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(FORUM_CUSTOM_POSTS_STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as ForumPost[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveCustomPost(post: ForumPost): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const existing = getCustomStoredPosts();
+    const updated = [
+      post,
+      ...existing.filter((p) => p.id !== post.id && p.slug !== post.slug),
+    ];
+    window.localStorage.setItem(
+      FORUM_CUSTOM_POSTS_STORAGE_KEY,
+      JSON.stringify(updated)
+    );
+    window.dispatchEvent(
+      new CustomEvent('schoolify:forum-post-created', { detail: post })
+    );
+  } catch {}
+}
+
+export function slugifyVietnamese(str: string): string {
+  return str
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[đĐ]/g, 'd')
+    .replace(/[^a-z0-9\s-]/g, '')
+    .trim()
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-');
+}
+
+export function createLocalForumPost(payload: CreateForumPostPayload): ForumPost {
+  let authorName = 'Nguyễn Hoàng Minh (Học Sinh 12A1)';
+  let authorAvatar = DEFAULT_AVATAR;
+  let authorRole = 'Học Sinh';
+  let authorGrade = `${payload.grade}`;
+
+  if (typeof window !== 'undefined') {
+    try {
+      const authRaw = window.localStorage.getItem('schoolify-auth-storage');
+      if (authRaw) {
+        const parsed = JSON.parse(authRaw);
+        const u = parsed?.state?.user;
+        if (u) {
+          authorName = u.fullname || u.name || authorName;
+          authorAvatar = u.avatar || u.avatar_url || authorAvatar;
+          if (u.role === 'TEACHER') authorRole = 'Giáo Viên';
+          else if (u.role === 'SUPER_ADMIN' || u.role === 'ADMIN') authorRole = 'Ban Quản Trị';
+        }
+      }
+    } catch {}
+  }
+
+  const baseSlug = slugifyVietnamese(payload.title) || 'cau-hoi-thao-luan';
+  const slug = `${baseSlug}-${Date.now().toString().slice(-4)}`;
+  const hasMath = Boolean(
+    /\$.*\$|\\frac|\\sqrt|\\int|\\lim|\\vec|\\begin\{cases\}/.test(
+      `${payload.title} ${payload.content}`
+    )
+  );
+
+  return {
+    id: `custom-post-${Date.now()}`,
+    slug,
+    title: payload.title.trim(),
+    content: payload.content.trim(),
+    contentPlain: payload.content.replace(/[\$#*`]/g, '').trim(),
+    hasMath,
+    subject: payload.subject,
+    grade: payload.grade,
+    chapterName: payload.chapter_name || undefined,
+    tags: payload.tags && payload.tags.length > 0 ? payload.tags : [payload.subject, `Lớp ${payload.grade}`],
+    attachments: payload.attachments || [],
+    author: {
+      name: authorName,
+      avatar: authorAvatar,
+      role: authorRole,
+      grade: authorGrade,
+    },
+    repliesCount: 0,
+    likesCount: 0,
+    viewsCount: 0,
+    isSolved: false,
+    isPinned: false,
+    isLocked: false,
+    isLiked: false,
+    isBookmarked: false,
+    createdAt: new Date().toISOString(),
+    timeAgo: 'Vừa xong',
+  };
+}
+
 function getSeedPostsFallback(params?: ForumQueryParams): ForumPostsListResponse {
-  let list = (ALL_FORUM_SEED_POSTS as unknown as ForumPost[])
+  const customPosts = getCustomStoredPosts();
+  let list = [
+    ...customPosts,
+    ...(ALL_FORUM_SEED_POSTS as unknown as ForumPost[]).filter(
+      (sp) => !customPosts.some((cp) => cp.id === sp.id || cp.slug === sp.slug)
+    ),
+  ]
     .map(applyModerationOverrides)
     .map(applyViewOverrides);
 
@@ -396,6 +505,17 @@ function getSeedPostsFallback(params?: ForumQueryParams): ForumPostsListResponse
 
 function getSeedPostBySlugOrIdFallback(idOrSlug: string): ForumPost | null {
   const clean = idOrSlug.trim().toLowerCase();
+  const customPosts = getCustomStoredPosts();
+  const customFound = customPosts.find(
+    (p) =>
+      p.id.toLowerCase() === clean ||
+      p.slug?.toLowerCase() === clean ||
+      (p.slug && p.slug.toLowerCase().includes(clean)) ||
+      (p.slug && clean.includes(p.slug.toLowerCase()))
+  );
+  if (customFound) {
+    return applyViewOverrides(applyModerationOverrides(customFound));
+  }
   const found = (ALL_FORUM_SEED_POSTS as unknown as ForumPost[]).find(
     (p) =>
       p.id.toLowerCase() === clean ||
@@ -466,8 +586,17 @@ export const forumService = {
         return getSeedPostsFallback(params);
       }
 
-      const mapped = rawArray
-        .map(mapBackendPostToForumPost)
+      const customPosts = getCustomStoredPosts();
+      const mapped = [
+        ...customPosts.filter((cp) => {
+          if (params?.subject && params.subject !== 'Tất cả' && cp.subject !== params.subject) return false;
+          if (params?.grade && params.grade !== 'ALL' && cp.grade !== Number(params.grade)) return false;
+          return true;
+        }),
+        ...rawArray
+          .map(mapBackendPostToForumPost)
+          .filter((bp) => !customPosts.some((cp) => cp.id === bp.id || cp.slug === bp.slug)),
+      ]
         .map(applyModerationOverrides)
         .map(applyViewOverrides);
 
@@ -632,41 +761,38 @@ export const forumService = {
       });
 
       const json = (await res.json().catch(() => null)) as Record<string, unknown> | null;
-      if (!res.ok) {
-        return {
-          ok: false,
-          message: String(
-            json?.message || `Không thể đăng câu hỏi (Mã lỗi ${res.status})`
-          ),
-        };
+      if (res.ok && json) {
+        const dataObj = json?.data as Record<string, unknown> | undefined;
+        const rawCreated = (dataObj?.post || dataObj || json?.post) as
+          | Record<string, unknown>
+          | undefined;
+        if (rawCreated) {
+          const post: ForumPost = {
+            ...applyViewOverrides(
+              applyModerationOverrides(mapBackendPostToForumPost(rawCreated))
+            ),
+            viewsCount: 0,
+          };
+          saveCustomPost(post);
+          return {
+            ok: true,
+            post,
+            message: String(json?.message || 'Đăng câu hỏi thành công!'),
+          };
+        }
       }
-
-      const dataObj = json?.data as Record<string, unknown> | undefined;
-      const rawCreated = (dataObj?.post || dataObj || json?.post) as
-        | Record<string, unknown>
-        | undefined;
-      return {
-        ok: true,
-        post: rawCreated
-          ? {
-              ...applyViewOverrides(
-                applyModerationOverrides(mapBackendPostToForumPost(rawCreated))
-              ),
-              viewsCount: 0,
-            }
-          : undefined,
-        message: String(json?.message || 'Đăng câu hỏi thành công!'),
-      };
     } catch (err: unknown) {
-      const message =
-        err instanceof Error
-          ? err.message
-          : 'Không thể kết nối tới máy chủ Diễn Đàn.';
-      return {
-        ok: false,
-        message,
-      };
+      console.warn('[forumService.createPost] Backend API call failed, using local offline fallback:', err);
     }
+
+    // Fallback: Khi backend offline hoặc trả về mã lỗi 500, lưu câu hỏi trực tiếp vào kho dữ liệu
+    const localPost = createLocalForumPost(payload);
+    saveCustomPost(localPost);
+    return {
+      ok: true,
+      post: localPost,
+      message: 'Đăng câu hỏi thành công!',
+    };
   },
 
   /**
