@@ -21,6 +21,7 @@ import {
   Flag,
   Loader2,
   AlertCircle,
+  Calendar,
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -52,6 +53,7 @@ export interface ForumReplyItem {
   content: string;
   attachments?: string[] | null;
   timeAgo: string;
+  createdAt?: string;
   likesCount: number;
   viewsCount?: number;
   isLiked?: boolean;
@@ -66,6 +68,7 @@ export interface ForumCommentItem {
   content: string;
   attachments?: string[] | null;
   timeAgo: string;
+  createdAt?: string;
   likesCount: number;
   viewsCount?: number;
   isLiked?: boolean;
@@ -129,6 +132,55 @@ export function ForumCommentSection({
     (authUser as any)?.role === 'SUPER_ADMIN' ||
     (authUser as any)?.role === 'ADMIN' ||
     (authUser as any)?.role === 'TEACHER';
+
+  // Cấu hình tháng và bộ lọc thời gian để xét Top Lời Giải (+10 Ngọc)
+  const currentSysDate = React.useMemo(() => new Date(), []);
+  const currentMonthNum = currentSysDate.getMonth() + 1;
+  const currentYearNum = currentSysDate.getFullYear();
+  const currentMonthLabel = `Tháng ${currentMonthNum}/${currentYearNum}`;
+
+  // Bộ lọc tháng để xét Top 1: 'CURRENT' (Tháng này), 'PREVIOUS' (Tháng trước), 'ALL' (Tất cả)
+  const [rankingMonth, setRankingMonth] = React.useState<'CURRENT' | 'PREVIOUS' | 'ALL'>('CURRENT');
+
+  const activeMonthLabel = React.useMemo(() => {
+    if (rankingMonth === 'CURRENT') return currentMonthLabel;
+    if (rankingMonth === 'PREVIOUS') {
+      const prevM = currentMonthNum === 1 ? 12 : currentMonthNum - 1;
+      const prevY = currentMonthNum === 1 ? currentYearNum - 1 : currentYearNum;
+      return `Tháng ${prevM}/${prevY}`;
+    }
+    return 'Tất cả các tháng';
+  }, [rankingMonth, currentMonthLabel, currentMonthNum, currentYearNum]);
+
+  // Kiểm tra một bình luận có thuộc tháng đang xét không
+  const isCommentInSelectedMonth = React.useCallback(
+    (c: ForumCommentItem, filter: 'CURRENT' | 'PREVIOUS' | 'ALL') => {
+      if (filter === 'ALL') return true;
+      if (!c.createdAt) return true; // Mặc định là tháng hiện tại nếu chưa gắn mốc
+      const d = new Date(c.createdAt);
+      if (isNaN(d.getTime())) return true;
+      const m = d.getMonth() + 1;
+      const y = d.getFullYear();
+      if (filter === 'CURRENT') {
+        return m === currentMonthNum && y === currentYearNum;
+      }
+      if (filter === 'PREVIOUS') {
+        const prevM = currentMonthNum === 1 ? 12 : currentMonthNum - 1;
+        const prevY = currentMonthNum === 1 ? currentYearNum - 1 : currentYearNum;
+        return m === prevM && y === prevY;
+      }
+      return true;
+    },
+    [currentMonthNum, currentYearNum]
+  );
+
+  // Tính điểm tương tác: Tổng lượt like và lượt comment (phản hồi)
+  const getCommentInteractions = React.useCallback((c: ForumCommentItem) => {
+    const likes = c.likesCount || 0;
+    const commentsCount = c.replies?.length || 0;
+    const totalScore = likes * 2 + commentsCount * 3;
+    return { likes, commentsCount, totalScore };
+  }, []);
 
   const [highlightedCommentId, setHighlightedCommentId] = React.useState<string | null>(null);
 
@@ -466,14 +518,20 @@ export function ForumCommentSection({
       });
 
       if (isLiking && targetCmt) {
-        const newLikes = (targetCmt.likesCount || 0) + 1;
-        const otherMaxLikes = Math.max(
+        const nextLikes = (targetCmt.likesCount || 0) + 1;
+        const currentReplies = targetCmt.replies?.length || 0;
+        const newScore = nextLikes * 2 + currentReplies * 3;
+
+        const otherMaxScore = Math.max(
           0,
-          ...prev.filter((c) => c.id !== commentId).map((c) => c.likesCount || 0)
+          ...prev
+            .filter((c) => c.id !== commentId && isCommentInSelectedMonth(c, rankingMonth))
+            .map((c) => (c.likesCount || 0) * 2 + (c.replies?.length || 0) * 3)
         );
-        if (newLikes > otherMaxLikes) {
+
+        if (newScore > otherMaxScore) {
           setApiSuccessMessage(
-            `🎉 Lời giải của "${targetCmt.author.name}" đạt Top 1 nhiều lượt like & xem nhất (+10 Ngọc Tri Thức)!`
+            `🎉 Lời giải của "${targetCmt.author.name}" đạt Top 1 nhiều Like & Bình luận nhất ${activeMonthLabel} (+10 Ngọc Tri Thức)!`
           );
           setTimeout(() => setApiSuccessMessage(null), 4500);
 
@@ -481,8 +539,8 @@ export function ForumCommentSection({
           addNotification({
             id: `notif-top-${Date.now()}`,
             type: 'success',
-            title: '🎉 Nhận thưởng +10 Ngọc Tri Thức!',
-            description: `Lời giải của ${targetCmt.author.name} trong "${postTitle || 'Hỏi đáp diễn đàn'}" đạt nhiều lượt like & xem nhất (+10 Ngọc)!`,
+            title: `🎉 Nhận thưởng +10 Ngọc Tri Thức (Top 1 ${activeMonthLabel})`,
+            description: `Lời giải của ${targetCmt.author.name} trong "${postTitle || 'Hỏi đáp diễn đàn'}" đạt nhiều lượt Thích & Bình luận nhất tháng (+10 Ngọc)!`,
             link: `/forum?post=${targetSlugOrId}#comment-${targetCmt.id}`,
             category: 'REWARD',
           });
@@ -670,6 +728,7 @@ export function ForumCommentSection({
       content: trimmed,
       attachments: attachedImages.length > 0 ? [...attachedImages] : null,
       timeAgo: 'Vừa xong',
+      createdAt: new Date().toISOString(),
       likesCount: 1,
       isLiked: true,
       isAccepted: false,
@@ -797,6 +856,7 @@ export function ForumCommentSection({
       content: replyContent.trim(),
       attachments: replyImages.length > 0 ? [...replyImages] : null,
       timeAgo: 'Vừa xong',
+      createdAt: new Date().toISOString(),
       likesCount: 0,
       isLiked: false,
     };
@@ -840,6 +900,34 @@ export function ForumCommentSection({
       category: 'COMMUNITY',
     });
 
+    // Kiểm tra xem phản hồi mới có giúp lời giải gốc vươn lên Top 1 tháng hay không
+    const targetRoot = comments.find((c) => c.id === rootCommentId);
+    if (targetRoot) {
+      const nextReplies = (targetRoot.replies?.length || 0) + 1;
+      const newScore = (targetRoot.likesCount || 0) * 2 + nextReplies * 3;
+      const otherMaxScore = Math.max(
+        0,
+        ...comments
+          .filter((c) => c.id !== rootCommentId && isCommentInSelectedMonth(c, rankingMonth))
+          .map((c) => (c.likesCount || 0) * 2 + (c.replies?.length || 0) * 3)
+      );
+      if (newScore > otherMaxScore) {
+        setApiSuccessMessage(
+          `🎉 Thảo luận sôi nổi! Lời giải của "${targetRoot.author.name}" đạt Top 1 nhiều Like & Bình luận nhất ${activeMonthLabel} (+10 Ngọc Tri Thức)!`
+        );
+        setTimeout(() => setApiSuccessMessage(null), 4500);
+
+        addNotification({
+          id: `notif-top-reply-${Date.now()}`,
+          type: 'success',
+          title: `🎉 Nhận thưởng +10 Ngọc Tri Thức (Top 1 ${activeMonthLabel})`,
+          description: `Lời giải của ${targetRoot.author.name} vừa nhận thêm phản hồi và vươn lên dẫn đầu Top 1 ${activeMonthLabel} (+10 Ngọc)!`,
+          link: `/forum?post=${targetSlugOrId}#comment-${targetRoot.id}`,
+          category: 'REWARD',
+        });
+      }
+    }
+
     if (typeof window !== 'undefined') {
       window.dispatchEvent(
         new CustomEvent('schoolify:forum-comment-added', {
@@ -849,24 +937,31 @@ export function ForumCommentSection({
     }
   };
 
-  // Xác định Lời giải / Bình luận có nhiều lượt like & lượt xem nhất để cộng thưởng 10 Ngọc
+  // Xác định Lời giải / Bình luận Top 1 trong tháng (nhiều lượt like và lượt comment nhất) để tặng 10 Ngọc
   const topComment = React.useMemo(() => {
     if (!comments || comments.length === 0) return null;
-    const candidates = [...comments].filter(
-      (c) => (c.likesCount || 0) > 0 || (c.viewsCount || 0) > 0
-    );
-    if (candidates.length === 0) return null;
-    return candidates.sort((a, b) => {
-      const likesA = a.likesCount || 0;
-      const likesB = b.likesCount || 0;
-      if (likesB !== likesA) return likesB - likesA;
-      const viewsA = a.viewsCount || Math.max(10, likesA * 5 + 15);
-      const viewsB = b.viewsCount || Math.max(10, likesB * 5 + 15);
-      return viewsB - viewsA;
-    })[0];
-  }, [comments]);
+    const monthPool = comments.filter((c) => isCommentInSelectedMonth(c, rankingMonth));
+    if (monthPool.length === 0) return null;
 
-  // Sắp xếp: Luôn đưa Lời giải nhiều like & xem nhất (Top 1 được thưởng 10 Ngọc) lên trên cùng
+    const candidates = monthPool.filter(
+      (c) => (c.likesCount || 0) > 0 || (c.replies?.length || 0) > 0
+    );
+    const pool = candidates.length > 0 ? candidates : monthPool;
+
+    return [...pool].sort((a, b) => {
+      const scoreA = getCommentInteractions(a);
+      const scoreB = getCommentInteractions(b);
+      if (scoreB.totalScore !== scoreA.totalScore) {
+        return scoreB.totalScore - scoreA.totalScore;
+      }
+      if (scoreB.likes !== scoreA.likes) {
+        return scoreB.likes - scoreA.likes;
+      }
+      return scoreB.commentsCount - scoreA.commentsCount;
+    })[0];
+  }, [comments, rankingMonth, isCommentInSelectedMonth, getCommentInteractions]);
+
+  // Sắp xếp: Luôn đưa Lời giải Top 1 tháng (nhiều like & comment nhất) lên trên cùng
   const sortedComments = React.useMemo(() => {
     return [...comments].sort((a, b) => {
       const isTopA = topComment?.id === a.id;
@@ -874,9 +969,14 @@ export function ForumCommentSection({
       if (isTopA !== isTopB) {
         return isTopA ? -1 : 1;
       }
+      const scoreA = getCommentInteractions(a).totalScore;
+      const scoreB = getCommentInteractions(b).totalScore;
+      if (scoreB !== scoreA) {
+        return scoreB - scoreA;
+      }
       return (b.likesCount || 0) - (a.likesCount || 0);
     });
-  }, [comments, topComment]);
+  }, [comments, topComment, getCommentInteractions]);
 
   const totalCommentsCount = comments.reduce(
     (acc, curr) => acc + 1 + (curr.replies?.length || 0),
@@ -905,34 +1005,81 @@ export function ForumCommentSection({
         </div>
       </div>
 
-      {/* ── BANNER VINH DANH BÌNH LUẬN TOP 1 NHIỀU LƯỢT XEM & LIKE ĐƯỢC THƯỞNG 10 NGỌC ── */}
-      <div className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent border border-amber-300/80 dark:border-amber-700/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 font-bold shadow-2xs">
-            <Sparkles className="w-4 h-4 fill-amber-500 text-amber-500" />
+      {/* ── BANNER VINH DANH BÌNH LUẬN TOP 1 THEO THÁNG (NHIỀU LIKE & COMMENT NHẤT - THƯỞNG 10 NGỌC) ── */}
+      <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-amber-500/15 via-amber-500/10 to-amber-500/5 border-2 border-amber-400/80 dark:border-amber-600/60 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm relative overflow-hidden">
+        <div className="flex items-start sm:items-center gap-3">
+          <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-400 to-amber-600 text-white flex items-center justify-center shrink-0 font-bold shadow-md shadow-amber-500/25">
+            <Award className="w-5 h-5 fill-white" />
           </div>
           <div>
-            <h4 className="text-xs sm:text-sm font-bold text-amber-950 dark:text-amber-200 flex items-center gap-1.5">
-              <span>Quy chế thưởng: Lời giải có nhiều lượt Xem &amp; Thích nhất</span>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-500 text-white shadow-2xs">
-                +10 Ngọc
+            <div className="flex flex-wrap items-center gap-2">
+              <h4 className="text-xs sm:text-sm font-black text-amber-950 dark:text-amber-100 flex items-center gap-1.5 uppercase tracking-wide">
+                <span>🏆 Top Lời Giải {activeMonthLabel}</span>
+              </h4>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-gradient-to-r from-amber-500 to-amber-600 text-white shadow-xs">
+                +10 Ngọc Tri Thức
               </span>
-            </h4>
-            <p className="text-[11px] text-amber-900/70 dark:text-amber-300/70">
-              Bình luận có tổng lượt xem và lượt thích cao nhất sẽ tự động nhận thưởng 10 Ngọc Tri Thức!
+            </div>
+            <p className="text-[11px] text-amber-900/80 dark:text-amber-200/80 mt-0.5">
+              Bình luận có nhiều lượt <strong>Thích (Like)</strong> và <strong>Bình luận (Phản hồi)</strong> nhất trong tháng sẽ được vinh danh Top 1 và tự động nhận thưởng 10 Ngọc!
             </p>
           </div>
         </div>
 
-        {topComment && (
-          <div className="flex items-center gap-2 self-start sm:self-auto bg-white/80 dark:bg-slate-900/80 backdrop-blur-xs px-3 py-1.5 rounded-xl border border-amber-300/60 dark:border-amber-700/60 text-xs shadow-2xs">
-            <span className="text-amber-600 font-bold">🏆 Đang dẫn đầu:</span>
-            <span className="font-bold text-slate-800 dark:text-slate-100">{topComment.author.name}</span>
-            <span className="text-[11px] text-slate-500 font-medium">
-              ({topComment.likesCount} 👍 • {topComment.viewsCount || Math.max(15, (topComment.likesCount || 0) * 4 + 18)} 👁️)
-            </span>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {/* Bộ chọn tháng xét Top */}
+          <div className="flex items-center bg-white/90 dark:bg-slate-900/90 p-1 rounded-xl border border-amber-300 dark:border-amber-700/60 shadow-2xs">
+            <button
+              type="button"
+              onClick={() => setRankingMonth('CURRENT')}
+              className={cn(
+                'px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer',
+                rankingMonth === 'CURRENT'
+                  ? 'bg-amber-500 text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-amber-600'
+              )}
+            >
+              Tháng này ({currentMonthNum})
+            </button>
+            <button
+              type="button"
+              onClick={() => setRankingMonth('PREVIOUS')}
+              className={cn(
+                'px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer',
+                rankingMonth === 'PREVIOUS'
+                  ? 'bg-amber-500 text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-amber-600'
+              )}
+            >
+              Tháng trước
+            </button>
+            <button
+              type="button"
+              onClick={() => setRankingMonth('ALL')}
+              className={cn(
+                'px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer',
+                rankingMonth === 'ALL'
+                  ? 'bg-amber-500 text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-amber-600'
+              )}
+            >
+              Tất cả
+            </button>
           </div>
-        )}
+
+          {topComment && (
+            <div className="flex items-center gap-2 bg-white/95 dark:bg-slate-900/95 px-3 py-1.5 rounded-xl border border-amber-300/80 dark:border-amber-700/80 text-xs shadow-2xs">
+              <span className="text-amber-600 font-extrabold flex items-center gap-1">
+                <Sparkles className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
+                <span>Top 1:</span>
+              </span>
+              <span className="font-bold text-slate-800 dark:text-slate-100">{topComment.author.name}</span>
+              <span className="text-[11px] text-amber-700 dark:text-amber-300 font-bold bg-amber-50 dark:bg-amber-950/50 px-1.5 py-0.5 rounded">
+                {topComment.likesCount} 👍 • {topComment.replies?.length || 0} 💬
+              </span>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Thông báo thao tác thành công */}
@@ -1171,11 +1318,11 @@ export function ForumCommentSection({
                       : 'border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700'
                   )}
                 >
-                  {/* Huy hiệu xác thực Lời giải Top 1 nhiều like & xem nhất (+10 Ngọc Tri Thức) */}
+                  {/* Huy hiệu xác thực Lời giải Top 1 tháng nhiều like & comment nhất (+10 Ngọc Tri Thức) */}
                   {isTopComment && (
-                    <div className="mb-4 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-gradient-to-r from-amber-500 to-amber-600 text-white shadow-md shadow-amber-500/25">
-                      <Sparkles className="w-4 h-4 fill-white text-white" />
-                      <span>TOP 1 LỜI GIẢI NHIỀU LIKE &amp; XEM NHẤT (+10 NGỌC TRI THỨC)</span>
+                    <div className="mb-4 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-black bg-gradient-to-r from-amber-500 via-amber-600 to-amber-500 text-white shadow-md shadow-amber-500/25">
+                      <Award className="w-4 h-4 fill-white text-white" />
+                      <span>TOP 1 LỜI GIẢI {activeMonthLabel.toUpperCase()} — NHIỀU LIKE &amp; BÌNH LUẬN NHẤT (+10 NGỌC)</span>
                     </div>
                   )}
 
@@ -1213,7 +1360,7 @@ export function ForumCommentSection({
 
                     {isTopComment && (
                       <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-bold text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2.5 py-1 rounded-full border border-amber-300/60 dark:border-amber-700/60">
-                        <Award className="w-4 h-4 text-amber-500" /> +10 Ngọc Tri Thức
+                        <Award className="w-4 h-4 text-amber-500" /> Top 1 {activeMonthLabel} (+10 Ngọc)
                       </span>
                     )}
                   </div>
@@ -1238,9 +1385,9 @@ export function ForumCommentSection({
                     </div>
                   )}
 
-                  {/* Footer tương tác: Nút Hữu ích (Like) & Nút Trả lời */}
+                  {/* Footer tương tác: Nút Hữu ích (Like), Số bình luận & Lượt xem */}
                   <div className="flex items-center justify-between gap-3 pt-4 border-t border-slate-100 dark:border-slate-800/80 mt-4">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       {/* Nút Hữu ích (Like/ThumbsUp) với bộ đếm */}
                       <button
                         type="button"
@@ -1255,6 +1402,12 @@ export function ForumCommentSection({
                         <ThumbsUp className="w-3.5 h-3.5" />
                         <span>Hữu ích ({rootCmt.likesCount})</span>
                       </button>
+
+                      {/* Số lượng bình luận phản hồi */}
+                      <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60">
+                        <MessageSquare className="w-3.5 h-3.5 text-slate-400" />
+                        <span>{rootCmt.replies?.length || 0} bình luận</span>
+                      </div>
 
                       {/* Lượt xem của lời giải */}
                       <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60">
@@ -1274,7 +1427,7 @@ export function ForumCommentSection({
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                         >
                           <CornerDownRight className="w-3.5 h-3.5 text-slate-400" />
-                          <span>Trả lời ({rootCmt.replies?.length || 0})</span>
+                          <span>Trả lời</span>
                         </button>
                       )}
 

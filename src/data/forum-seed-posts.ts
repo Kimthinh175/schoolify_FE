@@ -15,6 +15,7 @@ export interface ForumCommentItemDef {
   content: string;
   attachments?: string[] | null;
   timeAgo: string;
+  createdAt?: string;
   likesCount: number;
   viewsCount?: number;
   isLiked?: boolean;
@@ -1039,6 +1040,7 @@ export const ALL_FORUM_SEED_POSTS: ForumPostItem[] = FORUM_SEED_TOPICS.map((topi
         },
         content: topic.root_comment.nested_reply.content,
         timeAgo: '10 phút trước',
+        createdAt: '2026-11-28T10:15:00.000Z',
         likesCount: topic.root_comment.nested_reply.likes_count,
         isLiked: false,
       });
@@ -1058,6 +1060,7 @@ export const ALL_FORUM_SEED_POSTS: ForumPostItem[] = FORUM_SEED_TOPICS.map((topi
       content: topic.root_comment.content,
       attachments: null,
       timeAgo: '1 giờ trước',
+      createdAt: '2026-11-28T09:30:00.000Z',
       likesCount: topic.root_comment.likes_count,
       viewsCount: Math.round(topic.root_comment.likes_count * 4.2 + 25),
       isLiked: false,
@@ -1081,6 +1084,7 @@ export const ALL_FORUM_SEED_POSTS: ForumPostItem[] = FORUM_SEED_TOPICS.map((topi
       content: topic.extra_comment.content,
       attachments: null,
       timeAgo: '30 phút trước',
+      createdAt: '2026-11-28T09:50:00.000Z',
       likesCount: topic.extra_comment.likes_count,
       viewsCount: Math.round(topic.extra_comment.likes_count * 3.6 + 18),
       isLiked: false,
