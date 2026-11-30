@@ -453,12 +453,23 @@ export function createLocalForumPost(payload: CreateForumPostPayload): ForumPost
 
 function getSeedPostsFallback(params?: ForumQueryParams): ForumPostsListResponse {
   const customPosts = getCustomStoredPosts();
-  let list = [
-    ...customPosts,
-    ...(ALL_FORUM_SEED_POSTS as unknown as ForumPost[]).filter(
-      (sp) => !customPosts.some((cp) => cp.id === sp.id || cp.slug === sp.slug)
-    ),
-  ]
+  const seedList = ALL_FORUM_SEED_POSTS as unknown as ForumPost[];
+
+  const seenIds = new Set<string>();
+  const seenSlugs = new Set<string>();
+  const combinedList: ForumPost[] = [];
+
+  for (const p of [...customPosts, ...seedList]) {
+    const idLower = (p.id || '').toLowerCase();
+    const slugLower = (p.slug || '').toLowerCase();
+    if (idLower && seenIds.has(idLower)) continue;
+    if (slugLower && seenSlugs.has(slugLower)) continue;
+    if (idLower) seenIds.add(idLower);
+    if (slugLower) seenSlugs.add(slugLower);
+    combinedList.push(p);
+  }
+
+  let list = combinedList
     .map(applyModerationOverrides)
     .map(applyViewOverrides);
 
@@ -483,6 +494,10 @@ function getSeedPostsFallback(params?: ForumQueryParams): ForumPostsListResponse
         p.content.toLowerCase().includes(q) ||
         p.tags.some((t) => t.toLowerCase().includes(q))
     );
+  }
+  if (params?.tag?.trim()) {
+    const t = params.tag.trim().toLowerCase();
+    list = list.filter((p) => p.tags.some((tag) => tag.toLowerCase() === t));
   }
 
   const page = Math.max(1, Number(params?.page || 1));
@@ -582,56 +597,68 @@ export const forumService = {
         ? (json.items as Record<string, unknown>[])
         : [];
 
-      if (rawArray.length === 0) {
-        return getSeedPostsFallback(params);
+      const customPosts = getCustomStoredPosts();
+      const backendMapped = rawArray.map(mapBackendPostToForumPost);
+      const seedList = ALL_FORUM_SEED_POSTS as unknown as ForumPost[];
+
+      const seenIds = new Set<string>();
+      const seenSlugs = new Set<string>();
+      const combinedAll: ForumPost[] = [];
+
+      // Ưu tiên: Custom posts (tự tạo) -> Backend posts -> Seed posts (20 bài mặc định)
+      for (const p of [...customPosts, ...backendMapped, ...seedList]) {
+        const idLower = (p.id || '').toLowerCase();
+        const slugLower = (p.slug || '').toLowerCase();
+        if (idLower && seenIds.has(idLower)) continue;
+        if (slugLower && seenSlugs.has(slugLower)) continue;
+        if (idLower) seenIds.add(idLower);
+        if (slugLower) seenSlugs.add(slugLower);
+        combinedAll.push(p);
       }
 
-      const customPosts = getCustomStoredPosts();
-      const mapped = [
-        ...customPosts.filter((cp) => {
-          if (params?.subject && params.subject !== 'Tất cả' && cp.subject !== params.subject) return false;
-          if (params?.grade && params.grade !== 'ALL' && cp.grade !== Number(params.grade)) return false;
-          return true;
-        }),
-        ...rawArray
-          .map(mapBackendPostToForumPost)
-          .filter((bp) => !customPosts.some((cp) => cp.id === bp.id || cp.slug === bp.slug)),
-      ]
+      let list = combinedAll
         .map(applyModerationOverrides)
         .map(applyViewOverrides);
 
-      const beMeta = (json?.pagination ||
-        json?.meta ||
-        (dataField as Record<string, unknown>)?.pagination) as
-        | Record<string, unknown>
-        | undefined;
-
-      if (beMeta && typeof beMeta.total === 'number') {
-        const total = Number(beMeta.total);
-        const resolvedLimit = Number(beMeta.limit || limit);
-        const resolvedPage = Number(beMeta.page || page);
-        const totalPages = Math.max(
-          1,
-          Number(beMeta.totalPages || beMeta.total_pages || Math.ceil(total / resolvedLimit))
+      if (params?.subject && params.subject !== 'Tất cả') {
+        list = list.filter((p) => p.subject === params.subject);
+      }
+      if (params?.grade && params.grade !== 'ALL') {
+        list = list.filter((p) => p.grade === Number(params.grade));
+      }
+      if (params?.status && params.status !== 'ALL') {
+        if (params.status === 'UNSOLVED') list = list.filter((p) => !p.isSolved);
+        else if (params.status === 'SOLVED') list = list.filter((p) => Boolean(p.isSolved));
+        else if (params.status === 'HOT') {
+          list = [...list].sort((a, b) => (b.viewsCount || 0) - (a.viewsCount || 0));
+        }
+      }
+      if (params?.search?.trim()) {
+        const q = params.search.trim().toLowerCase();
+        list = list.filter(
+          (p) =>
+            p.title.toLowerCase().includes(q) ||
+            p.content.toLowerCase().includes(q) ||
+            p.tags.some((t) => t.toLowerCase().includes(q))
         );
-        return {
-          items: mapped,
-          pagination: {
-            page: resolvedPage,
-            limit: resolvedLimit,
-            total,
-            totalPages,
-          },
-        };
+      }
+      if (params?.tag?.trim()) {
+        const t = params.tag.trim().toLowerCase();
+        list = list.filter((p) => p.tags.some((tag) => tag.toLowerCase() === t));
       }
 
+      const total = list.length;
+      const totalPages = Math.max(1, Math.ceil(total / limit));
+      const start = (page - 1) * limit;
+      const items = list.slice(start, start + limit);
+
       return {
-        items: mapped,
+        items,
         pagination: {
           page,
           limit,
-          total: mapped.length,
-          totalPages: Math.max(1, Math.ceil(mapped.length / limit)),
+          total,
+          totalPages,
         },
       };
     } catch (err) {
