@@ -23,7 +23,7 @@ import { Avatar } from '@/components/ui/avatar';
 import { MathRenderer } from '@/components/ui/math-renderer';
 import { ForumCommentSection } from '@/components/features/forum/ForumCommentSection';
 import { cn } from '@/lib/utils';
-import { ForumPost, forumService, applyModerationOverrides } from '@/services/forum.service';
+import { ForumPost, forumService, applyModerationOverrides, applyViewOverrides } from '@/services/forum.service';
 import { ALL_FORUM_SEED_POSTS } from '@/data/forum-seed-posts';
 
 export default function ForumDetailPage() {
@@ -40,7 +40,7 @@ export default function ForumDetailPage() {
         (p.slug && p.slug.toLowerCase().includes(cleanSlug)) ||
         (p.slug && cleanSlug.includes(p.slug.toLowerCase()))
     );
-    return raw ? applyModerationOverrides(raw) : null;
+    return raw ? applyViewOverrides(applyModerationOverrides(raw)) : null;
   }, [decodedSlug]);
 
   const [post, setPost] = React.useState<ForumPost | null>(seedFallback);
@@ -80,10 +80,14 @@ export default function ForumDetailPage() {
         const data = await forumService.getPostBySlugOrId(decodedSlug);
         if (!isMounted) return;
         if (data) {
-          setPost(data);
-          setPostLikes(data.likesCount || 0);
-          setHasLikedPost(Boolean(data.isLiked));
-          setIsBookmarked(Boolean(data.isBookmarked));
+          const withViews = applyViewOverrides(data);
+          setPost(withViews);
+          setPostLikes(withViews.likesCount || 0);
+          setHasLikedPost(Boolean(withViews.isLiked));
+          setIsBookmarked(Boolean(withViews.isBookmarked));
+        } else if (seedFallback) {
+          const withViews = applyViewOverrides(seedFallback);
+          setPost(withViews);
         }
 
         try {
@@ -104,7 +108,28 @@ export default function ForumDetailPage() {
     return () => {
       isMounted = false;
     };
-  }, [decodedSlug]);
+  }, [decodedSlug, seedFallback]);
+
+  // Lắng nghe cập nhật lượt xem thời gian thực
+  React.useEffect(() => {
+    const handleViewUpdated = (e: any) => {
+      const { postId, viewsCount } = e?.detail || {};
+      if (postId && typeof viewsCount === 'number') {
+        const clean = String(postId).trim().toLowerCase();
+        setPost((prev) => {
+          if (!prev) return null;
+          if (prev.id.toLowerCase() === clean || (prev.slug && prev.slug.toLowerCase() === clean)) {
+            return { ...prev, viewsCount: Math.max(prev.viewsCount || 0, viewsCount) };
+          }
+          return prev;
+        });
+      }
+    };
+    window.addEventListener('schoolify:forum-view-updated', handleViewUpdated);
+    return () => {
+      window.removeEventListener('schoolify:forum-view-updated', handleViewUpdated);
+    };
+  }, []);
 
   // Lắng nghe cập nhật trạng thái kiểm duyệt (Ghim / Khóa / Ẩn) từ Admin thời gian thực
   React.useEffect(() => {

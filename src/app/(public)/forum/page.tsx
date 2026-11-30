@@ -51,6 +51,7 @@ import {
   ForumPost,
   ForumTabStatus,
   forumService,
+  applyViewOverrides,
 } from '@/services/forum.service';
 
 const fadeUp = (delay = 0) => ({
@@ -372,9 +373,10 @@ export default function ForumPage() {
     const handleViewUpdated = (e: any) => {
       const { postId, viewsCount } = e?.detail || {};
       if (postId && typeof viewsCount === 'number') {
+        const clean = String(postId).trim().toLowerCase();
         setPosts((prev) =>
           prev.map((p) =>
-            p.id === postId || p.slug === postId
+            p.id.toLowerCase() === clean || (p.slug && p.slug.toLowerCase() === clean)
               ? { ...p, viewsCount: Math.max(p.viewsCount || 0, viewsCount) }
               : p
           )
@@ -382,19 +384,40 @@ export default function ForumPage() {
       }
     };
 
+    const handleRefreshViews = () => {
+      setPosts((prev) => prev.map(applyViewOverrides));
+    };
+
     window.addEventListener('schoolify:open-forum-post', handleOpenPostEvent);
     window.addEventListener('schoolify:forum-comment-added', handleCommentAdded);
     window.addEventListener('schoolify:forum-moderation-updated', handleModerationUpdated);
     window.addEventListener('schoolify:forum-view-updated', handleViewUpdated);
     window.addEventListener('storage', handleStorageChange);
+    window.addEventListener('pageshow', handleRefreshViews);
+    window.addEventListener('focus', handleRefreshViews);
     return () => {
       window.removeEventListener('schoolify:open-forum-post', handleOpenPostEvent);
       window.removeEventListener('schoolify:forum-comment-added', handleCommentAdded);
       window.removeEventListener('schoolify:forum-moderation-updated', handleModerationUpdated);
       window.removeEventListener('schoolify:forum-view-updated', handleViewUpdated);
       window.removeEventListener('storage', handleStorageChange);
+      window.removeEventListener('pageshow', handleRefreshViews);
+      window.removeEventListener('focus', handleRefreshViews);
     };
   }, [focusAndExpandPost]);
+
+  const handleViewPost = React.useCallback((postId: string, postSlug?: string) => {
+    const target = postSlug || postId;
+    void forumService.incrementPostView(target);
+    setPosts((prev) =>
+      prev.map((p) => {
+        if (p.id === postId || (postSlug && p.slug === postSlug)) {
+          return { ...p, viewsCount: (p.viewsCount || 0) + 1 };
+        }
+        return p;
+      })
+    );
+  }, []);
 
   // Modal Báo cáo & Yêu cầu đăng nhập
   const [isReportModalOpen, setIsReportModalOpen] = React.useState(false);
@@ -915,6 +938,7 @@ export default function ForumPage() {
                       {/* Title & Body with KaTeX Preview -> Bấm vào để mở trang chi tiết bài đăng */}
                       <Link
                         href={`/forum/${encodeURIComponent(post.slug || post.id)}`}
+                        onClick={() => handleViewPost(post.id, post.slug)}
                         className="block space-y-2 cursor-pointer group"
                       >
                         <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white group-hover:text-[#007D99] dark:group-hover:text-[#00B8DD] transition-colors leading-snug">
@@ -1004,6 +1028,7 @@ export default function ForumPage() {
                           {/* BẤM COI LỜI GIẢI / BÌNH LUẬN -> MỞ TRANG BÀI ĐĂNG */}
                           <Link
                             href={`/forum/${encodeURIComponent(post.slug || post.id)}#forum-comments-section`}
+                            onClick={() => handleViewPost(post.id, post.slug)}
                             className="flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-[#00B8DD]/15 hover:text-[#007D99] dark:hover:text-[#00B8DD]"
                           >
                             <MessageSquare className="w-3.5 h-3.5" />

@@ -276,19 +276,62 @@ export function getForumViewsOverrides(): Record<string, number> {
   }
 }
 
-export function saveForumViewOverride(postIdOrSlug: string, count?: number) {
-  if (typeof window === 'undefined') return;
+const lastViewedDebounceMap = new Map<string, number>();
+
+export function saveForumViewOverride(postIdOrSlug: string, count?: number): number {
+  if (typeof window === 'undefined') return 0;
   try {
     const current = getForumViewsOverrides();
-    const nextVal = count !== undefined ? count : (current[postIdOrSlug] || 0) + 1;
+    const clean = postIdOrSlug.trim().toLowerCase();
+
+    // Tìm seedPost để lấy baseCount chuẩn
+    const seedPost = (ALL_FORUM_SEED_POSTS as any[]).find(
+      (p: any) =>
+        p.id?.toLowerCase() === clean ||
+        p.slug?.toLowerCase() === clean ||
+        (p.slug && p.slug.toLowerCase().includes(clean)) ||
+        (p.slug && clean.includes(p.slug.toLowerCase()))
+    );
+    const baseCount = Number(seedPost?.views_count || seedPost?.viewsCount || 0);
+
+    const now = Date.now();
+    const lastTime = lastViewedDebounceMap.get(clean) || 0;
+    if (count === undefined && now - lastTime < 1500) {
+      return current[postIdOrSlug] || baseCount;
+    }
+    if (count === undefined) {
+      lastViewedDebounceMap.set(clean, now);
+      if (seedPost?.id) lastViewedDebounceMap.set(seedPost.id.toLowerCase(), now);
+      if (seedPost?.slug) lastViewedDebounceMap.set(seedPost.slug.toLowerCase(), now);
+    }
+
+    let nextVal: number;
+    if (count !== undefined && count > baseCount) {
+      nextVal = count;
+    } else {
+      const prevStored =
+        current[postIdOrSlug] ||
+        (seedPost?.id ? current[seedPost.id] : 0) ||
+        (seedPost?.slug ? current[seedPost.slug] : 0) ||
+        0;
+      const effectivePrev = prevStored > baseCount ? prevStored : baseCount;
+      nextVal = effectivePrev + 1;
+    }
+
     current[postIdOrSlug] = nextVal;
+    if (seedPost?.id) current[seedPost.id] = nextVal;
+    if (seedPost?.slug) current[seedPost.slug] = nextVal;
+
     window.localStorage.setItem(FORUM_VIEWS_STORAGE_KEY, JSON.stringify(current));
     window.dispatchEvent(
       new CustomEvent('schoolify:forum-view-updated', {
         detail: { postId: postIdOrSlug, viewsCount: nextVal, all: current },
       })
     );
-  } catch {}
+    return nextVal;
+  } catch {
+    return 0;
+  }
 }
 
 export function applyViewOverrides<
@@ -642,7 +685,7 @@ export const forumService = {
       if (res.ok) {
         const json = (await res.json().catch(() => null)) as Record<string, unknown> | null;
         const dataObj = json?.data as Record<string, unknown> | undefined;
-        if (typeof dataObj?.views_count === 'number') {
+        if (typeof dataObj?.views_count === 'number' && Number(dataObj.views_count) > 1) {
           saveForumViewOverride(postIdOrSlug, Number(dataObj.views_count));
           return { ok: true, viewsCount: Number(dataObj.views_count) };
         }
