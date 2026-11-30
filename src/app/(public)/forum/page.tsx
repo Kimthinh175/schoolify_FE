@@ -162,21 +162,55 @@ export default function ForumPage() {
     readInitialSavedPosts
   );
 
-  // ── XÁC ĐỊNH BÀI VIẾT TOP 1 THÁNG (Nhiều Like & Thảo Luận Nhất Toàn Diễn Đàn -> Thưởng 10 Ngọc) ──
+  // ── XÁC ĐỊNH BÀI VIẾT TOP 1 THEO THÁNG (Nhiều Like & Thảo Luận Nhất -> Thưởng 10 Ngọc) ──
   const currentSysDate = React.useMemo(() => new Date(), []);
   const currentMonthNum = currentSysDate.getMonth() + 1;
   const currentYearNum = currentSysDate.getFullYear();
+  const prevMonthNum = currentMonthNum === 1 ? 12 : currentMonthNum - 1;
+  const prevYearNum = currentMonthNum === 1 ? currentYearNum - 1 : currentYearNum;
+
+  // Bộ lọc tháng để xét Top 1: 'CURRENT' (Tháng này), 'PREVIOUS' (Tháng trước), 'ALL' (Tất cả)
+  const [rankingMonth, setRankingMonth] = React.useState<'CURRENT' | 'PREVIOUS' | 'ALL'>('CURRENT');
+
+  const activeRankingMonthLabel = React.useMemo(() => {
+    if (rankingMonth === 'CURRENT') return `THÁNG ${currentMonthNum}/${currentYearNum}`;
+    if (rankingMonth === 'PREVIOUS') return `THÁNG ${prevMonthNum}/${prevYearNum}`;
+    return 'TOÀN THỜI GIAN';
+  }, [rankingMonth, currentMonthNum, currentYearNum, prevMonthNum, prevYearNum]);
+
+  const isPostInSelectedMonth = React.useCallback(
+    (post: ForumPost, filter: 'CURRENT' | 'PREVIOUS' | 'ALL') => {
+      if (filter === 'ALL') return true;
+      if (!post.createdAt) return filter === 'CURRENT';
+      const d = new Date(post.createdAt);
+      if (isNaN(d.getTime())) return filter === 'CURRENT';
+      const m = d.getMonth() + 1;
+      const y = d.getFullYear();
+      if (filter === 'CURRENT') {
+        return m === currentMonthNum && y === currentYearNum;
+      }
+      if (filter === 'PREVIOUS') {
+        return m === prevMonthNum && y === prevYearNum;
+      }
+      return true;
+    },
+    [currentMonthNum, currentYearNum, prevMonthNum, prevYearNum]
+  );
 
   const topPostOfMonth = React.useMemo(() => {
     if (!posts || posts.length === 0) return null;
-    const sorted = [...posts].sort((a, b) => {
+    const filtered = posts.filter((p) => isPostInSelectedMonth(p, rankingMonth));
+    const pool = filtered.length > 0 ? filtered : (rankingMonth === 'ALL' ? posts : []);
+    if (pool.length === 0) return null;
+
+    const sorted = [...pool].sort((a, b) => {
       const scoreA = (a.likesCount || 0) * 2 + (a.repliesCount || 0) * 3;
       const scoreB = (b.likesCount || 0) * 2 + (b.repliesCount || 0) * 3;
       if (scoreB !== scoreA) return scoreB - scoreA;
       return (b.likesCount || 0) - (a.likesCount || 0);
     });
     return sorted[0] || null;
-  }, [posts]);
+  }, [posts, rankingMonth, isPostInSelectedMonth]);
 
   React.useEffect(() => {
     let isMounted = true;
@@ -817,7 +851,7 @@ export default function ForumPage() {
         {/* Main Feed (8 cols) */}
         <div className="lg:col-span-8 space-y-4">
           {/* ── BANNER VINH DANH BÀI VIẾT TOP 1 THÁNG TOÀN DIỄN ĐÀN (+10 NGỌC) ── */}
-          {!isLoading && topPostOfMonth && (
+          {!isLoading && (
             <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-amber-500/15 via-amber-500/10 to-amber-500/5 border-2 border-amber-400/80 dark:border-amber-600/60 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="flex items-start sm:items-center gap-3">
                 <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-400 to-amber-600 text-white flex items-center justify-center shrink-0 font-bold shadow-md shadow-amber-500/25">
@@ -826,26 +860,75 @@ export default function ForumPage() {
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <h4 className="text-xs sm:text-sm font-black text-amber-950 dark:text-amber-100 flex items-center gap-1.5 uppercase tracking-wide">
-                      <span>🏆 BÀI VIẾT TOP 1 THÁNG {currentMonthNum}/{currentYearNum}</span>
+                      <span>🏆 BÀI VIẾT TOP 1 {activeRankingMonthLabel}</span>
                     </h4>
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-gradient-to-r from-amber-500 to-amber-600 text-white shadow-xs">
                       +10 Ngọc Tri Thức
                     </span>
                   </div>
-                  <p className="text-xs text-amber-900/80 dark:text-amber-200/80 mt-1">
-                    Duy nhất bài viết có nhiều lượt Thích &amp; Bình luận nhất trong tháng được thưởng <strong>10 Ngọc Tri Thức</strong>. Đang dẫn đầu:{' '}
-                    <strong className="text-amber-950 dark:text-amber-100 font-bold">&ldquo;{topPostOfMonth.title}&rdquo;</strong> ({topPostOfMonth.likesCount} 👍 • {topPostOfMonth.repliesCount} 💬).
-                  </p>
+                  {topPostOfMonth ? (
+                    <p className="text-xs text-amber-900/80 dark:text-amber-200/80 mt-1">
+                      {rankingMonth === 'CURRENT'
+                        ? 'Duy nhất bài viết có nhiều lượt Thích & Bình luận nhất trong tháng được thưởng 10 Ngọc Tri Thức. Đang dẫn đầu: '
+                        : rankingMonth === 'PREVIOUS'
+                        ? 'Bài viết có nhiều lượt Thích & Bình luận nhất tháng trước đã nhận 10 Ngọc Tri Thức: '
+                        : 'Bài viết có nhiều lượt Thích & Bình luận nhất toàn diễn đàn: '}
+                      <button
+                        type="button"
+                        onClick={() => focusAndExpandPost(topPostOfMonth.id)}
+                        className="text-amber-950 dark:text-amber-100 font-bold hover:underline cursor-pointer text-left inline"
+                      >
+                        &ldquo;{topPostOfMonth.title}&rdquo;
+                      </button>{' '}
+                      ({topPostOfMonth.likesCount} 👍 • {topPostOfMonth.repliesCount} 💬).
+                    </p>
+                  ) : (
+                    <p className="text-xs text-amber-900/80 dark:text-amber-200/80 mt-1">
+                      Chưa có bài viết nào trong {activeRankingMonthLabel.toLowerCase()} đạt đủ tiêu chuẩn xét thưởng.
+                    </p>
+                  )}
                 </div>
               </div>
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => focusAndExpandPost(topPostOfMonth.id)}
-                className="bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white font-bold rounded-xl text-xs px-3.5 shadow-sm shrink-0 cursor-pointer"
-              >
-                Xem Bài Top 1
-              </Button>
+
+              {/* Bộ chọn tháng xét Top (ảnh 2) */}
+              <div className="flex items-center bg-white/90 dark:bg-slate-900/90 p-1 rounded-xl border border-amber-300 dark:border-amber-700/60 shadow-2xs shrink-0 self-start md:self-center">
+                <button
+                  type="button"
+                  onClick={() => setRankingMonth('CURRENT')}
+                  className={cn(
+                    'px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer',
+                    rankingMonth === 'CURRENT'
+                      ? 'bg-amber-500 text-white shadow-xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-amber-600'
+                  )}
+                >
+                  Tháng này ({currentMonthNum})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRankingMonth('PREVIOUS')}
+                  className={cn(
+                    'px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer',
+                    rankingMonth === 'PREVIOUS'
+                      ? 'bg-amber-500 text-white shadow-xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-amber-600'
+                  )}
+                >
+                  Tháng trước
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRankingMonth('ALL')}
+                  className={cn(
+                    'px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer',
+                    rankingMonth === 'ALL'
+                      ? 'bg-amber-500 text-white shadow-xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-amber-600'
+                  )}
+                >
+                  Tất cả
+                </button>
+              </div>
             </div>
           )}
 
@@ -1223,7 +1306,7 @@ export default function ForumPage() {
             <Card className="p-5 rounded-2xl border-2 border-amber-400/80 dark:border-amber-600/60 bg-gradient-to-br from-amber-500/10 via-white to-amber-500/5 dark:from-slate-900 dark:to-amber-950/20 space-y-3.5 shadow-sm">
               <div className="flex items-center gap-2 text-amber-900 dark:text-amber-100 font-bold text-sm">
                 <Award className="w-4 h-4 text-amber-500" />
-                <span>Thưởng Ngọc Tháng {currentMonthNum}</span>
+                <span>Thưởng Ngọc ({activeRankingMonthLabel})</span>
               </div>
               <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                 Trong mỗi tháng, <strong>chỉ duy nhất 1 bài viết</strong> có nhiều lượt Thích &amp; Bình luận nhất được trao tặng <strong>+10 Ngọc Tri Thức (💎)</strong>.

@@ -47,6 +47,7 @@ export interface ForumPostItem {
   isLocked?: boolean;
   isHidden?: boolean;
   timeAgo: string;
+  createdAt?: string;
   tags: string[];
   initialComments: ForumCommentItemDef[];
 }
@@ -1119,6 +1120,7 @@ export const ALL_FORUM_SEED_POSTS: ForumPostItem[] = FORUM_SEED_TOPICS.map((topi
     isPinned: Boolean(topic.is_pinned),
     isLocked: Boolean(topic.is_locked),
     timeAgo: topic.is_pinned ? 'Đã ghim' : 'Hôm nay',
+    createdAt: index % 2 === 1 ? '2026-10-25T10:00:00.000Z' : '2026-11-20T10:00:00.000Z',
     tags: topic.tags,
     initialComments,
   };
