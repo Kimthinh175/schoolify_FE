@@ -483,9 +483,9 @@ export default function PricingPage() {
                 className={cn(
                   'relative flex flex-col justify-between p-6 sm:p-7 rounded-2xl transition-all w-full',
                   isVip
-                    ? 'bg-[#0B1120] text-white border border-slate-800 shadow-xl shadow-slate-950/20'
+                    ? 'bg-[linear-gradient(155deg,#00B8DD_0%,#0095B6_56%,#007999_100%)] text-white border border-[#009BBD]/50 shadow-xl shadow-[#009BBD]/25'
                     : isPopular
-                    ? 'bg-white dark:bg-slate-900 border-2 border-[#00B8DD] shadow-xl shadow-[#00B8DD]/10'
+                    ? 'bg-white dark:bg-slate-900 border-2 border-[#00B8DD] shadow-lg shadow-[#00B8DD]/10'
                     : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs'
                 )}
               >
@@ -496,7 +496,7 @@ export default function PricingPage() {
                       className={cn(
                         'inline-block px-3 py-1 rounded-full text-[11px] font-bold tracking-wide mb-4',
                         isVip
-                          ? 'bg-white/10 text-[#00B8DD] border border-white/10'
+                          ? 'bg-white/20 text-white border border-white/25'
                           : isPopular
                           ? 'bg-[#00B8DD]/12 text-[#007D99] dark:text-[#00B8DD]'
                           : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
@@ -519,7 +519,7 @@ export default function PricingPage() {
                   <p
                     className={cn(
                       'text-xs sm:text-[13px] mt-1.5 leading-relaxed min-h-[38px]',
-                      isVip ? 'text-slate-400' : 'text-slate-500 dark:text-slate-400'
+                      isVip ? 'text-white/90' : 'text-slate-500 dark:text-slate-400'
                     )}
                   >
                     {pkg.tagline}
@@ -529,7 +529,7 @@ export default function PricingPage() {
                   <div
                     className={cn(
                       'mt-5 mb-6 pb-5 border-b',
-                      isVip ? 'border-slate-800' : 'border-slate-100 dark:border-slate-800'
+                      isVip ? 'border-white/25' : 'border-slate-100 dark:border-slate-800'
                     )}
                   >
                     <div className="flex items-baseline gap-1.5">
@@ -542,13 +542,13 @@ export default function PricingPage() {
                         {price === 0 ? 'Miễn Phí' : formatMoney(price)}
                       </span>
                       {price > 0 && (
-                        <span className={cn('text-xs font-medium', isVip ? 'text-slate-400' : 'text-slate-500')}>
+                        <span className={cn('text-xs font-medium', isVip ? 'text-white/85' : 'text-slate-500')}>
                           / tháng
                         </span>
                       )}
                     </div>
                     {price > 0 && isYearly && (
-                      <p className="text-[11px] font-semibold mt-1.5 text-[#00B8DD]">
+                      <p className={cn('text-[11px] font-semibold mt-1.5', isVip ? 'text-white/95' : 'text-[#007D99] dark:text-[#00B8DD]')}>
                         Thanh toán {formatMoney(price * 12)}/năm • Tặng thêm {pkg.yearlyBonusTokens}{' '}
                         <NgocIcon className="inline-block w-[1.1em] h-[1.1em] align-[-0.18em]" flat />
                       </p>
@@ -563,7 +563,7 @@ export default function PricingPage() {
                           className={cn(
                             'w-4 h-4 rounded-full flex items-center justify-center shrink-0 mt-0.5',
                             isVip
-                              ? 'bg-[#00B8DD]/20 text-[#00B8DD]'
+                              ? 'bg-white/20 text-white'
                               : feat.highlight
                               ? 'bg-[#00B8DD]/15 text-[#007D99] dark:text-[#00B8DD]'
                               : 'bg-slate-100 dark:bg-slate-800 text-[#00B8DD]'
@@ -578,7 +578,7 @@ export default function PricingPage() {
                                 ? 'font-bold text-white'
                                 : 'font-bold text-slate-900 dark:text-white'
                               : isVip
-                              ? 'text-slate-300'
+                              ? 'text-white/95'
                               : 'text-slate-700 dark:text-slate-300'
                           )}
                         >
@@ -596,7 +596,7 @@ export default function PricingPage() {
                   className={cn(
                     'w-full justify-center h-11 text-sm font-bold rounded-xl cursor-pointer transition-all',
                     isPopular && 'bg-[#00B8DD] hover:bg-[#009FC0] text-white border-transparent shadow-sm',
-                    isVip && 'bg-white hover:bg-slate-100 text-slate-900 border-transparent',
+                    isVip && 'bg-white hover:bg-cyan-50 text-[#007999] font-extrabold border-transparent shadow-sm',
                     !isPopular &&
                       !isVip &&
                       'border-slate-300 dark:border-slate-700 hover:border-[#00B8DD] hover:text-[#007D99] text-slate-800 dark:text-slate-200 bg-transparent'
@@ -614,19 +614,19 @@ export default function PricingPage() {
       {/* ========================================================
           B. TÍNH ĐIỂM THƯỞNG TÍCH LŨY (ĐƠN GIẢN, CHUẨN MÀU CHỦ ĐẠO)
       ======================================================== */}
-      <div className="mt-16 rounded-2xl bg-[#0B1120] text-white p-6 sm:p-8 border border-slate-800">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-800">
+      <div className="mt-16 rounded-2xl bg-gradient-to-br from-[#F0FBFE] via-white to-[#E6F8FC] dark:from-slate-900 dark:via-slate-900 dark:to-slate-900 p-6 sm:p-8 border border-[#00B8DD]/25 shadow-sm">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-[#00B8DD]/15 dark:border-slate-800">
           <div>
-            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#00B8DD] mb-1">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#007D99] dark:text-[#00B8DD] mb-1">
               <Calculator className="w-3.5 h-3.5" />
               <span>Tính nhanh Ngọc Tri Thức tích lũy</span>
             </span>
-            <h2 className="text-lg sm:text-xl font-extrabold text-white">
+            <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white">
               Ước tính Ngọc Tri Thức nhận tự động theo thời gian
             </h2>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-900 rounded-xl border border-slate-800">
+          <div className="flex flex-wrap items-center gap-1.5 p-1 bg-white dark:bg-slate-800 rounded-xl border border-[#00B8DD]/20 dark:border-slate-700">
             {[
               { days: 30, label: '1 Tháng' },
               { days: 90, label: '3 Tháng' },
@@ -640,8 +640,8 @@ export default function PricingPage() {
                 className={cn(
                   'px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer',
                   calcDays === item.days
-                    ? 'bg-[#00B8DD] text-white'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'bg-[#00B8DD] text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-[#007D99] dark:hover:text-[#00B8DD]'
                 )}
               >
                 {item.label}
@@ -651,27 +651,27 @@ export default function PricingPage() {
         </div>
 
         <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="p-5 rounded-xl bg-slate-900/80 border border-slate-800 flex items-center justify-between gap-4">
+          <div className="p-5 rounded-xl bg-white dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-4">
             <div>
-              <p className="text-xs font-semibold text-slate-400">Gói Bứt Phá (50.000đ/tháng)</p>
-              <p className="text-2xl sm:text-3xl font-black text-white mt-1">
+              <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Gói Bứt Phá (50.000đ/tháng)</p>
+              <p className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white mt-1">
                 +{(calcDays * 5 + (calcDays >= 365 ? 200 : 0)).toLocaleString()}{' '}
                 <NgocIcon className="inline-block w-[0.95em] h-[0.95em] align-[-0.14em]" flat />
               </p>
-              <p className="text-xs text-slate-400 mt-1">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                 +5 Ngọc/ngày {calcDays >= 365 ? '+ 200 Ngọc thưởng gói năm' : ''} • 18 Tia Sáng/ngày
               </p>
             </div>
           </div>
 
-          <div className="p-5 rounded-xl bg-slate-900/80 border border-[#00B8DD]/40 flex items-center justify-between gap-4">
+          <div className="p-5 rounded-xl bg-[linear-gradient(155deg,#00B8DD_0%,#0095B6_60%,#007999_100%)] text-white shadow-md shadow-[#00B8DD]/20 flex items-center justify-between gap-4">
             <div>
-              <p className="text-xs font-semibold text-[#00B8DD]">Gói Thủ Khoa VIP (100.000đ/tháng)</p>
+              <p className="text-xs font-semibold text-white/90">Gói Thủ Khoa VIP (100.000đ/tháng)</p>
               <p className="text-2xl sm:text-3xl font-black text-white mt-1">
                 +{(calcDays * 10 + (calcDays >= 365 ? 500 : 0)).toLocaleString()}{' '}
                 <NgocIcon className="inline-block w-[0.95em] h-[0.95em] align-[-0.14em]" flat />
               </p>
-              <p className="text-xs text-slate-400 mt-1">
+              <p className="text-xs text-white/85 mt-1">
                 +10 Ngọc/ngày {calcDays >= 365 ? '+ 500 Ngọc thưởng gói năm' : ''} • 29 Tia Sáng/ngày
               </p>
             </div>
@@ -704,7 +704,7 @@ export default function PricingPage() {
                 <th className="py-4 px-4 font-bold text-[#007D99] dark:text-[#00B8DD] text-center w-1/5 bg-[#00B8DD]/5">
                   Gói Bứt Phá (50k)
                 </th>
-                <th className="py-4 px-4 font-bold text-slate-900 dark:text-white text-center w-1/5">
+                <th className="py-4 px-4 font-bold text-[#006880] dark:text-[#00D4FF] text-center w-1/5 bg-[#00B8DD]/12">
                   Thủ Khoa VIP (100k)
                 </th>
               </tr>
@@ -728,7 +728,7 @@ export default function PricingPage() {
                       <td className="py-3 px-4 text-center font-semibold text-[#007D99] dark:text-[#00B8DD] bg-[#00B8DD]/5 text-xs sm:text-sm">
                         {item.pro}
                       </td>
-                      <td className="py-3 px-4 text-center font-semibold text-slate-900 dark:text-white text-xs sm:text-sm">
+                      <td className="py-3 px-4 text-center font-bold text-[#006880] dark:text-[#00D4FF] bg-[#00B8DD]/10 text-xs sm:text-sm">
                         {item.vip}
                       </td>
                     </tr>
@@ -759,9 +759,9 @@ export default function PricingPage() {
                         <span className="text-[10px] text-[#007D99] dark:text-[#00B8DD] font-bold block">Bứt Phá</span>
                         <span className="font-semibold text-[#007D99] dark:text-[#00B8DD]">{item.pro}</span>
                       </div>
-                      <div className="p-2 rounded-lg bg-slate-900 text-white">
-                        <span className="text-[10px] text-[#00B8DD] font-bold block">VIP</span>
-                        <span className="font-semibold">{item.vip}</span>
+                      <div className="p-2 rounded-lg bg-[#00B8DD] text-white">
+                        <span className="text-[10px] text-white/85 font-bold block">VIP</span>
+                        <span className="font-bold">{item.vip}</span>
                       </div>
                     </div>
                   </div>
