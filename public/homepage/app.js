@@ -3095,7 +3095,7 @@
             text: 'Đồng biến trên (−1; 1).',
             ans: false,
             explain: 'Sai — f\'(x) < 0 trên (−1; 1) ⇒ Nghịch biến.',
-            remedy: 'Con bị bẫy dấu tại Ý b! Trên (−1; 1), thử x = 0 vào f\'(x) = 3x² − 3 được −3 < 0 ⇒ Hàm nghịch biến (Bấm Casio d/dx tại x = 0 kiểm tra trong 2s).'
+            remedy: 'Con bị bẫy dấu tại mệnh đề b! Trên (−1; 1), thử x = 0 vào f\'(x) = 3x² − 3 được −3 < 0 ⇒ Hàm nghịch biến (Bấm Casio d/dx tại x = 0 kiểm tra trong 2s).'
           },
           {
             key: 'c',
@@ -3113,7 +3113,7 @@
           }
         ],
         tipHtml:
-          '<strong>🌟 Gia Sư AI khen ngợi:</strong> Con làm đúng tuyệt đối 4/4 ý! Nhớ dùng phím <strong>d/dx</strong> trên Casio để luôn kiểm tra dấu đạo hàm trong 2 giây nhé.'
+          '<strong>Gia Sư AI khen ngợi:</strong> Con làm đúng tuyệt đối 4/4 mệnh đề! Nhớ dùng phím <strong>d/dx</strong> trên Casio để luôn kiểm tra dấu đạo hàm trong 2 giây nhé.'
       },
       cs: {
         stemHtml:
@@ -3132,7 +3132,7 @@
             text: 'Kết quả in ra màn hình là 24.',
             ans: false,
             explain: 'Sai — Chỉ cộng số chẵn: 2 + 8 + 6 = 16.',
-            remedy: 'Con nhầm tại Ý b! 24 là tổng cả mảng, nhưng nhánh if x % 2 == 0 đã bỏ qua hai số lẻ 5 và 3, nên chỉ cộng 2 + 8 + 6 = 16 ⇒ Chọn Sai.'
+            remedy: 'Con nhầm tại mệnh đề b! 24 là tổng cả mảng, nhưng nhánh if x % 2 == 0 đã bỏ qua hai số lẻ 5 và 3, nên chỉ cộng 2 + 8 + 6 = 16 ⇒ Chọn Sai.'
           },
           {
             key: 'c',
@@ -3150,7 +3150,7 @@
           }
         ],
         tipHtml:
-          '<strong>🌟 Gia Sư AI khen ngợi:</strong> Tuyệt vời 4/4 ý! Khi đọc code Python, con luôn dõi theo điều kiện lọc <code>if</code> và giá trị khởi tạo <code>s = 0</code> nhé.'
+          '<strong>Gia Sư AI khen ngợi:</strong> Tuyệt vời 4/4 mệnh đề! Khi đọc code Python, con luôn dõi theo điều kiện lọc <code>if</code> và giá trị khởi tạo <code>s = 0</code> nhé.'
       }
     };
 
@@ -3241,7 +3241,7 @@
       if (demoCardMain) demoCardMain.classList.remove('is-scanning');
       if (demoSubmitBtn) {
         demoSubmitBtn.disabled = false;
-        demoSubmitBtn.innerHTML = 'Chấm điểm &amp; Hỏi Gia Sư AI ⚡';
+        demoSubmitBtn.innerHTML = 'Chấm điểm &amp; Hỏi Gia Sư AI';
       }
       if (demoScorePill) {
         demoScorePill.textContent = 'Chờ nộp bài';
@@ -3267,7 +3267,7 @@
       if (demoQuickFillBtn) demoQuickFillBtn.hidden = true;
 
       if (demoScorePill) {
-        demoScorePill.textContent = rightCount === 4 ? 'Đúng 4/4 ý ★' : `Đúng ${rightCount}/4 • Gợi ý sửa ${4 - rightCount} câu sai`;
+        demoScorePill.textContent = rightCount === 4 ? 'Đúng 4/4 câu' : `Đúng ${rightCount}/4 • Gợi ý sửa ${4 - rightCount} câu sai`;
         demoScorePill.classList.add('is-done');
       }
 
@@ -3305,24 +3305,24 @@
           .map((item, idx) => {
             const ok = userChoices[idx] === item.ans;
             if (!ok) wrongItems.push({ item, idx });
-            const mark = ok ? '✓ Đúng' : `✕ Sai (Chọn ${userChoices[idx] ? 'Đúng' : 'Sai'})`;
-            return `<div class="demo-explain-item ${ok ? 'is-ok' : 'is-wrong-item'}"><strong>Ý ${item.key} (${mark}):</strong> ${item.explain}</div>`;
+            const mark = ok ? 'Đúng' : `Sai (Chọn ${userChoices[idx] ? 'Đúng' : 'Sai'})`;
+            return `<div class="demo-explain-item ${ok ? 'is-ok' : 'is-wrong-item'}"><strong>${item.key}) ${mark}:</strong> ${item.explain}</div>`;
           })
           .join('');
       }
 
       if (demoTipBox) {
         if (wrongItems.length > 0) {
-          const wrongKeys = wrongItems.map((w) => `Ý ${w.item.key}`).join(', ');
+          const wrongKeys = wrongItems.map((w) => w.item.key.toUpperCase()).join(', ');
           const remedyText = wrongItems.map((w) => w.item.remedy).join(' ');
           demoTipBox.innerHTML = `
             <div class="ai-remedy-box">
               <div class="ai-remedy-head">
-                <span class="ai-remedy-badge">💡 GIA SƯ AI GỢI Ý SỬA SAI (${wrongKeys.toUpperCase()})</span>
+                <span class="ai-remedy-badge">GIA SƯ AI GỢI Ý SỬA SAI (${wrongKeys})</span>
               </div>
               <p class="ai-remedy-text" id="demoRemedyText"></p>
               <button type="button" class="demo-remedy-fix-btn" id="demoAutoFixBtn">
-                ✨ Sửa lại ${wrongKeys} theo gợi ý AI → Nâng lên 1.00đ
+                Sửa lại câu ${wrongKeys.toLowerCase()} theo gợi ý AI → Nâng lên 1.00đ
               </button>
             </div>
           `;
@@ -3351,7 +3351,7 @@
 
       if (demoSubmitBtn) {
         demoSubmitBtn.disabled = false;
-        demoSubmitBtn.innerHTML = 'Chấm điểm &amp; Hỏi Gia Sư AI ⚡';
+        demoSubmitBtn.innerHTML = 'Chấm điểm &amp; Hỏi Gia Sư AI';
       }
       if (demoCardMain) demoCardMain.classList.remove('is-scanning');
       isScanningInProgress = false;
@@ -3363,7 +3363,7 @@
       if (!q) return;
 
       if (userChoices.some((v) => v === null)) {
-        showAppToast('Bạn hãy chọn Đúng hoặc Sai cho đủ cả 4 ý a, b, c, d nhé!');
+        showAppToast('Bạn hãy chọn Đúng hoặc Sai cho đủ cả 4 mệnh đề a, b, c, d nhé!');
         return;
       }
 
