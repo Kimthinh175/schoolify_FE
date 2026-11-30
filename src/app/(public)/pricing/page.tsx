@@ -73,15 +73,17 @@ const STUDENT_PACKAGES: StudentPackage[] = [
     id: 'student-free',
     name: 'Tân Binh',
     badge: 'Khởi Động Miễn Phí',
-    tagline: 'Làm quen phương pháp luyện thi thông minh, cày Ngọc Tri Thức miễn phí từ bài thi.',
+    tagline: 'Làm quen phương pháp luyện thi thông minh & cấu trúc chuẩn Bộ GD&ĐT 2025.',
     priceMonthly: 0,
     priceYearly: 0,
     dailyPoints: 0,
     features: [
-      { text: '✨ 9 Tia Sáng mỗi ngày để tạo & làm đề thi (reset 00:00)', isPoints: true },
-      { text: '💎 Cày Ngọc Tri Thức miễn phí khi làm đề >= 8.5 điểm (+2 đến +20 💎/bài)', isPoints: true },
-      { text: 'Làm được 3 đề Cơ bản hoặc 2 đề Trung bình mỗi ngày' },
-      { text: 'Luyện tập trắc nghiệm 4 lựa chọn chuẩn ma trận GDPT 2018' },
+      { text: '9 Tia Sáng mỗi ngày để tạo & làm đề thi (reset 00:00)', isPoints: true },
+      { text: 'Đề Cơ bản & Trung bình tốn 3/4 Tia Sáng khi làm đề', isPoints: true },
+      { text: 'Thưởng làm đề: Đạt ≥ 8.5đ – 9.9đ thưởng +1 Tia Sáng • Đạt 10đ thưởng +2 Tia Sáng', isPoints: true, highlight: true },
+      { text: 'Cấp Khó: Đạt ≥ 8.5đ – 9.9đ thưởng +1 Ngọc Tri Thức • Đạt 10đ thưởng +2 Ngọc', isPoints: true, highlight: true },
+      { text: 'Tự do đổi quà trong Cửa Hàng Ngọc Tri Thức', isPoints: true },
+      { text: 'Luyện tập trắc nghiệm 3 dạng thức chuẩn Bộ GD&ĐT 2025' },
       { text: 'Xem lại kết quả & lời giải chi tiết sau khi nộp bài' },
       { text: 'Đua top Bảng xếp hạng tuần cùng cộng đồng' },
     ],
@@ -90,29 +92,28 @@ const STUDENT_PACKAGES: StudentPackage[] = [
   {
     id: 'student-pro',
     name: 'Gói Bứt Phá (50k)',
-    badge: '🔥 Phổ Biến Nhất • Bứt Phá 8+',
-    tagline: 'Luyện thi chuyên sâu toàn diện, bứt phá từ 6-7 lên 8-9 điểm vững chắc.',
+    badge: 'Phổ Biến Nhất • Bứt Phá 8+',
+    tagline: 'Luyện thi chuyên sâu toàn diện, bứt tốc vững chắc từ 6–7 lên 8–9 điểm.',
     priceMonthly: 50000,
     priceYearly: 40000,
     dailyPoints: 5,
     yearlyBonusTokens: 200,
     isPopular: true,
     features: [
-      { text: '💎 +5 Ngọc Tri Thức MỖI NGÀY tự động tích lũy vĩnh viễn (150 💎/tháng)', isPoints: true },
-      { text: '✨ +9 Tia Sáng thêm mỗi ngày (Tổng 18 Tia Sáng / ngày)', isPoints: true },
-      { text: 'Đủ làm 6 đề Cơ bản hoặc 4 đề Trung bình hoặc 2 đề Giỏi mỗi ngày' },
-      { text: '💎 Cày thêm Ngọc Tri Thức cực nhanh khi làm đề đạt >= 8.5đ (+2 đến +20 💎/bài)', isPoints: true },
-      { text: 'Gia Sư AI Giải Đề 24/7 (Phí chỉ từ 0.5 💎/lần hỏi theo token)', isAi: true },
-      { text: 'Sinh Đề Thi AI Chuẩn Ma Trận 2025 theo 4 Danh mục Bộ GD&ĐT', isAi: true },
-      { text: 'Đổi quà vật phẩm hấp dẫn trong Schoolify Store', isPoints: true },
+      { text: '+5 Ngọc Tri Thức MỖI NGÀY tự động tích lũy (150 Ngọc/tháng)', isPoints: true },
+      { text: '+9 Tia Sáng thêm mỗi ngày (Tổng 18 Tia Sáng / ngày)', isPoints: true },
+      { text: 'Đề Cơ bản & Trung bình tốn 3/4 Tia Sáng khi làm đề', isPoints: true },
+      { text: 'Thưởng làm đề điểm cao: Tối đa Tia Sáng và Ngọc Tri Thức', isPoints: true, highlight: true },
+      { text: 'Tự do đổi quà trong Cửa Hàng Ngọc Tri Thức', isPoints: true },
+      { text: 'Không giới hạn sinh đề Ma trận 2025 & Gia Sư AI 24/7', isAi: true },
       { text: '100% Không quảng cáo & Phòng thi tập trung chuyên sâu' },
     ],
-    ctaText: 'Nâng Cấp Gói 50k Ngay',
+    ctaText: 'Nâng Cấp Gói Bứt Phá',
   },
   {
     id: 'student-vip',
     name: 'Gói Thủ Khoa VIP (100k)',
-    badge: '👑 Mục Tiêu 9+ • Thủ Khoa VIP',
+    badge: 'Mục Tiêu 9+ • Thủ Khoa VIP',
     tagline: 'Chinh phục Top 1% Thủ khoa, ĐGNL ĐHQG, ĐGTD Bách Khoa và giải HSG.',
     priceMonthly: 100000,
     priceYearly: 80000,
@@ -120,37 +121,39 @@ const STUDENT_PACKAGES: StudentPackage[] = [
     yearlyBonusTokens: 500,
     isVip: true,
     features: [
-      { text: '💎 +10 Ngọc Tri Thức MỖI NGÀY tự động tích lũy vĩnh viễn (300 💎/tháng)', isPoints: true },
-      { text: '✨ +20 Tia Sáng thêm mỗi ngày (Tổng 29 Tia Sáng / ngày - Luyện thả ga)', isPoints: true },
-      { text: '⚡ GIẢM 50% ĐIỂM XỊN KHI DÙNG GIA SƯ AI (Chỉ từ 0.25 💎/câu)', isAi: true },
-      { text: '💎 Cày thêm Ngọc Tri Thức tối đa khi đạt >= 8.5 điểm bài thi', isPoints: true },
-      { text: 'AI Suy Luận Sâu (Deep-Reasoning AI): Giải câu Vận Dụng Cao & mẹo Casio', isAi: true },
+      { text: '+10 Ngọc Tri Thức MỖI NGÀY tự động tích lũy (300 Ngọc/tháng)', isPoints: true },
+      { text: '+20 Tia Sáng thêm mỗi ngày (Tổng 29 Tia Sáng / ngày - Luyện thả ga)', isPoints: true },
+      { text: 'Thưởng làm đề điểm cao: Tối đa Tia Sáng và Ngọc Tri Thức', isPoints: true, highlight: true },
+      { text: 'AI Suy Luận Sâu (Deep-Reasoning): Giải câu Vận Dụng Cao & mẹo Casio', isAi: true },
       { text: 'Kho Đề Độc Quyền VIP: ĐGNL ĐHQG, ĐGTD Bách Khoa & đề HSG' },
-      { text: 'Đặc quyền đổi toàn bộ quà hiện vật độc quyền trong Schoolify Store', isPoints: true },
-      { text: 'Server AI Ưu Tiên VIP (Băng thông riêng, phản hồi < 1 giây)', isAi: true },
+      { text: 'Đặc quyền đổi toàn bộ quà hiện vật độc quyền gửi tận nhà', isPoints: true },
+      { text: 'Server AI Ưu Tiên VIP (Băng thông riêng, phản hồi tức thì)', isAi: true },
     ],
-    ctaText: 'Trở Thành Thủ Khoa VIP (100k)',
+    ctaText: 'Trở Thành Thủ Khoa VIP',
   },
 ];
 
 // So sánh chi tiết từng tính năng
 const COMPARISON_ROWS = [
   {
-    category: '💎 Hệ Thống 2 Loại Điểm & Hạn Mức',
+    category: '⚡ Hệ Thống Tia Sáng & Ngọc Tri Thức',
     items: [
-      { title: 'Tia Sáng mỗi ngày (tạo & luyện đề)', free: '9đ / ngày', pro: '18đ / ngày (x2)', vip: '29đ / ngày (x3.2)' },
-      { title: 'Cơ chế Tia Sáng', free: 'Reset 00:00 mỗi ngày', pro: 'Reset 00:00 mỗi ngày', vip: 'Reset 00:00 mỗi ngày' },
-      { title: 'Ngọc Tri Thức cấp mỗi ngày (tích lũy vĩnh viễn)', free: '0đ / ngày (cày từ bài thi)', pro: '+5 💎 / ngày', vip: '+10 💎 / ngày' },
-      { title: 'Tổng Ngọc Tri Thức tích lũy cố định / tháng', free: 'Tự cày miễn phí', pro: '150 💎 / tháng', vip: '300 💎 / tháng' },
-      { title: 'Cày Ngọc Tri Thức khi thi đạt >= 8.5 điểm', free: '✓ +2 đến +20 💎 / bài', pro: '✓ +2 đến +20 💎 / bài', vip: '✓ +2 đến +20 💎 / bài' },
-      { title: 'Thưởng nạp gói năm', free: '—', pro: '+200 💎 ngay', vip: '+500 💎 ngay' },
+      { title: 'Tia Sáng mỗi ngày (tạo & làm đề)', free: '9 Tia Sáng / ngày', pro: '18 Tia Sáng / ngày', vip: '29 Tia Sáng / ngày' },
+      { title: 'Chi phí Tia Sáng (Đề Cơ bản & TB)', free: '3/4 Tia Sáng / đề', pro: '3/4 Tia Sáng / đề', vip: '3/4 Tia Sáng / đề' },
+      { title: 'Thưởng làm đề đạt 8.5đ – 9.9đ', free: '+1 Tia Sáng (Dễ/TB)', pro: '+1 Tia Sáng (Dễ/TB)', vip: '+1 Tia Sáng (Dễ/TB)' },
+      { title: 'Thưởng làm đề đạt 10đ tuyệt đối', free: '+2 Tia Sáng (Dễ/TB)', pro: '+2 Tia Sáng (Dễ/TB)', vip: '+2 Tia Sáng (Dễ/TB)' },
+      { title: 'Cấp Khó: Thưởng đạt 8.5đ – 9.9đ', free: '+1 Ngọc Tri Thức', pro: '+1 Ngọc Tri Thức', vip: '+1 Ngọc Tri Thức' },
+      { title: 'Cấp Khó: Thưởng đạt 10đ tuyệt đối', free: '+2 Ngọc Tri Thức', pro: '+2 Ngọc Tri Thức', vip: '+2 Ngọc Tri Thức' },
+      { title: 'Ngọc Tri Thức cấp tự động mỗi ngày', free: '0 / ngày (tích lũy từ bài thi)', pro: '+5 Ngọc / ngày', vip: '+10 Ngọc / ngày' },
+      { title: 'Tổng Ngọc Tri Thức tích lũy / tháng', free: 'Theo kết quả bài thi', pro: '150 Ngọc / tháng', vip: '300 Ngọc / tháng' },
+      { title: 'Đổi quà Cửa Hàng Ngọc Tri Thức', free: '✓ Đổi quà tự do', pro: '✓ Đổi quà tự do', vip: '✓ Quà VIP gửi tận nhà' },
+      { title: 'Thưởng nạp gói năm', free: '—', pro: '+200 Ngọc ngay', vip: '+500 Ngọc ngay' },
     ],
   },
   {
-    category: '🤖 Gia Sư AI & Trợ Lý Học Tập Theo Token',
+    category: '🤖 Gia Sư AI & Trợ Lý Học Tập',
     items: [
-      { title: 'Chi phí Ngọc Tri Thức khi hỏi Gia Sư AI', free: '1 💎 / 1.000 token (sàn 0.5 💎)', pro: '1 💎 / 1.000 token (sàn 0.5 💎)', vip: '⚡ GIẢM 50% (Chỉ từ 0.25 💎)' },
-      { title: 'Ưu đãi giảm 50% Điểm AI Tutor', free: '—', pro: '—', vip: '✓ Giảm 50% trọn đời gói' },
+      { title: 'Gia Sư AI 24/7', free: '10 câu / tháng', pro: 'Không giới hạn', vip: 'Không giới hạn' },
       { title: 'Mô hình AI Suy Luận Sâu (VDC)', free: '—', pro: 'Tiêu chuẩn', vip: 'Deep Reasoning VIP' },
       { title: 'Phân tích lỗi sai từng bước', free: 'Vắn tắt', pro: 'Chi tiết từng bước', vip: 'Chi tiết + Bẫy trắc nghiệm' },
       { title: 'Radar AI Quét Lỗ Hổng Kiến Thức', free: '—', pro: '✓ Đầy đủ', vip: '✓ Dự đoán điểm ĐGNL' },
@@ -159,10 +162,9 @@ const COMPARISON_ROWS = [
   {
     category: '📝 Đề Thi & Luyện Tập GDPT 2018',
     items: [
-      { title: 'Số đề thi tối đa mỗi ngày bằng Tia Sáng', free: '3 đề Cơ bản hoặc 2 đề TB', pro: '6 đề Cơ bản hoặc 4 đề TB', vip: '9 đề Cơ bản hoặc 7 đề TB' },
-      { title: 'Sinh đề AI theo ma trận GDPT 2018', free: 'Cơ bản', pro: '✓ Tự do tạo đề', vip: '✓ Tự do tạo đề VIP' },
+      { title: 'Sinh đề AI theo ma trận GDPT 2018', free: '3 đề / tháng', pro: '✓ Không giới hạn', vip: '✓ Không giới hạn VIP' },
       { title: 'Kho đề ĐGNL & ĐGTD Bách Khoa', free: '—', pro: '—', vip: '✓ Kho Độc Quyền VIP' },
-      { title: 'Đổi quà vật phẩm Schoolify Store', free: 'Cần cày Ngọc Tri Thức', pro: 'Mở khóa 80%', vip: 'Toàn bộ 100%' },
+      { title: 'Phòng thi riêng & không quảng cáo', free: 'Cơ bản', pro: '✓ Hoàn toàn', vip: '✓ Tối đa' },
     ],
   },
 ];
@@ -427,7 +429,7 @@ export default function PricingPage() {
   return (
     <div className="relative overflow-hidden py-10 sm:py-16 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       {/* Background Ambient Glow Lights */}
-      <div className="absolute top-10 left-1/2 -translate-x-1/2 w-full max-w-5xl h-[450px] bg-gradient-to-tr from-[#00B8DD]/15 via-purple-500/10 to-amber-500/10 blur-[130px] rounded-full pointer-events-none -z-10" />
+      <div className="absolute top-10 left-1/2 -translate-x-1/2 w-full max-w-5xl h-[350px] bg-[#00B8DD]/10 blur-[120px] rounded-full pointer-events-none -z-10" />
 
       {/* Header Selector */}
       <div className="text-center max-w-3xl mx-auto space-y-4">
@@ -486,10 +488,10 @@ export default function PricingPage() {
                     'relative flex flex-col justify-between p-6 sm:p-8 rounded-3xl transition-all w-full',
                     'bg-white dark:bg-slate-900/90 backdrop-blur-sm',
                     isPopular &&
-                      'border-2 border-[#00B8DD] shadow-2xl shadow-cyan-500/20 ring-4 ring-[#00B8DD]/15 lg:-translate-y-2',
+                      'border-2 border-[#00B8DD] shadow-xl shadow-[#00B8DD]/10 ring-2 ring-[#00B8DD]/15 lg:-translate-y-2',
                     isVip &&
-                      'border-2 border-amber-400/90 dark:border-amber-400/60 shadow-2xl shadow-amber-500/20 ring-4 ring-amber-400/15',
-                    !isPopular && !isVip && 'border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 shadow-sm'
+                      'border-2 border-slate-700/80 dark:border-slate-700 shadow-xl shadow-slate-950/20 hover:border-amber-400/50',
+                    !isPopular && !isVip && 'border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 shadow-xs'
                   )}
                 >
                   {/* Top Badge: Pure styled span for crisp white text */}
@@ -497,11 +499,11 @@ export default function PricingPage() {
                     <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 whitespace-nowrap z-10">
                       <span
                         className={cn(
-                          'inline-flex items-center gap-1.5 py-1 px-4 text-xs font-black uppercase tracking-wider rounded-full shadow-lg border',
+                          'inline-flex items-center gap-1.5 py-1 px-3.5 text-xs font-bold uppercase tracking-wider rounded-full shadow-sm border',
                           isPopular &&
-                            'bg-gradient-to-r from-[#00B8DD] via-cyan-500 to-indigo-600 text-white border-cyan-300/40 shadow-cyan-500/30 ring-2 ring-white/20',
+                            'bg-[#00B8DD] text-white border-[#00B8DD] shadow-md shadow-[#00B8DD]/20',
                           isVip &&
-                            'bg-gradient-to-r from-amber-500 via-rose-500 to-purple-600 text-white border-amber-300/40 shadow-amber-500/30 ring-2 ring-white/20',
+                            'bg-slate-900 text-amber-300 dark:bg-slate-900 dark:text-amber-300 border border-amber-400/30 shadow-md',
                           !isPopular &&
                             !isVip &&
                             'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-200 dark:border-slate-700'
@@ -544,20 +546,20 @@ export default function PricingPage() {
                     </div>
 
                     {/* Quota & Daily Bonus Highlights Box */}
-                    <div className="mb-6 rounded-2xl bg-slate-50/90 dark:bg-slate-800/60 p-4 space-y-2.5 text-xs border border-slate-200/60 dark:border-slate-700/60">
+                    <div className="mb-6 rounded-2xl bg-slate-50 dark:bg-slate-800/50 p-4 space-y-2.5 text-xs border border-slate-200/80 dark:border-slate-700/80">
                       <div className="flex items-center justify-between">
                         <span className="text-slate-500 flex items-center gap-1.5 font-medium">
                           <NgocIcon className="w-3.5 h-3.5 shrink-0" />
                           Điểm cộng mỗi ngày:
                         </span>
-                        <span className="font-black text-[#007D99] dark:text-[#00B8DD] bg-cyan-100/70 dark:bg-cyan-950/80 px-2 py-0.5 rounded-md">
+                        <span className="font-bold text-[#007D99] dark:text-[#00B8DD] bg-cyan-100/60 dark:bg-cyan-950/60 px-2 py-0.5 rounded-md">
                           +{pkg.dailyPoints} <NgocIcon className="inline-block w-[1.1em] h-[1.1em] align-[-0.18em]" flat />/ngày
                         </span>
                       </div>
 
                       <div className="flex items-center justify-between">
                         <span className="text-slate-500 flex items-center gap-1.5 font-medium">
-                          <Bot className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                          <Bot className="w-3.5 h-3.5 text-slate-500 shrink-0" />
                           Gia Sư AI 24/7:
                         </span>
                         <span className="font-bold text-slate-900 dark:text-white">
@@ -567,7 +569,7 @@ export default function PricingPage() {
 
                       <div className="flex items-center justify-between">
                         <span className="text-slate-500 flex items-center gap-1.5 font-medium">
-                          <FileCheck2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                          <FileCheck2 className="w-3.5 h-3.5 text-slate-500 shrink-0" />
                           Sinh đề ma trận 2025:
                         </span>
                         <span className="font-bold text-slate-900 dark:text-white">
@@ -578,15 +580,20 @@ export default function PricingPage() {
 
                     {/* Features List */}
                     <div className="space-y-3 mb-8">
-                      <p className="text-[11px] font-extrabold text-slate-400 uppercase tracking-wider">
+                      <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
                         Đặc Quyền Gói Bao Gồm:
                       </p>
                       {pkg.features.map((feat, fIdx) => (
                         <div key={fIdx} className="flex items-start gap-2.5 text-xs text-slate-700 dark:text-slate-300">
-                          <div className="w-4 h-4 rounded-full bg-emerald-100 dark:bg-emerald-950/80 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 mt-0.5">
-                            <Check className="w-3 h-3 stroke-[2.5]" />
+                          <div className={cn(
+                            'w-4 h-4 rounded-full flex items-center justify-center shrink-0 mt-0.5',
+                            feat.highlight
+                              ? 'bg-[#00B8DD]/15 text-[#00B8DD]'
+                              : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                          )}>
+                            <Check className="w-2.5 h-2.5 stroke-[2.5]" />
                           </div>
-                          <span className="leading-snug font-medium text-slate-800 dark:text-slate-200">
+                          <span className={cn('leading-snug', feat.highlight ? 'font-bold text-slate-900 dark:text-white' : 'font-medium text-slate-700 dark:text-slate-300')}>
                             {feat.text}
                           </span>
                         </div>
@@ -599,10 +606,10 @@ export default function PricingPage() {
                     onClick={() => handleSelectStudentPlan(pkg)}
                     variant={isPopular ? 'primary' : 'outline'}
                     className={cn(
-                      'w-full justify-center h-12 text-sm font-bold rounded-xl cursor-pointer shadow-md transition-all',
-                      isPopular && 'bg-[#00B8DD] hover:bg-[#009fb0] text-white shadow-cyan-500/25',
-                      isVip && 'bg-gradient-to-r from-amber-500 to-purple-600 hover:from-amber-600 hover:to-purple-700 text-white border-0 shadow-amber-500/25',
-                      !isPopular && !isVip && 'border-slate-200 dark:border-slate-700 hover:border-primary'
+                      'w-full justify-center h-12 text-sm font-bold rounded-xl cursor-pointer shadow-sm transition-all',
+                      isPopular && 'bg-[#00B8DD] hover:bg-[#009fb0] text-white shadow-[#00B8DD]/20',
+                      isVip && 'bg-slate-900 hover:bg-slate-800 text-amber-300 dark:bg-slate-800 dark:hover:bg-slate-750 dark:text-amber-300 border border-slate-700 hover:border-amber-400/40 shadow-sm',
+                      !isPopular && !isVip && 'border-slate-200 dark:border-slate-700 hover:border-[#00B8DD] text-slate-800 dark:text-slate-200'
                     )}
                   >
                     <span>{pkg.ctaText}</span>
@@ -617,27 +624,26 @@ export default function PricingPage() {
       {/* ========================================================
           B. MÁY TÍNH TÍCH LŨY ĐIỂM & GIÁ TRỊ AI (INTERACTIVE CALCULATOR)
       ======================================================== */}
-        <div className="mt-16 rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-6 sm:p-10 border border-indigo-800/40 shadow-2xl relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-96 h-96 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute bottom-0 left-0 w-96 h-96 bg-purple-500/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="mt-16 rounded-3xl bg-slate-900 text-white p-6 sm:p-10 border border-slate-800 shadow-xl relative overflow-hidden">
+          <div className="absolute top-0 right-0 w-80 h-80 bg-[#00B8DD]/10 rounded-full blur-3xl pointer-events-none" />
 
           <div className="relative z-10 max-w-4xl mx-auto">
-            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-indigo-800/50 pb-6">
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-6">
               <div>
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/20 text-[#00B8DD] text-xs font-bold mb-2">
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#00B8DD]/15 text-[#00B8DD] text-xs font-bold mb-2">
                   <Calculator className="w-3.5 h-3.5" />
                   <span>Mô Phỏng Lợi Ích & Điểm Thưởng</span>
                 </div>
-                <h3 className="text-xl sm:text-2xl font-black tracking-tight">
+                <h3 className="text-xl sm:text-2xl font-black tracking-tight text-white">
                   Máy Tính Tích Lũy Điểm & Giá Trị Luyện Thi
                 </h3>
-                <p className="text-xs sm:text-sm text-slate-300 mt-1">
-                  Kéo chọn thời gian bạn dự định đồng hành cùng Schoolify để xem lượng điểm thưởng và giá trị gia sư AI thu về.
+                <p className="text-xs sm:text-sm text-slate-400 mt-1">
+                  Chọn thời gian bạn dự định đồng hành cùng Schoolify để xem lượng Ngọc Tri Thức tích lũy và đặc quyền nhận được.
                 </p>
               </div>
 
               {/* Selector ngày */}
-              <div className="flex flex-wrap items-center gap-1.5 p-1 bg-white/10 backdrop-blur-md rounded-2xl border border-white/15">
+              <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-800/80 rounded-2xl border border-slate-700">
                 {[
                   { days: 30, label: '30 Ngày (1 Tháng)' },
                   { days: 90, label: '90 Ngày (Luyện Đề)' },
@@ -651,8 +657,8 @@ export default function PricingPage() {
                     className={cn(
                       'px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer',
                       calcDays === item.days
-                        ? 'bg-[#00B8DD] text-white shadow-lg shadow-cyan-500/30'
-                        : 'text-slate-300 hover:text-white'
+                        ? 'bg-[#00B8DD] text-white shadow-sm'
+                        : 'text-slate-400 hover:text-white'
                     )}
                   >
                     {item.label}
@@ -663,39 +669,39 @@ export default function PricingPage() {
 
             {/* Calculated Values Grid */}
             <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {/* Box 1: Điểm thưởng Pro */}
-              <div className="p-4 rounded-2xl bg-white/5 border border-white/10 hover:border-cyan-400/40 transition-all">
-                <div className="flex items-center justify-between text-xs text-cyan-300 mb-2 font-semibold">
-                  <span>Gói Chiến Binh Pro</span>
-                  <Flame className="w-4 h-4 text-cyan-400" />
+              {/* Box 1: Điểm thưởng Bứt Phá */}
+              <div className="p-4 rounded-2xl bg-slate-800/60 border border-slate-700/80 hover:border-[#00B8DD]/40 transition-all">
+                <div className="flex items-center justify-between text-xs text-slate-300 mb-2 font-semibold">
+                  <span>Gói Bứt Phá (50k)</span>
+                  <Flame className="w-4 h-4 text-[#00B8DD]" />
                 </div>
                 <div className="text-2xl sm:text-3xl font-black text-white font-mono">
-                  +{(calcDays * 50 + (calcDays >= 365 ? 500 : 0)).toLocaleString()} <NgocIcon className="inline-block w-[1.1em] h-[1.1em] align-[-0.18em]" flat />
+                  +{(calcDays * 5 + (calcDays >= 365 ? 200 : 0)).toLocaleString()} <NgocIcon className="inline-block w-[1.1em] h-[1.1em] align-[-0.18em]" flat />
                 </div>
-                <p className="text-[11px] text-slate-300 mt-1.5">
-                  Tích lũy tự động từ +50 <NgocIcon className="inline-block w-[1.1em] h-[1.1em] align-[-0.18em]" flat />/ngày {calcDays >= 365 ? '+ 500 💎 thưởng' : ''}.
+                <p className="text-[11px] text-slate-400 mt-1.5">
+                  Tích lũy tự động từ +5 <NgocIcon className="inline-block w-[1.1em] h-[1.1em] align-[-0.18em]" flat />/ngày {calcDays >= 365 ? '+ 200 💎 thưởng gói năm' : ''}.
                 </p>
               </div>
 
               {/* Box 2: Điểm thưởng VIP */}
-              <div className="p-4 rounded-2xl bg-gradient-to-br from-amber-500/10 to-purple-500/10 border border-amber-400/30 hover:border-amber-400/60 transition-all">
+              <div className="p-4 rounded-2xl bg-slate-800/60 border border-slate-700/80 hover:border-amber-400/40 transition-all">
                 <div className="flex items-center justify-between text-xs text-amber-300 mb-2 font-semibold">
                   <span>Gói Thủ Khoa VIP</span>
                   <Crown className="w-4 h-4 text-amber-400" />
                 </div>
                 <div className="text-2xl sm:text-3xl font-black text-amber-300 font-mono">
-                  +{(calcDays * 150 + (calcDays >= 365 ? 1000 : 0)).toLocaleString()} <NgocIcon className="inline-block w-[1.1em] h-[1.1em] align-[-0.18em]" flat />
+                  +{(calcDays * 10 + (calcDays >= 365 ? 500 : 0)).toLocaleString()} <NgocIcon className="inline-block w-[1.1em] h-[1.1em] align-[-0.18em]" flat />
                 </div>
-                <p className="text-[11px] text-slate-300 mt-1.5">
-                  Tích lũy từ +150 <NgocIcon className="inline-block w-[1.1em] h-[1.1em] align-[-0.18em]" flat />/ngày {calcDays >= 365 ? '+ 1.000 💎 thưởng' : ''}.
+                <p className="text-[11px] text-slate-400 mt-1.5">
+                  Tích lũy từ +10 <NgocIcon className="inline-block w-[1.1em] h-[1.1em] align-[-0.18em]" flat />/ngày {calcDays >= 365 ? '+ 500 💎 thưởng gói năm' : ''}.
                 </p>
               </div>
 
               {/* Box 3: Quyền Đổi Quà Store */}
-              <div className="p-4 rounded-2xl bg-white/5 border border-white/10 hover:border-indigo-400/40 transition-all">
-                <div className="flex items-center justify-between text-xs text-indigo-300 mb-2 font-semibold">
+              <div className="p-4 rounded-2xl bg-slate-800/60 border border-slate-700/80 hover:border-slate-600 transition-all">
+                <div className="flex items-center justify-between text-xs text-slate-300 mb-2 font-semibold">
                   <span>Đổi Quà Hiện Vật</span>
-                  <Gift className="w-4 h-4 text-indigo-400" />
+                  <Gift className="w-4 h-4 text-[#00B8DD]" />
                 </div>
                 <div className="text-base sm:text-lg font-black text-white leading-snug">
                   {calcDays <= 30
@@ -704,21 +710,21 @@ export default function PricingPage() {
                     ? 'Balo Schoolify + Khóa ĐGNL'
                     : 'Combo Áo Thủ Khoa + Toàn bộ Quà Store'}
                 </div>
-                <p className="text-[11px] text-slate-300 mt-1.5">
+                <p className="text-[11px] text-slate-400 mt-1.5">
                   Gửi bưu điện miễn phí về tận nhà.
                 </p>
               </div>
 
               {/* Box 4: Tiết Kiệm Chi Phí Gia Sư */}
-              <div className="p-4 rounded-2xl bg-white/5 border border-white/10 hover:border-emerald-400/40 transition-all">
-                <div className="flex items-center justify-between text-xs text-emerald-300 mb-2 font-semibold">
-                  <span>Tiết Kiệm Gia Sư</span>
+              <div className="p-4 rounded-2xl bg-slate-800/60 border border-slate-700/80 hover:border-emerald-500/40 transition-all">
+                <div className="flex items-center justify-between text-xs text-slate-300 mb-2 font-semibold">
+                  <span>Ước Tính Tiết Kiệm</span>
                   <TrendingUp className="w-4 h-4 text-emerald-400" />
                 </div>
-                <div className="text-2xl sm:text-3xl font-black text-emerald-300 font-mono">
+                <div className="text-2xl sm:text-3xl font-black text-emerald-400 font-mono">
                   ~{(Math.round((calcDays / 30) * 2500000)).toLocaleString()}đ
                 </div>
-                <p className="text-[11px] text-slate-300 mt-1.5">
+                <p className="text-[11px] text-slate-400 mt-1.5">
                   So với chi phí thuê gia sư 1-1 bên ngoài.
                 </p>
               </div>
@@ -731,7 +737,7 @@ export default function PricingPage() {
       ======================================================== */}
         <div className="mt-20">
           <div className="text-center max-w-2xl mx-auto mb-10">
-            <span className="inline-flex items-center gap-1.5 py-1 px-3 text-xs font-bold rounded-full bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800 mb-2">
+            <span className="inline-flex items-center gap-1.5 py-1 px-3 text-xs font-bold rounded-full bg-cyan-50 dark:bg-cyan-950/60 text-[#007D99] dark:text-[#00B8DD] border border-cyan-200 dark:border-cyan-800/60 mb-2">
               <Bot className="w-3.5 h-3.5" />
               <span>Công Nghệ Độc Quyền 2026</span>
             </span>
@@ -747,10 +753,10 @@ export default function PricingPage() {
           <div className="max-w-4xl mx-auto">
             <div className="flex flex-wrap items-center justify-center gap-2 p-1.5 bg-slate-100 dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">
               {[
-                { id: 'REASONING', label: '🧠 AI Suy Luận Sâu VDC', icon: BrainCircuit },
-                { id: 'TRAPS', label: '🎯 Gỡ Bẫy Đúng/Sai 2025', icon: Target },
-                { id: 'RADAR', label: '📡 Radar Quét Lỗ Hổng', icon: Compass },
-                { id: 'STREAK', label: '💎 Tích Điểm Đổi Quà Thật', icon: Gift },
+                { id: 'REASONING', label: 'AI Suy Luận Sâu VDC', icon: BrainCircuit },
+                { id: 'TRAPS', label: 'Gỡ Bẫy Đúng/Sai 2025', icon: Target },
+                { id: 'RADAR', label: 'Radar Quét Lỗ Hổng', icon: Compass },
+                { id: 'STREAK', label: 'Tích Lũy Đổi Quà Thật', icon: Gift },
               ].map((tab) => {
                 const Icon = tab.icon;
                 const isActive = aiShowcaseTab === tab.id;
@@ -785,10 +791,10 @@ export default function PricingPage() {
                     className="space-y-4"
                   >
                     <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-                      <span className="text-xs font-black uppercase text-indigo-600 dark:text-indigo-400 flex items-center gap-1.5">
+                      <span className="text-xs font-bold uppercase text-[#007D99] dark:text-[#00B8DD] flex items-center gap-1.5">
                         <Sparkles className="w-4 h-4" /> Mô Hình Deep-Reasoning Phân Hóa Vận Dụng Cao (9 - 10 Điểm)
                       </span>
-                      <span className="text-[11px] font-bold bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 px-2.5 py-0.5 rounded-full">
+                      <span className="text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-amber-600 dark:text-amber-400 border border-amber-400/30 px-2.5 py-0.5 rounded-full">
                         Đặc quyền gói VIP
                       </span>
                     </div>
@@ -800,8 +806,8 @@ export default function PricingPage() {
                     </div>
 
                     <div className="space-y-2.5 text-xs text-slate-700 dark:text-slate-300">
-                      <div className="flex items-start gap-2.5 p-3 rounded-xl bg-cyan-50/50 dark:bg-cyan-950/30 border border-cyan-200/50 dark:border-cyan-800/40">
-                        <span className="px-2 py-0.5 rounded bg-[#00B8DD] text-white font-black text-[10px] shrink-0">
+                      <div className="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700">
+                        <span className="px-2 py-0.5 rounded bg-[#00B8DD] text-white font-bold text-[10px] shrink-0">
                           BƯỚC 1
                         </span>
                         <span>
@@ -809,8 +815,8 @@ export default function PricingPage() {
                         </span>
                       </div>
 
-                      <div className="flex items-start gap-2.5 p-3 rounded-xl bg-indigo-50/50 dark:bg-indigo-950/30 border border-indigo-200/50 dark:border-indigo-800/40">
-                        <span className="px-2 py-0.5 rounded bg-indigo-600 text-white font-black text-[10px] shrink-0">
+                      <div className="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700">
+                        <span className="px-2 py-0.5 rounded bg-slate-700 text-white font-bold text-[10px] shrink-0">
                           BƯỚC 2
                         </span>
                         <span>
@@ -818,8 +824,8 @@ export default function PricingPage() {
                         </span>
                       </div>
 
-                      <div className="flex items-start gap-2.5 p-3 rounded-xl bg-emerald-50/50 dark:bg-emerald-950/30 border border-emerald-200/50 dark:border-emerald-800/40">
-                        <span className="px-2 py-0.5 rounded bg-emerald-600 text-white font-black text-[10px] shrink-0">
+                      <div className="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700">
+                        <span className="px-2 py-0.5 rounded bg-slate-700 text-white font-bold text-[10px] shrink-0">
                           BƯỚC 3
                         </span>
                         <span>
@@ -847,10 +853,10 @@ export default function PricingPage() {
                       </span>
                     </div>
 
-                    <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/40 flex items-start gap-3">
-                      <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                    <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-start gap-3">
+                      <AlertTriangle className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
                       <div className="text-xs sm:text-sm text-slate-800 dark:text-slate-200 space-y-1">
-                        <p className="font-bold text-amber-900 dark:text-amber-200">
+                        <p className="font-bold text-slate-900 dark:text-white">
                           Cảnh báo bẫy tâm lý ra đề:
                         </p>
                         <p className="text-xs text-slate-600 dark:text-slate-400">
@@ -861,13 +867,13 @@ export default function PricingPage() {
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                       <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
-                        <span className="font-bold text-rose-500 block mb-1">❌ Sai lầm phổ biến:</span>
+                        <span className="font-bold text-rose-500 block mb-1">Sai lầm phổ biến:</span>
                         <p className="text-slate-600 dark:text-slate-400">
                           Học sinh vội vàng lấy logarit 2 vế mà quên đặt điều kiện nghiệm dương x &gt; 0, dẫn đến kết luận thừa nghiệm.
                         </p>
                       </div>
                       <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
-                        <span className="font-bold text-emerald-500 block mb-1">✅ Lời khuyên Gia Sư AI:</span>
+                        <span className="font-bold text-emerald-500 dark:text-emerald-400 block mb-1">Lời khuyên Gia Sư AI:</span>
                         <p className="text-slate-600 dark:text-slate-400">
                           Ghi nhớ quy tắc: "Đặt điều kiện xác định trước khi biến đổi tương đương". AI tự động tạo bài tập tương tự để rèn phản xạ.
                         </p>
@@ -950,24 +956,24 @@ export default function PricingPage() {
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                       <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-center space-y-1.5">
-                        <div className="w-10 h-10 rounded-full bg-cyan-100 dark:bg-cyan-950 text-[#00B8DD] flex items-center justify-center mx-auto font-black text-sm">
-                          🎒
+                        <div className="w-10 h-10 rounded-full bg-[#00B8DD]/10 text-[#00B8DD] flex items-center justify-center mx-auto">
+                          <Award className="w-5 h-5" />
                         </div>
                         <h4 className="font-bold text-slate-900 dark:text-white">Balo Schoolify Pro</h4>
                         <span className="text-[11px] text-slate-500 block">Đổi với 1.200 <NgocIcon className="inline-block w-[1.1em] h-[1.1em] align-[-0.18em]" flat /></span>
                       </div>
 
                       <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-center space-y-1.5">
-                        <div className="w-10 h-10 rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-500 flex items-center justify-center mx-auto font-black text-sm">
-                          👕
+                        <div className="w-10 h-10 rounded-full bg-amber-400/10 text-amber-500 flex items-center justify-center mx-auto">
+                          <Crown className="w-5 h-5" />
                         </div>
                         <h4 className="font-bold text-slate-900 dark:text-white">Áo Thun Thủ Khoa VIP</h4>
                         <span className="text-[11px] text-slate-500 block">Đổi với 1.800 <NgocIcon className="inline-block w-[1.1em] h-[1.1em] align-[-0.18em]" flat /></span>
                       </div>
 
                       <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-center space-y-1.5">
-                        <div className="w-10 h-10 rounded-full bg-amber-100 dark:bg-amber-950 text-amber-500 flex items-center justify-center mx-auto font-black text-sm">
-                          📚
+                        <div className="w-10 h-10 rounded-full bg-[#00B8DD]/10 text-[#00B8DD] flex items-center justify-center mx-auto">
+                          <GraduationCap className="w-5 h-5" />
                         </div>
                         <h4 className="font-bold text-slate-900 dark:text-white">Sách Bộ Đề GDPT 2025</h4>
                         <span className="text-[11px] text-slate-500 block">Đổi với 950 <NgocIcon className="inline-block w-[1.1em] h-[1.1em] align-[-0.18em]" flat /></span>
@@ -1003,11 +1009,11 @@ export default function PricingPage() {
               <thead>
                 <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/60">
                   <th className="py-4 px-4 sm:px-6 font-bold text-slate-900 dark:text-white w-2/5">Tính Năng / Đặc Quyền</th>
-                  <th className="py-4 px-3 sm:px-4 font-bold text-slate-600 dark:text-slate-300 text-center w-1/5">Tân Binh (Free)</th>
+                  <th className="py-4 px-3 sm:px-4 font-bold text-slate-600 dark:text-slate-300 text-center w-1/5">Tân Binh (Miễn Phí)</th>
                   <th className="py-4 px-3 sm:px-4 font-bold text-[#007D99] dark:text-[#00B8DD] text-center w-1/5 bg-cyan-50/50 dark:bg-cyan-950/20">
-                    Chiến Binh Pro 🔥
+                    Gói Bứt Phá (50k)
                   </th>
-                  <th className="py-4 px-3 sm:px-4 font-bold text-amber-600 dark:text-amber-400 text-center w-1/5">Thủ Khoa VIP 👑</th>
+                  <th className="py-4 px-3 sm:px-4 font-bold text-slate-900 dark:text-amber-300 text-center w-1/5">Gói Thủ Khoa VIP</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -1055,16 +1061,16 @@ export default function PricingPage() {
                       </div>
                       <div className="grid grid-cols-3 gap-1.5 text-center">
                         <div className="p-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/50">
-                          <span className="text-[10px] text-slate-400 block">Tân Binh</span>
+                          <span className="text-[10px] text-slate-400 block font-semibold">Tân Binh</span>
                           <span className="font-semibold text-slate-700 dark:text-slate-300">{item.free}</span>
                         </div>
-                        <div className="p-1.5 rounded-lg bg-cyan-50 dark:bg-cyan-950/50 border border-cyan-200/50 dark:border-cyan-800/50">
-                          <span className="text-[10px] text-[#007D99] dark:text-[#00B8DD] font-bold block">Pro 🔥</span>
+                        <div className="p-1.5 rounded-lg bg-cyan-50/70 dark:bg-cyan-950/50 border border-cyan-200/60 dark:border-cyan-800/60">
+                          <span className="text-[10px] text-[#007D99] dark:text-[#00B8DD] font-bold block">Bứt Phá</span>
                           <span className="font-bold text-[#007D99] dark:text-[#00B8DD]">{item.pro}</span>
                         </div>
-                        <div className="p-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/50 border border-amber-200/50 dark:border-amber-800/50">
-                          <span className="text-[10px] text-amber-600 dark:text-amber-400 font-bold block">VIP 👑</span>
-                          <span className="font-bold text-amber-600 dark:text-amber-400">{item.vip}</span>
+                        <div className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                          <span className="text-[10px] text-slate-700 dark:text-amber-300 font-bold block">VIP</span>
+                          <span className="font-bold text-slate-900 dark:text-amber-300">{item.vip}</span>
                         </div>
                       </div>
                     </div>
