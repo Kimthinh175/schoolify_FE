@@ -1240,13 +1240,9 @@ export function ForumCommentSection({
                 <Card
                   id={domId}
                   className={cn(
-                    'p-5 sm:p-6 rounded-2xl transition-all relative',
+                    'p-5 sm:p-6 rounded-2xl transition-all relative border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700',
                     isHighlighted &&
-                      'ring-4 ring-[#00B8DD] border-[#00B8DD] shadow-xl animate-pulse scale-[1.005]',
-                    // Khung nổi bật Lời giải Top 1 nhiều like & xem nhất (+10 Ngọc) viền hổ phách vàng
-                    isTopComment
-                      ? 'border-2 border-amber-400/90 bg-gradient-to-br from-amber-50/70 via-white to-amber-50/30 dark:from-amber-950/30 dark:via-slate-900 dark:to-amber-950/20 shadow-lg shadow-amber-500/10'
-                      : 'border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700'
+                      'ring-4 ring-[#00B8DD] border-[#00B8DD] shadow-xl animate-pulse scale-[1.005]'
                   )}
                 >
                   {/* Huy hiệu xác thực Lời giải Top 1 ở góc trái trên (ảnh 2) */}
@@ -1266,7 +1262,6 @@ export function ForumCommentSection({
                         src={rootCmt.author.avatar}
                         alt={rootCmt.author.name}
                         size="md"
-                        className={cn(isTopComment && 'ring-2 ring-amber-400')}
                       />
                       <div>
                         <div className="flex items-center gap-2">

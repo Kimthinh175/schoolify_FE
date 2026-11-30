@@ -852,7 +852,7 @@ export default function ForumPage() {
         <div className="lg:col-span-8 space-y-4">
           {/* ── BANNER VINH DANH BÀI VIẾT TOP 1 THÁNG TOÀN DIỄN ĐÀN (+10 NGỌC) ── */}
           {!isLoading && (
-            <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-amber-500/15 via-amber-500/10 to-amber-500/5 border-2 border-amber-400/80 dark:border-amber-600/60 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-amber-500/[0.02] border border-amber-200/90 dark:border-amber-800/50 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="flex items-start sm:items-center gap-3">
                 <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-400 to-amber-600 text-white flex items-center justify-center shrink-0 font-bold shadow-md shadow-amber-500/25">
                   <Award className="w-5 h-5 fill-white" />
@@ -1005,9 +1005,7 @@ export default function ForumPage() {
                     data-slug={post.slug}
                     className={cn(
                       'p-5 sm:p-6 rounded-2xl border transition-all bg-white dark:bg-slate-900 relative',
-                      isGlobalTopPost
-                        ? 'border-2 border-amber-400/90 bg-gradient-to-r from-amber-500/[0.05] via-white to-amber-500/[0.02] dark:from-amber-950/20 dark:to-slate-900 shadow-md shadow-amber-500/10'
-                        : post.isPinned
+                      post.isPinned
                         ? 'border-[#00B8DD]/50 bg-gradient-to-r from-[#E6F8FC]/30 to-white dark:from-slate-850 dark:to-slate-900'
                         : 'border-slate-200 dark:border-slate-800 hover:border-[#00B8DD]/40',
                       isExpanded && 'ring-2 ring-[#00B8DD]/30 shadow-md',
@@ -1307,7 +1305,7 @@ export default function ForumPage() {
         <div className="lg:col-span-4 space-y-6">
           {/* Thưởng Ngọc Tháng Box */}
           {topPostOfMonth && (
-            <Card className="p-5 rounded-2xl border-2 border-amber-400/80 dark:border-amber-600/60 bg-gradient-to-br from-amber-500/10 via-white to-amber-500/5 dark:from-slate-900 dark:to-amber-950/20 space-y-3.5 shadow-sm">
+            <Card className="p-5 rounded-2xl border border-amber-200/90 dark:border-amber-800/50 bg-gradient-to-br from-amber-500/10 via-white to-amber-500/5 dark:from-slate-900 dark:to-amber-950/20 space-y-3.5 shadow-sm">
               <div className="flex items-center gap-2 text-amber-900 dark:text-amber-100 font-bold text-sm">
                 <Award className="w-4 h-4 text-amber-500" />
                 <span>Thưởng Ngọc ({activeRankingMonthLabel})</span>
