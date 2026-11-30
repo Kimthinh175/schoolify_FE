@@ -264,8 +264,51 @@ export function applyModerationOverrides<
   };
 }
 
+export const FORUM_VIEWS_STORAGE_KEY = 'schoolify_forum_views_overrides';
+
+export function getForumViewsOverrides(): Record<string, number> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(FORUM_VIEWS_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveForumViewOverride(postIdOrSlug: string, count?: number) {
+  if (typeof window === 'undefined') return;
+  try {
+    const current = getForumViewsOverrides();
+    const nextVal = count !== undefined ? count : (current[postIdOrSlug] || 0) + 1;
+    current[postIdOrSlug] = nextVal;
+    window.localStorage.setItem(FORUM_VIEWS_STORAGE_KEY, JSON.stringify(current));
+    window.dispatchEvent(
+      new CustomEvent('schoolify:forum-view-updated', {
+        detail: { postId: postIdOrSlug, viewsCount: nextVal, all: current },
+      })
+    );
+  } catch {}
+}
+
+export function applyViewOverrides<
+  T extends { id: string; slug?: string; viewsCount: number }
+>(post: T): T {
+  const overrides = getForumViewsOverrides();
+  const override = overrides[post.id] ?? (post.slug ? overrides[post.slug] : undefined);
+  if (override !== undefined) {
+    return {
+      ...post,
+      viewsCount: Math.max(post.viewsCount || 0, override),
+    };
+  }
+  return post;
+}
+
 function getSeedPostsFallback(params?: ForumQueryParams): ForumPostsListResponse {
-  let list = (ALL_FORUM_SEED_POSTS as unknown as ForumPost[]).map(applyModerationOverrides);
+  let list = (ALL_FORUM_SEED_POSTS as unknown as ForumPost[])
+    .map(applyModerationOverrides)
+    .map(applyViewOverrides);
 
   if (params?.subject && params.subject !== 'Tất cả') {
     list = list.filter((p) => p.subject === params.subject);
@@ -317,7 +360,7 @@ function getSeedPostBySlugOrIdFallback(idOrSlug: string): ForumPost | null {
       (p.slug && p.slug.toLowerCase().includes(clean)) ||
       (p.slug && clean.includes(p.slug.toLowerCase()))
   );
-  return found ? applyModerationOverrides(found) : null;
+  return found ? applyViewOverrides(applyModerationOverrides(found)) : null;
 }
 
 export const forumService = {
@@ -380,7 +423,10 @@ export const forumService = {
         return getSeedPostsFallback(params);
       }
 
-      const mapped = rawArray.map(mapBackendPostToForumPost).map(applyModerationOverrides);
+      const mapped = rawArray
+        .map(mapBackendPostToForumPost)
+        .map(applyModerationOverrides)
+        .map(applyViewOverrides);
 
       const beMeta = (json?.pagination ||
         json?.meta ||
@@ -441,7 +487,7 @@ export const forumService = {
         const raw = (dataObj?.post || dataObj || json?.post) as
           | Record<string, unknown>
           | undefined;
-        if (raw) return applyModerationOverrides(mapBackendPostToForumPost(raw));
+        if (raw) return applyViewOverrides(applyModerationOverrides(mapBackendPostToForumPost(raw)));
       }
       return getSeedPostBySlugOrIdFallback(idOrSlug);
     } catch (err) {
@@ -558,7 +604,14 @@ export const forumService = {
         | undefined;
       return {
         ok: true,
-        post: rawCreated ? mapBackendPostToForumPost(rawCreated) : undefined,
+        post: rawCreated
+          ? {
+              ...applyViewOverrides(
+                applyModerationOverrides(mapBackendPostToForumPost(rawCreated))
+              ),
+              viewsCount: 0,
+            }
+          : undefined,
         message: String(json?.message || 'Đăng câu hỏi thành công!'),
       };
     } catch (err: unknown) {
@@ -571,6 +624,33 @@ export const forumService = {
         message,
       };
     }
+  },
+
+  /**
+   * Tăng 1 lượt xem khi người dùng bấm vào xem bài viết
+   */
+  async incrementPostView(postIdOrSlug: string): Promise<{ ok: boolean; viewsCount?: number }> {
+    saveForumViewOverride(postIdOrSlug);
+    try {
+      const res = await fetch(
+        `/api/v1/forum/posts/${encodeURIComponent(postIdOrSlug)}/view`,
+        {
+          method: 'POST',
+          headers: getAuthHeaders(true),
+        }
+      );
+      if (res.ok) {
+        const json = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+        const dataObj = json?.data as Record<string, unknown> | undefined;
+        if (typeof dataObj?.views_count === 'number') {
+          saveForumViewOverride(postIdOrSlug, Number(dataObj.views_count));
+          return { ok: true, viewsCount: Number(dataObj.views_count) };
+        }
+      }
+    } catch {
+      // offline fallback
+    }
+    return { ok: true };
   },
 
   /**

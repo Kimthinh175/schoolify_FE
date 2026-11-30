@@ -14,6 +14,7 @@ import {
   Award,
   ChevronRight,
   HelpCircle,
+  Eye,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -66,6 +67,9 @@ export default function ForumDetailPage() {
     let isMounted = true;
     async function loadDetail() {
       try {
+        // Tăng 1 lượt xem khi người dùng bấm vào xem bài viết
+        void forumService.incrementPostView(decodedSlug);
+
         const data = await forumService.getPostBySlugOrId(decodedSlug);
         if (!isMounted) return;
         if (data) {
@@ -214,8 +218,15 @@ export default function ForumDetailPage() {
                       {post.author.grade}
                     </span>
                   </div>
-                  <span className="text-[10px] text-slate-400 flex items-center gap-1 mt-0.5">
-                    <Clock className="w-3 h-3" /> Đăng {post.timeAgo}
+                  <span className="text-[10px] text-slate-400 flex items-center gap-2 mt-0.5">
+                    <span className="flex items-center gap-1">
+                      <Clock className="w-3 h-3" /> Đăng {post.timeAgo}
+                    </span>
+                    <span>•</span>
+                    <span className="flex items-center gap-1 text-slate-500 font-semibold">
+                      <Eye className="w-3 h-3 text-slate-400" />
+                      {post.viewsCount || 0} lượt xem
+                    </span>
                   </span>
                 </div>
               </div>

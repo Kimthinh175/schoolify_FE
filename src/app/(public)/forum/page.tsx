@@ -265,6 +265,18 @@ export default function ForumPage() {
       );
 
       if (matched) {
+        // Tăng 1 lượt xem khi người dùng bấm vào xem bài viết
+        setPosts((currentPosts) =>
+          currentPosts.map((p) => {
+            if (p.id === matched.id || (p.slug && p.slug === matched.slug)) {
+              const nextViews = (p.viewsCount || 0) + 1;
+              return { ...p, viewsCount: nextViews };
+            }
+            return p;
+          })
+        );
+        void forumService.incrementPostView(matched.id);
+
         setExpandedPostId(matched.id);
         setHighlightedPostId(matched.id);
 
@@ -372,14 +384,29 @@ export default function ForumPage() {
       }
     };
 
+    const handleViewUpdated = (e: any) => {
+      const { postId, viewsCount } = e?.detail || {};
+      if (postId && typeof viewsCount === 'number') {
+        setPosts((prev) =>
+          prev.map((p) =>
+            p.id === postId || p.slug === postId
+              ? { ...p, viewsCount: Math.max(p.viewsCount || 0, viewsCount) }
+              : p
+          )
+        );
+      }
+    };
+
     window.addEventListener('schoolify:open-forum-post', handleOpenPostEvent);
     window.addEventListener('schoolify:forum-comment-added', handleCommentAdded);
     window.addEventListener('schoolify:forum-moderation-updated', handleModerationUpdated);
+    window.addEventListener('schoolify:forum-view-updated', handleViewUpdated);
     window.addEventListener('storage', handleStorageChange);
     return () => {
       window.removeEventListener('schoolify:open-forum-post', handleOpenPostEvent);
       window.removeEventListener('schoolify:forum-comment-added', handleCommentAdded);
       window.removeEventListener('schoolify:forum-moderation-updated', handleModerationUpdated);
+      window.removeEventListener('schoolify:forum-view-updated', handleViewUpdated);
       window.removeEventListener('storage', handleStorageChange);
     };
   }, [focusAndExpandPost]);
@@ -399,7 +426,24 @@ export default function ForumPage() {
   };
 
   const toggleComments = (postId: string) => {
-    setExpandedPostId((prev) => (prev === postId ? null : postId));
+    setExpandedPostId((prev) => {
+      if (prev === postId) {
+        // Thu gọn
+        return null;
+      }
+      // Người dùng bấm vào xem bài viết -> Tăng lượt xem lên 1 lần
+      setPosts((currentPosts) =>
+        currentPosts.map((p) => {
+          if (p.id === postId || (p.slug && p.slug === postId)) {
+            const nextViews = (p.viewsCount || 0) + 1;
+            return { ...p, viewsCount: nextViews };
+          }
+          return p;
+        })
+      );
+      void forumService.incrementPostView(postId);
+      return postId;
+    });
   };
 
   const togglePostCardLike = async (postId: string, e: React.MouseEvent) => {
@@ -448,7 +492,11 @@ export default function ForumPage() {
   };
 
   const handlePostCreated = (createdPost: ForumPost) => {
-    setPosts((prev) => [createdPost, ...prev]);
+    const postWithZeroViews: ForumPost = {
+      ...createdPost,
+      viewsCount: 0,
+    };
+    setPosts((prev) => [postWithZeroViews, ...prev]);
     setCurrentPage(1);
   };
 
@@ -1094,6 +1142,7 @@ export default function ForumPage() {
                               <div className="flex items-center gap-3">
                                 <Link
                                   href={`/forum/${post.slug || post.id}`}
+                                  onClick={() => void forumService.incrementPostView(post.id)}
                                   className="text-xs text-slate-400 hover:text-[#00B8DD] flex items-center gap-1 font-semibold transition-colors"
                                 >
                                   <span>Mở trang riêng</span>
