@@ -1018,6 +1018,15 @@ export async function POST(
         },
       });
     }
+    if (subPath === 'points/start-exam' || subPath === 'points/settle-submission') {
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'Không thể kết nối Backend để xử lý điểm bài thi. Vui lòng thử lại khi hệ thống sẵn sàng.',
+        },
+        { status: 503 }
+      );
+    }
     if (subPath === 'sync-guest-onboarding' || subPath === 'chapter-roadmap/jump') {
       return NextResponse.json({
         success: true,

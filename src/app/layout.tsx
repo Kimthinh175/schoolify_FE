@@ -89,7 +89,7 @@ export default function RootLayout({
             {children}
             <GlobalFloatingWidgets />
             <SonnerNotificationSync />
-            <Toaster position="top-right" closeButton expand visibleToasts={4} gap={8} />
+            <Toaster position="top-center" closeButton expand visibleToasts={3} gap={8} />
           </ExamSessionGuardProvider>
         </ThemeProvider>
       </body>

@@ -96,9 +96,11 @@ import {
   getCachedDiamondsBalance,
   getCachedPointsBalance,
   getExamLevelCost,
+  normalizeExamPointsLevel,
+  type SettleSubmissionData,
 } from '@/services/exam-points.service';
 import { OutOfPointsModal } from '@/components/features/student/practice/OutOfPointsModal';
-import { TiaSangIcon } from '@/components/ui/point-icons';
+import { TiaSangIcon, NgocIcon } from '@/components/ui/point-icons';
 import { studentExamsService } from '@/services/student-exams.service';
 import { AgentChatMessageContent } from '@/components/features/agent/AgentChatMessageContent';
 import { Loader2 } from 'lucide-react';
@@ -256,6 +258,8 @@ function StandardExamRoomContent() {
   const [resultActiveTab, setResultActiveTab] = React.useState<
     'overview' | 'gap_analysis' | 'roadmap_sync' | 'solutions'
   >('overview');
+  // Kết quả biến động Tia Sáng / Ngọc Tri Thức thật trả về từ BE POST /api/v1/exams/points/settle-submission
+  const [settledPointsResult, setSettledPointsResult] = React.useState<SettleSubmissionData | null>(null);
 
   // Trạng thái kiểm tra số dư Tia Sáng / Ngọc Tri Thức TRƯỚC khi cho phép tạo đề & khóa phiên thi
   const [outOfPointsBlocked, setOutOfPointsBlocked] = React.useState<{
@@ -1225,36 +1229,43 @@ function StandardExamRoomContent() {
     // Scale to standard 10-point scale
     const finalScore = Math.min(10, Math.round((totalScore / exam.totalPoints) * 10 * 10) / 10);
 
-    // Quy chế tích lũy điểm thưởng / Token luyện thi:
-    // - Làm 10 điểm tuyệt đối: +2 điểm (+2 💎)
-    // - Làm > 8.5 điểm (và < 10): +1 điểm (+1 💎)
-    // - Làm từ 5.0 - 8.5 điểm: 0 điểm (không được gì, 0 💎)
-    // - Dưới 5.0 điểm: -1 điểm (bị trừ 1 điểm, -1 💎)
+    // Tham chiếu nhãn quy tắc theo cấp độ đề (số liệu biến động thật sẽ ưu tiên lấy từ BE POST /exams/points/settle-submission):
+    // - Cơ bản (-3 ⚡) & Trung bình (-4 ⚡): 8.5–9.9đ thưởng +1 Tia Sáng ⚡, 10đ thưởng +2 Tia Sáng ⚡
+    // - Cấp Khó / Nâng cao (-9 ⚡): 8.5–9.9đ thưởng +1 Ngọc Tri Thức 💎, 10đ thưởng +2 Ngọc Tri Thức 💎
+    // - Dưới 5.0đ: -1 Tia Sáng ⚡
+    const normalizedLevelCode = isAssessment ? 'ASSESSMENT' : normalizeExamPointsLevel(levelParam);
+    const isAdvancedReward = normalizedLevelCode === 'ADVANCED';
+    const rewardUnit = isAdvancedReward ? 'Ngọc Tri Thức' : 'Tia Sáng';
     let rewardPoints = 0;
     let rewardTier: 'PERFECT' | 'EXCELLENT' | 'NEUTRAL' | 'PENALTY' = 'NEUTRAL';
-    let rewardLabel = '0 Điểm';
-    let rewardNote = 'Mức 5.0 - 8.5: Không cộng/trừ';
+    let rewardLabel = '0 Tia Sáng';
+    let rewardNote = 'Mức 5.0 – 8.4đ: Giữ nguyên số dư';
 
-    if (finalScore === 10) {
+    if (isAssessment) {
+      rewardPoints = 0;
+      rewardTier = 'NEUTRAL';
+      rewardLabel = '0 Tia Sáng';
+      rewardNote = 'Bài đánh giá năng lực miễn phí Tia Sáng';
+    } else if (finalScore === 10) {
       rewardPoints = 2;
       rewardTier = 'PERFECT';
-      rewardLabel = '+2 Điểm Thưởng';
-      rewardNote = 'Điểm 10 tuyệt đối: Thưởng tối đa +2 điểm';
-    } else if (finalScore > 8.5) {
+      rewardLabel = `+2 ${rewardUnit}`;
+      rewardNote = `Điểm 10 tuyệt đối: Thưởng +2 ${rewardUnit}`;
+    } else if (finalScore >= 8.5) {
       rewardPoints = 1;
       rewardTier = 'EXCELLENT';
-      rewardLabel = '+1 Điểm Thưởng';
-      rewardNote = 'Điểm thi > 8.5: Thưởng +1 điểm';
+      rewardLabel = `+1 ${rewardUnit}`;
+      rewardNote = `Đạt 8.5–9.9đ: Thưởng +1 ${rewardUnit}`;
     } else if (finalScore >= 5.0) {
       rewardPoints = 0;
       rewardTier = 'NEUTRAL';
-      rewardLabel = '0 Điểm';
-      rewardNote = 'Mức 5.0 - 8.5: Giữ nguyên điểm (0đ)';
+      rewardLabel = '0 Tia Sáng';
+      rewardNote = 'Mức 5.0 – 8.4đ: Giữ nguyên số dư';
     } else {
       rewardPoints = -1;
       rewardTier = 'PENALTY';
-      rewardLabel = '-1 Điểm Phạt';
-      rewardNote = 'Dưới 5.0: Bị trừ 1 điểm (-1 điểm)';
+      rewardLabel = '-1 Tia Sáng';
+      rewardNote = 'Dưới 5.0đ: Trừ 1 Tia Sáng ✨';
     }
 
     return {
@@ -2317,7 +2328,7 @@ function StandardExamRoomContent() {
     examPointsService
       .startExamWithPoints({
         userId: user?.id,
-        level: isAssessment ? 'ASSESSMENT' : levelParam,
+        level: isAssessment ? 'ASSESSMENT' : normalizeExamPointsLevel(levelParam),
         examTitle: exam.title,
         subjectSlug,
         grade: gradeParam,
@@ -2417,17 +2428,24 @@ function StandardExamRoomContent() {
       if (!user?.id) {
         return;
       }
+      const normalizedSubmitLevel = isAssessment
+        ? 'ASSESSMENT'
+        : normalizeExamPointsLevel(levelParam);
       examPointsService
         .settleSubmissionPoints({
           userId: user?.id,
           score: examResult.finalScore,
-          level: isAssessment ? 'ASSESSMENT' : levelParam,
+          level: normalizedSubmitLevel,
           examTitle: exam.title,
         })
         .then((res) => {
-          if (res?.message) {
-            toast.success('Đã cập nhật Tia Sáng làm đề!', {
-              description: res.message,
+          if (res?.ok && res?.data) {
+            setSettledPointsResult(res.data);
+          }
+          const serverMsg = res?.data?.message || res?.message;
+          if (serverMsg) {
+            toast.success('Đã cập nhật điểm thưởng sau bài thi!', {
+              description: serverMsg,
             });
           }
         })
@@ -2503,7 +2521,7 @@ function StandardExamRoomContent() {
           onUseDiamonds={async () => {
             const res = await examPointsService.startExamWithPoints({
               userId: user?.id,
-              level: isAssessment ? 'ASSESSMENT' : levelParam,
+              level: isAssessment ? 'ASSESSMENT' : normalizeExamPointsLevel(levelParam),
               examTitle: exam.title,
               subjectSlug,
               grade: gradeParam,
@@ -3397,20 +3415,109 @@ function StandardExamRoomContent() {
                     </div>
                   </Card>
 
-                  {/* 4. Điểm thưởng */}
+                  {/* 4. Biến động Tia Sáng / Ngọc Tri Thức thật từ Backend */}
                   <Card className="p-5 rounded-2xl bg-white dark:bg-[#0B1324] border border-slate-200 dark:border-slate-800 shadow-none flex flex-col justify-between gap-4">
-                    <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Điểm thưởng</span>
+                    <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                      Biến động điểm bài thi
+                    </span>
                     <div>
-                      <div className="text-3xl font-semibold text-slate-900 dark:text-white tabular-nums">
-                        {examResult.rewardPoints > 0 ? `+${examResult.rewardPoints}` : examResult.rewardPoints}
-                        <span className="text-sm font-medium text-slate-400 ml-1.5">điểm</span>
-                      </div>
-                      <p className="text-xs text-slate-500 mt-1 line-clamp-1">
-                        {examResult.rewardNote}
-                      </p>
+                      {(() => {
+                        const beDiamondsDelta = Number(settledPointsResult?.rewardXinPoints ?? 0);
+                        const beTiaDelta = settledPointsResult?.scorePointDelta;
+                        const isAdv = !isAssessment && normalizeExamPointsLevel(levelParam) === 'ADVANCED';
+
+                        if (settledPointsResult) {
+                          if (beDiamondsDelta > 0) {
+                            return (
+                              <>
+                                <div className="text-3xl font-semibold text-slate-900 dark:text-white tabular-nums flex items-baseline gap-1.5">
+                                  <span>+{beDiamondsDelta}</span>
+                                  <span className="text-sm font-semibold text-[#007D99] dark:text-[#5CE1FF] inline-flex items-center gap-1">
+                                    <NgocIcon className="w-3.5 h-3.5" flat />
+                                    Ngọc Tri Thức
+                                  </span>
+                                </div>
+                                <p className="text-xs text-slate-500 mt-1 line-clamp-2">
+                                  {settledPointsResult.message || 'Thưởng Ngọc Tri Thức đề Cấp Khó (≥ 8.5đ)'}
+                                </p>
+                              </>
+                            );
+                          }
+                          const delta = Number(beTiaDelta ?? 0);
+                          return (
+                            <>
+                              <div className="text-3xl font-semibold text-slate-900 dark:text-white tabular-nums flex items-baseline gap-1.5">
+                                <span>{delta > 0 ? `+${delta}` : delta}</span>
+                                <span className="text-sm font-semibold text-amber-500 inline-flex items-center gap-1">
+                                  <TiaSangIcon className="w-3.5 h-3.5" flat />
+                                  Tia Sáng
+                                </span>
+                              </div>
+                              <p className="text-xs text-slate-500 mt-1 line-clamp-2">
+                                {settledPointsResult.message || examResult.rewardNote}
+                              </p>
+                            </>
+                          );
+                        }
+
+                        const showDiamondPreview = isAdv && examResult.rewardPoints > 0;
+                        return (
+                          <>
+                            <div className="text-3xl font-semibold text-slate-900 dark:text-white tabular-nums flex items-baseline gap-1.5">
+                              <span>
+                                {examResult.rewardPoints > 0 ? `+${examResult.rewardPoints}` : examResult.rewardPoints}
+                              </span>
+                              <span
+                                className={
+                                  showDiamondPreview
+                                    ? 'text-sm font-semibold text-[#007D99] dark:text-[#5CE1FF] inline-flex items-center gap-1'
+                                    : 'text-sm font-semibold text-amber-500 inline-flex items-center gap-1'
+                                }
+                              >
+                                {showDiamondPreview ? (
+                                  <>
+                                    <NgocIcon className="w-3.5 h-3.5" flat />
+                                    Ngọc Tri Thức
+                                  </>
+                                ) : (
+                                  <>
+                                    <TiaSangIcon className="w-3.5 h-3.5" flat />
+                                    Tia Sáng
+                                  </>
+                                )}
+                              </span>
+                            </div>
+                            <p className="text-xs text-slate-500 mt-1 line-clamp-2">
+                              {examResult.rewardNote}
+                            </p>
+                          </>
+                        );
+                      })()}
                     </div>
                   </Card>
                 </div>
+
+                {!isAssessment && (
+                  <div className="mt-3 px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-slate-600 dark:text-slate-300">
+                    <span>
+                      <strong className="text-amber-700 dark:text-amber-300">
+                        Cơ bản (-3 <TiaSangIcon className="inline w-3.5 h-3.5 align-[-0.18em]" flat />) &amp; TB (-4 <TiaSangIcon className="inline w-3.5 h-3.5 align-[-0.18em]" flat />):
+                      </strong>{' '}
+                      8.5–9.9đ thưởng +1 <TiaSangIcon className="inline w-3.5 h-3.5 align-[-0.18em]" flat />, 10đ thưởng +2 <TiaSangIcon className="inline w-3.5 h-3.5 align-[-0.18em]" flat />
+                    </span>
+                    <span className="hidden sm:inline text-slate-300 dark:text-slate-700">•</span>
+                    <span>
+                      <strong className="text-[#007D99] dark:text-[#5CE1FF]">
+                        Cấp Khó (-9 <TiaSangIcon className="inline w-3.5 h-3.5 align-[-0.18em]" flat />):
+                      </strong>{' '}
+                      8.5–9.9đ thưởng +1 <NgocIcon className="inline w-3.5 h-3.5 align-[-0.18em]" flat />, 10đ thưởng +2 <NgocIcon className="inline w-3.5 h-3.5 align-[-0.18em]" flat />
+                    </span>
+                    <span className="hidden sm:inline text-slate-300 dark:text-slate-700">•</span>
+                    <span>
+                      <strong className="text-rose-600 dark:text-rose-400">Dưới 5.0đ:</strong> -1 <TiaSangIcon className="inline w-3.5 h-3.5 align-[-0.18em]" flat /> (không trừ bài luyện khắc phục)
+                    </span>
+                  </div>
+                )}
               </div>
 
               {/* 3. AI COMPETENCY ASSESSMENT DIAGNOSIS (Nếu là bài đánh giá năng lực) */}

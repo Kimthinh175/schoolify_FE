@@ -203,14 +203,25 @@ export default function LeaderboardPage() {
               const authExtra = authUser as unknown as {
                 avatarUrl?: string | null;
                 gradeLevel?: string | null;
+                schoolName?: string | null;
+                school_name?: string | null;
                 points?: number;
-                student_profile?: { grade_level?: string | null; points?: number };
+                student_profile?: {
+                  grade_level?: string | null;
+                  school_name?: string | null;
+                  points?: number;
+                };
               };
               return {
                 id: authUser.id,
                 fullname: authUser.fullname || 'Bạn',
                 avatar_url: authUser.avatar_url || authExtra.avatarUrl,
                 grade_level: authExtra.student_profile?.grade_level || authExtra.gradeLevel,
+                school_name:
+                  authExtra.student_profile?.school_name ||
+                  authExtra.schoolName ||
+                  authExtra.school_name ||
+                  null,
                 points: authExtra.student_profile?.points ?? authExtra.points ?? 0,
               };
             })()

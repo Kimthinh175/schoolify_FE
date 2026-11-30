@@ -37,7 +37,7 @@ import { Card } from '@/components/ui/card';
 import { Tabs } from '@/components/ui/tabs';
 import { Progress } from '@/components/ui/progress';
 import { getCurriculum, SubjectCurriculum } from '@/services/mock/curriculumData';
-import { NgocIcon } from '@/components/ui/point-icons';
+import { TiaSangIcon } from '@/components/ui/point-icons';
 
 // Helper function to turn slug to human friendly title
 function formatSlug(slug: string | string[] | undefined): string {
@@ -119,7 +119,7 @@ export default function StudentPracticeWorkspacePage() {
 
   // Rewards & Progress State
   const [claimedReward, setClaimedReward] = React.useState<boolean>(false);
-  const [diamondBalance, setDiamondBalance] = React.useState<number>(120);
+  const [tiaSangBalance, setTiaSangBalance] = React.useState<number>(9);
   const [theoryCompleted, setTheoryCompleted] = React.useState<boolean>(false);
 
   // Trắc Nghiệm state
@@ -161,7 +161,7 @@ export default function StudentPracticeWorkspacePage() {
   const handleClaimReward = () => {
     if (!claimedReward) {
       setClaimedReward(true);
-      setDiamondBalance((prev) => prev + 50);
+      setTiaSangBalance((prev) => prev + 1);
     }
   };
 
@@ -238,11 +238,11 @@ export default function StudentPracticeWorkspacePage() {
             </div>
           </div>
 
-          {/* Right: Diamond Reward Header Widget */}
+          {/* Right: Tia Sáng Reward Header Widget */}
           <div className="flex items-center gap-3 self-end sm:self-auto">
             <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-inner">
-              <NgocIcon className="w-4 h-4 animate-pulse" />
-              <span className="text-sm font-bold text-[#007D99] dark:text-cyan-200">{diamondBalance} 💎</span>
+              <TiaSangIcon className="w-4 h-4 animate-pulse" />
+              <span className="text-sm font-bold text-amber-600 dark:text-amber-300">{tiaSangBalance} Tia Sáng</span>
             </div>
 
             <button
@@ -255,7 +255,7 @@ export default function StudentPracticeWorkspacePage() {
               }`}
             >
               <Sparkles className="w-3.5 h-3.5" />
-              {claimedReward ? 'Đã Nhận +50 💎' : 'Nhận Thưởng +50 💎'}
+              {claimedReward ? 'Đã Nhận +1 Tia Sáng' : 'Nhận Thưởng +1 Tia Sáng'}
             </button>
           </div>
         </div>
@@ -780,7 +780,7 @@ export default function StudentPracticeWorkspacePage() {
                       Chúc mừng! Bạn đạt 9/10 Điểm
                     </h3>
                     <p className="text-xs text-slate-600 dark:text-slate-300">
-                      Bạn vừa nhận thành công <strong className="text-amber-600 dark:text-yellow-400">+100 Ngọc Tri Thức 💎</strong> thưởng từ bài kiểm tra.
+                      Bạn vừa nhận thành công <strong className="text-amber-600 dark:text-yellow-400">+1 Tia Sáng ✨</strong> thưởng từ bài kiểm tra đạt trên 8.5đ.
                     </p>
                   </Card>
                 )}

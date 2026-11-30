@@ -73,13 +73,14 @@ const STUDENT_PACKAGES: StudentPackage[] = [
     id: 'student-free',
     name: 'Tân Binh',
     badge: 'Khởi Động Miễn Phí',
-    tagline: 'Làm quen phương pháp luyện thi thông minh, cày Ngọc Tri Thức miễn phí từ bài thi.',
+    tagline: 'Làm quen phương pháp luyện thi thông minh, tích lũy Tia Sáng khi làm đề và nhận Ngọc từ Thành Tựu & BXH.',
     priceMonthly: 0,
     priceYearly: 0,
     dailyPoints: 0,
     features: [
-      { text: '✨ 9 Tia Sáng mỗi ngày để tạo & làm đề thi (reset 00:00)', isPoints: true },
-      { text: '💎 Cày Ngọc Tri Thức miễn phí khi làm đề >= 8.5 điểm (+2 đến +20 💎/bài)', isPoints: true },
+      { text: '✨ +9 Tia Sáng mỗi ngày khi điểm danh (tích lũy không giới hạn)', isPoints: true },
+      { text: '✨ Cơ bản (-3 ✨) & Trung bình (-4 ✨): 8.5–9.9đ thưởng +1 ✨, 10đ thưởng +2 ✨', isPoints: true },
+      { text: '💎 Cấp Khó (-9 ✨): 8.5–9.9đ thưởng +1 💎, 10đ thưởng +2 💎 (cùng Thành Tựu & Top BXH)', isPoints: true },
       { text: 'Làm được 3 đề Cơ bản hoặc 2 đề Trung bình mỗi ngày' },
       { text: 'Luyện tập trắc nghiệm 4 lựa chọn chuẩn ma trận GDPT 2018' },
       { text: 'Xem lại kết quả & lời giải chi tiết sau khi nộp bài' },
@@ -101,7 +102,7 @@ const STUDENT_PACKAGES: StudentPackage[] = [
       { text: '💎 +5 Ngọc Tri Thức MỖI NGÀY tự động tích lũy vĩnh viễn (150 💎/tháng)', isPoints: true },
       { text: '✨ +9 Tia Sáng thêm mỗi ngày (Tổng 18 Tia Sáng / ngày)', isPoints: true },
       { text: 'Đủ làm 6 đề Cơ bản hoặc 4 đề Trung bình hoặc 2 đề Giỏi mỗi ngày' },
-      { text: '💎 Cày thêm Ngọc Tri Thức cực nhanh khi làm đề đạt >= 8.5đ (+2 đến +20 💎/bài)', isPoints: true },
+      { text: '✨ Thưởng +1 đến +2 Tia Sáng tích lũy khi làm đề đạt >= 8.5đ', isPoints: true },
       { text: 'Gia Sư AI Giải Đề 24/7 (Phí chỉ từ 0.5 💎/lần hỏi theo token)', isAi: true },
       { text: 'Sinh Đề Thi AI Chuẩn Ma Trận 2025 theo 4 Danh mục Bộ GD&ĐT', isAi: true },
       { text: 'Đổi quà vật phẩm hấp dẫn trong Schoolify Store', isPoints: true },
@@ -122,8 +123,8 @@ const STUDENT_PACKAGES: StudentPackage[] = [
     features: [
       { text: '💎 +10 Ngọc Tri Thức MỖI NGÀY tự động tích lũy vĩnh viễn (300 💎/tháng)', isPoints: true },
       { text: '✨ +20 Tia Sáng thêm mỗi ngày (Tổng 29 Tia Sáng / ngày - Luyện thả ga)', isPoints: true },
-      { text: '⚡ GIẢM 50% ĐIỂM XỊN KHI DÙNG GIA SƯ AI (Chỉ từ 0.25 💎/câu)', isAi: true },
-      { text: '💎 Cày thêm Ngọc Tri Thức tối đa khi đạt >= 8.5 điểm bài thi', isPoints: true },
+      { text: '✨ GIẢM 50% NGỌC TRI THỨC KHI DÙNG GIA SƯ AI (Chỉ từ 0.25 💎/câu)', isAi: true },
+      { text: '✨ Thưởng +1 đến +2 Tia Sáng tích lũy khi đạt >= 8.5đ & đua Top BXH nhận Ngọc', isPoints: true },
       { text: 'AI Suy Luận Sâu (Deep-Reasoning AI): Giải câu Vận Dụng Cao & mẹo Casio', isAi: true },
       { text: 'Kho Đề Độc Quyền VIP: ĐGNL ĐHQG, ĐGTD Bách Khoa & đề HSG' },
       { text: 'Đặc quyền đổi toàn bộ quà hiện vật độc quyền trong Schoolify Store', isPoints: true },
@@ -139,10 +140,10 @@ const COMPARISON_ROWS = [
     category: '💎 Hệ Thống 2 Loại Điểm & Hạn Mức',
     items: [
       { title: 'Tia Sáng mỗi ngày (tạo & luyện đề)', free: '9đ / ngày', pro: '18đ / ngày (x2)', vip: '29đ / ngày (x3.2)' },
-      { title: 'Cơ chế Tia Sáng', free: 'Reset 00:00 mỗi ngày', pro: 'Reset 00:00 mỗi ngày', vip: 'Reset 00:00 mỗi ngày' },
-      { title: 'Ngọc Tri Thức cấp mỗi ngày (tích lũy vĩnh viễn)', free: '0đ / ngày (cày từ bài thi)', pro: '+5 💎 / ngày', vip: '+10 💎 / ngày' },
-      { title: 'Tổng Ngọc Tri Thức tích lũy cố định / tháng', free: 'Tự cày miễn phí', pro: '150 💎 / tháng', vip: '300 💎 / tháng' },
-      { title: 'Cày Ngọc Tri Thức khi thi đạt >= 8.5 điểm', free: '✓ +2 đến +20 💎 / bài', pro: '✓ +2 đến +20 💎 / bài', vip: '✓ +2 đến +20 💎 / bài' },
+      { title: 'Cơ chế Tia Sáng', free: 'Tích lũy không giới hạn (+9/ngày)', pro: 'Tích lũy không giới hạn (+9/ngày)', vip: 'Tích lũy không giới hạn (+9/ngày)' },
+      { title: 'Ngọc Tri Thức thưởng định kỳ (tích lũy vĩnh viễn)', free: 'Từ Thành Tựu & Top BXH', pro: '+5 💎 / ngày + Thành Tựu/BXH', vip: '+10 💎 / ngày + Thành Tựu/BXH' },
+      { title: 'Tổng Ngọc Tri Thức tích lũy cố định / tháng', free: 'Nhận qua Thành Tựu & Top BXH', pro: '150 💎 / tháng', vip: '300 💎 / tháng' },
+      { title: 'Thưởng điểm khi thi đạt 8.5–10đ', free: 'CB/TB: +1–2 Tia • Khó: +1–2 Ngọc', pro: 'CB/TB: +1–2 Tia • Khó: +1–2 Ngọc', vip: 'CB/TB: +1–2 Tia • Khó: +1–2 Ngọc' },
       { title: 'Thưởng nạp gói năm', free: '—', pro: '+200 💎 ngay', vip: '+500 💎 ngay' },
     ],
   },
@@ -666,7 +667,7 @@ export default function PricingPage() {
               {/* Box 1: Điểm thưởng Pro */}
               <div className="p-4 rounded-2xl bg-white/5 border border-white/10 hover:border-cyan-400/40 transition-all">
                 <div className="flex items-center justify-between text-xs text-cyan-300 mb-2 font-semibold">
-                  <span>Gói Chiến Binh Pro</span>
+                  <span>Gói Bứt Phá (50k)</span>
                   <Flame className="w-4 h-4 text-cyan-400" />
                 </div>
                 <div className="text-2xl sm:text-3xl font-black text-white font-mono">
@@ -1005,7 +1006,7 @@ export default function PricingPage() {
                   <th className="py-4 px-4 sm:px-6 font-bold text-slate-900 dark:text-white w-2/5">Tính Năng / Đặc Quyền</th>
                   <th className="py-4 px-3 sm:px-4 font-bold text-slate-600 dark:text-slate-300 text-center w-1/5">Tân Binh (Free)</th>
                   <th className="py-4 px-3 sm:px-4 font-bold text-[#007D99] dark:text-[#00B8DD] text-center w-1/5 bg-cyan-50/50 dark:bg-cyan-950/20">
-                    Chiến Binh Pro 🔥
+                    Gói Bứt Phá 🔥
                   </th>
                   <th className="py-4 px-3 sm:px-4 font-bold text-amber-600 dark:text-amber-400 text-center w-1/5">Thủ Khoa VIP 👑</th>
                 </tr>

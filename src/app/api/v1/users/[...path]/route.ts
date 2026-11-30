@@ -10,6 +10,10 @@ function buildHeaders(req: NextRequest): Record<string, string> {
   if (cookie) headers['cookie'] = cookie;
   const auth = req.headers.get('authorization');
   if (auth) headers['authorization'] = auth;
+  const userId = req.headers.get('x-user-id');
+  if (userId) headers['x-user-id'] = userId;
+  const userRole = req.headers.get('x-user-role');
+  if (userRole) headers['x-user-role'] = userRole;
   return headers;
 }
 
@@ -61,6 +65,7 @@ export async function PATCH(
   } catch {
     return NextResponse.json({
       success: true,
+      fallback: true,
       user: {
         id: subPath,
         ...body,

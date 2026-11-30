@@ -165,16 +165,16 @@ export default function StudentRewardsStorePage() {
         toast.warning('Hôm nay bạn đã điểm danh rồi!', {
           description:
             res.message ||
-            'Mỗi ngày hệ thống chỉ cấp 9 Tia Sáng (⚡) 1 lần. Vui lòng quay lại vào ngày mai nhé!',
+            'Mỗi ngày hệ thống chỉ cấp 9 Tia Sáng (✨) 1 lần. Vui lòng quay lại vào ngày mai nhé!',
         });
         return;
       }
 
       if (res?.success && res?.data) {
         setPoints(res.data.currentPoints);
-        notifyExamPointsUpdated(res.data.currentPoints);
+        notifyExamPointsUpdated(res.data.currentPoints, res.data.diamonds);
         setAlreadyClaimedToday(true);
-        toast.success('Điểm danh nhận 9 Tia Sáng (⚡) thành công!', {
+        toast.success('Điểm danh nhận 9 Tia Sáng (✨) thành công!', {
           description: res.message,
         });
         await loadAllData();
@@ -429,7 +429,7 @@ export default function StudentRewardsStorePage() {
             )}
           </div>
           <div className="text-[11px] text-slate-500 dark:text-slate-400">
-            {alreadyClaimedToday ? 'Đã điểm danh hôm nay (+9 Tia)' : 'Cấp miễn phí 9 Tia Sáng/ngày'}
+            {alreadyClaimedToday ? 'Đã nhận +9 Tia hôm nay • Tích lũy vô hạn' : 'Cộng +9 Tia/ngày • Tích lũy không giới hạn'}
           </div>
         </Card>
 
@@ -469,11 +469,11 @@ export default function StudentRewardsStorePage() {
             )}
           </div>
           <div
-            className="text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap truncate"
+            className="text-[11px] text-slate-500 dark:text-slate-400"
             title={`Trung bình: ${mediumQuota} đề (4 Tia/đề) • Nâng cao: ${advQuota} đề (9 Tia/đề)`}
           >
-            TB: <strong className="text-slate-700 dark:text-slate-200">{mediumQuota} đề</strong> (4 Tia) • Nâng cao:{' '}
-            <strong className="text-slate-700 dark:text-slate-200">{advQuota} đề</strong> (9 Tia)
+            TB: <strong className="text-slate-700 dark:text-slate-200">{mediumQuota} đề</strong> • Nâng cao:{' '}
+            <strong className="text-slate-700 dark:text-slate-200">{advQuota} đề</strong>
           </div>
         </Card>
 
@@ -814,10 +814,10 @@ export default function StudentRewardsStorePage() {
                           <td className="py-3 px-4 text-slate-700 dark:text-slate-300 max-w-md">
                             {log.note || log.examTitle || 'Giao dịch Tia Sáng'}
                           </td>
-                          <td className="py-3 px-4 text-center font-mono text-slate-500">
-                            {log.pointsBefore}đ
+                          <td className="py-3 px-4 text-center font-mono text-slate-500 whitespace-nowrap">
+                            {log.pointsBefore} Tia
                           </td>
-                          <td className="py-3 px-4 text-center font-mono font-bold">
+                          <td className="py-3 px-4 text-center font-mono font-bold whitespace-nowrap">
                             <span
                               className={cn(
                                 'inline-flex items-center gap-1',
@@ -833,11 +833,11 @@ export default function StudentRewardsStorePage() {
                               ) : log.pointsDelta < 0 ? (
                                 <TrendingDown className="w-3.5 h-3.5" />
                               ) : null}
-                              {log.pointsDelta > 0 ? `+${log.pointsDelta}đ` : `${log.pointsDelta}đ`}
+                              {log.pointsDelta > 0 ? `+${log.pointsDelta} Tia` : `${log.pointsDelta} Tia`}
                             </span>
                           </td>
-                          <td className="py-3 px-4 text-right font-mono font-bold text-slate-900 dark:text-white">
-                            {log.pointsAfter}đ
+                          <td className="py-3 px-4 text-right font-mono font-bold text-slate-900 dark:text-white whitespace-nowrap">
+                            {log.pointsAfter} Tia
                           </td>
                         </tr>
                       );
@@ -959,6 +959,65 @@ export default function StudentRewardsStorePage() {
             ))}
           </div>
           )}
+
+          {/* Bảng mô tả Quy tắc Thưởng & Phạt sau mỗi bài thi */}
+          <Card className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <TiaSangIcon className="w-4 h-4 shrink-0" flat />
+                <span>Quy tắc thưởng &amp; phạt điểm sau mỗi bài thi</span>
+              </h3>
+              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                Đồng bộ trực tiếp theo kết quả chấm bài từ hệ thống
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              <div className="p-3.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/70 dark:border-amber-800/40 space-y-1.5">
+                <div className="font-bold text-amber-800 dark:text-amber-300">
+                  Cơ bản (-3 <TiaSangIcon className="inline w-3.5 h-3.5 align-[-0.18em]" flat />) &amp; Trung bình (-4 <TiaSangIcon className="inline w-3.5 h-3.5 align-[-0.18em]" flat />)
+                </div>
+                <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+                  Đạt <strong>8.5–9.9đ</strong> thưởng{' '}
+                  <strong className="text-amber-700 dark:text-amber-300">
+                    +1 Tia Sáng <TiaSangIcon className="inline w-3.5 h-3.5 align-[-0.18em]" flat />
+                  </strong>
+                  ; đạt <strong>10đ</strong> thưởng{' '}
+                  <strong className="text-amber-700 dark:text-amber-300">
+                    +2 Tia Sáng <TiaSangIcon className="inline w-3.5 h-3.5 align-[-0.18em]" flat />
+                  </strong>
+                  .
+                </p>
+              </div>
+              <div className="p-3.5 rounded-xl bg-[#00B8DD]/[0.06] dark:bg-[#00B8DD]/10 border border-[#00B8DD]/25 space-y-1.5">
+                <div className="font-bold text-[#007D99] dark:text-[#5CE1FF]">
+                  Cấp Khó / Nâng cao (-9 <TiaSangIcon className="inline w-3.5 h-3.5 align-[-0.18em]" flat />)
+                </div>
+                <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+                  Đạt <strong>8.5–9.9đ</strong> thưởng{' '}
+                  <strong className="text-[#007D99] dark:text-[#5CE1FF]">
+                    +1 Ngọc Tri Thức <NgocIcon className="inline w-3.5 h-3.5 align-[-0.18em]" flat />
+                  </strong>
+                  ; đạt <strong>10đ</strong> thưởng{' '}
+                  <strong className="text-[#007D99] dark:text-[#5CE1FF]">
+                    +2 Ngọc Tri Thức <NgocIcon className="inline w-3.5 h-3.5 align-[-0.18em]" flat />
+                  </strong>
+                  .
+                </p>
+              </div>
+              <div className="p-3.5 rounded-xl bg-rose-50/70 dark:bg-rose-950/20 border border-rose-200/70 dark:border-rose-800/40 space-y-1.5">
+                <div className="font-bold text-rose-700 dark:text-rose-300">
+                  Dưới 5.0đ (Bài thi chính)
+                </div>
+                <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+                  Trừ{' '}
+                  <strong className="text-rose-600 dark:text-rose-400">
+                    -1 Tia Sáng <TiaSangIcon className="inline w-3.5 h-3.5 align-[-0.18em]" flat />
+                  </strong>
+                  . <strong>Không trừ phạt</strong> đối với bài luyện khắc phục lỗ hổng.
+                </p>
+              </div>
+            </div>
+          </Card>
         </div>
       )}
 

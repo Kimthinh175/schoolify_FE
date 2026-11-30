@@ -37,7 +37,10 @@ import {
   TrueFalseStatement,
 } from '@/services/mock/practice-flow-data';
 import { examSnapshotService } from '@/services/exam-snapshot.service';
-import { NgocIcon } from '@/components/ui/point-icons';
+import { examPointsService, type SettleSubmissionData } from '@/services/exam-points.service';
+import { useAuthStore } from '@/store/auth.store';
+import { useNotificationsStore } from '@/store/notifications.store';
+import { TiaSangIcon, NgocIcon } from '@/components/ui/point-icons';
 
 const REMEDIATION_STORAGE_KEY = 'schoolify_remediation_exam_data';
 
@@ -111,6 +114,7 @@ export default function RemediationExamPage() {
       earnedScore: number;
     }[];
   } | null>(null);
+  const [settledPointsResult, setSettledPointsResult] = React.useState<SettleSubmissionData | null>(null);
 
   // 1. Khôi phục dữ liệu bài thi khắc phục từ sessionStorage hoặc snapshot gần nhất
   React.useEffect(() => {
@@ -299,26 +303,59 @@ export default function RemediationExamPage() {
       .then(() => toast.success('Đã lưu kết quả bài khắc phục & cập nhật lộ trình thành công!'))
       .catch(() => {});
 
-    // Tặng thưởng khích lệ Ngọc Tri Thức vì tinh thần rèn luyện
-    try {
-      const curDiamonds = parseInt(
-        localStorage.getItem('schoolify_user_diamonds') || '100',
-        10
-      );
-      const newDiamonds = curDiamonds + 5;
-      localStorage.setItem('schoolify_user_diamonds', String(newDiamonds));
-      window.dispatchEvent(
-        new CustomEvent('tokens-updated', { detail: { diamonds: newDiamonds } })
-      );
-    } catch {}
+    // Gọi BE settle-submission với level 'BASIC' và deductEntryCost: false (không trừ phạt khi < 5.0đ)
+    // Dùng số liệu thật trả về từ BE (scorePointDelta, rewardXinPoints, currentPoints, diamonds, message)
+    const authUser = useAuthStore.getState().user;
+    const baseTitle =
+      finalScore >= 5.0
+        ? `🎉 Chúc mừng! Bạn đạt ${finalScore}/10đ (${correct}/${remediationExam.questions.length} câu đúng) bài khắc phục!`
+        : `💙 Bài khắc phục đạt ${finalScore}/10đ (${correct}/${remediationExam.questions.length} câu đúng). Hãy xem lời giải chi tiết để gỡ điểm nhé!`;
 
-    if (finalScore >= 5.0) {
-      toast.success(
-        `🎉 Chúc mừng! Bạn đạt ${finalScore}/10đ (${correct}/${remediationExam.questions.length} câu đúng) và nhận +5 Ngọc Tri Thức 💎!`
-      );
+    const pushResultNotification = (titleText: string, bodyText: string) => {
+      useNotificationsStore.getState().addNotification({
+        id: `remediation-result-${data?.attemptToken || Date.now()}`,
+        type: finalScore >= 5.0 ? 'success' : 'info',
+        category: 'LEARNING',
+        title: titleText,
+        message: bodyText,
+        link: '/student/exams',
+      });
+      if (finalScore >= 5.0) {
+        toast.success(titleText, { description: bodyText });
+      } else {
+        toast.info(titleText, { description: bodyText });
+      }
+    };
+
+    if (authUser?.id) {
+      examPointsService
+        .settleSubmissionPoints({
+          userId: authUser.id,
+          score: finalScore,
+          level: 'BASIC',
+          examTitle: `Bài luyện khắc phục: ${remediationExam.title || 'Chuyên đề'}`,
+          deductEntryCost: false,
+        })
+        .then((res) => {
+          if (res?.ok && res?.data) {
+            setSettledPointsResult(res.data);
+          }
+          const serverMsg =
+            res?.data?.message ||
+            res?.message ||
+            'Bài luyện khắc phục không bị trừ phạt khi dưới 5.0đ; đạt ≥ 8.5đ nhận thưởng Tia Sáng.';
+          pushResultNotification(baseTitle, serverMsg);
+        })
+        .catch(() => {
+          pushResultNotification(
+            baseTitle,
+            'Đã lưu kết quả bài luyện khắc phục & cập nhật độ thành thạo lộ trình.'
+          );
+        });
     } else {
-      toast.info(
-        `💙 Chia buồn cùng bạn! Bài khắc phục đạt ${finalScore}/10đ. Đừng nản lòng — bạn vẫn nhận +5 Ngọc Tri Thức 💎 khích lệ tinh thần học tập!`
+      pushResultNotification(
+        baseTitle,
+        'Đăng nhập để tích lũy Tia Sáng khi hoàn thành bài luyện khắc phục đạt từ 8.5đ.'
       );
     }
   };
@@ -580,9 +617,32 @@ export default function RemediationExamPage() {
                   </div>
                 </div>
                 <div className="border-l border-slate-200 dark:border-slate-700 pl-3 text-left">
-                  <span className="text-[10px] text-amber-600 dark:text-amber-400 font-bold block">
-                    +5 Ngọc Tri Thức 💎
-                  </span>
+                  {(() => {
+                    const beDiamonds = Number(settledPointsResult?.rewardXinPoints ?? 0);
+                    const beTia = Number(settledPointsResult?.scorePointDelta ?? 0);
+                    if (settledPointsResult && beDiamonds > 0) {
+                      return (
+                        <span className="text-[10px] text-[#007D99] dark:text-[#5CE1FF] font-bold flex items-center gap-1">
+                          <NgocIcon className="w-3 h-3 shrink-0" flat />
+                          +{beDiamonds} Ngọc Tri Thức
+                        </span>
+                      );
+                    }
+                    if (settledPointsResult && beTia !== 0) {
+                      return (
+                        <span className="text-[10px] text-amber-600 dark:text-amber-400 font-bold flex items-center gap-1">
+                          <TiaSangIcon className="w-3 h-3 shrink-0" flat />
+                          {beTia > 0 ? `+${beTia}` : beTia} Tia Sáng
+                        </span>
+                      );
+                    }
+                    return (
+                      <span className="text-[10px] text-amber-600 dark:text-amber-400 font-bold flex items-center gap-1">
+                        <TiaSangIcon className="w-3 h-3 shrink-0" flat />
+                        {settledPointsResult ? '0 Tia Sáng (Không phạt)' : 'Đang đồng bộ điểm...'}
+                      </span>
+                    );
+                  })()}
                   <span className="text-[10px] text-slate-400">
                     Thời gian: {submittedDuration}
                   </span>
