@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { MOCK_LEADERBOARD_USERS, MOCK_SEASONS } from '@/services/mock/leaderboard-data';
+import { MOCK_STORE_ITEMS } from '@/services/mock/data';
 
 const BE_BASE_URL = process.env.NEXT_PUBLIC_BE_URL || process.env.BE_URL || 'http://localhost:3005';
 
@@ -92,6 +93,10 @@ export async function GET(
     return NextResponse.json({ success: true, source: 'fallback', data: MOCK_SEASONS }, { status: 200 });
   }
 
+  if (subPath === 'store-items') {
+    return NextResponse.json({ success: true, source: 'fallback', data: MOCK_STORE_ITEMS }, { status: 200 });
+  }
+
   return NextResponse.json(
     {
       success: false,
@@ -119,6 +124,10 @@ export async function POST(
     const data = await beRes.json().catch(() => ({ success: beRes.ok }));
     return NextResponse.json(data, { status: beRes.status });
   } catch (error: any) {
+    const { path } = await context.params;
+    if (path.join('/') === 'analytics/visit') {
+      return NextResponse.json({ success: true, fallback: true }, { status: 200 });
+    }
     return NextResponse.json(
       {
         success: false,
@@ -147,6 +156,10 @@ export async function PATCH(
     const data = await beRes.json().catch(() => ({ success: beRes.ok }));
     return NextResponse.json(data, { status: beRes.status });
   } catch (error: any) {
+    const { path } = await context.params;
+    if (path.join('/') === 'analytics/visit') {
+      return NextResponse.json({ success: true, fallback: true }, { status: 200 });
+    }
     return NextResponse.json(
       {
         success: false,
@@ -173,6 +186,10 @@ export async function DELETE(
     const data = await beRes.json().catch(() => ({ success: beRes.ok }));
     return NextResponse.json(data, { status: beRes.status });
   } catch (error: any) {
+    const { path } = await context.params;
+    if (path.join('/') === 'analytics/visit') {
+      return NextResponse.json({ success: true, fallback: true }, { status: 200 });
+    }
     return NextResponse.json(
       {
         success: false,

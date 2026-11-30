@@ -238,17 +238,30 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
     try {
       const res = await examPointsService.claimDailyPoints({
         userId: user?.id,
-        forceReset: true,
+        forceReset: false,
       });
+      if (res?.data?.alreadyClaimedToday && res?.data?.claimed === false) {
+        setCheckedInToday(true);
+        toast.warning('Hôm nay bạn đã điểm danh rồi!', {
+          description: res.message || 'Mỗi ngày bạn được nhận +9 Tia Sáng tích lũy 1 lần.',
+        });
+        return;
+      }
       if (res?.success && res?.data) {
         setCheckedInToday(true);
         setTokenBalance(res.data.currentPoints);
         const todayKey = new Date().toISOString().slice(0, 10);
         localStorage.setItem(`schoolify_checkin_${user?.id || 'guest'}_${todayKey}`, '1');
-        toast.success('Điểm danh thành công!', {
-          description: res.message || `Số dư Tia Sáng: ${res.data.currentPoints} tia.`,
+        toast.success('Điểm danh thành công (+9 Tia Sáng)!', {
+          description:
+            res.message ||
+            `Số dư Tia Sáng tích lũy hiện tại: ${res.data.currentPoints} tia.`,
         });
         loadPointsFromBackend();
+      } else {
+        toast.error('Điểm danh chưa thành công', {
+          description: res?.message || 'Vui lòng thử lại sau ít phút.',
+        });
       }
     } catch {
       toast.error('Không thể điểm danh lúc này. Vui lòng thử lại.');
@@ -370,6 +383,8 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
         if (event.data?.type === 'LOGIN_SUCCESS') {
           const { user, token, role } = event.data;
           applyAuth(user, token, role);
+        } else if (event.data?.type === 'PROFILE_UPDATED' && event.data?.user) {
+          useAuthStore.getState().updateUser(event.data.user);
         }
       };
     } catch (e) {}
@@ -765,7 +780,7 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
                       title={
                         isAdmin
                           ? "⚡ Quản trị viên: Nhấn đúp (2 lần) để chỉnh sửa điểm trực tiếp | ✨ Tia Sáng & 💎 Ngọc Tri Thức"
-                          : "✨ Tia Sáng tạo đề hôm nay | 💎 Ngọc Tri Thức tích lũy vĩnh viễn"
+                          : "✨ Tia Sáng tích lũy không giới hạn (+9/ngày khi điểm danh) | 💎 Ngọc Tri Thức tích lũy vĩnh viễn"
                       }
                       data-testid="navbar-points-badge"
                     >
@@ -848,7 +863,7 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
                               <div className="mt-1 flex items-baseline gap-0.5 tabular-nums">
                                 <span className="text-2xl font-black text-amber-900 dark:text-amber-200">{tokenBalance}</span>
                               </div>
-                              <p className="text-[10px] text-amber-700/70 dark:text-amber-400/70">Làm mới 00:00</p>
+                              <p className="text-[10px] text-amber-700/70 dark:text-amber-400/70">Tích lũy không giới hạn</p>
                             </div>
 
                             <div
@@ -898,6 +913,55 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
                                 </>
                               )}
                             </button>
+                          </div>
+
+                          {/* Tóm tắt quy tắc thưởng/phạt theo cấp độ đề */}
+                          <div className="mt-2.5 p-2.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800 text-[10.5px] text-slate-600 dark:text-slate-300 space-y-1.5 leading-relaxed">
+                            <p>
+                              <strong className="text-amber-700 dark:text-amber-300">
+                                Cơ bản (
+                                <span className="whitespace-nowrap inline-flex items-center gap-0.5 align-baseline">
+                                  -3<TiaSangIcon className="w-3 h-3" flat />
+                                </span>
+                                ) &amp; TB (
+                                <span className="whitespace-nowrap inline-flex items-center gap-0.5 align-baseline">
+                                  -4<TiaSangIcon className="w-3 h-3" flat />
+                                </span>
+                                ):
+                              </strong>{' '}
+                              8.5–9.9đ thưởng{' '}
+                              <strong className="text-amber-700 dark:text-amber-300 whitespace-nowrap inline-flex items-center gap-0.5 align-baseline">
+                                +1<TiaSangIcon className="w-3 h-3" flat />
+                              </strong>
+                              , 10đ thưởng{' '}
+                              <strong className="text-amber-700 dark:text-amber-300 whitespace-nowrap inline-flex items-center gap-0.5 align-baseline">
+                                +2<TiaSangIcon className="w-3 h-3" flat />
+                              </strong>
+                            </p>
+                            <p>
+                              <strong className="text-[#007D99] dark:text-[#5CE1FF]">
+                                Cấp Khó (
+                                <span className="whitespace-nowrap inline-flex items-center gap-0.5 align-baseline">
+                                  -9<TiaSangIcon className="w-3 h-3" flat />
+                                </span>
+                                ):
+                              </strong>{' '}
+                              8.5–9.9đ thưởng{' '}
+                              <strong className="text-[#007D99] dark:text-[#5CE1FF] whitespace-nowrap inline-flex items-center gap-0.5 align-baseline">
+                                +1<NgocIcon className="w-3 h-3" flat />
+                              </strong>
+                              , 10đ thưởng{' '}
+                              <strong className="text-[#007D99] dark:text-[#5CE1FF] whitespace-nowrap inline-flex items-center gap-0.5 align-baseline">
+                                +2<NgocIcon className="w-3 h-3" flat />
+                              </strong>
+                            </p>
+                            <p className="text-slate-500 dark:text-slate-400">
+                              <strong className="text-rose-600 dark:text-rose-400">Dưới 5.0đ:</strong>{' '}
+                              <strong className="text-rose-600 dark:text-rose-400 whitespace-nowrap inline-flex items-center gap-0.5 align-baseline">
+                                -1<TiaSangIcon className="w-3 h-3" flat />
+                              </strong>{' '}
+                              (không trừ bài luyện khắc phục)
+                            </p>
                           </div>
 
                           {/* Footer: gói hiện tại & liên kết */}
@@ -1100,14 +1164,16 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
           </div>
 
           {/* ── Mobile Hamburger & Theme ── */}
-          <div className="flex items-center gap-2 md:hidden">
+          <div className="flex items-center gap-1.5 sm:gap-2 md:hidden shrink-0">
             <ChatHeaderButton />
             <NotificationBellMenu />
-            <ThemeToggle />
+            <div className="hidden sm:inline-flex">
+              <ThemeToggle />
+            </div>
             {isAuthenticated && user && (
               (!isMounted || isPointsLoading) ? (
                 <div
-                  className="flex items-center gap-1.5 px-2.5 py-1 h-7 rounded-full bg-slate-100/70 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 animate-pulse select-none shrink-0"
+                  className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 h-7 rounded-full bg-slate-100/70 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 animate-pulse select-none shrink-0"
                   aria-busy="true"
                   aria-label="Đang tải điểm..."
                 >
@@ -1138,7 +1204,7 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
                     }
                   }}
                   className={cn(
-                    "flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold border border-slate-200/80 dark:border-slate-700/80 select-none",
+                    "hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold border border-slate-200/80 dark:border-slate-700/80 select-none shrink-0",
                     isAdmin && "hover:border-amber-400"
                   )}
                   title={isAdmin ? "⚡ Quản trị viên: Chạm hoặc nhấn đúp để chỉnh sửa điểm" : "✨ Tia Sáng tạo đề | 💎 Ngọc Tri Thức"}
@@ -1204,6 +1270,7 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
         <AnimatePresence>
           {mobileMenuOpen && (
             <motion.div
+              data-lenis-prevent=""
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: 'auto' }}
               exit={{ opacity: 0, height: 0 }}
@@ -1211,6 +1278,32 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
               className="border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 px-4 pt-4 pb-6 md:hidden shadow-lg"
             >
               <div className="flex flex-col space-y-4">
+                {/* Thanh ví Tia Sáng / Ngọc & Giao diện Sáng/Tối cho màn hình nhỏ (< sm) */}
+                <div className="flex sm:hidden items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+                  {isAuthenticated && user ? (
+                    <Link
+                      href="/student/rewards"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 text-xs font-bold border border-slate-200/80 dark:border-slate-700"
+                    >
+                      <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 tabular-nums">
+                        <TiaSangIcon className="w-3.5 h-3.5" />
+                        {tokenBalance}
+                      </span>
+                      <span className="text-slate-300 dark:text-slate-600">|</span>
+                      <span className="inline-flex items-center gap-1 text-[#007D99] dark:text-[#5CE1FF] tabular-nums">
+                        <NgocIcon className="w-3.5 h-3.5" />
+                        {diamondsBalance}
+                      </span>
+                    </Link>
+                  ) : (
+                    <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                      Giao diện hiển thị
+                    </span>
+                  )}
+                  <ThemeToggle />
+                </div>
+
                 <div className="space-y-1">
                   {NAV_LINKS.map((item) => {
                     const isActive =
