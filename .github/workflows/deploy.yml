@@ -1,4 +1,4 @@
-name: Deploy Schoolify FE to s68
+name: Deploy Schoolify FE to EC2
 
 on:
   push:
@@ -11,12 +11,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
-      - name: Setup Node.js 24
-        uses: actions/setup-node@v4
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v7
         with:
-          node-version: '24'
+          node-version: '22'
           cache: 'npm'
 
       - name: Install dependencies & Build Next.js standalone
@@ -34,12 +34,18 @@ jobs:
       - name: Setup SSH key
         run: |
           mkdir -p ~/.ssh
-          printf '%s\n' "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/deploy_key
+          chmod 700 ~/.ssh
+          printf '%s\n' "${{ secrets.SSH_PRIVATE_KEY }}" | tr -d '\r' > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
-          ssh-keyscan -H "${{ secrets.SSH_HOST }}" >> ~/.ssh/known_hosts
+          ssh-keyscan -T 15 -H "${{ secrets.SSH_HOST }}" >> ~/.ssh/known_hosts
+          test -s ~/.ssh/known_hosts
 
       - name: Rsync standalone bundle to server
         run: |
+          DEPLOY_USER="${{ secrets.SSH_USER }}"
+          if [ -z "$DEPLOY_USER" ] || [ "$DEPLOY_USER" = "root" ]; then
+            DEPLOY_USER="ubuntu"
+          fi
           rsync -az --delete \
             --filter='P data/' \
             --filter='P .env' \
@@ -48,14 +54,17 @@ jobs:
             --exclude='.env*' \
             -e "ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes" \
             .next/standalone/ \
-            "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:/opt/apps/schoolify/fe/"
+            "${DEPLOY_USER}@${{ secrets.SSH_HOST }}:/opt/apps/schoolify/fe/"
 
       - name: Reload PM2 & healthcheck
         run: |
-          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" '
+          DEPLOY_USER="${{ secrets.SSH_USER }}"
+          if [ -z "$DEPLOY_USER" ] || [ "$DEPLOY_USER" = "root" ]; then
+            DEPLOY_USER="ubuntu"
+          fi
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "${DEPLOY_USER}@${{ secrets.SSH_HOST }}" '
             set -e
-            export PATH="/opt/plesk/node/24/bin:$PATH"
-            pm2 reload /opt/apps/schoolify/ecosystem.config.cjs --only schoolify-fe --update-env || pm2 start /opt/apps/schoolify/ecosystem.config.cjs --only schoolify-fe
+            pm2 startOrReload /opt/apps/schoolify/ecosystem.config.cjs --only schoolify-fe --update-env
             pm2 save
             sleep 3
             curl -sfI http://127.0.0.1:3050/ >/dev/null
