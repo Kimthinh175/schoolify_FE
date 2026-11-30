@@ -47,6 +47,7 @@ export interface ExamSnapshot {
   bloomSummary: Record<string, { total: number; correct: number }>;
   level?: string;
   practiceMode?: string;
+  examTrack?: string;
   track?: string;
   knowledgeUpdate?: KnowledgeUpdatePayload;
   chapterProgressUpdate?: any;
@@ -194,6 +195,7 @@ export const examSnapshotService = {
           chapterId: snapshot.chapterId,
           level: snapshot.level,
           practiceMode: snapshot.practiceMode,
+          examTrack: snapshot.examTrack,
           timeSpentSeconds: snapshot.timeSpentSeconds,
           scoreOverride: snapshot.originalExam.finalScore,
           answers: snapshot.originalExam.studentAnswers,

@@ -2329,7 +2329,7 @@
     const c = document.createElement('canvas'); c.width = c.height = 160;
     const g = c.getContext('2d'), img = g.createImageData(160, 160);
     for (let i = 0; i < img.data.length; i += 4) {
-      img.data[i] = 110; img.data[i + 1] = 88; img.data[i + 2] = 52; img.data[i + 3] = Math.floor(Math.random() * 24);
+      img.data[i] = 15; img.data[i + 1] = 35; img.data[i + 2] = 58; img.data[i + 3] = Math.floor(Math.random() * 12);
     }
     g.putImageData(img, 0, 0);
     root.style.setProperty('--ori-noise', `url(${c.toDataURL()})`);
@@ -2425,7 +2425,7 @@
       this.net = makeNet(section.dataset.sheet);
       this.accent = getComputedStyle(section).getPropertyValue('--accent').trim() || '#0097b8';
       const acc = hexRgb(this.accent), white = [255, 255, 255];
-      this.palette = [[255, 253, 247], mixRgb(acc, white, 0.78), mixRgb(acc, white, 0.52), mixRgb(acc, white, 0.28), [34, 48, 64]];
+      this.palette = [[255, 255, 255], mixRgb(acc, white, 0.78), mixRgb(acc, white, 0.52), mixRgb(acc, white, 0.28), [34, 48, 64]];
       this.innerRgb = mixRgb(acc, white, 0.66);
       // kim cương: đặt bàn hướng lên, xoay quanh trục của nó; các khối khác xoay quanh trục đứng
       this.cfg = section.dataset.sheet === 'gem'
@@ -4525,6 +4525,279 @@
   }
 
   // =========================================================================
+  // USER REVIEWS SECTION (#danh-gia) — Verified Post-Exam Testimonials
+  // =========================================================================
+  function initUserReviewsSection() {
+    const section = document.getElementById('danh-gia');
+    const avgScoreEl = document.getElementById('reviewsAvgScore');
+    const avgStarsEl = document.getElementById('reviewsAvgStars');
+    const totalCountEl = document.getElementById('reviewsTotalCount');
+    const composerEl = document.getElementById('reviewsComposer');
+    const gridEl = document.getElementById('reviewsGrid');
+
+    if (!section || !composerEl || !gridEl) return;
+
+    const esc = (str) =>
+      String(str ?? '').replace(/[&<>"']/g, (ch) =>
+        ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])
+      );
+
+    const getStoredAuth = () => {
+      try {
+        const raw = localStorage.getItem('schoolify-auth-storage');
+        if (!raw) return { loggedIn: false, token: null };
+        const parsed = JSON.parse(raw);
+        const state = parsed?.state || {};
+        return {
+          loggedIn: Boolean(state.isAuthenticated && state.user?.id),
+          token: typeof state.token === 'string' && state.token ? state.token : null,
+        };
+      } catch (_) {
+        return { loggedIn: false, token: null };
+      }
+    };
+
+    const initialsOf = (name) => {
+      const parts = String(name || 'HV').trim().split(/\s+/);
+      if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+      return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    };
+
+    const renderStarsText = (n) => {
+      const clamped = Math.min(5, Math.max(1, Math.round(Number(n) || 5)));
+      return '★'.repeat(clamped) + '☆'.repeat(5 - clamped);
+    };
+
+    const renderSummary = (summary) => {
+      const total = Number(summary?.totalReviews || 0);
+      const avg = Number(summary?.averageRating || 0);
+      if (avgScoreEl) avgScoreEl.textContent = total > 0 ? avg.toFixed(1) : '—';
+      if (avgStarsEl) {
+        avgStarsEl.textContent = total > 0 ? renderStarsText(Math.round(avg)) : '☆☆☆☆☆';
+      }
+      if (totalCountEl) {
+        totalCountEl.textContent =
+          total > 0 ? `${total} đánh giá xác thực` : 'Chưa có đánh giá nào';
+      }
+    };
+
+    const renderReviewsGrid = (items) => {
+      if (!Array.isArray(items) || items.length === 0) {
+        gridEl.innerHTML =
+          '<div class="reviews-empty-card">Chưa có đánh giá nào được gửi. Hãy là học viên đầu tiên hoàn thành bài thi chính thức (không tính Đánh giá năng lực) và chia sẻ cảm nhận!</div>';
+        return;
+      }
+
+      gridEl.innerHTML = items
+        .map((item) => {
+          const stars = renderStarsText(item.rating);
+          const scoreBadge =
+            typeof item.verifiedExamScore === 'number'
+              ? `<span class="review-card__score">${item.verifiedExamScore.toFixed(1)}đ</span>`
+              : '';
+          const examLine = item.verifiedExamTitle
+            ? `<div class="review-card__exam" title="${esc(item.verifiedExamTitle)}">✓ Đã thi: ${esc(item.verifiedExamTitle)}</div>`
+            : '';
+          const metaParts = [item.gradeLevel, item.schoolName].filter(Boolean);
+          const metaSub =
+            metaParts.length > 0
+              ? metaParts.join(' • ')
+              : `Đã hoàn thành ${item.completedExamCount || 1} bài thi`;
+
+          return `
+            <article class="review-card">
+              <div class="review-card__top">
+                <span class="review-card__stars" aria-label="${Number(item.rating) || 5} trên 5 sao">${stars}</span>
+                ${scoreBadge}
+              </div>
+              <p class="review-card__content">“${esc(item.content)}”</p>
+              ${examLine}
+              <div class="review-card__author">
+                <div class="review-card__avatar">${esc(initialsOf(item.authorName))}</div>
+                <div class="review-card__author-info">
+                  <strong>${esc(item.authorName || 'Học viên Schoolify')}</strong>
+                  <span>${esc(metaSub)}</span>
+                </div>
+              </div>
+            </article>
+          `;
+        })
+        .join('');
+    };
+
+    const renderComposer = (eligibility) => {
+      const auth = getStoredAuth();
+
+      if (!eligibility && !auth.loggedIn) {
+        composerEl.innerHTML = `
+          <div class="reviews-gate">
+            <div class="reviews-gate__text">
+              <span class="reviews-gate__badge">Điều kiện đánh giá</span>
+              <p>Đăng nhập và hoàn thành ít nhất 1 bài thi chính thức (không tính Đánh giá năng lực) để viết đánh giá.</p>
+            </div>
+            <div class="reviews-gate__actions">
+              <a href="/login?redirect=%2F%23danh-gia" class="cta-solid reviews-btn">Đăng nhập để kiểm tra</a>
+              <a href="/luyen-thi" class="reviews-link-btn">Vào luyện thi →</a>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (!eligibility || !eligibility.eligible) {
+        const diagOnly = Boolean(eligibility?.diagnosticOnly);
+        const badgeText = diagOnly
+          ? 'Mới hoàn thành Đánh giá năng lực'
+          : 'Chưa mở khóa đánh giá';
+        const descText = diagOnly
+          ? 'Bài Đánh giá năng lực không được tính vào điều kiện đánh giá. Hãy hoàn thành ít nhất 1 bài thi luyện tập hoặc thi thử để gửi đánh giá tại đây.'
+          : 'Bạn cần hoàn thành ít nhất 1 bài thi chính thức (không tính bài Đánh giá năng lực) để mở khóa quyền viết đánh giá.';
+
+        composerEl.innerHTML = `
+          <div class="reviews-gate">
+            <div class="reviews-gate__text">
+              <span class="reviews-gate__badge is-warn">${badgeText}</span>
+              <p>${descText}</p>
+            </div>
+            <div class="reviews-gate__actions">
+              <a href="/luyen-thi" class="cta-solid reviews-btn">Làm bài thi ngay →</a>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      const existing = eligibility.existingReview;
+      let selectedRating = existing ? Number(existing.rating) || 5 : 5;
+      const latestTitle = eligibility.latestExam?.examTitle || 'Bài thi Schoolify';
+
+      composerEl.innerHTML = `
+        <form class="reviews-form" id="homepageReviewForm">
+          <div class="reviews-form__top">
+            <span class="reviews-verified-pill">
+              ✓ Đủ điều kiện • Đã hoàn thành ${Number(eligibility.completedExamCount || 1)} bài thi (gần nhất: ${esc(latestTitle)})
+            </span>
+            <div class="reviews-star-picker" role="radiogroup" aria-label="Chọn số sao đánh giá">
+              ${[1, 2, 3, 4, 5]
+                .map(
+                  (n) =>
+                    `<button type="button" class="reviews-star-btn ${n <= selectedRating ? 'is-active' : ''}" data-star="${n}" aria-label="${n} sao">★</button>`
+                )
+                .join('')}
+            </div>
+          </div>
+          <textarea
+            id="homepageReviewContent"
+            class="reviews-textarea"
+            maxlength="800"
+            placeholder="Chia sẻ trải nghiệm làm đề thi, ma trận 2025 hoặc lời giải Gia Sư AI của bạn (tối thiểu 10 ký tự)..."
+            required
+          >${esc(existing?.content || '')}</textarea>
+          <div class="reviews-form__foot">
+            <small>${existing ? 'Bạn đã gửi đánh giá trước đó — có thể chỉnh sửa và cập nhật lại bất kỳ lúc nào.' : 'Đánh giá sẽ hiển thị công khai kèm tên đề thi bạn đã hoàn thành.'}</small>
+            <button type="submit" class="cta-solid reviews-btn" id="homepageReviewSubmitBtn">
+              ${existing ? 'Cập nhật đánh giá ✓' : 'Gửi đánh giá của bạn →'}
+            </button>
+          </div>
+        </form>
+      `;
+
+      const starBtns = Array.from(composerEl.querySelectorAll('.reviews-star-btn'));
+      const paintStars = (val) => {
+        starBtns.forEach((b) => {
+          const n = Number(b.getAttribute('data-star'));
+          b.classList.toggle('is-active', n <= val);
+        });
+      };
+      starBtns.forEach((b) => {
+        b.addEventListener('click', () => {
+          selectedRating = Number(b.getAttribute('data-star')) || 5;
+          paintStars(selectedRating);
+        });
+      });
+
+      const form = document.getElementById('homepageReviewForm');
+      const textarea = document.getElementById('homepageReviewContent');
+      const submitBtn = document.getElementById('homepageReviewSubmitBtn');
+
+      if (form && textarea) {
+        form.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const contentVal = textarea.value.trim();
+          if (contentVal.length < 10) {
+            showAppToast('Vui lòng nhập nội dung đánh giá tối thiểu 10 ký tự.');
+            return;
+          }
+          const latestAuth = getStoredAuth();
+          if (submitBtn) submitBtn.disabled = true;
+          try {
+            const res = await fetch('/api/v1/reviews', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                ...(latestAuth.token ? { Authorization: `Bearer ${latestAuth.token}` } : {}),
+              },
+              credentials: 'include',
+              body: JSON.stringify({ rating: selectedRating, content: contentVal }),
+            });
+            const json = await res.json().catch(() => null);
+            if (!res.ok || !json?.success) {
+              showAppToast(json?.message || 'Không thể gửi đánh giá lúc này.');
+              return;
+            }
+            showAppToast(
+              existing
+                ? 'Đã cập nhật đánh giá của bạn!'
+                : 'Cảm ơn bạn! Đánh giá đã được đăng lên trang chủ.'
+            );
+            await loadReviews();
+          } catch (_) {
+            showAppToast('Không thể kết nối máy chủ để gửi đánh giá.');
+          } finally {
+            if (submitBtn) submitBtn.disabled = false;
+          }
+        });
+      }
+    };
+
+    const loadReviews = async () => {
+      const auth = getStoredAuth();
+      try {
+        const res = await fetch('/api/v1/reviews?limit=12', {
+          method: 'GET',
+          headers: auth.token ? { Authorization: `Bearer ${auth.token}` } : {},
+          credentials: 'include',
+          cache: 'no-store',
+        });
+        const json = await res.json().catch(() => null);
+        if (!res.ok || !json?.success || !json?.data) {
+          renderSummary({ totalReviews: 0, averageRating: 0 });
+          renderReviewsGrid([]);
+          renderComposer(null);
+          return;
+        }
+        renderSummary(json.data.summary);
+        renderReviewsGrid(json.data.items);
+        renderComposer(json.data.myEligibility || null);
+      } catch (_) {
+        renderSummary({ totalReviews: 0, averageRating: 0 });
+        renderReviewsGrid([]);
+        renderComposer(null);
+      }
+    };
+
+    loadReviews();
+
+    const onStorageSync = (e) => {
+      if (!e || e.key === 'schoolify-auth-storage') {
+        loadReviews();
+      }
+    };
+    window.addEventListener('storage', onStorageSync);
+    addCleanup(() => window.removeEventListener('storage', onStorageSync));
+  }
+
+  // =========================================================================
   // BOOTSTRAP ALL MODULES
   // =========================================================================
   let bootstrapRetryCount = 0;
@@ -4565,6 +4838,7 @@
     initNewsFiltersAndSpotlight();
     initFaqAccordion();
     initContactSection();
+    initUserReviewsSection();
     initBackToTop();
     initSubpageRoutePreview();
     initImpactIsoInteractions();

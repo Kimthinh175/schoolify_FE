@@ -158,6 +158,38 @@ export function getExamLevelCost(rawLevel?: string): {
     .trim()
     .toUpperCase();
 
+  if (norm === 'DGNL_PRACTICE') {
+    return {
+      code: 'BASIC',
+      label: 'Ôn luyện ĐGNL 12',
+      costPoints: 3,
+    };
+  }
+
+  if (norm === 'DGNL_TEST') {
+    return {
+      code: 'MEDIUM',
+      label: 'Bài test ĐGNL 12',
+      costPoints: 4,
+    };
+  }
+
+  if (norm === 'GRADUATION_REVIEW') {
+    return {
+      code: 'BASIC',
+      label: 'Ôn tập Tốt nghiệp 12',
+      costPoints: 3,
+    };
+  }
+
+  if (norm === 'GRADUATION_EXAM') {
+    return {
+      code: 'MEDIUM',
+      label: 'Luyện thi Tốt nghiệp THPT',
+      costPoints: 4,
+    };
+  }
+
   if (
     norm.includes('ASSESSMENT') ||
     norm.includes('DIAGNOSTIC') ||

@@ -176,7 +176,7 @@ export async function POST(req: NextRequest) {
             ? 'Hội Đồng Giảng Viên Schoolify'
             : 'Học Sinh Toàn Quốc',
       status: true,
-      points: 100,
+      points: 0,
       examPoints: 9,
       gradeLevel: body?.grade_level || 'Lớp 12',
       created_at: new Date().toISOString(),

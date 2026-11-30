@@ -676,6 +676,13 @@ export function LevelSelectionModal({
   // Step 2 (MOCK_EXAM): Handle Milestone Click -> lấy khối lớp từ hồ sơ user & vào phòng thi ngay
   const handleSelectMockMilestone = (milestone: MockMilestone) => {
     if (isVerifyingStart) return;
+    if (milestone.id === 'THPT') {
+      const targetSubj =
+        subject.slug === 'tin-hoc' || subject.slug === 'toan-hoc' ? subject.slug : 'toan-hoc';
+      onClose();
+      router.push(`/luyen-thi/tot-nghiep-thpt?mode=exam&subject=${targetSubj}`);
+      return;
+    }
     const targetGrade = milestone.requiresGrade12 ? 12 : resolvedUserGrade;
     const examRoomUrl = `/student/practice/exam-room?subject=${subject.slug}&level=medium&grade=${targetGrade}&chapter=1&format=quiz&duration=${milestone.duration}&quizCount=${milestone.questionCount}&count=${milestone.questionCount}&practiceMode=MOCK_EXAM&difficulty=ALL&milestone=${milestone.id.toLowerCase()}`;
 

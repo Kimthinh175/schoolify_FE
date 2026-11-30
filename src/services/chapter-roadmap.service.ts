@@ -415,7 +415,7 @@ export const chapterRoadmapService = {
     grade: number;
     chapterId: number;
     level?: RoadmapDifficultyLevel;
-  }): Promise<boolean> {
+  }): Promise<{ ok: boolean; message?: string }> {
     try {
       const res = await fetch('/api/v1/exams/chapter-roadmap/jump', {
         method: 'POST',
@@ -423,13 +423,24 @@ export const chapterRoadmapService = {
           'Content-Type': 'application/json',
           ...getAuthHeaders(),
         },
+        credentials: 'include',
         body: JSON.stringify(params),
       });
-      if (!res.ok) return false;
+      const json = await res.json().catch(() => null);
+      if (!res.ok || json?.success === false) {
+        return {
+          ok: false,
+          message:
+            json?.message || 'Không thể mở khóa chương lúc này, vui lòng thử lại.',
+        };
+      }
       this.notifyUpdated();
-      return true;
+      return { ok: true };
     } catch {
-      return false;
+      return {
+        ok: false,
+        message: 'Không thể kết nối máy chủ để mở khóa chương.',
+      };
     }
   },
 
