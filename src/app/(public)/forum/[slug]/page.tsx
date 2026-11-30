@@ -214,9 +214,6 @@ export default function ForumDetailPage() {
                     <h4 className="text-sm font-bold text-slate-900 dark:text-white">
                       {post.author.name}
                     </h4>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                      {post.author.grade}
-                    </span>
                   </div>
                   <span className="text-[10px] text-slate-400 flex items-center gap-2 mt-0.5">
                     <span className="flex items-center gap-1">

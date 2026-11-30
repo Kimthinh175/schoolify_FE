@@ -998,11 +998,8 @@ export function ForumCommentSection({
             <MessageSquare className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <span>Lời Giải &amp; Thảo Luận</span>
-              <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                {totalCommentsCount}
-              </span>
+            <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+              Lời Giải &amp; Thảo Luận
             </h3>
             <p className="text-xs text-slate-500">
               Cộng đồng K-12 hỗ trợ giải bài tập chi tiết bằng công thức Toán KaTeX
@@ -1268,16 +1265,6 @@ export function ForumCommentSection({
                           <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
                             {rootCmt.author.name}
                           </h4>
-                          <span
-                            className={cn(
-                              'text-[10px] font-bold px-2 py-0.5 rounded-full',
-                              rootCmt.author.role.includes('Giáo viên')
-                                ? 'bg-[#00B8DD]/15 text-[#007D99] dark:text-[#00B8DD]'
-                                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                            )}
-                          >
-                            {rootCmt.author.role}
-                          </span>
                         </div>
                         <span className="text-[10px] text-slate-400 flex items-center gap-1 mt-0.5">
                           <Clock className="w-3 h-3" />
@@ -1523,9 +1510,6 @@ export function ForumCommentSection({
                                 <h5 className="text-xs font-bold text-slate-900 dark:text-white">
                                   {reply.author.name}
                                 </h5>
-                                <span className="text-[10px] px-1.5 py-0.2 rounded bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold">
-                                  {reply.author.role}
-                                </span>
                               </div>
                               <span className="text-[10px] text-slate-400 flex items-center gap-1">
                                 <Clock className="w-3 h-3" />
