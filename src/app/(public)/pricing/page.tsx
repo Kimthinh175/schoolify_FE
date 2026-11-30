@@ -100,12 +100,13 @@ const STUDENT_PACKAGES: StudentPackage[] = [
     yearlyBonusTokens: 200,
     isPopular: true,
     features: [
+      { text: 'Bao gồm toàn bộ quyền lợi của gói Tân Binh (Miễn Phí)', highlight: true },
       { text: '+5 Ngọc Tri Thức MỖI NGÀY tự động tích lũy (150 Ngọc/tháng)', isPoints: true },
       { text: '+9 Tia Sáng thêm mỗi ngày (Tổng 18 Tia Sáng / ngày)', isPoints: true },
       { text: 'Đề Cơ bản & Trung bình tốn 3/4 Tia Sáng khi làm đề', isPoints: true },
       { text: 'Thưởng làm đề điểm cao: Tối đa Tia Sáng và Ngọc Tri Thức', isPoints: true, highlight: true },
       { text: 'Tự do đổi quà trong Cửa Hàng Ngọc Tri Thức', isPoints: true },
-      { text: 'Không giới hạn sinh đề Ma trận 2025 & Gia Sư AI 24/7', isAi: true },
+      { text: 'Mở khóa Gia Sư AI 24/7 & Sinh đề thi chuẩn Ma trận 2025', isAi: true },
       { text: '100% Không quảng cáo & Phòng thi tập trung chuyên sâu' },
     ],
     ctaText: 'Nâng Cấp Gói Bứt Phá',
@@ -121,12 +122,11 @@ const STUDENT_PACKAGES: StudentPackage[] = [
     yearlyBonusTokens: 500,
     isVip: true,
     features: [
+      { text: 'Bao gồm toàn bộ quyền lợi của gói Bứt Phá (50k)', highlight: true },
       { text: '+10 Ngọc Tri Thức MỖI NGÀY tự động tích lũy (300 Ngọc/tháng)', isPoints: true },
       { text: '+20 Tia Sáng thêm mỗi ngày (Tổng 29 Tia Sáng / ngày - Luyện thả ga)', isPoints: true },
       { text: 'Thưởng làm đề điểm cao: Tối đa Tia Sáng và Ngọc Tri Thức', isPoints: true, highlight: true },
       { text: 'AI Suy Luận Sâu (Deep-Reasoning): Giải câu Vận Dụng Cao & mẹo Casio', isAi: true },
-      { text: 'Kho Đề Độc Quyền VIP: ĐGNL ĐHQG, ĐGTD Bách Khoa & đề HSG' },
-      { text: 'Đặc quyền đổi toàn bộ quà hiện vật độc quyền gửi tận nhà', isPoints: true },
       { text: 'Server AI Ưu Tiên VIP (Băng thông riêng, phản hồi tức thì)', isAi: true },
     ],
     ctaText: 'Trở Thành Thủ Khoa VIP',
@@ -138,6 +138,7 @@ const COMPARISON_ROWS = [
   {
     category: '⚡ Hệ Thống Tia Sáng & Ngọc Tri Thức',
     items: [
+      { title: 'Kế thừa quyền lợi gói trước', free: 'Gói nền tảng', pro: '✓ Toàn bộ gói Tân Binh', vip: '✓ Toàn bộ gói Bứt Phá' },
       { title: 'Tia Sáng mỗi ngày (tạo & làm đề)', free: '9 Tia Sáng / ngày', pro: '18 Tia Sáng / ngày', vip: '29 Tia Sáng / ngày' },
       { title: 'Chi phí Tia Sáng (Đề Cơ bản & TB)', free: '3/4 Tia Sáng / đề', pro: '3/4 Tia Sáng / đề', vip: '3/4 Tia Sáng / đề' },
       { title: 'Thưởng làm đề đạt 8.5đ – 9.9đ', free: '+1 Tia Sáng (Dễ/TB)', pro: '+1 Tia Sáng (Dễ/TB)', vip: '+1 Tia Sáng (Dễ/TB)' },
@@ -146,24 +147,23 @@ const COMPARISON_ROWS = [
       { title: 'Cấp Khó: Thưởng đạt 10đ tuyệt đối', free: '+2 Ngọc Tri Thức', pro: '+2 Ngọc Tri Thức', vip: '+2 Ngọc Tri Thức' },
       { title: 'Ngọc Tri Thức cấp tự động mỗi ngày', free: '0 / ngày (tích lũy từ bài thi)', pro: '+5 Ngọc / ngày', vip: '+10 Ngọc / ngày' },
       { title: 'Tổng Ngọc Tri Thức tích lũy / tháng', free: 'Theo kết quả bài thi', pro: '150 Ngọc / tháng', vip: '300 Ngọc / tháng' },
-      { title: 'Đổi quà Cửa Hàng Ngọc Tri Thức', free: '✓ Đổi quà tự do', pro: '✓ Đổi quà tự do', vip: '✓ Quà VIP gửi tận nhà' },
+      { title: 'Đổi quà Cửa Hàng Ngọc Tri Thức', free: '✓ Đổi quà tự do', pro: '✓ Đổi quà tự do', vip: '✓ Đổi quà tự do' },
       { title: 'Thưởng nạp gói năm', free: '—', pro: '+200 Ngọc ngay', vip: '+500 Ngọc ngay' },
     ],
   },
   {
     category: '🤖 Gia Sư AI & Trợ Lý Học Tập',
     items: [
-      { title: 'Gia Sư AI 24/7', free: '10 câu / tháng', pro: 'Không giới hạn', vip: 'Không giới hạn' },
-      { title: 'Mô hình AI Suy Luận Sâu (VDC)', free: '—', pro: 'Tiêu chuẩn', vip: 'Deep Reasoning VIP' },
-      { title: 'Phân tích lỗi sai từng bước', free: 'Vắn tắt', pro: 'Chi tiết từng bước', vip: 'Chi tiết + Bẫy trắc nghiệm' },
+      { title: 'Gia Sư AI 24/7', free: '— (Không hỗ trợ)', pro: '✓ Hỗ trợ 24/7', vip: '✓ Deep-Reasoning VIP' },
+      { title: 'Mô hình AI Suy Luận Sâu (VDC)', free: '—', pro: 'Tiêu chuẩn', vip: '✓ Deep-Reasoning VIP' },
+      { title: 'Phân tích lỗi sai từng bước', free: 'Vắn tắt (không AI)', pro: 'Chi tiết từng bước', vip: 'Chi tiết + Bẫy trắc nghiệm' },
       { title: 'Radar AI Quét Lỗ Hổng Kiến Thức', free: '—', pro: '✓ Đầy đủ', vip: '✓ Dự đoán điểm ĐGNL' },
     ],
   },
   {
     category: '📝 Đề Thi & Luyện Tập GDPT 2018',
     items: [
-      { title: 'Sinh đề AI theo ma trận GDPT 2018', free: '3 đề / tháng', pro: '✓ Không giới hạn', vip: '✓ Không giới hạn VIP' },
-      { title: 'Kho đề ĐGNL & ĐGTD Bách Khoa', free: '—', pro: '—', vip: '✓ Kho Độc Quyền VIP' },
+      { title: 'Sinh đề AI theo ma trận GDPT 2018', free: '— (Không hỗ trợ)', pro: '✓ Chuẩn ma trận 2025', vip: '✓ Chuẩn ma trận 2025' },
       { title: 'Phòng thi riêng & không quảng cáo', free: 'Cơ bản', pro: '✓ Hoàn toàn', vip: '✓ Tối đa' },
     ],
   },
@@ -562,8 +562,11 @@ export default function PricingPage() {
                           <Bot className="w-3.5 h-3.5 text-slate-500 shrink-0" />
                           Gia Sư AI 24/7:
                         </span>
-                        <span className="font-bold text-slate-900 dark:text-white">
-                          {pkg.id === 'student-free' ? '10 câu/tháng' : 'Không giới hạn'}
+                        <span className={cn(
+                          'font-bold',
+                          pkg.id === 'student-free' ? 'text-slate-400 font-medium' : 'text-slate-900 dark:text-white'
+                        )}>
+                          {pkg.id === 'student-free' ? 'Không hỗ trợ' : pkg.id === 'student-vip' ? 'Deep-Reasoning VIP' : 'Hỗ trợ 24/7'}
                         </span>
                       </div>
 
@@ -572,8 +575,11 @@ export default function PricingPage() {
                           <FileCheck2 className="w-3.5 h-3.5 text-slate-500 shrink-0" />
                           Sinh đề ma trận 2025:
                         </span>
-                        <span className="font-bold text-slate-900 dark:text-white">
-                          {pkg.id === 'student-free' ? '3 đề/tháng' : 'Không giới hạn'}
+                        <span className={cn(
+                          'font-bold',
+                          pkg.id === 'student-free' ? 'text-slate-400 font-medium' : 'text-slate-900 dark:text-white'
+                        )}>
+                          {pkg.id === 'student-free' ? 'Không hỗ trợ' : 'Chuẩn ma trận 2025'}
                         </span>
                       </div>
                     </div>
