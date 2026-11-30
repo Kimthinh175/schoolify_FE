@@ -127,7 +127,7 @@ export default function HomePage() {
         strategy="afterInteractive"
       />
       <Script
-        src="/homepage/app.js?v=20261127_live_data_v6"
+        src="/homepage/app.js?v=20261130_live_news_v7"
         strategy="afterInteractive"
         onLoad={() => {
           if (typeof window !== 'undefined' && (window as any).__initSchoolifyHomepage) {
