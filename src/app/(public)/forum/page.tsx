@@ -9,8 +9,6 @@ import {
   Eye,
   CheckCircle2,
   Clock,
-  Calendar,
-  CalendarDays,
   PlusCircle,
   Search,
   Flame,
@@ -57,7 +55,6 @@ import {
   forumService,
   applyViewOverrides,
   isUserPostAuthor,
-  isPostInTimeRange,
 } from '@/services/forum.service';
 
 const fadeUp = (delay = 0) => ({
@@ -144,43 +141,11 @@ function readInitialSavedPosts(): Record<string, boolean> {
   return {};
 }
 
-const TIME_PRESETS = {
-  DAY: [
-    { value: 1, label: '1 ngày qua (24h)' },
-    { value: 2, label: '2 ngày qua' },
-    { value: 3, label: '3 ngày qua' },
-    { value: 5, label: '5 ngày qua' },
-    { value: 7, label: '7 ngày qua' },
-    { value: 10, label: '10 ngày qua' },
-    { value: 14, label: '14 ngày qua' },
-    { value: 30, label: '30 ngày qua' },
-  ],
-  WEEK: [
-    { value: 1, label: '1 tuần qua (7 ngày)' },
-    { value: 2, label: '2 tuần qua (14 ngày)' },
-    { value: 3, label: '3 tuần qua (21 ngày)' },
-    { value: 4, label: '4 tuần qua (~1 tháng)' },
-    { value: 8, label: '8 tuần qua (~2 tháng)' },
-    { value: 12, label: '12 tuần qua (~3 tháng)' },
-  ],
-  MONTH: [
-    { value: 1, label: '1 tháng qua (30 ngày)' },
-    { value: 2, label: '2 tháng qua (60 ngày)' },
-    { value: 3, label: '3 tháng qua (Quý này)' },
-    { value: 6, label: '6 tháng qua (Học kỳ)' },
-    { value: 9, label: '9 tháng qua' },
-    { value: 12, label: '12 tháng qua (1 năm)' },
-  ],
-};
-
 export default function ForumPage() {
   // ── BỘ LỌC & PHÂN TRANG (Task #13) ──
   const [selectedSubject, setSelectedSubject] = React.useState('Tất cả');
   const [selectedGrade, setSelectedGrade] = React.useState<ForumGradeFilter>('ALL');
   const [activeTab, setActiveTab] = React.useState<ForumTabStatus>('ALL');
-  const [dayCount, setDayCount] = React.useState<number>(1);
-  const [weekCount, setWeekCount] = React.useState<number>(1);
-  const [monthCount, setMonthCount] = React.useState<number>(1);
   const [searchQuery, setSearchQuery] = React.useState('');
   const [currentPage, setCurrentPage] = React.useState(1);
   const { user: authUser } = useAuthStore();
@@ -362,9 +327,6 @@ export default function ForumPage() {
     setSelectedSubject('Tất cả');
     setSelectedGrade('ALL');
     setActiveTab('ALL');
-    setDayCount(1);
-    setWeekCount(1);
-    setMonthCount(1);
     setSearchQuery('');
     setCurrentPage(1);
   };
@@ -609,19 +571,13 @@ export default function ForumPage() {
   const tabCounts = React.useMemo(() => {
     return {
       ALL: baseMatchedPosts.length,
-      DAY: baseMatchedPosts.filter((p) => isPostInTimeRange(p, 'DAY', dayCount)).length,
-      WEEK: baseMatchedPosts.filter((p) => isPostInTimeRange(p, 'WEEK', weekCount)).length,
-      MONTH: baseMatchedPosts.filter((p) => isPostInTimeRange(p, 'MONTH', monthCount)).length,
       SAVED: baseMatchedPosts.filter((p) => Boolean(savedPostIds[p.id] || p.isBookmarked)).length,
     };
-  }, [baseMatchedPosts, savedPostIds, dayCount, weekCount, monthCount]);
+  }, [baseMatchedPosts, savedPostIds]);
 
   // Lọc theo Tab trạng thái đang chọn và ưu tiên đưa bài Ghim (isPinned) lên trên đầu
   const filteredPosts = React.useMemo(() => {
     const list = baseMatchedPosts.filter((post) => {
-      if (activeTab === 'DAY') return isPostInTimeRange(post, 'DAY', dayCount);
-      if (activeTab === 'WEEK') return isPostInTimeRange(post, 'WEEK', weekCount);
-      if (activeTab === 'MONTH') return isPostInTimeRange(post, 'MONTH', monthCount);
       if (activeTab === 'SAVED') return Boolean(savedPostIds[post.id] || post.isBookmarked);
       return true;
     });
@@ -632,7 +588,7 @@ export default function ForumPage() {
       }
       return 0;
     });
-  }, [baseMatchedPosts, activeTab, savedPostIds, dayCount, weekCount, monthCount]);
+  }, [baseMatchedPosts, activeTab, savedPostIds]);
 
   // Tính toán phân trang (Task #13)
   const totalFilteredCount = filteredPosts.length;
@@ -674,206 +630,41 @@ export default function ForumPage() {
           GRADE_FILTERS.find((g) => g.value === selectedGrade) || GRADE_FILTERS[0];
         const CurrentSubjectIcon = currentSubjectMeta.icon;
 
-        const statusTabs: Array<
-          | {
-              id: 'ALL' | 'SAVED';
-              type: 'standard';
-              label: string;
-              count: number;
-              icon: React.ComponentType<{ className?: string }>;
-            }
-          | {
-              id: 'DAY' | 'WEEK' | 'MONTH';
-              type: 'time-filter';
-              unit: string;
-              value: number;
-              setter: (val: number) => void;
-              count: number;
-              icon: React.ComponentType<{ className?: string }>;
-              presets: Array<{ value: number; label: string }>;
-            }
-        > = [
-          {
-            id: 'ALL',
-            type: 'standard',
-            label: 'Tất cả',
-            count: tabCounts.ALL,
-            icon: SlidersHorizontal,
-          },
-          {
-            id: 'DAY',
-            type: 'time-filter',
-            unit: 'ngày',
-            value: dayCount,
-            setter: setDayCount,
-            count: tabCounts.DAY,
-            icon: Clock,
-            presets: TIME_PRESETS.DAY,
-          },
-          {
-            id: 'WEEK',
-            type: 'time-filter',
-            unit: 'tuần',
-            value: weekCount,
-            setter: setWeekCount,
-            count: tabCounts.WEEK,
-            icon: Calendar,
-            presets: TIME_PRESETS.WEEK,
-          },
-          {
-            id: 'MONTH',
-            type: 'time-filter',
-            unit: 'tháng',
-            value: monthCount,
-            setter: setMonthCount,
-            count: tabCounts.MONTH,
-            icon: CalendarDays,
-            presets: TIME_PRESETS.MONTH,
-          },
-          {
-            id: 'SAVED',
-            type: 'standard',
-            label: 'Đã lưu',
-            count: tabCounts.SAVED,
-            icon: Bookmark,
-          },
+        const statusTabs: Array<{
+          id: ForumTabStatus;
+          label: string;
+          count: number;
+          icon: React.ComponentType<{ className?: string }>;
+        }> = [
+          { id: 'ALL', label: 'Tất cả', count: tabCounts.ALL, icon: SlidersHorizontal },
+          { id: 'SAVED', label: 'Đã lưu', count: tabCounts.SAVED, icon: Bookmark },
         ];
 
         return (
           <section className="relative z-20 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 sm:p-4 shadow-xs space-y-3">
             {/* Hàng trên: Tabs trạng thái câu hỏi gọn gàng theo màu chủ đạo #00B8DD */}
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
-              <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 dark:bg-slate-950 p-1 rounded-xl border border-slate-200/80 dark:border-slate-800 max-w-full">
+              <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-950 p-1 rounded-xl border border-slate-200/80 dark:border-slate-800">
                 {statusTabs.map((tab) => {
                   const Icon = tab.icon;
                   const isActive = activeTab === tab.id;
-
-                  if (tab.type === 'standard') {
-                    return (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        onClick={() => handleSelectTab(tab.id)}
-                        className={cn(
-                          'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap cursor-pointer select-none',
-                          isActive
-                            ? 'bg-[#00B8DD] text-white shadow-xs'
-                            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800'
-                        )}
-                      >
-                        <Icon className={cn('w-3.5 h-3.5', isActive ? 'text-white' : 'text-slate-500')} />
-                        <span>{tab.label}</span>
-                        <span
-                          className={cn(
-                            'px-1.5 py-0.2 rounded-full text-[10px] font-bold tabular-nums',
-                            isActive
-                              ? 'bg-white/20 text-white'
-                              : 'bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400'
-                          )}
-                        >
-                          {tab.count}
-                        </span>
-                      </button>
-                    );
-                  }
-
                   return (
-                    <div
+                    <button
                       key={tab.id}
+                      type="button"
                       onClick={() => handleSelectTab(tab.id)}
                       className={cn(
-                        'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer select-none whitespace-nowrap',
+                        'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap cursor-pointer select-none',
                         isActive
                           ? 'bg-[#00B8DD] text-white shadow-xs'
                           : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800'
                       )}
                     >
-                      <Icon className={cn('w-3.5 h-3.5 shrink-0', isActive ? 'text-white' : 'text-slate-500')} />
-                      <span>Theo</span>
-
-                      {/* Ô nhập số tùy ý */}
-                      <input
-                        type="number"
-                        min={1}
-                        max={999}
-                        value={tab.value}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleSelectTab(tab.id);
-                        }}
-                        onChange={(e) => {
-                          const val = parseInt(e.target.value, 10);
-                          if (!isNaN(val) && val > 0) {
-                            tab.setter(Math.min(999, val));
-                          } else if (e.target.value === '') {
-                            tab.setter(1);
-                          }
-                          handleSelectTab(tab.id);
-                        }}
-                        className={cn(
-                          'w-8 sm:w-9 px-1 py-0.5 text-center font-bold text-xs rounded transition-all outline-none',
-                          isActive
-                            ? 'bg-white/20 text-white border border-white/40 focus:bg-white focus:text-[#00B8DD]'
-                            : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700 focus:border-[#00B8DD]'
-                        )}
-                        title={`Nhập số ${tab.unit} để lọc`}
-                      />
-
-                      <span>{tab.unit}</span>
-
-                      {/* Nút sổ xuống chọn số nhanh */}
-                      <DropdownMenu
-                        align="left"
-                        trigger={
-                          <span
-                            className={cn(
-                              'p-0.5 rounded transition-all flex items-center justify-center cursor-pointer',
-                              isActive
-                                ? 'hover:bg-white/20 text-white'
-                                : 'hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500'
-                            )}
-                            title={`Bấm để sổ xuống chọn số ${tab.unit}`}
-                          >
-                            <ChevronDown className="w-3.5 h-3.5" />
-                          </span>
-                        }
-                      >
-                        <div className="p-2 space-y-1.5 min-w-[210px] text-xs">
-                          <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400 px-1 border-b border-slate-100 dark:border-slate-800 pb-1.5 flex items-center justify-between">
-                            <span className="flex items-center gap-1.5">
-                              <Icon className="w-3.5 h-3.5 text-[#00B8DD]" />
-                              Chọn số {tab.unit} nhanh
-                            </span>
-                          </div>
-
-                          <div className="space-y-0.5 max-h-52 overflow-y-auto no-scrollbar">
-                            {tab.presets.map((preset) => {
-                              const isSelected = tab.value === preset.value;
-                              return (
-                                <DropdownMenuItem
-                                  key={preset.value}
-                                  onClick={() => {
-                                    tab.setter(preset.value);
-                                    handleSelectTab(tab.id);
-                                  }}
-                                  className={cn(
-                                    'text-xs py-1.5 px-2.5 rounded-lg flex items-center justify-between transition-colors',
-                                    isSelected && 'bg-[#00B8DD]/15 text-[#00B8DD] font-bold'
-                                  )}
-                                >
-                                  <span>{preset.label}</span>
-                                  {isSelected && <Check className="w-3.5 h-3.5 text-[#00B8DD]" />}
-                                </DropdownMenuItem>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      </DropdownMenu>
-
-                      {/* Huy hiệu số bài viết */}
+                      <Icon className={cn('w-3.5 h-3.5', isActive ? 'text-white' : 'text-slate-500')} />
+                      <span>{tab.label}</span>
                       <span
                         className={cn(
-                          'ml-0.5 px-1.5 py-0.2 rounded-full text-[10px] font-bold tabular-nums',
+                          'px-1.5 py-0.2 rounded-full text-[10px] font-bold tabular-nums',
                           isActive
                             ? 'bg-white/20 text-white'
                             : 'bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400'
@@ -881,7 +672,7 @@ export default function ForumPage() {
                       >
                         {tab.count}
                       </span>
-                    </div>
+                    </button>
                   );
                 })}
               </div>
@@ -1114,20 +905,12 @@ export default function ForumPage() {
                 <h4 className="text-base font-bold text-slate-700 dark:text-slate-300">
                   {activeTab === 'SAVED'
                     ? 'Bạn chưa lưu câu hỏi nào'
-                    : activeTab === 'DAY'
-                      ? `Chưa có câu hỏi nào được gửi trong ${dayCount} ngày qua`
-                      : activeTab === 'WEEK'
-                        ? `Chưa có câu hỏi nào được gửi trong ${weekCount} tuần qua`
-                        : activeTab === 'MONTH'
-                          ? `Chưa có câu hỏi nào được gửi trong ${monthCount} tháng qua`
-                          : 'Chưa có câu hỏi nào khớp với bộ lọc hiện tại'}
+                    : 'Chưa có câu hỏi nào khớp với bộ lọc hiện tại'}
                 </h4>
                 <p className="text-xs text-slate-500 max-w-md mx-auto">
                   {activeTab === 'SAVED'
                     ? 'Hãy bấm vào nút "Lưu" trên các bài toán hay để xem lại nhanh khi ôn thi nhé!'
-                    : activeTab === 'DAY' || activeTab === 'WEEK' || activeTab === 'MONTH'
-                      ? 'Hãy thử chuyển sang tab "Tất cả" hoặc đặt câu hỏi mới ngay để mọi người cùng thảo luận!'
-                      : 'Hãy thử đặt lại bộ lọc hoặc là người đầu tiên đặt câu hỏi mới để nhận sự trợ giúp từ thầy cô và bạn bè!'}
+                    : 'Hãy thử đặt lại bộ lọc hoặc là người đầu tiên đặt câu hỏi mới để nhận sự trợ giúp từ thầy cô và bạn bè!'}
                 </p>
               </div>
               <div className="pt-2 flex items-center justify-center gap-2.5">
