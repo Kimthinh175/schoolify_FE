@@ -260,22 +260,6 @@ export default function ForumDetailPage() {
                     <Pin className="w-3 h-3 rotate-45" /> Đã ghim
                   </span>
                 )}
-                {post.isSolved ? (
-                  <Badge
-                    variant="success"
-                    className="bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800 font-bold px-2.5 py-0.5 text-[11px]"
-                    icon={<CheckCircle2 className="w-3.5 h-3.5" />}
-                  >
-                    Đã giải
-                  </Badge>
-                ) : (
-                  <Badge
-                    variant="warning"
-                    className="font-bold px-2.5 py-0.5 text-[11px]"
-                  >
-                    Đang chờ giải đáp
-                  </Badge>
-                )}
               </div>
             </div>
 
