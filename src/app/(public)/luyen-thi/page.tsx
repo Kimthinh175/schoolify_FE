@@ -7,6 +7,7 @@ import {
   ArrowRight,
   Atom,
   BookOpen,
+  BrainCircuit,
   Calculator,
   CalendarClock,
   CheckCircle2,
@@ -16,6 +17,7 @@ import {
   Dna,
   FlaskConical,
   Globe,
+  GraduationCap,
   Landmark,
   Languages,
   RotateCcw,
@@ -427,6 +429,109 @@ export default function LuyenThiPage() {
                 <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-400 group-hover:translate-x-0.5 transition-all">
                   Làm bài môn Tin <ArrowRight className="w-3.5 h-3.5" />
                 </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ──────────────────────────────────────────────────────────── */}
+      {/* 1B. HAI MỤC ĐỘC LẬP LỚP 12: ĐGNL 12 & THI TỐT NGHIỆP THPT   */}
+      {/* ──────────────────────────────────────────────────────────── */}
+      <section id="muc-doc-lap-12" className="py-8 sm:py-10 bg-slate-50/70 dark:bg-slate-900/30 border-b border-slate-200/80 dark:border-slate-800">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+            <div>
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#007D99] dark:text-[#5CE1FF]">
+                2 phân hệ độc lập · Dành riêng Lớp 12
+              </span>
+              <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight mt-0.5">
+                Đánh Giá Năng Lực 12 &amp; Ôn Luyện Thi Tốt Nghiệp THPT
+              </h2>
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Vào làm trực tiếp không bị khóa bởi lộ trình chương SGK.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            {/* Mục Độc Lập 1: Đánh Giá Năng Lực 12 */}
+            <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border-2 border-cyan-200/90 dark:border-cyan-900/70 shadow-xs flex flex-col justify-between gap-5">
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#E6F8FC] dark:bg-[#00B8DD]/15 text-[#007D99] dark:text-[#5CE1FF] border border-[#00B8DD]/30">
+                    <BrainCircuit className="w-3.5 h-3.5" />
+                    Mục Độc Lập 1 · ĐGNL 12
+                  </span>
+                  <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                    Toán 12 · Tin 12
+                  </span>
+                </div>
+                <h3 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white">
+                  Đánh Giá Năng Lực 12
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                  Tách riêng 2 chế độ: <strong>Bài ôn luyện Đánh giá năng lực 12</strong> theo từng mảng tư duy (có giải thích &amp; Gia sư AI) và <strong>Bài test Đánh giá năng lực</strong> tổng hợp phân tích hồ sơ năng lực.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <Link
+                  href="/luyen-thi/danh-gia-nang-luc?mode=practice"
+                  data-testid="luyen-thi-dgnl-practice-link"
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#E6F8FC] hover:bg-[#d2f1fa] dark:bg-[#00B8DD]/15 dark:hover:bg-[#00B8DD]/25 text-[#007D99] dark:text-[#5CE1FF] font-bold text-xs transition-colors"
+                >
+                  <span>Bài ôn luyện ĐGNL 12</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+                <Link
+                  href="/luyen-thi/danh-gia-nang-luc?mode=test"
+                  data-testid="luyen-thi-dgnl-test-link"
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#00B8DD] hover:bg-[#009bbd] text-white font-bold text-xs shadow-sm transition-colors"
+                >
+                  <span>Bài test Đánh giá năng lực</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+            </div>
+
+            {/* Mục Độc Lập 2: Ôn tập & Luyện thi Tốt nghiệp 12 */}
+            <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border-2 border-amber-200/90 dark:border-amber-900/70 shadow-xs flex flex-col justify-between gap-5">
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-300/80 dark:border-amber-700/60">
+                    <GraduationCap className="w-3.5 h-3.5" />
+                    Mục Độc Lập 2 · Tốt Nghiệp THPT 2025
+                  </span>
+                  <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                    Chuẩn 3 Phần Bộ GD&amp;ĐT
+                  </span>
+                </div>
+                <h3 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white">
+                  Ôn &amp; Luyện Thi Tốt Nghiệp THPT 12
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                  Gồm <strong>Bài ôn tập thi tốt nghiệp 12</strong> (ôn từng chuyên đề hoặc từng dạng Trắc nghiệm / Đúng-Sai / Trả lời ngắn) và <strong>Luyện thi tốt nghiệp</strong> (đề 90 phút Toán 22 câu, 50 phút Tin 28 câu).
+                </p>
+              </div>
+
+              <div className="flex flex-wrap gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <Link
+                  href="/luyen-thi/tot-nghiep-thpt?mode=practice"
+                  data-testid="luyen-thi-grad-review-link"
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-amber-900/50 text-amber-800 dark:text-amber-300 font-bold text-xs transition-colors"
+                >
+                  <span>Bài ôn tập thi tốt nghiệp 12</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+                <Link
+                  href="/luyen-thi/tot-nghiep-thpt?mode=exam"
+                  data-testid="luyen-thi-grad-exam-link"
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shadow-sm transition-colors"
+                >
+                  <span>Luyện thi tốt nghiệp</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
               </div>
             </div>
           </div>
