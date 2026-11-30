@@ -148,6 +148,8 @@ export default function ForumPage() {
 
   // ── DỮ LIỆU TỪ FORUM.SERVICE.TS (Task #14) ──
   const [posts, setPosts] = React.useState<ForumPost[]>([]);
+  const postsRef = React.useRef<ForumPost[]>(posts);
+  postsRef.current = posts;
   const [isLoading, setIsLoading] = React.useState(true);
   const [isRefreshing, setIsRefreshing] = React.useState(false);
   const [isNewPostModalOpen, setIsNewPostModalOpen] = React.useState(false);
@@ -252,76 +254,47 @@ export default function ForumPage() {
     setCurrentPage(1);
   };
 
-  // Tự động mở rộng & cuộn mượt tới bài viết khi truy cập từ Chuông thông báo
-  const focusAndExpandPost = React.useCallback(
-    (targetSlugOrId: string) => {
-      const cleanTarget = targetSlugOrId.trim().toLowerCase();
-      const matched = posts.find(
-        (p) =>
-          p.id.toLowerCase() === cleanTarget ||
-          (p.slug && p.slug.toLowerCase() === cleanTarget) ||
-          (p.slug && p.slug.toLowerCase().includes(cleanTarget)) ||
-          (p.slug && cleanTarget.includes(p.slug.toLowerCase()))
-      );
+  // Tự động mở rộng & cuộn mượt tới bài viết khi truy cập từ Chuông thông báo hoặc URL
+  const focusAndExpandPost = React.useCallback((targetSlugOrId: string) => {
+    const cleanTarget = targetSlugOrId.trim().toLowerCase();
+    const matched = postsRef.current.find(
+      (p) =>
+        p.id.toLowerCase() === cleanTarget ||
+        (p.slug && p.slug.toLowerCase() === cleanTarget) ||
+        (p.slug && p.slug.toLowerCase().includes(cleanTarget)) ||
+        (p.slug && cleanTarget.includes(p.slug.toLowerCase()))
+    );
 
-      if (matched) {
-        // Tăng 1 lượt xem khi người dùng bấm vào xem bài viết
-        setPosts((currentPosts) =>
-          currentPosts.map((p) => {
-            if (p.id === matched.id || (p.slug && p.slug === matched.slug)) {
-              const nextViews = (p.viewsCount || 0) + 1;
-              return { ...p, viewsCount: nextViews };
-            }
-            return p;
-          })
-        );
-        void forumService.incrementPostView(matched.id);
+    if (matched) {
+      setExpandedPostId(matched.id);
+      setHighlightedPostId(matched.id);
 
-        setExpandedPostId(matched.id);
-        setHighlightedPostId(matched.id);
+      setTimeout(() => {
+        const el = document.getElementById(`forum-post-${matched.id}`);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+      }, 300);
 
-        setTimeout(() => {
-          const hash = window.location.hash;
-          if (hash && hash.length > 1) {
-            const rawTarget = hash.replace(/^#/, '');
-            const targetCommentId = rawTarget.replace(/^comment-/, '');
-            const candidates = [
-              rawTarget,
-              `comment-${rawTarget}`,
-              targetCommentId,
-              `comment-${targetCommentId}`,
-            ];
-            for (const cid of candidates) {
-              const commentEl = document.getElementById(cid);
-              if (commentEl) {
-                commentEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                return;
-              }
-            }
-          }
-          const el = document.getElementById(`forum-post-${matched.id}`);
-          if (el) {
-            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          }
-        }, 350);
+      setTimeout(() => {
+        setHighlightedPostId(null);
+      }, 3000);
+    }
+  }, []);
 
-        setTimeout(() => {
-          setHighlightedPostId(null);
-        }, 5000);
-      }
-    },
-    [posts]
-  );
+  const handledUrlPostRef = React.useRef<string | null>(null);
 
   React.useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const searchParams = new URLSearchParams(window.location.search);
-      const postParam = searchParams.get('post');
-      if (postParam) {
-        focusAndExpandPost(postParam);
-      }
+    if (typeof window === 'undefined') return;
+    const searchParams = new URLSearchParams(window.location.search);
+    const postParam = searchParams.get('post');
+    if (postParam && handledUrlPostRef.current !== postParam && posts.length > 0) {
+      handledUrlPostRef.current = postParam;
+      focusAndExpandPost(postParam);
     }
+  }, [posts.length, focusAndExpandPost]);
 
+  React.useEffect(() => {
     const handleOpenPostEvent = (e: any) => {
       const slug = e?.detail?.postSlug;
       if (slug) {
@@ -426,24 +399,35 @@ export default function ForumPage() {
   };
 
   const toggleComments = (postId: string) => {
-    setExpandedPostId((prev) => {
-      if (prev === postId) {
-        // Thu gọn
-        return null;
-      }
-      // Người dùng bấm vào xem bài viết -> Tăng lượt xem lên 1 lần
-      setPosts((currentPosts) =>
-        currentPosts.map((p) => {
-          if (p.id === postId || (p.slug && p.slug === postId)) {
-            const nextViews = (p.viewsCount || 0) + 1;
-            return { ...p, viewsCount: nextViews };
+    if (expandedPostId === postId) {
+      // Người dùng bấm THU GỌN bài viết
+      setExpandedPostId(null);
+      // Xóa query param ?post= trên URL nếu có để không bị tự mở lại
+      if (typeof window !== 'undefined') {
+        try {
+          const url = new URL(window.location.href);
+          if (url.searchParams.has('post')) {
+            url.searchParams.delete('post');
+            window.history.replaceState({}, '', url.pathname + (url.search ? url.search : ''));
           }
-          return p;
-        })
-      );
-      void forumService.incrementPostView(postId);
-      return postId;
-    });
+        } catch {}
+      }
+      return;
+    }
+
+    // Người dùng bấm MỞ XEM bài viết -> Tăng lượt xem lên 1 lần
+    setExpandedPostId(postId);
+
+    setPosts((currentPosts) =>
+      currentPosts.map((p) => {
+        if (p.id === postId || (p.slug && p.slug === postId)) {
+          const nextViews = (p.viewsCount || 0) + 1;
+          return { ...p, viewsCount: nextViews };
+        }
+        return p;
+      })
+    );
+    void forumService.incrementPostView(postId);
   };
 
   const togglePostCardLike = async (postId: string, e: React.MouseEvent) => {
@@ -1132,7 +1116,7 @@ export default function ForumPage() {
                             animate={{ opacity: 1, height: 'auto' }}
                             exit={{ opacity: 0, height: 0 }}
                             transition={{ duration: 0.25, ease: 'easeOut' }}
-                            className="pt-5 mt-4 border-t border-slate-200 dark:border-slate-800 space-y-4 overflow-hidden"
+                            className="pt-5 mt-4 border-t border-slate-200 dark:border-slate-800 space-y-4"
                           >
                             <div className="flex items-center justify-between pb-1 bg-slate-50 dark:bg-slate-800/40 p-2.5 rounded-xl border border-slate-100 dark:border-slate-800">
                               <span className="text-xs font-bold text-[#007D99] dark:text-[#00B8DD] flex items-center gap-1.5">

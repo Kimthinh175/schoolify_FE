@@ -217,10 +217,13 @@ export function ForumCommentSection({
     [postId, postSlug]
   );
 
+  const hasScrolledHashRef = React.useRef(false);
+
   React.useEffect(() => {
     if (typeof window === 'undefined') return;
 
     const checkHashAndScroll = () => {
+      if (hasScrolledHashRef.current) return;
       const hash = window.location.hash;
       if (hash && hash.length > 1) {
         const rawTarget = hash.replace(/^#/, '');
@@ -244,10 +247,11 @@ export function ForumCommentSection({
         }
 
         if (foundEl) {
+          hasScrolledHashRef.current = true;
           setTimeout(() => {
-            foundEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            foundEl?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
           }, 300);
-          setTimeout(() => setHighlightedCommentId(null), 5000);
+          setTimeout(() => setHighlightedCommentId(null), 3000);
         }
       }
     };
