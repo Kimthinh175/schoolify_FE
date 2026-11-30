@@ -145,7 +145,6 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
     } catch {}
     return 0;
   });
-  const [dailyAllowance, setDailyAllowance] = React.useState<number>(9);
   const [activePackage, setActivePackage] = React.useState<string>('FREE');
   const { frameTier } = useActiveAvatarFrame(activePackage);
 
@@ -173,9 +172,6 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
         }
         if (typeof balanceData.diamonds === 'number') {
           setDiamondsBalance(balanceData.diamonds);
-        }
-        if (typeof balanceData.dailyAllowance === 'number') {
-          setDailyAllowance(balanceData.dailyAllowance);
         }
         if (balanceData.activePackage) {
           setActivePackage(balanceData.activePackage);
@@ -792,7 +788,7 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
                         data-testid="navbar-tiasang-badge"
                       >
                         <TiaSangIcon className="w-4 h-4" />
-                        <span className="tabular-nums">{tokenBalance}/{dailyAllowance}</span>
+                        <span className="tabular-nums">{tokenBalance}</span>
                       </div>
                       <span className="text-slate-300 dark:text-slate-700 font-light">|</span>
                       <div
@@ -851,7 +847,6 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
                               </div>
                               <div className="mt-1 flex items-baseline gap-0.5 tabular-nums">
                                 <span className="text-2xl font-black text-amber-900 dark:text-amber-200">{tokenBalance}</span>
-                                <span className="text-xs font-semibold text-amber-600/80 dark:text-amber-400/80">/{dailyAllowance}</span>
                               </div>
                               <p className="text-[10px] text-amber-700/70 dark:text-amber-400/70">Làm mới 00:00</p>
                             </div>
