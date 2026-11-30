@@ -42,16 +42,12 @@ export default function AdminEntryPage() {
 
   React.useEffect(() => {
     if (!authHydrated) return;
-    if (isAuthenticated && user) {
-      if (isAdminRole) {
-        if (typeof document !== 'undefined') {
-          const cookieVal = token || 'mock-super-admin-token-2026';
-          document.cookie = `access_token=${cookieVal}; path=/; max-age=2592000; SameSite=Lax`;
-        }
-        window.location.href = '/admin/dashboard';
-      } else {
-        router.replace('/403');
+    if (isAuthenticated && user && isAdminRole) {
+      if (typeof document !== 'undefined') {
+        const cookieVal = token || 'mock-super-admin-token-2026';
+        document.cookie = `access_token=${cookieVal}; path=/; max-age=2592000; SameSite=Lax`;
       }
+      router.push('/admin/dashboard');
     }
   }, [authHydrated, isAuthenticated, user, isAdminRole, token, router]);
 
@@ -100,7 +96,7 @@ export default function AdminEntryPage() {
 
           login(data.user, tokenToSave, 'SUPER_ADMIN');
           toast.success('Đăng nhập Quản trị viên thành công!');
-          window.location.href = '/admin/dashboard';
+          router.push('/admin/dashboard');
           return;
         }
 
@@ -144,7 +140,7 @@ export default function AdminEntryPage() {
             'SUPER_ADMIN'
           );
           toast.success('Đăng nhập Quản trị viên thành công!');
-          window.location.href = '/admin/dashboard';
+          router.push('/admin/dashboard');
           return;
         }
 

@@ -71,9 +71,6 @@ export function proxy(req: NextRequest) {
 
   // 1. Trang đăng nhập Admin (/admin hoặc /admin/login)
   if (isLoginPage) {
-    if (isSuperAdmin) {
-      return NextResponse.redirect(new URL('/admin/dashboard', req.url));
-    }
     return NextResponse.next();
   }
 
