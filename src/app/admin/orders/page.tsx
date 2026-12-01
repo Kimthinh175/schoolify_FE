@@ -7,7 +7,6 @@ import {
   RefreshCw,
   Clock,
   CreditCard,
-  Check,
   AlertCircle,
   QrCode,
   ArrowUpRight,
@@ -92,24 +91,6 @@ export default function AdminOrdersPage() {
       hour: '2-digit',
       minute: '2-digit',
     });
-  };
-
-  const handleConfirmOrder = async (order: OrderItem) => {
-    const res = await catalogService.confirmOrderPayment(order.id);
-    if (res?.order) {
-      setOrders((prev) => prev.map((o) => (o.id === order.id ? res.order : o)));
-      if (selectedOrder?.id === order.id) {
-        setSelectedOrder(res.order);
-      }
-      toast.success(
-        `Đã xác nhận thanh toán đơn #${order.code} và kích hoạt gói + cộng ${res.bonusPointsAwarded ?? 0} Điểm thưởng!`
-      );
-    } else {
-      setOrders((prev) =>
-        prev.map((o) => (o.id === order.id ? { ...o, status: 'PAID' } : o))
-      );
-      toast.success(`Đã xác nhận thanh toán đơn #${order.code}!`);
-    }
   };
 
   const handleOpenCancelModal = (order: OrderItem) => {
@@ -256,7 +237,7 @@ export default function AdminOrdersPage() {
             </span>
           </div>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Theo dõi dòng tiền nạp gói luyện thi, trạng thái thanh toán VietQR / PayOS và duyệt đơn tự động.
+            Theo dõi dòng tiền nạp gói luyện thi và trạng thái thanh toán VietQR / PayOS tự động.
           </p>
         </div>
 
@@ -287,13 +268,13 @@ export default function AdminOrdersPage() {
         </Card>
 
         <Card className="p-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs">
-          <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">Đơn Hàng Chờ Xác Nhận</div>
+          <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">Đơn Hàng Chờ Thanh Toán</div>
           <div className="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-1">
             {pendingOrders.length}{' '}
             <span className="text-xs font-normal text-slate-400">({formatVND(pendingAmount)})</span>
           </div>
           <p className="text-[11px] text-slate-400 mt-1">
-            Chờ quét VietQR hoặc chờ Admin duyệt thủ công
+            Đang chờ khách hàng hoàn tất thanh toán VietQR / PayOS
           </p>
         </Card>
 
@@ -315,7 +296,7 @@ export default function AdminOrdersPage() {
           <div className="flex flex-wrap items-center gap-1 bg-slate-100 dark:bg-slate-800/80 p-0.5 rounded-xl border border-slate-200/60 dark:border-slate-700/60 text-xs w-fit">
             {[
               { id: 'ALL', label: `Tất cả (${orders.length})` },
-              { id: 'PENDING', label: `Chờ duyệt (${pendingOrders.length})` },
+              { id: 'PENDING', label: `Chờ thanh toán (${pendingOrders.length})` },
               { id: 'PAID', label: `Đã thu (${paidOrders.length})` },
               { id: 'CANCELLED', label: `Đã hủy (${cancelledOrders.length})` },
             ].map((tab) => (
@@ -466,7 +447,7 @@ export default function AdminOrdersPage() {
                       ) : (
                         <Clock className="w-3 h-3" />
                       )}
-                      {isPaid ? 'ĐÃ THU TIỀN' : isCancelled ? 'ĐÃ HỦY' : 'CHỜ XÁC NHẬN'}
+                      {isPaid ? 'ĐÃ THU TIỀN' : isCancelled ? 'ĐÃ HỦY' : 'CHỜ THANH TOÁN'}
                     </span>
                   </div>
 
@@ -496,23 +477,14 @@ export default function AdminOrdersPage() {
                       Chi tiết
                     </Button>
                     {isPending && (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => handleOpenCancelModal(order)}
-                          className="h-8 px-2.5 text-xs font-semibold border-slate-200 dark:border-slate-700 text-slate-600 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50/70 dark:text-slate-300 dark:hover:text-rose-400 cursor-pointer"
-                        >
-                          Hủy
-                        </Button>
-                        <Button
-                          size="sm"
-                          onClick={() => handleConfirmOrder(order)}
-                          className="h-8 px-3 text-xs font-semibold bg-[#00B8DD] hover:bg-[#009BBD] text-white cursor-pointer"
-                        >
-                          <Check className="w-3 h-3 mr-1" /> Duyệt
-                        </Button>
-                      </>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleOpenCancelModal(order)}
+                        className="h-8 px-2.5 text-xs font-semibold border-slate-200 dark:border-slate-700 text-slate-600 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50/70 dark:text-slate-300 dark:hover:text-rose-400 cursor-pointer"
+                      >
+                        Hủy
+                      </Button>
                     )}
                   </div>
                 </div>
@@ -605,7 +577,7 @@ export default function AdminOrdersPage() {
                           ) : (
                             <Clock className="w-3 h-3 shrink-0" />
                           )}
-                          {isPaid ? 'ĐÃ THU TIỀN' : isCancelled ? 'ĐÃ HỦY' : 'CHỜ XÁC NHẬN'}
+                          {isPaid ? 'ĐÃ THU TIỀN' : isCancelled ? 'ĐÃ HỦY' : 'CHỜ THANH TOÁN'}
                         </span>
                       </TableCell>
 
@@ -621,23 +593,14 @@ export default function AdminOrdersPage() {
                             Chi tiết
                           </Button>
                           {isPending && (
-                            <>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => handleOpenCancelModal(order)}
-                                className="h-7 px-2 text-xs font-semibold border-slate-200 dark:border-slate-700 text-slate-600 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50/70 dark:text-slate-300 dark:hover:text-rose-400 cursor-pointer"
-                              >
-                                Hủy
-                              </Button>
-                              <Button
-                                size="sm"
-                                onClick={() => handleConfirmOrder(order)}
-                                className="h-7 px-2.5 text-xs font-semibold bg-[#00B8DD] hover:bg-[#009BBD] text-white cursor-pointer"
-                              >
-                                <Check className="w-3 h-3 mr-1" /> Duyệt
-                              </Button>
-                            </>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => handleOpenCancelModal(order)}
+                              className="h-7 px-2 text-xs font-semibold border-slate-200 dark:border-slate-700 text-slate-600 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50/70 dark:text-slate-300 dark:hover:text-rose-400 cursor-pointer"
+                            >
+                              Hủy
+                            </Button>
                           )}
                         </div>
                       </TableCell>
@@ -689,7 +652,7 @@ export default function AdminOrdersPage() {
                   ? 'Đã Thanh Toán'
                   : selectedOrder.status === 'CANCELLED'
                     ? 'Đã Hủy'
-                    : 'Chờ Xác Nhận'}
+                    : 'Chờ Thanh Toán'}
               </Badge>
             </div>
           ) : undefined
@@ -762,23 +725,14 @@ export default function AdminOrdersPage() {
                 Đóng
               </Button>
               {selectedOrder.status === 'PENDING' && (
-                <>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handleOpenCancelModal(selectedOrder)}
-                    className="h-9 px-4 text-xs font-semibold border-rose-200 text-rose-600 hover:bg-rose-50 dark:border-rose-800 dark:text-rose-400 cursor-pointer"
-                  >
-                    <XCircle className="w-3.5 h-3.5 mr-1.5" /> Hủy đơn
-                  </Button>
-                  <Button
-                    size="sm"
-                    onClick={() => handleConfirmOrder(selectedOrder)}
-                    className="h-9 px-4 text-xs font-semibold bg-[#00B8DD] hover:bg-[#009BBD] text-white shadow-xs cursor-pointer"
-                  >
-                    <Check className="w-3.5 h-3.5 mr-1.5" /> Xác nhận thanh toán & Kích hoạt gói
-                  </Button>
-                </>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleOpenCancelModal(selectedOrder)}
+                  className="h-9 px-4 text-xs font-semibold border-rose-200 text-rose-600 hover:bg-rose-50 dark:border-rose-800 dark:text-rose-400 cursor-pointer"
+                >
+                  <XCircle className="w-3.5 h-3.5 mr-1.5" /> Hủy đơn
+                </Button>
               )}
             </div>
           </div>
