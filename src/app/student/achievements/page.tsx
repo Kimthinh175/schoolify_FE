@@ -22,6 +22,7 @@ import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { useAuthStore } from '@/store/auth.store';
 import { AchievementBadgeIcon } from '@/components/achievements/AchievementBadgeIcon';
 
 const CATEGORIES = [
@@ -34,7 +35,22 @@ const CATEGORIES = [
   { id: 'SPECIAL', label: 'Đặc Biệt & BXH' },
 ];
 
+const subscribeAuthHydration = (onStoreChange: () => void) => {
+  const unsub = useAuthStore.persist?.onFinishHydration?.(onStoreChange);
+  return () => {
+    if (typeof unsub === 'function') unsub();
+  };
+};
+const getAuthHydratedSnapshot = () => useAuthStore.persist?.hasHydrated?.() ?? true;
+const getAuthHydratedServerSnapshot = () => false;
+
 export default function StudentAchievementsPage() {
+  const { user, token, isAuthenticated } = useAuthStore();
+  const authHydrated = React.useSyncExternalStore(
+    subscribeAuthHydration,
+    getAuthHydratedSnapshot,
+    getAuthHydratedServerSnapshot
+  );
   const [items, setItems] = React.useState<AchievementItem[]>([]);
   const [summary, setSummary] = React.useState<AchievementSummary>({
     total: 0,
@@ -47,11 +63,14 @@ export default function StudentAchievementsPage() {
   const [loading, setLoading] = React.useState(true);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
 
+  const activeUserId = isAuthenticated && user?.id ? String(user.id) : null;
+  const activeToken = isAuthenticated && token ? String(token) : null;
+
   const load = React.useCallback(async () => {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const res = await achievementsService.getMyAchievements();
+      const res = await achievementsService.getMyAchievements(activeUserId, activeToken);
       setItems(res.items || []);
       setSummary(
         res.summary || {
@@ -72,13 +91,14 @@ export default function StudentAchievementsPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [activeUserId, activeToken]);
 
   React.useEffect(() => {
+    if (!authHydrated) return;
     let cancelled = false;
     (async () => {
       try {
-        const res = await achievementsService.getMyAchievements();
+        const res = await achievementsService.getMyAchievements(activeUserId, activeToken);
         if (!cancelled) {
           setItems(res.items || []);
           setSummary(
@@ -107,7 +127,7 @@ export default function StudentAchievementsPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [authHydrated, activeUserId, activeToken]);
 
   const filtered =
     category === 'ALL'

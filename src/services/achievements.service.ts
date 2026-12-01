@@ -312,8 +312,21 @@ export const achievementsService = {
     return data;
   },
 
-  async getMyAchievements(): Promise<AchievementsResponse> {
+  async getMyAchievements(
+    overrideUserId?: string | null,
+    overrideToken?: string | null
+  ): Promise<AchievementsResponse> {
     const headers = getAuthHeaders(false);
+    if (overrideToken) {
+      headers.Authorization = `Bearer ${overrideToken}`;
+    } else if (overrideToken === null) {
+      delete headers.Authorization;
+    }
+    if (overrideUserId) {
+      headers['x-user-id'] = String(overrideUserId);
+    } else if (overrideUserId === null) {
+      delete headers['x-user-id'];
+    }
 
     // Ưu tiên gọi /me khi người dùng có phiên đăng nhập
     if (headers.Authorization || headers['x-user-id']) {
