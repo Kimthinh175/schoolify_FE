@@ -498,21 +498,79 @@ function getAuthHeaders(includeJsonContentType = false): Record<string, string> 
   return headers;
 }
 
-export function formatRelativeTimeVi(isoOrText?: string | null, isPinned?: boolean): string {
+function pad2(n: number): string {
+  return n < 10 ? `0${n}` : `${n}`;
+}
+
+export function extractTimestampFromId(id?: string | null): string | undefined {
+  if (!id) return undefined;
+  const match = /(\d{13})/.exec(String(id));
+  if (!match) return undefined;
+  const ms = Number(match[1]);
+  if (!Number.isFinite(ms) || ms < 1577836800000) return undefined;
+  const d = new Date(ms);
+  return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
+}
+
+export function formatExactDateTimeVi(isoOrText?: string | null): string {
+  if (!isoOrText) return '';
+  const date = new Date(isoOrText);
+  if (Number.isNaN(date.getTime())) return '';
+  return `${pad2(date.getHours())}:${pad2(date.getMinutes())} • ${pad2(date.getDate())}/${pad2(date.getMonth() + 1)}/${date.getFullYear()}`;
+}
+
+export function formatRelativeTimeVi(
+  isoOrText?: string | null,
+  isPinned?: boolean,
+  nowMs?: number
+): string {
   if (isPinned && !isoOrText) return 'Đã ghim';
   if (!isoOrText) return 'Gần đây';
   const date = new Date(isoOrText);
   if (Number.isNaN(date.getTime())) return isoOrText;
 
-  const diffSeconds = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
-  if (diffSeconds < 60) return 'Vừa xong';
+  const hhmm = `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+  const ddmm = `${pad2(date.getDate())}/${pad2(date.getMonth() + 1)}`;
+  const ddmmyyyy = `${ddmm}/${date.getFullYear()}`;
+
+  const now = typeof nowMs === 'number' ? nowMs : Date.now();
+  const diffSeconds = Math.max(0, Math.floor((now - date.getTime()) / 1000));
+  if (diffSeconds < 60) return `Vừa xong • ${hhmm}`;
   const diffMinutes = Math.floor(diffSeconds / 60);
-  if (diffMinutes < 60) return `${diffMinutes} phút trước`;
+  if (diffMinutes < 60) return `${diffMinutes} phút trước • ${hhmm}`;
   const diffHours = Math.floor(diffMinutes / 60);
-  if (diffHours < 24) return `${diffHours} giờ trước`;
+  if (diffHours < 24) return `${diffHours} giờ trước • ${hhmm}`;
   const diffDays = Math.floor(diffHours / 24);
-  if (diffDays < 30) return `${diffDays} ngày trước`;
-  return date.toLocaleDateString('vi-VN');
+  if (diffDays < 30) return `${diffDays} ngày trước • ${hhmm} ${ddmm}`;
+  return `${hhmm} • ${ddmmyyyy}`;
+}
+
+export function formatForumPostTimestamp(
+  item: { id?: string; createdAt?: string; timeAgo?: string; isPinned?: boolean },
+  nowMs?: number
+): { label: string; exactTooltip: string } {
+  const resolvedIso = item.createdAt || extractTimestampFromId(item.id);
+  if (resolvedIso) {
+    const parsed = new Date(resolvedIso);
+    if (!Number.isNaN(parsed.getTime())) {
+      const exactTooltip = formatExactDateTimeVi(resolvedIso);
+      if (item.isPinned) {
+        return {
+          label: `Đã ghim • ${formatRelativeTimeVi(resolvedIso, false, nowMs)}`,
+          exactTooltip,
+        };
+      }
+      return {
+        label: formatRelativeTimeVi(resolvedIso, false, nowMs),
+        exactTooltip,
+      };
+    }
+  }
+  if (item.isPinned) {
+    return { label: 'Đã ghim', exactTooltip: 'Bài viết được ghim bởi Ban Quản Trị' };
+  }
+  const fallback = item.timeAgo || 'Gần đây';
+  return { label: fallback, exactTooltip: fallback };
 }
 
 export function mapBackendPostToForumPost(item: Record<string, unknown>): ForumPost {
@@ -607,14 +665,18 @@ export function mapBackendPostToForumPost(item: Record<string, unknown>): ForumP
     isLocked: Boolean(item?.is_locked ?? item?.isLocked),
     isLiked: Boolean(item?.is_liked ?? item?.isLiked ?? item?.user_reaction),
     isBookmarked: Boolean(item?.is_bookmarked ?? item?.isBookmarked),
-    timeAgo: String(
-      item?.timeAgo ||
-        formatRelativeTimeVi(
-          (item?.created_at || item?.createdAt) as string | undefined,
-          isPinned
-        )
-    ),
-    createdAt: (item?.created_at || item?.createdAt) as string | undefined,
+    timeAgo: (() => {
+      const createdIso =
+        ((item?.created_at || item?.createdAt) as string | undefined) ||
+        extractTimestampFromId(item?.id ? String(item.id) : undefined);
+      if (createdIso) {
+        return formatRelativeTimeVi(createdIso, isPinned);
+      }
+      return String(item?.timeAgo || (isPinned ? 'Đã ghim' : 'Gần đây'));
+    })(),
+    createdAt:
+      ((item?.created_at || item?.createdAt) as string | undefined) ||
+      extractTimestampFromId(item?.id ? String(item.id) : undefined),
     tags: Array.isArray(item?.tags) ? item.tags.map(String) : [],
     initialComments: Array.isArray(item?.initialComments)
       ? (item.initialComments as ForumCommentItem[])
@@ -761,7 +823,18 @@ export function getCustomStoredPosts(): ForumPost[] {
   if (typeof window === 'undefined') return [];
   try {
     const raw = window.localStorage.getItem(FORUM_CUSTOM_POSTS_STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as ForumPost[]) : [];
+    if (!raw) return [];
+    const list = JSON.parse(raw) as ForumPost[];
+    return list.map((p) => {
+      const createdAt = p.createdAt || extractTimestampFromId(p.id);
+      return {
+        ...p,
+        createdAt,
+        timeAgo: createdAt
+          ? formatRelativeTimeVi(createdAt, p.isPinned)
+          : p.timeAgo || 'Gần đây',
+      };
+    });
   } catch {
     return [];
   }

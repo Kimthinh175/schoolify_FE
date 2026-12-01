@@ -43,6 +43,7 @@ import {
   isUserPostAuthor,
   getSavedPostsForUser,
   setSavedPostsForUser,
+  formatForumPostTimestamp,
 } from '@/services/forum.service';
 import { ALL_FORUM_SEED_POSTS } from '@/data/forum-seed-posts';
 
@@ -64,6 +65,12 @@ export default function ForumDetailPage() {
   const [postLikes, setPostLikes] = React.useState(seedFallback?.likesCount || 0);
   const [hasLikedPost, setHasLikedPost] = React.useState(Boolean(seedFallback?.isLiked));
   const [isBookmarked, setIsBookmarked] = React.useState(false);
+  const [clockNow, setClockNow] = React.useState<number>(() => Date.now());
+
+  React.useEffect(() => {
+    const timer = window.setInterval(() => setClockNow(Date.now()), 30000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const [allPostsList, setAllPostsList] = React.useState<ForumPost[]>(
     (ALL_FORUM_SEED_POSTS as any[]) || []
@@ -359,9 +366,14 @@ export default function ForumDetailPage() {
                     )}
                   </div>
                   <span className="text-[10px] text-slate-400 flex items-center gap-2 mt-0.5">
-                    <span className="flex items-center gap-1">
-                      <Clock className="w-3 h-3" /> Đăng {post.timeAgo}
-                    </span>
+                    {(() => {
+                      const ts = formatForumPostTimestamp(post, clockNow);
+                      return (
+                        <span className="flex items-center gap-1" title={ts.exactTooltip}>
+                          <Clock className="w-3 h-3" /> Đăng {ts.label}
+                        </span>
+                      );
+                    })()}
                     <span>•</span>
                     <span className="flex items-center gap-1 text-slate-500 font-semibold">
                       <Eye className="w-3 h-3 text-slate-400" />

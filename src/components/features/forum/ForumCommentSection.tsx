@@ -36,6 +36,7 @@ import {
   notifyUnlockedAchievements,
   UnlockedAchievementPayload,
 } from '@/services/achievements.service';
+import { formatForumPostTimestamp } from '@/services/forum.service';
 import { ReportModal } from './ReportModal';
 import { savePostCommentCountOverride } from '@/services/forum.service';
 import {
@@ -143,6 +144,12 @@ export function ForumCommentSection({
 
   const [postAuthorIdState, setPostAuthorIdState] = React.useState<string | undefined>(postAuthorId);
   const [commentError, setCommentError] = React.useState<string | null>(null);
+  const [clockNow, setClockNow] = React.useState<number>(() => Date.now());
+
+  React.useEffect(() => {
+    const timer = window.setInterval(() => setClockNow(Date.now()), 30000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   React.useEffect(() => {
     if (postAuthorId) {
@@ -437,6 +444,7 @@ export function ForumCommentSection({
               attachments: Array.isArray(item.attachments)
                 ? (item.attachments as string[])
                 : null,
+              createdAt: (item.created_at || item.createdAt) as string | undefined,
               timeAgo: String(item.timeAgo || 'Gần đây'),
               likesCount: Number(
                 item.likes_count ?? item.likesCount ?? rawReaction.total ?? 0
@@ -478,6 +486,7 @@ export function ForumCommentSection({
                   attachments: Array.isArray(r.attachments)
                     ? (r.attachments as string[])
                     : null,
+                  createdAt: (r.created_at || r.createdAt) as string | undefined,
                   timeAgo: String(r.timeAgo || 'Gần đây'),
                   likesCount: Number(r.likes_count ?? r.likesCount ?? 0),
                   isLiked: Boolean(r.isLiked),
@@ -1471,10 +1480,18 @@ export function ForumCommentSection({
                             </span>
                           )}
                         </div>
-                        <span className="text-[10px] text-slate-400 flex items-center gap-1 mt-0.5">
-                          <Clock className="w-3 h-3" />
-                          {rootCmt.timeAgo}
-                        </span>
+                        {(() => {
+                          const ts = formatForumPostTimestamp(rootCmt, clockNow);
+                          return (
+                            <span
+                              className="text-[10px] text-slate-400 flex items-center gap-1 mt-0.5"
+                              title={ts.exactTooltip}
+                            >
+                              <Clock className="w-3 h-3" />
+                              {ts.label}
+                            </span>
+                          );
+                        })()}
                       </div>
                     </div>
                   </div>
@@ -1746,10 +1763,18 @@ export function ForumCommentSection({
                                   </span>
                                 )}
                               </div>
-                              <span className="text-[10px] text-slate-400 flex items-center gap-1">
-                                <Clock className="w-3 h-3" />
-                                {reply.timeAgo}
-                              </span>
+                              {(() => {
+                                const ts = formatForumPostTimestamp(reply, clockNow);
+                                return (
+                                  <span
+                                    className="text-[10px] text-slate-400 flex items-center gap-1"
+                                    title={ts.exactTooltip}
+                                  >
+                                    <Clock className="w-3 h-3" />
+                                    {ts.label}
+                                  </span>
+                                );
+                              })()}
                             </div>
                           </div>
                         </div>

@@ -61,6 +61,7 @@ import {
   isUserPostAuthor,
   getSavedPostsForUser,
   setSavedPostsForUser,
+  formatForumPostTimestamp,
 } from '@/services/forum.service';
 
 const fadeUp = (delay = 0) => ({
@@ -154,6 +155,12 @@ export default function ForumPage() {
   const [highlightedPostId, setHighlightedPostId] = React.useState<string | null>(null);
   const [likedPosts, setLikedPosts] = React.useState<Record<string, boolean>>({});
   const [savedPostIds, setSavedPostIds] = React.useState<Record<string, boolean>>({});
+  const [clockNow, setClockNow] = React.useState<number>(() => Date.now());
+
+  React.useEffect(() => {
+    const timer = window.setInterval(() => setClockNow(Date.now()), 30000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   // Đồng bộ danh sách bài Đã lưu riêng biệt theo từng tài khoản (chưa đăng nhập -> rỗng)
   React.useEffect(() => {
@@ -1004,10 +1011,18 @@ export default function ForumPage() {
                                 </span>
                               )}
                             </div>
-                            <span className="text-[10px] text-slate-400 flex items-center gap-1">
-                              <Clock className="w-3 h-3" />
-                              {post.timeAgo}
-                            </span>
+                            {(() => {
+                              const ts = formatForumPostTimestamp(post, clockNow);
+                              return (
+                                <span
+                                  className="text-[10px] text-slate-400 flex items-center gap-1"
+                                  title={ts.exactTooltip}
+                                >
+                                  <Clock className="w-3 h-3" />
+                                  {ts.label}
+                                </span>
+                              );
+                            })()}
                           </div>
                         </div>
 
