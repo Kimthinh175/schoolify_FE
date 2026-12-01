@@ -18,7 +18,7 @@ export interface AppNotificationItem {
   userId?: string;
   type: AppNotificationType;
   rawType?: string;
-  category?: NotificationCategory;
+  category?: NotificationCategory | string;
   title: string;
   /** Nội dung thông báo (đồng bộ với cột `message` trong ERD và `description` trên UI) */
   message?: string;
@@ -202,6 +202,7 @@ interface NotificationsState {
   hydrated: boolean;
   isSyncing: boolean;
   hydrate: () => void;
+  rehydrateFromStorage: () => void;
   syncFromBackend: () => Promise<void>;
   addNotification: (payload: {
     id: string;
@@ -210,7 +211,7 @@ interface NotificationsState {
     description?: string;
     message?: string;
     link?: string;
-    category?: NotificationCategory;
+    category?: NotificationCategory | string;
     userId?: string;
   }) => void;
   sendSystemNotification: (payload: {
@@ -237,6 +238,11 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
       const initial = readInitialNotifications();
       set({ items: initial, hydrated: true });
     }
+  },
+
+  rehydrateFromStorage: () => {
+    const latest = readInitialNotifications();
+    set({ items: latest, hydrated: true });
   },
 
   syncFromBackend: async () => {

@@ -21,6 +21,7 @@ import {
   ChevronUp,
   ExternalLink,
   Lock,
+  Flag,
   Bookmark,
   ChevronLeft,
   ChevronRight,
@@ -35,6 +36,7 @@ import {
   Image as ImageIcon,
   X,
   SlidersHorizontal,
+  Trash2,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -44,12 +46,15 @@ import { DropdownMenu, DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Avatar } from '@/components/ui/avatar';
 import { MathRenderer } from '@/components/ui/math-renderer';
 import { cn } from '@/lib/utils';
-import { ForumCommentSection } from '@/components/features/forum/ForumCommentSection';
+import { ReportModal } from '@/components/features/forum/ReportModal';
 import { ForumAskQuestionModal } from '@/components/features/forum/ForumAskQuestionModal';
+import { useAuthStore } from '@/store/auth.store';
 import {
   ForumPost,
   ForumTabStatus,
   forumService,
+  applyViewOverrides,
+  isUserPostAuthor,
 } from '@/services/forum.service';
 
 const fadeUp = (delay = 0) => ({
@@ -143,19 +148,78 @@ export default function ForumPage() {
   const [activeTab, setActiveTab] = React.useState<ForumTabStatus>('ALL');
   const [searchQuery, setSearchQuery] = React.useState('');
   const [currentPage, setCurrentPage] = React.useState(1);
+  const { user: authUser } = useAuthStore();
 
   // ── DỮ LIỆU TỪ FORUM.SERVICE.TS (Task #14) ──
   const [posts, setPosts] = React.useState<ForumPost[]>([]);
+  const postsRef = React.useRef<ForumPost[]>(posts);
+  postsRef.current = posts;
   const [isLoading, setIsLoading] = React.useState(true);
   const [isRefreshing, setIsRefreshing] = React.useState(false);
   const [isNewPostModalOpen, setIsNewPostModalOpen] = React.useState(false);
 
   // ── TƯƠNG TÁC TRÊN THẺ BÀI VIẾT ──
-  const [expandedPostId, setExpandedPostId] = React.useState<string | null>(null);
+  const [highlightedPostId, setHighlightedPostId] = React.useState<string | null>(null);
   const [likedPosts, setLikedPosts] = React.useState<Record<string, boolean>>({});
   const [savedPostIds, setSavedPostIds] = React.useState<Record<string, boolean>>(
     readInitialSavedPosts
   );
+
+  const handleDeletePost = async (postId: string, postTitle?: string) => {
+    if (
+      !confirm(
+        `Bạn có chắc chắn muốn xóa bài đăng "${postTitle || 'này'}" không? Sau khi xóa bài viết sẽ không thể khôi phục.`
+      )
+    ) {
+      return;
+    }
+    setPosts((prev) => prev.filter((p) => p.id !== postId));
+    try {
+      await forumService.deletePost(postId);
+    } catch {}
+  };
+
+  // ── XÁC ĐỊNH BÀI VIẾT TOP 1 THEO THÁNG (Nhiều Like, Xem & Bình Luận Nhất -> Thưởng 5 Ngọc) ──
+  const currentSysDate = React.useMemo(() => new Date(), []);
+  const currentMonthNum = currentSysDate.getMonth() + 1;
+  const currentYearNum = currentSysDate.getFullYear();
+
+  const isPostInCurrentMonth = React.useCallback(
+    (post: ForumPost) => {
+      if (!post.createdAt) return true;
+      const d = new Date(post.createdAt);
+      if (isNaN(d.getTime())) return true;
+      return d.getMonth() + 1 === currentMonthNum && d.getFullYear() === currentYearNum;
+    },
+    [currentMonthNum, currentYearNum]
+  );
+
+  const topPostOfMonth = React.useMemo(() => {
+    if (!posts || posts.length === 0) return null;
+
+    // Chỉ những bài viết có lượng tương tác thực sự (tối thiểu 10 lượt like hoặc 50 điểm tương tác) mới được xét Top 1
+    const eligiblePosts = posts.filter((p) => {
+      const score = (p.likesCount || 0) * 3 + (p.repliesCount || 0) * 3 + (p.viewsCount || 0);
+      return (p.likesCount || 0) >= 10 || score >= 50;
+    });
+    if (eligiblePosts.length === 0) return null;
+
+    const filtered = eligiblePosts.filter(isPostInCurrentMonth);
+    const pool = filtered.length > 0 ? filtered : eligiblePosts;
+
+    const sorted = [...pool].sort((a, b) => {
+      const scoreA = (a.likesCount || 0) * 3 + (a.repliesCount || 0) * 3 + (a.viewsCount || 0);
+      const scoreB = (b.likesCount || 0) * 3 + (b.repliesCount || 0) * 3 + (b.viewsCount || 0);
+      if (scoreB !== scoreA) return scoreB - scoreA;
+      if ((b.likesCount || 0) !== (a.likesCount || 0)) return (b.likesCount || 0) - (a.likesCount || 0);
+      if ((b.repliesCount || 0) !== (a.repliesCount || 0)) return (b.repliesCount || 0) - (a.repliesCount || 0);
+      return (b.viewsCount || 0) - (a.viewsCount || 0);
+    });
+
+    const best = sorted[0];
+    if (!best || (best.likesCount || 0) < 5) return null;
+    return best;
+  }, [posts, isPostInCurrentMonth]);
 
   React.useEffect(() => {
     let isMounted = true;
@@ -181,8 +245,42 @@ export default function ForumPage() {
       }
     }
     void fetchInitialPosts();
+
+    const handleCommentsUpdated = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (!detail) return;
+      setPosts((prev) =>
+        prev.map((p) => {
+          if (p.id === detail.postId || (detail.postSlug && p.slug === detail.postSlug)) {
+            return { ...p, repliesCount: detail.count };
+          }
+          return p;
+        })
+      );
+    };
+
+    const handlePostDeleted = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (!detail?.id) return;
+      const clean = String(detail.id).toLowerCase();
+      setPosts((prev) =>
+        prev.filter((p) => p.id.toLowerCase() !== clean && p.slug?.toLowerCase() !== clean)
+      );
+    };
+
+    const handlePostCreated = () => {
+      void fetchInitialPosts();
+    };
+
+    window.addEventListener('schoolify:forum-comments-updated', handleCommentsUpdated);
+    window.addEventListener('schoolify:forum-post-deleted', handlePostDeleted);
+    window.addEventListener('schoolify:forum-post-created', handlePostCreated);
+
     return () => {
       isMounted = false;
+      window.removeEventListener('schoolify:forum-comments-updated', handleCommentsUpdated);
+      window.removeEventListener('schoolify:forum-post-deleted', handlePostDeleted);
+      window.removeEventListener('schoolify:forum-post-created', handlePostCreated);
     };
   }, []);
 
@@ -233,8 +331,169 @@ export default function ForumPage() {
     setCurrentPage(1);
   };
 
-  const toggleComments = (postId: string) => {
-    setExpandedPostId((prev) => (prev === postId ? null : postId));
+  // Tự động mở rộng & cuộn mượt tới bài viết khi truy cập từ Chuông thông báo hoặc URL
+  const focusAndExpandPost = React.useCallback((targetSlugOrId: string) => {
+    const cleanTarget = targetSlugOrId.trim().toLowerCase();
+    const matched = postsRef.current.find(
+      (p) =>
+        p.id.toLowerCase() === cleanTarget ||
+        (p.slug && p.slug.toLowerCase() === cleanTarget) ||
+        (p.slug && p.slug.toLowerCase().includes(cleanTarget)) ||
+        (p.slug && cleanTarget.includes(p.slug.toLowerCase()))
+    );
+
+    if (matched) {
+      setHighlightedPostId(matched.id);
+
+      setTimeout(() => {
+        const el = document.getElementById(`forum-post-${matched.id}`);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+      }, 300);
+
+      setTimeout(() => {
+        setHighlightedPostId(null);
+      }, 3000);
+    }
+  }, []);
+
+  const handledUrlPostRef = React.useRef<string | null>(null);
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const searchParams = new URLSearchParams(window.location.search);
+    const postParam = searchParams.get('post');
+    if (postParam && handledUrlPostRef.current !== postParam && posts.length > 0) {
+      handledUrlPostRef.current = postParam;
+      focusAndExpandPost(postParam);
+    }
+  }, [posts.length, focusAndExpandPost]);
+
+  React.useEffect(() => {
+    const handleOpenPostEvent = (e: any) => {
+      const slug = e?.detail?.postSlug;
+      if (slug) {
+        focusAndExpandPost(slug);
+      }
+    };
+
+    const handleCommentAdded = (e: any) => {
+      const pId = e?.detail?.postId;
+      const pSlug = e?.detail?.postSlug;
+      setPosts((prev) =>
+        prev.map((p) => {
+          if (p.id === pId || (pSlug && p.slug === pSlug)) {
+            return {
+              ...p,
+              repliesCount: (p.repliesCount || 0) + 1,
+            };
+          }
+          return p;
+        })
+      );
+    };
+
+    const handleModerationUpdated = (e: any) => {
+      const { postId, patch } = e?.detail || {};
+      if (postId && patch) {
+        setPosts((prev) =>
+          prev.map((p) => {
+            if (p.id === postId || p.slug === postId) {
+              return {
+                ...p,
+                ...(patch.isPinned !== undefined ? { isPinned: patch.isPinned } : {}),
+                ...(patch.isLocked !== undefined ? { isLocked: patch.isLocked } : {}),
+                ...(patch.isHidden !== undefined ? { isHidden: patch.isHidden } : {}),
+              };
+            }
+            return p;
+          })
+        );
+      }
+    };
+
+    const handleStorageChange = (e: StorageEvent) => {
+      if (e.key === 'schoolify_forum_moderation_overrides') {
+        try {
+          const overrides = e.newValue ? JSON.parse(e.newValue) : {};
+          setPosts((prev) =>
+            prev.map((p) => {
+              const o = overrides[p.id] || (p.slug ? overrides[p.slug] : undefined);
+              if (!o) return p;
+              return {
+                ...p,
+                ...(o.isPinned !== undefined ? { isPinned: o.isPinned } : {}),
+                ...(o.isLocked !== undefined ? { isLocked: o.isLocked } : {}),
+                ...(o.isHidden !== undefined ? { isHidden: o.isHidden } : {}),
+              };
+            })
+          );
+        } catch {}
+      }
+    };
+
+    const handleViewUpdated = (e: any) => {
+      const { postId, viewsCount } = e?.detail || {};
+      if (postId && typeof viewsCount === 'number') {
+        const clean = String(postId).trim().toLowerCase();
+        setPosts((prev) =>
+          prev.map((p) =>
+            p.id.toLowerCase() === clean || (p.slug && p.slug.toLowerCase() === clean)
+              ? { ...p, viewsCount: Math.max(p.viewsCount || 0, viewsCount) }
+              : p
+          )
+        );
+      }
+    };
+
+    const handleRefreshViews = () => {
+      setPosts((prev) => prev.map(applyViewOverrides));
+    };
+
+    window.addEventListener('schoolify:open-forum-post', handleOpenPostEvent);
+    window.addEventListener('schoolify:forum-comment-added', handleCommentAdded);
+    window.addEventListener('schoolify:forum-moderation-updated', handleModerationUpdated);
+    window.addEventListener('schoolify:forum-view-updated', handleViewUpdated);
+    window.addEventListener('storage', handleStorageChange);
+    window.addEventListener('pageshow', handleRefreshViews);
+    window.addEventListener('focus', handleRefreshViews);
+    return () => {
+      window.removeEventListener('schoolify:open-forum-post', handleOpenPostEvent);
+      window.removeEventListener('schoolify:forum-comment-added', handleCommentAdded);
+      window.removeEventListener('schoolify:forum-moderation-updated', handleModerationUpdated);
+      window.removeEventListener('schoolify:forum-view-updated', handleViewUpdated);
+      window.removeEventListener('storage', handleStorageChange);
+      window.removeEventListener('pageshow', handleRefreshViews);
+      window.removeEventListener('focus', handleRefreshViews);
+    };
+  }, [focusAndExpandPost]);
+
+  const handleViewPost = React.useCallback((postId: string, postSlug?: string) => {
+    const target = postSlug || postId;
+    void forumService.incrementPostView(target);
+    setPosts((prev) =>
+      prev.map((p) => {
+        if (p.id === postId || (postSlug && p.slug === postSlug)) {
+          return { ...p, viewsCount: (p.viewsCount || 0) + 1 };
+        }
+        return p;
+      })
+    );
+  }, []);
+
+  // Modal Báo cáo & Yêu cầu đăng nhập
+  const [isReportModalOpen, setIsReportModalOpen] = React.useState(false);
+  const [reportTarget, setReportTarget] = React.useState<{
+    type: 'POST' | 'COMMENT';
+    id: string;
+    title?: string;
+  }>({ type: 'POST', id: '' });
+  const [reportSuccessMessage, setReportSuccessMessage] = React.useState<string | null>(null);
+
+  const handleOpenReport = (type: 'POST' | 'COMMENT', id: string, title?: string) => {
+    setReportTarget({ type, id, title });
+    setIsReportModalOpen(true);
   };
 
   const togglePostCardLike = async (postId: string, e: React.MouseEvent) => {
@@ -283,7 +542,11 @@ export default function ForumPage() {
   };
 
   const handlePostCreated = (createdPost: ForumPost) => {
-    setPosts((prev) => [createdPost, ...prev]);
+    const postWithZeroViews: ForumPost = {
+      ...createdPost,
+      viewsCount: 0,
+    };
+    setPosts((prev) => [postWithZeroViews, ...prev]);
     setCurrentPage(1);
   };
 
@@ -292,6 +555,7 @@ export default function ForumPage() {
     const qRaw = searchQuery.trim().toLowerCase();
     const qFold = stripVietnameseDiacritics(searchQuery);
     return posts.filter((post) => {
+      if (post.isHidden) return false; // Không hiển thị bài viết đã bị Admin ẩn
       const matchesSubject =
         selectedSubject === 'Tất cả' || normalizeForumSubject(post.subject) === selectedSubject;
       const matchesGrade =
@@ -307,21 +571,22 @@ export default function ForumPage() {
   const tabCounts = React.useMemo(() => {
     return {
       ALL: baseMatchedPosts.length,
-      UNSOLVED: baseMatchedPosts.filter((p) => !p.isSolved).length,
-      SOLVED: baseMatchedPosts.filter((p) => Boolean(p.isSolved)).length,
       SAVED: baseMatchedPosts.filter((p) => Boolean(savedPostIds[p.id] || p.isBookmarked)).length,
-      HOT: baseMatchedPosts.filter((p) => p.likesCount >= 15 || p.repliesCount >= 3).length,
     };
   }, [baseMatchedPosts, savedPostIds]);
 
-  // Lọc theo Tab trạng thái đang chọn
+  // Lọc theo Tab trạng thái đang chọn và ưu tiên đưa bài Ghim (isPinned) lên trên đầu
   const filteredPosts = React.useMemo(() => {
-    return baseMatchedPosts.filter((post) => {
-      if (activeTab === 'UNSOLVED') return !post.isSolved;
-      if (activeTab === 'SOLVED') return Boolean(post.isSolved);
+    const list = baseMatchedPosts.filter((post) => {
       if (activeTab === 'SAVED') return Boolean(savedPostIds[post.id] || post.isBookmarked);
-      if (activeTab === 'HOT') return post.likesCount >= 15 || post.repliesCount >= 3;
       return true;
+    });
+
+    return [...list].sort((a, b) => {
+      if (a.isPinned !== b.isPinned) {
+        return a.isPinned ? -1 : 1;
+      }
+      return 0;
     });
   }, [baseMatchedPosts, activeTab, savedPostIds]);
 
@@ -372,9 +637,6 @@ export default function ForumPage() {
           icon: React.ComponentType<{ className?: string }>;
         }> = [
           { id: 'ALL', label: 'Tất cả', count: tabCounts.ALL, icon: SlidersHorizontal },
-          { id: 'HOT', label: 'Sôi nổi', count: tabCounts.HOT, icon: Flame },
-          { id: 'UNSOLVED', label: 'Chưa giải', count: tabCounts.UNSOLVED, icon: Clock },
-          { id: 'SOLVED', label: 'Đã giải', count: tabCounts.SOLVED, icon: CheckCircle2 },
           { id: 'SAVED', label: 'Đã lưu', count: tabCounts.SAVED, icon: Bookmark },
         ];
 
@@ -382,7 +644,7 @@ export default function ForumPage() {
           <section className="relative z-20 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 sm:p-4 shadow-xs space-y-3">
             {/* Hàng trên: Tabs trạng thái câu hỏi gọn gàng theo màu chủ đạo #00B8DD */}
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
-              <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-950 p-1 rounded-xl border border-slate-200/80 dark:border-slate-800 overflow-x-auto max-w-full no-scrollbar">
+              <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-950 p-1 rounded-xl border border-slate-200/80 dark:border-slate-800">
                 {statusTabs.map((tab) => {
                   const Icon = tab.icon;
                   const isActive = activeTab === tab.id;
@@ -392,13 +654,13 @@ export default function ForumPage() {
                       type="button"
                       onClick={() => handleSelectTab(tab.id)}
                       className={cn(
-                        'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap cursor-pointer',
+                        'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap cursor-pointer select-none',
                         isActive
                           ? 'bg-[#00B8DD] text-white shadow-xs'
-                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800'
                       )}
                     >
-                      <Icon className="w-3.5 h-3.5" />
+                      <Icon className={cn('w-3.5 h-3.5', isActive ? 'text-white' : 'text-slate-500')} />
                       <span>{tab.label}</span>
                       <span
                         className={cn(
@@ -611,6 +873,8 @@ export default function ForumPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Main Feed (8 cols) */}
         <div className="lg:col-span-8 space-y-4">
+
+
           {isLoading ? (
             <div className="space-y-4">
               {[1, 2, 3].map((skeletonIdx) => (
@@ -672,34 +936,47 @@ export default function ForumPage() {
             </Card>
           ) : (
             paginatedPosts.map((post, idx) => {
-              const isExpanded = expandedPostId === post.id;
               const hasLiked = Boolean(likedPosts[post.id] ?? post.isLiked);
               const isSaved = Boolean(savedPostIds[post.id] ?? post.isBookmarked);
+              const isGlobalTopPost = Boolean(topPostOfMonth && topPostOfMonth.id === post.id);
 
               return (
                 <motion.div key={post.id} {...fadeUp(idx * 0.03)}>
                   <Card
+                    id={`forum-post-${post.id}`}
+                    data-slug={post.slug}
                     className={cn(
-                      'p-5 sm:p-6 rounded-2xl border transition-all bg-white dark:bg-slate-900',
-                      post.isPinned
-                        ? 'border-[#00B8DD]/50 bg-gradient-to-r from-[#E6F8FC]/30 to-white dark:from-slate-850 dark:to-slate-900'
-                        : 'border-slate-200 dark:border-slate-800 hover:border-[#00B8DD]/40',
-                      isExpanded && 'ring-2 ring-[#00B8DD]/30 shadow-md'
+                      'p-5 sm:p-6 rounded-2xl border transition-all bg-white dark:bg-slate-900 relative',
+                      'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700',
+                      highlightedPostId === post.id &&
+                        'ring-4 ring-[#00B8DD] border-[#00B8DD] shadow-xl animate-pulse'
                     )}
                   >
+                    {/* Huy hiệu Top 1 ở góc trái trên (màu xanh) */}
+                    {isGlobalTopPost && (
+                      <div
+                        className="absolute -top-2.5 -left-2.5 z-10 w-8 h-8 rounded-2xl bg-gradient-to-br from-[#00B8DD] to-[#007D99] text-white flex items-center justify-center font-bold shadow-md shadow-[#00B8DD]/35 ring-2 ring-white dark:ring-slate-900"
+                        title="Bài viết Top 1 dẫn đầu (+5 Ngọc Tri Thức)"
+                      >
+                        <Award className="w-4 h-4 fill-white" />
+                      </div>
+                    )}
+
                     <div className="space-y-3">
                       {/* Header info */}
                       <div className="flex items-center justify-between gap-3">
                         <div className="flex items-center gap-2.5">
                           <Avatar src={post.author.avatar} alt={post.author.name} size="sm" />
                           <div>
-                            <div className="flex items-center gap-2 flex-wrap">
+                            <div className="flex items-center gap-1.5 flex-wrap">
                               <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
                                 {post.author.name}
                               </h4>
-                              <span className="text-[10px] px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 font-semibold">
-                                {post.author.grade}
-                              </span>
+                              {post.author.badgeTitle && (
+                                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-gradient-to-r from-amber-500/15 to-purple-500/15 text-amber-700 dark:text-amber-300 border border-amber-400/40 shadow-xs">
+                                  👑 {post.author.badgeTitle}
+                                </span>
+                              )}
                             </div>
                             <span className="text-[10px] text-slate-400 flex items-center gap-1">
                               <Clock className="w-3 h-3" />
@@ -708,28 +985,20 @@ export default function ForumPage() {
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-1.5 shrink-0">
+                        <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
                           {post.isPinned && (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#00B8DD]/15 text-[#007D99] dark:text-[#00B8DD] border border-[#00B8DD]/30">
                               <Pin className="w-3 h-3 rotate-45" /> Đã ghim
                             </span>
                           )}
-                          {post.isSolved ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
-                              <CheckCircle2 className="w-3 h-3" /> Đã giải
-                            </span>
-                          ) : (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800">
-                              Chưa giải
-                            </span>
-                          )}
                         </div>
                       </div>
 
-                      {/* Title & Body with KaTeX Preview ngay ngoài thẻ danh sách (Task #13) */}
-                      <div
-                        onClick={() => toggleComments(post.id)}
-                        className="space-y-2 cursor-pointer group"
+                      {/* Title & Body with KaTeX Preview -> Bấm vào để mở trang chi tiết bài đăng */}
+                      <Link
+                        href={`/forum/${encodeURIComponent(post.slug || post.id)}`}
+                        onClick={() => handleViewPost(post.id, post.slug)}
+                        className="block space-y-2 cursor-pointer group"
                       >
                         <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white group-hover:text-[#007D99] dark:group-hover:text-[#00B8DD] transition-colors leading-snug">
                           <MathRenderer text={post.title} inline />
@@ -760,10 +1029,11 @@ export default function ForumPage() {
                             </span>
                           </div>
                         )}
-                      </div>
+                      </Link>
 
                       {/* Tags & Engagement metrics */}
-                      <div className="pt-2 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
+                      <div className="pt-2 space-y-2.5 text-xs text-slate-500">
+                        {/* Hàng 1: Tags */}
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#00B8DD]/10 text-[#007D99] dark:text-[#00B8DD]">
                             {post.subject} • Khối {post.grade}
@@ -783,7 +1053,8 @@ export default function ForumPage() {
                           ))}
                         </div>
 
-                        <div className="flex items-center gap-2 text-xs font-semibold">
+                        {/* Hàng 2: Nút tương tác (Like, Lưu, Thảo luận, Lượt xem, Báo cáo) */}
+                        <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
                           {/* Nút Like trên Card */}
                           <button
                             type="button"
@@ -815,78 +1086,53 @@ export default function ForumPage() {
                             <span className="hidden sm:inline">{isSaved ? 'Đã lưu' : 'Lưu'}</span>
                           </button>
 
-                          {/* BẤM COI LỜI GIẢI / BÌNH LUẬN */}
-                          <button
-                            type="button"
-                            onClick={() => toggleComments(post.id)}
-                            className={cn(
-                              'flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer',
-                              isExpanded
-                                ? 'bg-[#00B8DD] text-white shadow-xs'
-                                : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-[#00B8DD]/15 hover:text-[#007D99] dark:hover:text-[#00B8DD]'
-                            )}
+                          {/* BẤM COI LỜI GIẢI / BÌNH LUẬN -> MỞ TRANG BÀI ĐĂNG */}
+                          <Link
+                            href={`/forum/${encodeURIComponent(post.slug || post.id)}#forum-comments-section`}
+                            onClick={() => handleViewPost(post.id, post.slug)}
+                            className="flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-[#00B8DD]/15 hover:text-[#007D99] dark:hover:text-[#00B8DD]"
                           >
                             <MessageSquare className="w-3.5 h-3.5" />
                             <span>{post.repliesCount} thảo luận</span>
-                            {isExpanded ? (
-                              <ChevronUp className="w-3.5 h-3.5" />
-                            ) : (
-                              <ChevronDown className="w-3.5 h-3.5" />
-                            )}
-                          </button>
+                          </Link>
 
                           {/* Lượt xem */}
-                          <span className="hidden sm:flex items-center gap-1 text-slate-400 text-[11px]">
+                          <span className="flex items-center gap-1 text-slate-400 text-[11px]">
                             <Eye className="w-3.5 h-3.5" />
                             {post.viewsCount}
                           </span>
+
+                          {/* Nút Báo cáo bài viết */}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleOpenReport('POST', post.id, post.title);
+                            }}
+                            title="Báo cáo vi phạm bài viết này"
+                            className="flex items-center gap-1 text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 px-2 py-1 rounded-xl transition-all cursor-pointer text-[11px]"
+                          >
+                            <Flag className="w-3.5 h-3.5" />
+                            <span className="hidden md:inline">Báo cáo</span>
+                          </button>
+
+                          {/* Nút Xóa bài viết (Chỉ hiện khi là tác giả bài viết hoặc Admin) */}
+                          {isUserPostAuthor(post, authUser) && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleDeletePost(post.id, post.title);
+                              }}
+                              title="Xóa bài đăng của bạn"
+                              className="flex items-center gap-1 text-rose-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 px-2 py-1 rounded-xl transition-all cursor-pointer text-[11px] font-semibold"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span className="hidden sm:inline">Xóa bài</span>
+                            </button>
+                          )}
                         </div>
                       </div>
-
-                      {/* ── KHU VỰC BÌNH LUẬN & LỜI GIẢI HIỆN XUỐNG DƯỚI ── */}
-                      <AnimatePresence>
-                        {isExpanded && (
-                          <motion.div
-                            initial={{ opacity: 0, height: 0 }}
-                            animate={{ opacity: 1, height: 'auto' }}
-                            exit={{ opacity: 0, height: 0 }}
-                            transition={{ duration: 0.25, ease: 'easeOut' }}
-                            className="pt-5 mt-4 border-t border-slate-200 dark:border-slate-800 space-y-4 overflow-hidden"
-                          >
-                            <div className="flex items-center justify-between pb-1 bg-slate-50 dark:bg-slate-800/40 p-2.5 rounded-xl border border-slate-100 dark:border-slate-800">
-                              <span className="text-xs font-bold text-[#007D99] dark:text-[#00B8DD] flex items-center gap-1.5">
-                                <Sparkles className="w-4 h-4 text-[#00B8DD]" />
-                                Khung lời giải &amp; thảo luận chi tiết
-                              </span>
-                              <div className="flex items-center gap-3">
-                                <Link
-                                  href={`/forum/${post.slug || post.id}`}
-                                  className="text-xs text-slate-400 hover:text-[#00B8DD] flex items-center gap-1 font-semibold transition-colors"
-                                >
-                                  <span>Mở trang riêng</span>
-                                  <ExternalLink className="w-3 h-3" />
-                                </Link>
-                                <button
-                                  type="button"
-                                  onClick={() => toggleComments(post.id)}
-                                  className="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 font-semibold flex items-center gap-1 cursor-pointer"
-                                >
-                                  <span>Thu gọn</span>
-                                  <ChevronUp className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
-                            </div>
-
-                            <ForumCommentSection
-                              postId={post.id}
-                              postSlug={post.slug}
-                              postTitle={post.title}
-                              initialComments={post.initialComments}
-                              isLocked={Boolean(post.isLocked)}
-                            />
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
                     </div>
                   </Card>
                 </motion.div>
@@ -949,6 +1195,8 @@ export default function ForumPage() {
 
         {/* Right Sidebar Widget (4 cols) */}
         <div className="lg:col-span-4 space-y-6">
+
+
           {/* Top Helpers Box */}
           <Card className="p-5 rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-4 shadow-sm">
             <div className="flex items-center gap-2 text-slate-900 dark:text-white font-bold text-sm">
@@ -1002,6 +1250,19 @@ export default function ForumPage() {
         onPostCreated={handlePostCreated}
         defaultSubject={selectedSubject !== 'Tất cả' ? selectedSubject : 'Toán Học'}
         defaultGrade={selectedGrade !== 'ALL' ? selectedGrade : 12}
+      />
+
+      {/* Modal Báo cáo vi phạm bài viết */}
+      <ReportModal
+        isOpen={isReportModalOpen}
+        onClose={() => setIsReportModalOpen(false)}
+        targetType={reportTarget.type}
+        targetId={reportTarget.id}
+        targetTitle={reportTarget.title}
+        onSuccess={(msg) => {
+          setReportSuccessMessage(msg);
+          setTimeout(() => setReportSuccessMessage(null), 4000);
+        }}
       />
     </div>
   );
