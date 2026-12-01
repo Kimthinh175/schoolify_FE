@@ -2128,7 +2128,7 @@ html.no-gsap .flight-journey-pin {
 }
 
 #cong-nghe .ori-pillar.ori-intro {
-  height: calc(var(--ori-pin-h) * 2 + 60px);
+  height: calc(var(--ori-pin-h) * 2 + 420px);
 }
 
 #cong-nghe .ori-pillar + .ori-pillar {
@@ -2275,8 +2275,9 @@ html.dark #cong-nghe .ori-mini-card:focus-visible {
 
 #cong-nghe .ori-mini-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
+  min-height: 46px;
   padding-bottom: 8px;
   border-bottom: 1px dashed color-mix(in srgb, var(--accent) 34%, var(--ori-rule));
 }
@@ -2470,6 +2471,10 @@ html.dark #cong-nghe .ori-mini-card:focus-visible {
   #cong-nghe .ori-mini-card {
     padding: 10px 10px 6px;
     border-radius: 14px;
+  }
+
+  #cong-nghe .ori-mini-head {
+    min-height: 40px;
   }
 
   #cong-nghe .ori-mini-title {
