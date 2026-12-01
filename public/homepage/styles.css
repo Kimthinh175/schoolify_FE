@@ -2197,18 +2197,80 @@ html.no-gsap .flight-journey-pin {
   position: absolute;
   top: 0;
   left: 0;
+  opacity: 0;
   will-change: transform, opacity;
   filter: drop-shadow(0 8px 14px rgba(15, 23, 42, 0.14));
 }
 
-#cong-nghe .ori-intro-glider svg {
+#cong-nghe .ori-intro-plane-svg {
   display: block;
   width: clamp(74px, 6.4vw, 102px);
   height: auto;
+  transform: scaleX(-1);
+}
+
+#cong-nghe .ori-intro-wind {
+  position: absolute;
+  right: 102%;
+  top: 18%;
+  width: 54px;
+  height: 64%;
+  overflow: visible;
+  opacity: 0;
+  transition: opacity 0.24s ease;
+  pointer-events: none;
+}
+
+#cong-nghe .ori-intro-wind line {
+  stroke: #0097b8;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-dasharray: 14 10;
+  stroke-dashoffset: 0;
+  opacity: 0.72;
+}
+
+#cong-nghe .ori-intro-wind .w2 {
+  stroke: #64748b;
+  stroke-dasharray: 18 12;
+}
+
+#cong-nghe .ori-intro-glider.is-hovering .ori-intro-wind {
+  opacity: 1;
+}
+
+#cong-nghe .ori-intro-glider.is-hovering .ori-intro-wind line {
+  animation: oriWindStream 0.65s linear infinite;
+}
+
+#cong-nghe .ori-intro-glider.is-hovering .ori-intro-wind .w2 {
+  animation-duration: 0.52s;
+}
+
+#cong-nghe .ori-intro-glider.is-hovering .ori-intro-wind .w3 {
+  animation-duration: 0.78s;
+}
+
+@keyframes oriWindStream {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: 48;
+  }
 }
 
 html.dark #cong-nghe .ori-intro-glider {
   filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.45));
+}
+
+html.dark #cong-nghe .ori-intro-wind line {
+  stroke: #38bdf8;
+  opacity: 0.85;
+}
+
+html.dark #cong-nghe .ori-intro-wind .w2 {
+  stroke: #94a3b8;
 }
 
 #cong-nghe .ori-intro .ori-inner {
@@ -2458,8 +2520,12 @@ html.dark #cong-nghe .ori-mini-card:focus-visible {
     padding-bottom: 24px;
   }
 
-  #cong-nghe .ori-intro-glider svg {
+  #cong-nghe .ori-intro-plane-svg {
     width: clamp(64px, 14vw, 84px);
+  }
+
+  #cong-nghe .ori-intro-wind {
+    width: 38px;
   }
 
   #cong-nghe .ori-intro .ori-inner {

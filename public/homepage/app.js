@@ -2733,14 +2733,14 @@
   let lastT = performance.now(), animFrames = 0, slowFrames = 0;
   let oriRaf = 0;
   let oriDisposed = false;
-  let gliderCur = -1, gliderLast = NaN;
-  let introDwellStart = 0, introDwellMs = 0, introDwellBase = 0, introDwellFloor = 0, introDwellSy = 0;
-  window.__triggerOriIntroDwell = (ms = 2000) => {
-    introDwellStart = performance.now();
-    introDwellMs = Math.max(400, Number(ms) || 2000);
-    introDwellBase = gliderCur >= 0 ? Math.min(gliderCur, 0.72) : 0.34;
-    introDwellFloor = introDwellBase;
-    introDwellSy = window.scrollY || 0;
+  let gliderFlightState = 'idle'; // 'idle' | 'active' | 'done'
+  let gliderFlightStart = 0;
+  let gliderLastKey = '';
+  window.__triggerOriIntroDwell = () => {
+    if (gliderFlightState === 'idle') {
+      gliderFlightState = 'active';
+      gliderFlightStart = performance.now();
+    }
   };
   function frame(now) {
     if (oriDisposed || document.hidden) {
@@ -2769,34 +2769,78 @@
       }
 
       if (oriIntroGlider) {
-        const startScroll = introBox.top - vh * 0.92;
-        const exitTop = sheets[0] ? sheets[0].top - (BAR + vh * 0.14) : (introBox.top + introBox.height - BAR);
-        const rawProg = clamp((sy - startScroll) / Math.max(vh * 0.85, exitTop - startScroll));
-        if (introDwellMs > 0) {
-          if (sy < introDwellSy - 40 || rawProg <= 0.02) {
-            introDwellMs = 0;
-            introDwellFloor = 0;
-          } else {
-            const elapsed = now - introDwellStart;
-            const dwellRatio = clamp(elapsed / (introDwellMs * 0.9));
-            const eased = dwellRatio * dwellRatio * (3 - 2 * dwellRatio);
-            introDwellFloor = Math.max(introDwellFloor, introDwellBase + (0.94 - introDwellBase) * eased);
+        const gw = introBox.gliderW || 96;
+        const leftExitX = -(gw + 56);
+        const rightExitX = vw + 64;
+        const centerX = Math.max(12, (vw - gw) * 0.5);
+
+        let gx = leftExitX, gy = 0, gRot = 0, gScaleY = 1, gAlpha = 0, hovering = false;
+
+        if (reduce) {
+          if (introVisible) {
+            gx = centerX;
+            gAlpha = 0.92;
+          }
+        } else {
+          if (introTop > vh * 0.90) {
+            gliderFlightState = 'idle';
+          } else if (
+            gliderFlightState === 'idle' &&
+            introVisible &&
+            introTop <= BAR + Math.round(vh * 0.24) &&
+            firstNextTop > BAR + 60
+          ) {
+            gliderFlightState = 'active';
+            gliderFlightStart = now;
+          }
+
+          if (gliderFlightState === 'active') {
+            const elapsed = Math.max(0, (now - gliderFlightStart) / 1000);
+            const IN_DUR = 0.52;
+            const HOVER_DUR = 2.00;
+            const OUT_DUR = 0.58;
+            const TOTAL_DUR = IN_DUR + HOVER_DUR + OUT_DUR;
+
+            if (elapsed < IN_DUR) {
+              const p = elapsed / IN_DUR;
+              const e = 1 - Math.pow(1 - p, 3);
+              gx = leftExitX + (centerX - leftExitX) * e;
+              gy = -Math.sin(p * Math.PI) * 6.5;
+              gRot = -5.5 * (1 - e) + 1.4 * Math.sin(p * Math.PI);
+              gAlpha = clamp(p * 4.5);
+              hovering = p > 0.75;
+            } else if (elapsed < IN_DUR + HOVER_DUR) {
+              const h = elapsed - IN_DUR;
+              const edge = Math.min(1, h / 0.20) * Math.min(1, (HOVER_DUR - h) / 0.20);
+              gx = centerX + (Math.sin(h * 2.5) * 8 + Math.sin(h * 5.2) * 3.5) * edge;
+              gy = (Math.sin(h * 3.1 + 0.6) * 5.5 + Math.cos(h * 6.4) * 2.2) * edge;
+              gRot = (Math.cos(h * 2.8) * 3.6 + Math.sin(h * 6.1) * 1.4) * edge;
+              gScaleY = 1 - 0.07 * Math.sin(h * 4.2) * edge;
+              gAlpha = 1;
+              hovering = true;
+            } else if (elapsed < TOTAL_DUR) {
+              const p = (elapsed - IN_DUR - HOVER_DUR) / OUT_DUR;
+              const e = p * p * (0.32 + 0.68 * p);
+              gx = centerX + (rightExitX - centerX) * e;
+              gy = -9 * e;
+              gRot = -4.5 * e + 2 * Math.sin(p * Math.PI);
+              gAlpha = p > 0.88 ? clamp((1 - p) / 0.12) : 1;
+            } else {
+              gliderFlightState = 'done';
+              gx = rightExitX;
+              gAlpha = 0;
+            }
+          } else if (gliderFlightState === 'done') {
+            gx = rightExitX;
+            gAlpha = 0;
           }
         }
-        const tgtProg = reduce ? 0.34 : Math.max(rawProg, introDwellFloor);
-        if (gliderCur < 0) gliderCur = tgtProg;
-        else gliderCur += (tgtProg - gliderCur) * kS;
-        if (Math.abs(tgtProg - gliderCur) < 0.0005) gliderCur = tgtProg;
 
-        if (gliderCur !== gliderLast) {
-          gliderLast = gliderCur;
-          const startX = vw + 28;
-          const endX = -(introBox.gliderW + 44);
-          const gx = startX + (endX - startX) * gliderCur;
-          const gy = Math.sin(gliderCur * Math.PI * 2) * 3.5;
-          const gRot = Math.cos(gliderCur * Math.PI * 2) * -1.4;
-          const gAlpha = gliderCur <= 0.01 || gliderCur >= 0.99 ? 0 : 1;
-          oriIntroGlider.style.transform = `translate3d(${gx.toFixed(1)}px, ${gy.toFixed(1)}px, 0) rotate(${gRot.toFixed(2)}deg)`;
+        const styleKey = `${gx.toFixed(1)}|${gy.toFixed(1)}|${gRot.toFixed(2)}|${gScaleY.toFixed(3)}|${gAlpha.toFixed(2)}|${hovering ? 1 : 0}`;
+        if (styleKey !== gliderLastKey) {
+          gliderLastKey = styleKey;
+          oriIntroGlider.classList.toggle('is-hovering', hovering);
+          oriIntroGlider.style.transform = `translate3d(${gx.toFixed(1)}px, ${gy.toFixed(1)}px, 0) rotate(${gRot.toFixed(2)}deg) scaleY(${gScaleY.toFixed(3)})`;
           oriIntroGlider.style.opacity = String(gAlpha);
         }
       }
@@ -4111,18 +4155,21 @@
       const oriSection = document.getElementById('cong-nghe');
       const oriBarPx = oriSection ? parseFloat(getComputedStyle(oriSection).getPropertyValue('--ori-bar')) || 80 : 80;
       const oriFoldPx = oriSection ? parseFloat(getComputedStyle(oriSection).getPropertyValue('--ori-fold')) || 300 : 300;
+      let oriIntroY = 0;
       const oriIntroEl = document.querySelector('#cong-nghe .ori-pillar.ori-intro');
       if (oriIntroEl) {
         const ir = oriIntroEl.getBoundingClientRect();
-        const introStopY = Math.round(ir.top + y - oriBarPx + 120);
+        const introStopY = Math.round(ir.top + y - oriBarPx + 50);
         if (introStopY > cdEnd + 20 && introStopY < ctaTargetY - 180) {
+          oriIntroY = introStopY;
           dwellStops.push({
             targetY: introStopY,
-            dwellMs: 2000,
+            dwellMs: 2450,
+            brakeDist: 280,
             visited: false,
             onArrive: () => {
               if (typeof window.__triggerOriIntroDwell === 'function') {
-                window.__triggerOriIntroDwell(2000);
+                window.__triggerOriIntroDwell();
               }
             }
           });
@@ -4203,7 +4250,7 @@
         }
       });
 
-      return { cdTop, pinDist, cdEnd, ctaTargetY, dwellStops, focalPoints, isMobile };
+      return { cdTop, pinDist, cdEnd, oriIntroY, ctaTargetY, dwellStops, focalPoints, isMobile };
     };
 
     const setAutoUi = (on) => {
@@ -4306,8 +4353,10 @@
         }
 
         let targetSpeed = tour.isMobile ? 420 : 520;
+        let speedBlend = 9.0;
+        const stopBrakeDist = nextDwell ? (nextDwell.brakeDist || 220) : 220;
 
-        if (nextDwell && nextDwell.targetY - curY <= 220) {
+        if (nextDwell && nextDwell.targetY - curY <= stopBrakeDist) {
           const distToStop = nextDwell.targetY - curY;
           if (distToStop <= 3.5) {
             // Chạm đúng điểm dừng: khóa vị trí, kích hoạt animation thanh tiến trình / gõ chữ và dừng
@@ -4322,16 +4371,18 @@
             return;
           }
           // Giảm tốc êm ái khi tiến vào điểm dừng
-          targetSpeed = Math.max(48, distToStop * 2.1);
+          const isOriIntroStop = Boolean(tour.oriIntroY && Math.abs(nextDwell.targetY - tour.oriIntroY) < 4);
+          if (isOriIntroStop) speedBlend = 15.0;
+          targetSpeed = Math.max(50, distToStop * (isOriIntroStop ? 2.4 : 2.1));
         } else if (rem < 420) {
           targetSpeed = Math.max(42, rem * 1.28);
         } else if (curY >= tour.cdTop - 30 && curY <= tour.cdEnd) {
+          const pCD = Math.max(0, Math.min(1, (curY - tour.cdTop) / Math.max(1, tour.pinDist)));
           if (tour.isMobile) {
-            // Trên mobile, #chuyen-dich dùng native sticky 185svh nên lướt mượt đều với tốc độ 250 px/s
-            targetSpeed = 250;
+            targetSpeed = pCD >= 0.78 ? 780 : 250;
+            if (pCD >= 0.78) speedBlend = 13.0;
           } else {
             // Điều tốc chuyên biệt trong section #chuyen-dich trên desktop
-            const pCD = Math.max(0, Math.min(1, (curY - tour.cdTop) / Math.max(1, tour.pinDist)));
             if (pCD < 0.04) {
               targetSpeed = 440;
             } else if (pCD < 0.16) {
@@ -4343,9 +4394,13 @@
             } else if (pCD < 0.78) {
               targetSpeed = Math.max(150, Math.round((0.21 * tour.pinDist) / 2.65));
             } else {
-              targetSpeed = 460;
+              targetSpeed = 960;
+              speedBlend = 14.0;
             }
           }
+        } else if (tour.oriIntroY && curY > tour.cdEnd && curY < tour.oriIntroY - stopBrakeDist) {
+          targetSpeed = tour.isMobile ? 1350 : 1950;
+          speedBlend = 15.5;
         } else {
           for (let i = 0; i < tour.focalPoints.length; i++) {
             const fp = tour.focalPoints[i];
@@ -4358,7 +4413,7 @@
           }
         }
 
-        currentSpeed += (targetSpeed - currentSpeed) * (1 - Math.exp(-9.0 * dt));
+        currentSpeed += (targetSpeed - currentSpeed) * (1 - Math.exp(-speedBlend * dt));
         curY = Math.min(tour.ctaTargetY, curY + currentSpeed * dt);
 
         setInstantScrollY(curY);
