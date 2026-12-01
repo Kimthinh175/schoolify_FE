@@ -268,7 +268,7 @@ export default function AdminForumPage() {
 
   // Thống kê 4 thẻ KPI
   const totalPosts = posts.length;
-  const totalSolved = posts.filter((p) => p.isSolved).length;
+  const totalNormal = posts.filter((p) => !p.isLocked && !p.isHidden).length;
   const totalLocked = posts.filter((p) => p.isLocked).length;
   const totalPendingReports = reports.filter((r) => r.status === 'PENDING').length;
 
@@ -291,7 +291,7 @@ export default function AdminForumPage() {
       if (statusFilter === 'PINNED' && !p.isPinned) return false;
       if (statusFilter === 'LOCKED' && !p.isLocked) return false;
       if (statusFilter === 'HIDDEN' && !p.isHidden) return false;
-      if (statusFilter === 'SOLVED' && !p.isSolved) return false;
+      if (statusFilter === 'NORMAL' && (p.isLocked || p.isHidden)) return false;
       return true;
     });
   }, [posts, searchQuery, subjectFilter, gradeFilter, statusFilter]);
@@ -483,17 +483,17 @@ export default function AdminForumPage() {
         <Card className="p-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-              Đã Giải Quyết (Chuẩn)
+              Trạng Thái Bình Thường
             </span>
             <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
               <ShieldCheck className="w-4 h-4" />
             </div>
           </div>
           <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-2">
-            {totalSolved}
+            {totalNormal}
           </div>
           <p className="text-[11px] text-slate-400 mt-0.5">
-            Đạt {totalPosts > 0 ? Math.round((totalSolved / totalPosts) * 100) : 0}% lời giải chuẩn
+            Đạt {totalPosts > 0 ? Math.round((totalNormal / totalPosts) * 100) : 0}% chủ đề đang hiển thị
           </p>
         </Card>
 
@@ -623,10 +623,10 @@ export default function AdminForumPage() {
                   className="h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-xs font-semibold text-slate-700 dark:text-slate-300 focus:outline-none cursor-pointer"
                 >
                   <option value="ALL">Trạng thái: Tất cả</option>
+                  <option value="NORMAL">Bình thường</option>
                   <option value="PINNED">Đã ghim (Pin)</option>
                   <option value="LOCKED">Bị khóa bình luận (Lock)</option>
                   <option value="HIDDEN">Đã ẩn (Hidden)</option>
-                  <option value="SOLVED">Đã có lời giải chuẩn (Solved)</option>
                 </select>
               </div>
             </div>
@@ -665,9 +665,9 @@ export default function AdminForumPage() {
                               Đã ẩn
                             </span>
                           )}
-                          {post.isSolved && (
+                          {!post.isLocked && !post.isHidden && (
                             <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 flex items-center gap-0.5">
-                              <ShieldCheck className="w-2.5 h-2.5" /> Chuẩn nhất
+                              <ShieldCheck className="w-2.5 h-2.5" /> Bình thường
                             </span>
                           )}
                         </div>
@@ -814,13 +814,10 @@ export default function AdminForumPage() {
                                 Ẩn
                               </span>
                             )}
-                            {post.isSolved && (
+                            {!post.isLocked && !post.isHidden && (
                               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 flex items-center gap-0.5">
-                                <ShieldCheck className="w-2.5 h-2.5" /> Đã xong
+                                <ShieldCheck className="w-2.5 h-2.5" /> Bình thường
                               </span>
-                            )}
-                            {!post.isPinned && !post.isLocked && !post.isHidden && !post.isSolved && (
-                              <span className="text-slate-400 text-[11px]">Bình thường</span>
                             )}
                           </div>
                         </td>
