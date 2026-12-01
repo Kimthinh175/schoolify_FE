@@ -68,7 +68,9 @@ export function ReportModal({
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [successMsg, setSuccessMsg] = React.useState<string | null>(null);
 
-  React.useEffect(() => {
+  const [prevIsOpen, setPrevIsOpen] = React.useState(isOpen);
+  if (isOpen !== prevIsOpen) {
+    setPrevIsOpen(isOpen);
     if (isOpen) {
       setSelectedReason('SPAM');
       setDescription('');
@@ -76,7 +78,7 @@ export function ReportModal({
       setErrorMsg(null);
       setSuccessMsg(null);
     }
-  }, [isOpen]);
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
