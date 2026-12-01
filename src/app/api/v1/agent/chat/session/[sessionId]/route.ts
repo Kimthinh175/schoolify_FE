@@ -21,11 +21,15 @@ export async function GET(
       return NextResponse.json({ success: false, message: 'Thiếu sessionId' }, { status: 400 });
     }
 
-    const beRes = await fetch(`${BE_BASE_URL}/agent/chat/session/${encodeURIComponent(sessionId)}`, {
-      method: 'GET',
-      headers: buildAuthHeaders(req),
-      signal: AbortSignal.timeout(6000),
-    });
+    const search = req.nextUrl.search || '';
+    const beRes = await fetch(
+      `${BE_BASE_URL}/agent/chat/session/${encodeURIComponent(sessionId)}${search}`,
+      {
+        method: 'GET',
+        headers: buildAuthHeaders(req),
+        signal: AbortSignal.timeout(6000),
+      }
+    );
 
     if (beRes.ok) {
       const data = await beRes.json();

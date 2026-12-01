@@ -85,8 +85,11 @@ export function Dialog({
     <AnimatePresence>
       {modalOpen && (
         <div
+          data-lenis-prevent=""
+          data-lenis-prevent-wheel=""
+          data-lenis-prevent-touch=""
           className={cn(
-            'fixed inset-0 z-[100] flex justify-center overflow-hidden',
+            'fixed inset-0 z-[999] flex justify-center overflow-hidden',
             fullscreen
               ? 'p-0 items-stretch bg-white dark:bg-slate-950'
               : cn(

@@ -411,7 +411,10 @@ export function NotificationBellMenu() {
           role="dialog"
           aria-label="Danh sách thông báo"
           data-testid="navbar-notification-dropdown"
-          className="fixed inset-x-3 top-[68px] sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[400px] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xl shadow-slate-900/15 dark:shadow-black/60 z-50 overflow-hidden text-slate-800 dark:text-slate-100"
+          data-lenis-prevent=""
+          data-lenis-prevent-wheel=""
+          data-lenis-prevent-touch=""
+          className="fixed inset-x-3 top-[68px] sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[400px] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xl shadow-slate-900/15 dark:shadow-black/60 z-[999] overflow-hidden text-slate-800 dark:text-slate-100"
         >
           {/* Header */}
           <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-900/80">
@@ -493,7 +496,12 @@ export function NotificationBellMenu() {
           </div>
 
           {/* Notification Items List */}
-          <div className="max-h-[min(380px,62dvh)] overflow-y-auto overscroll-contain divide-y divide-slate-100 dark:divide-slate-800/80">
+          <div
+            data-lenis-prevent=""
+            data-lenis-prevent-wheel=""
+            data-lenis-prevent-touch=""
+            className="max-h-[min(380px,62dvh)] overflow-y-auto overscroll-contain divide-y divide-slate-100 dark:divide-slate-800/80"
+          >
             {filteredItems.length === 0 ? (
               <div className="py-10 px-4 text-center space-y-2">
                 <div className="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-400 mx-auto flex items-center justify-center">
@@ -618,6 +626,7 @@ export function NotificationBellMenu() {
         isOpen={isCenterModalOpen}
         onClose={() => setIsCenterModalOpen(false)}
         maxWidth="2xl"
+        containerClassName="z-[999]"
         className="h-[85dvh] sm:h-[82dvh] max-h-[760px]"
         bodyClassName="flex flex-col overflow-hidden pr-0 pt-3.5 pb-0"
         title={
@@ -758,7 +767,12 @@ export function NotificationBellMenu() {
               </div>
 
               {/* Vùng danh sách cuộn độc lập duy nhất (overscroll-contain, flex-1 min-h-0) */}
-              <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain divide-y divide-slate-100 dark:divide-slate-800/80 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-950">
+              <div
+                data-lenis-prevent=""
+                data-lenis-prevent-wheel=""
+                data-lenis-prevent-touch=""
+                className="flex-1 min-h-0 overflow-y-auto overscroll-contain divide-y divide-slate-100 dark:divide-slate-800/80 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-950"
+              >
                 {filteredCenterList.length === 0 ? (
                   <div className="py-14 px-4 text-center space-y-2.5">
                     <div className="w-11 h-11 rounded-2xl bg-slate-100 dark:bg-slate-900 text-slate-400 mx-auto flex items-center justify-center">
