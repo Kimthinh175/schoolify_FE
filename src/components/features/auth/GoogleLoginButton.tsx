@@ -89,8 +89,13 @@ export function GoogleLoginButton({
     try {
       const profileType = 'STUDENT';
 
+      if (typeof document !== 'undefined') {
+        document.cookie = 'access_token=; path=/; max-age=0; SameSite=Lax';
+      }
+
       const res = await fetch('/api/v1/auth/google', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           idToken: payload.idToken,

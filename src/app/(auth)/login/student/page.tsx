@@ -26,7 +26,8 @@ import { initAuthPopupSession, notifyAuthSuccessAndKillPopup } from '@/lib/auth-
 function StudentLoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const returnUrl = searchParams.get('returnUrl') || '/luyen-thi';
+  const rawReturnUrl = searchParams.get('returnUrl') || '/luyen-thi';
+  const returnUrl = rawReturnUrl.startsWith('/admin') ? '/luyen-thi' : rawReturnUrl;
   const isRedirectedFromExam =
     returnUrl.includes('exam-room') ||
     returnUrl.includes('olympiad') ||
@@ -102,8 +103,12 @@ function StudentLoginForm() {
     }
     setIsLoading(true);
     try {
+      if (typeof document !== 'undefined') {
+        document.cookie = 'access_token=; path=/; max-age=0; SameSite=Lax';
+      }
       const res = await fetch('/api/v1/auth/verify-otp', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           phone: phone.trim(),
