@@ -1227,10 +1227,14 @@ export const forumService = {
   /**
    * Upload ảnh chụp đề bài / vở nháp (<= 5MB) qua Backend Cloudinary (`POST /api/v1/forum/upload`)
    */
-  async uploadImage(file: File): Promise<{
+  async uploadImage(
+    file: File,
+    folder?: string
+  ): Promise<{
     ok: boolean;
     url?: string;
     publicId?: string;
+    provider?: string;
     message?: string;
   }> {
     const MAX_BYTES = 5 * 1024 * 1024;
@@ -1245,7 +1249,11 @@ export const forumService = {
       const formData = new FormData();
       formData.append('file', file);
 
-      const res = await fetch('/api/v1/forum/upload', {
+      const uploadUrl = folder
+        ? `/api/v1/forum/upload?folder=${encodeURIComponent(folder)}`
+        : '/api/v1/forum/upload';
+
+      const res = await fetch(uploadUrl, {
         method: 'POST',
         headers: getAuthHeaders(false), // Không đặt Content-Type: application/json để trình duyệt tự gắn multipart boundary
         body: formData,

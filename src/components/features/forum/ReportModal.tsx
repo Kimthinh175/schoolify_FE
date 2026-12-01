@@ -84,33 +84,31 @@ function readFileAsDataUrl(file: File): Promise<string> {
 }
 
 async function uploadEvidenceImage(item: EvidenceImageItem): Promise<string> {
+  // 1. Ưu tiên đẩy qua Backend (đọc CLOUDINARY_* trong schoolify_BE/.env) vào thư mục schoolify_forum/reports
   try {
-    const uploadRes = await forumService.uploadImage(item.file);
-    if (uploadRes.ok && uploadRes.url) {
+    const uploadRes = await forumService.uploadImage(item.file, 'schoolify_forum/reports');
+    if (uploadRes.ok && uploadRes.url && uploadRes.url.startsWith('http')) {
       return uploadRes.url;
     }
   } catch {
-    // try cloudinary route fallback
+    // thử route Cloudinary của FE bên dưới
   }
 
-  try {
-    const fd = new FormData();
-    fd.append('file', item.file);
-    const res = await fetch('/api/v1/upload/cloudinary', {
-      method: 'POST',
-      body: fd,
-    });
-    if (res.ok) {
-      const json = (await res.json().catch(() => null)) as Record<string, unknown> | null;
-      if (typeof json?.url === 'string' && json.url) {
-        return json.url;
-      }
-    }
-  } catch {
-    // fallback to dataUrl
+  // 2. Dự phòng đẩy trực tiếp qua API Cloudinary của FE (.env.local)
+  const fd = new FormData();
+  fd.append('file', item.file);
+  const res = await fetch('/api/v1/upload/cloudinary', {
+    method: 'POST',
+    body: fd,
+  });
+  const json = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+  if (res.ok && typeof json?.url === 'string' && json.url) {
+    return json.url;
   }
 
-  return item.previewUrl;
+  throw new Error(
+    String(json?.message || `Không thể tải ảnh "${item.name}" lên Cloudinary. Vui lòng kiểm tra cấu hình .env.`)
+  );
 }
 
 export function ReportModal({
@@ -253,8 +251,12 @@ export function ReportModal({
       setTimeout(() => {
         onClose();
       }, 1500);
-    } catch {
-      setErrorMsg('Có lỗi xảy ra khi gửi báo cáo. Vui lòng thử lại sau.');
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error && err.message
+          ? err.message
+          : 'Có lỗi xảy ra khi gửi báo cáo. Vui lòng thử lại sau.'
+      );
     } finally {
       setIsSubmitting(false);
     }
