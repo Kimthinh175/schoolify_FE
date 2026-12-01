@@ -165,6 +165,7 @@ export interface AdminForumReportItem {
   targetTitleOrSnippet: string;
   reason: string;
   reasonLabel: string;
+  reasonLabels?: string[];
   description?: string;
   evidenceUrls?: string[];
   status: 'PENDING' | 'RESOLVED' | 'REJECTED';
@@ -172,6 +173,12 @@ export interface AdminForumReportItem {
   adminNote?: string;
   createdAt: string;
   createdAtIso?: string;
+  /** Tổng số lượt người báo cáo cùng 1 bài viết / bình luận */
+  reportCount?: number;
+  /** Toàn bộ ID các bản ghi báo cáo gốc được gộp trong nhóm này */
+  reportIds?: string[];
+  /** Danh sách các người đã báo cáo */
+  reporters?: Array<{ id: string; name: string; role: string }>;
 }
 
 const REPORT_REASON_LABELS: Record<string, string> = {
@@ -236,6 +243,94 @@ function pushReportNotificationToBell(report: AdminForumReportItem): void {
   } catch {
     // ignore notification sync error
   }
+}
+
+function groupReportsByTarget(items: AdminForumReportItem[]): AdminForumReportItem[] {
+  const sorted = [...items].sort((a, b) => {
+    const tA = a.createdAtIso ? new Date(a.createdAtIso).getTime() : 0;
+    const tB = b.createdAtIso ? new Date(b.createdAtIso).getTime() : 0;
+    return tB - tA;
+  });
+
+  const groups = new Map<string, AdminForumReportItem>();
+
+  for (const item of sorted) {
+    const normalizedTarget = (
+      item.targetId ||
+      item.targetSlug ||
+      item.targetTitleOrSnippet ||
+      item.id
+    )
+      .trim()
+      .toLowerCase();
+    const key = `${item.targetType}::${normalizedTarget}::${item.status}`;
+    const itemCount = Math.max(1, item.reportCount ?? 1);
+    const itemIds = item.reportIds && item.reportIds.length > 0 ? item.reportIds : [item.id];
+    const itemReporters =
+      item.reporters && item.reporters.length > 0
+        ? item.reporters
+        : [{ id: item.reporterId, name: item.reporterName, role: item.reporterRole }];
+    const itemReasonLabels =
+      item.reasonLabels && item.reasonLabels.length > 0 ? item.reasonLabels : [item.reasonLabel];
+
+    const existing = groups.get(key);
+    if (!existing) {
+      groups.set(key, {
+        ...item,
+        reportCount: itemCount,
+        reportIds: [...itemIds],
+        reporters: [...itemReporters],
+        reasonLabels: [...itemReasonLabels],
+        evidenceUrls: item.evidenceUrls ? [...item.evidenceUrls] : [],
+      });
+      continue;
+    }
+
+    existing.reportCount = (existing.reportCount ?? 1) + itemCount;
+
+    const mergedIds = new Set([...(existing.reportIds || [existing.id]), ...itemIds]);
+    existing.reportIds = Array.from(mergedIds);
+
+    const existingReporters = existing.reporters || [];
+    for (const rep of itemReporters) {
+      const alreadyHas = existingReporters.some(
+        (r) => r.name.trim().toLowerCase() === rep.name.trim().toLowerCase() && r.id === rep.id
+      );
+      if (!alreadyHas) {
+        existingReporters.push(rep);
+      }
+    }
+    existing.reporters = existingReporters;
+
+    const mergedReasons = new Set([
+      ...(existing.reasonLabels || [existing.reasonLabel]),
+      ...itemReasonLabels,
+    ]);
+    existing.reasonLabels = Array.from(mergedReasons);
+
+    const mergedEvidence = new Set([
+      ...(existing.evidenceUrls || []),
+      ...(item.evidenceUrls || []),
+    ]);
+    existing.evidenceUrls = Array.from(mergedEvidence);
+
+    if (!existing.description && item.description) {
+      existing.description = item.description;
+    }
+    if (
+      existing.targetTitleOrSnippet.startsWith('Bài viết #') &&
+      item.targetTitleOrSnippet &&
+      !item.targetTitleOrSnippet.startsWith('Bài viết #')
+    ) {
+      existing.targetTitleOrSnippet = item.targetTitleOrSnippet;
+    }
+  }
+
+  return Array.from(groups.values()).sort((a, b) => {
+    const tA = a.createdAtIso ? new Date(a.createdAtIso).getTime() : 0;
+    const tB = b.createdAtIso ? new Date(b.createdAtIso).getTime() : 0;
+    return tB - tA;
+  });
 }
 
 function mapBackendReportToItem(raw: Record<string, unknown>): AdminForumReportItem {
@@ -1502,7 +1597,8 @@ export const forumService = {
       // fallback to local reports
     }
 
-    // Gộp báo cáo từ Backend với báo cáo local (ưu tiên dữ liệu Backend nếu trùng ID)
+    // Gộp báo cáo từ Backend với báo cáo local (ưu tiên dữ liệu Backend nếu trùng ID),
+    // sau đó gom các báo cáo nhắm vào cùng 1 bài viết / bình luận thành 1 dòng + tăng số lượt báo cáo
     const localItems = readLocalReports();
     const byId = new Map<string, AdminForumReportItem>();
 
@@ -1518,11 +1614,7 @@ export const forumService = {
       }
     }
 
-    return Array.from(byId.values()).sort((a, b) => {
-      const tA = a.createdAtIso ? new Date(a.createdAtIso).getTime() : 0;
-      const tB = b.createdAtIso ? new Date(b.createdAtIso).getTime() : 0;
-      return tB - tA;
-    });
+    return groupReportsByTarget(Array.from(byId.values()));
   },
 
   /**
@@ -1536,20 +1628,30 @@ export const forumService = {
       adminNote?: string;
       targetType?: 'POST' | 'COMMENT';
       targetId?: string;
+      reportIds?: string[];
     }
   ): Promise<boolean> {
-    // Cập nhật ngay trong localStorage để đồng bộ tức thì
+    const targetIdsSet = new Set<string>([reportId, ...(payload.reportIds || [])]);
+    const normalizedTargetId = payload.targetId?.trim().toLowerCase();
+
+    // Cập nhật ngay trong localStorage cho toàn bộ các báo cáo cùng nhóm để đồng bộ tức thì
     const local = readLocalReports();
-    const updatedLocal = local.map((r) =>
-      r.id === reportId
-        ? {
-            ...r,
-            status: payload.status,
-            moderationAction: payload.moderationAction || 'NONE',
-            adminNote: payload.adminNote || r.adminNote,
-          }
-        : r
-    );
+    const updatedLocal = local.map((r) => {
+      const sameTarget =
+        Boolean(normalizedTargetId) &&
+        r.targetType === payload.targetType &&
+        r.targetId.trim().toLowerCase() === normalizedTargetId &&
+        r.status === 'PENDING';
+      if (targetIdsSet.has(r.id) || sameTarget) {
+        return {
+          ...r,
+          status: payload.status,
+          moderationAction: payload.moderationAction || 'NONE',
+          adminNote: payload.adminNote || r.adminNote,
+        };
+      }
+      return r;
+    });
     writeLocalReports(updatedLocal);
 
     // Áp dụng chế tài ẩn/xóa bài viết ngay sang diễn đàn công khai nếu là POST

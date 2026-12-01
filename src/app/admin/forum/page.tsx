@@ -69,12 +69,16 @@ interface AdminForumReport {
   targetTitleOrSnippet: string;
   reason: string;
   reasonLabel: string;
+  reasonLabels?: string[];
   description?: string;
   evidenceUrls?: string[];
   status: 'PENDING' | 'RESOLVED' | 'REJECTED';
   moderationAction?: string;
   adminNote?: string;
   createdAt: string;
+  reportCount?: number;
+  reportIds?: string[];
+  reporters?: Array<{ id: string; name: string; role: string }>;
 }
 
 const DEFAULT_REPORTS: AdminForumReport[] = [
@@ -408,6 +412,7 @@ export default function AdminForumPage() {
       adminNote: resolvedNote,
       targetType: targetRep?.targetType,
       targetId: targetRep?.targetId,
+      reportIds: targetRep?.reportIds,
     });
 
     setSelectedReport(null);
@@ -933,9 +938,29 @@ export default function AdminForumPage() {
                             {rep.targetType === 'POST' ? 'Bài hỏi' : 'Bình luận'}
                           </span>
 
-                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-500/15 text-rose-700 dark:text-rose-400">
-                            {rep.reasonLabel}
+                          <span
+                            className={cn(
+                              'inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-black tabular-nums',
+                              (rep.reportCount ?? 1) > 1
+                                ? 'bg-rose-600 text-white shadow-xs'
+                                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                            )}
+                          >
+                            <Flag className="w-2.5 h-2.5" />
+                            <span>{rep.reportCount ?? 1} lượt báo cáo</span>
                           </span>
+
+                          {(rep.reasonLabels && rep.reasonLabels.length > 0
+                            ? rep.reasonLabels
+                            : [rep.reasonLabel]
+                          ).map((label) => (
+                            <span
+                              key={label}
+                              className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-500/15 text-rose-700 dark:text-rose-400"
+                            >
+                              {label}
+                            </span>
+                          ))}
 
                           <span
                             className={cn(
@@ -986,7 +1011,12 @@ export default function AdminForumPage() {
                     )}
 
                     <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1 border-t border-slate-100 dark:border-slate-800">
-                      <span>Báo cáo bởi: <b>{rep.reporterName}</b> ({rep.reporterRole})</span>
+                      <span>
+                        Báo cáo bởi: <b>{rep.reporterName}</b>
+                        {(rep.reporters?.length ?? 1) > 1
+                          ? ` +${(rep.reporters?.length ?? 1) - 1} người khác`
+                          : ` (${rep.reporterRole})`}
+                      </span>
                       <span>{rep.createdAt}</span>
                     </div>
 
@@ -1061,7 +1091,7 @@ export default function AdminForumPage() {
                         className="hover:bg-slate-50/70 dark:hover:bg-slate-850/50 transition-colors"
                       >
                         <td className="py-3.5 px-4 max-w-sm">
-                          <div className="flex items-center gap-1.5 mb-1">
+                          <div className="flex items-center gap-1.5 flex-wrap mb-1">
                             <span
                               className={cn(
                                 'px-2 py-0.2 rounded text-[10px] font-bold uppercase',
@@ -1071,6 +1101,17 @@ export default function AdminForumPage() {
                               )}
                             >
                               {rep.targetType === 'POST' ? 'Bài hỏi' : 'Bình luận'}
+                            </span>
+                            <span
+                              className={cn(
+                                'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black tabular-nums',
+                                (rep.reportCount ?? 1) > 1
+                                  ? 'bg-rose-600 text-white shadow-xs'
+                                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                              )}
+                            >
+                              <Flag className="w-2.5 h-2.5" />
+                              <span>{rep.reportCount ?? 1} lượt báo cáo</span>
                             </span>
                             <span className="text-[10px] text-slate-400">{rep.createdAt}</span>
                           </div>
@@ -1100,17 +1141,35 @@ export default function AdminForumPage() {
                           )}
                         </td>
 
-                        <td className="py-3.5 px-3 whitespace-nowrap">
-                          <span className="px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-800">
-                            {rep.reasonLabel}
-                          </span>
+                        <td className="py-3.5 px-3">
+                          <div className="flex flex-wrap gap-1">
+                            {(rep.reasonLabels && rep.reasonLabels.length > 0
+                              ? rep.reasonLabels
+                              : [rep.reasonLabel]
+                            ).map((label) => (
+                              <span
+                                key={label}
+                                className="px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-800 whitespace-nowrap"
+                              >
+                                {label}
+                              </span>
+                            ))}
+                          </div>
                         </td>
 
                         <td className="py-3.5 px-3 whitespace-nowrap">
-                          <div className="font-semibold text-slate-800 dark:text-slate-200">
-                            {rep.reporterName}
+                          <div className="font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                            <span>{rep.reporterName}</span>
+                            {(rep.reporters?.length ?? 1) > 1 && (
+                              <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300">
+                                +{(rep.reporters?.length ?? 1) - 1} người khác
+                              </span>
+                            )}
                           </div>
-                          <span className="text-[10px] text-slate-400">{rep.reporterRole}</span>
+                          <span className="text-[10px] text-slate-400">
+                            {rep.reporterRole}
+                            {(rep.reportCount ?? 1) > 1 ? ` • Tổng ${rep.reportCount} lượt` : ''}
+                          </span>
                         </td>
 
                         <td className="py-3.5 px-3 whitespace-nowrap">
