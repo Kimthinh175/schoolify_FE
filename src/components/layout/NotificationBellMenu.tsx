@@ -209,6 +209,14 @@ const CATEGORY_LABEL_MAP: Record<NotificationCategory, { label: string; badgeCla
   },
 };
 
+function getCategoryMeta(cat?: string): { label: string; badgeClass: string; category: NotificationCategory } {
+  if (cat && cat in CATEGORY_LABEL_MAP) {
+    const validCat = cat as NotificationCategory;
+    return { ...CATEGORY_LABEL_MAP[validCat], category: validCat };
+  }
+  return { ...CATEGORY_LABEL_MAP.SYSTEM, category: 'SYSTEM' };
+}
+
 type FilterTabId = 'ALL' | 'UNREAD' | 'LEARNING' | 'REWARD' | 'COMMUNITY' | 'SYSTEM';
 
 const emptySubscribe = () => () => {};
@@ -231,17 +239,58 @@ export function NotificationBellMenu() {
   const items = useNotificationsStore((s) => s.items);
   const isSyncing = useNotificationsStore((s) => s.isSyncing);
   const hydrate = useNotificationsStore((s) => s.hydrate);
+  const rehydrateFromStorage = useNotificationsStore((s) => s.rehydrateFromStorage);
   const syncFromBackend = useNotificationsStore((s) => s.syncFromBackend);
   const markAsRead = useNotificationsStore((s) => s.markAsRead);
   const markAllAsRead = useNotificationsStore((s) => s.markAllAsRead);
   const removeNotification = useNotificationsStore((s) => s.removeNotification);
   const clearAll = useNotificationsStore((s) => s.clearAll);
 
+  const handleItemClick = (item: AppNotificationItem) => {
+    markAsRead(item.id);
+    if (item.link) {
+      setIsOpen(false);
+
+      if (typeof window !== 'undefined') {
+        try {
+          const url = new URL(item.link, window.location.origin);
+          const postSlug =
+            url.searchParams.get('post') ||
+            (url.pathname.startsWith('/forum/') ? url.pathname.replace('/forum/', '') : null);
+
+          if (postSlug && window.location.pathname === '/forum') {
+            if (url.hash) {
+              window.location.hash = url.hash;
+            }
+            window.dispatchEvent(
+              new CustomEvent('schoolify:open-forum-post', {
+                detail: { postSlug, hash: url.hash },
+              })
+            );
+          }
+
+          if (url.pathname === '/admin/forum') {
+            const targetTab = url.searchParams.get('tab');
+            if (targetTab === 'REPORTS' || targetTab === 'POSTS') {
+              window.dispatchEvent(
+                new CustomEvent('schoolify:admin-forum-open-tab', {
+                  detail: { tab: targetTab },
+                })
+              );
+            }
+          }
+        } catch {}
+      }
+
+      router.push(item.link);
+    }
+  };
+
   React.useEffect(() => {
     hydrate();
   }, [hydrate]);
 
-  // Đồng bộ từ Backend khi đăng nhập và tự động poll mỗi 60s khi tab trình duyệt đang mở
+  // Đồng bộ từ Backend khi đăng nhập, tự động cập nhật khi có báo cáo/thông báo mới từ tab khác & poll mỗi 30s
   React.useEffect(() => {
     if (!isMounted) return;
     if (!isAuthenticated) {
@@ -250,14 +299,44 @@ export function NotificationBellMenu() {
     }
     syncFromBackend();
 
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === 'schoolify_notifications_v1') {
+        rehydrateFromStorage();
+      } else if (e.key === 'schoolify_forum_reports_v1') {
+        rehydrateFromStorage();
+        syncFromBackend();
+      }
+    };
+
+    const handleReportsUpdated = () => {
+      rehydrateFromStorage();
+      syncFromBackend();
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        rehydrateFromStorage();
+        syncFromBackend();
+      }
+    };
+
+    window.addEventListener('storage', handleStorage);
+    window.addEventListener('schoolify:forum-reports-updated', handleReportsUpdated);
+    document.addEventListener('visibilitychange', handleVisibility);
+
     const interval = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
         syncFromBackend();
       }
-    }, 60000);
+    }, 30000);
 
-    return () => window.clearInterval(interval);
-  }, [isMounted, isAuthenticated, syncFromBackend]);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('storage', handleStorage);
+      window.removeEventListener('schoolify:forum-reports-updated', handleReportsUpdated);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [isMounted, isAuthenticated, syncFromBackend, rehydrateFromStorage]);
 
   React.useEffect(() => {
     if (!isOpen || !isAuthenticated) return;
@@ -432,8 +511,7 @@ export function NotificationBellMenu() {
             ) : (
               filteredItems.map((item) => {
                 const bodyText = item.message || item.description;
-                const catMeta =
-                  CATEGORY_LABEL_MAP[item.category || 'SYSTEM'] || CATEGORY_LABEL_MAP.SYSTEM;
+                const catMeta = getCategoryMeta(item.category);
 
                 return (
                   <div
@@ -454,7 +532,7 @@ export function NotificationBellMenu() {
                       }}
                       className="flex items-start gap-3 flex-1 min-w-0 text-left cursor-pointer"
                     >
-                      <NotificationTypeBadge type={item.type} category={item.category} />
+                      <NotificationTypeBadge type={item.type} category={catMeta.category} />
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex items-start justify-between gap-2">
                           <p
@@ -714,8 +792,7 @@ export function NotificationBellMenu() {
                 ) : (
                   filteredCenterList.map((item) => {
                     const bodyText = item.message || item.description;
-                    const catMeta =
-                      CATEGORY_LABEL_MAP[item.category || 'SYSTEM'] || CATEGORY_LABEL_MAP.SYSTEM;
+                    const catMeta = getCategoryMeta(item.category);
 
                     return (
                       <div
@@ -736,7 +813,7 @@ export function NotificationBellMenu() {
                           }}
                           className="flex items-start gap-3 min-w-0 flex-1 text-left cursor-pointer"
                         >
-                          <NotificationTypeBadge type={item.type} category={item.category} />
+                          <NotificationTypeBadge type={item.type} category={catMeta.category} />
                           <div className="min-w-0 flex-1 space-y-1">
                             <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                               <span

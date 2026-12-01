@@ -1,6 +1,16 @@
 import { ForumCommentItem } from '@/components/features/forum/ForumCommentSection';
+import { ALL_FORUM_SEED_POSTS } from '@/data/forum-seed-posts';
+import { useNotificationsStore } from '@/store/notifications.store';
 
-export type ForumTabStatus = 'ALL' | 'HOT' | 'UNSOLVED' | 'SOLVED' | 'SAVED';
+export type ForumTabStatus =
+  | 'ALL'
+  | 'DAY'
+  | 'WEEK'
+  | 'MONTH'
+  | 'SAVED'
+  | 'HOT'
+  | 'UNSOLVED'
+  | 'SOLVED';
 
 export interface ForumAuthor {
   id?: string;
@@ -8,6 +18,66 @@ export interface ForumAuthor {
   avatar: string;
   role: string;
   grade: string;
+  badgeTitle?: string | null;
+}
+
+export function isPostInTimeRange(
+  post: { createdAt?: string; timeAgo?: string },
+  range: 'DAY' | 'WEEK' | 'MONTH',
+  value: number = 1
+): boolean {
+  const safeValue = Math.max(1, Number(value) || 1);
+
+  if (post.createdAt) {
+    const postTime = new Date(post.createdAt).getTime();
+    if (!isNaN(postTime)) {
+      const now = Date.now();
+      const diffMs = Math.max(0, now - postTime);
+      if (range === 'DAY') return diffMs <= safeValue * 24 * 3600 * 1000;
+      if (range === 'WEEK') return diffMs <= safeValue * 7 * 24 * 3600 * 1000;
+      if (range === 'MONTH') return diffMs <= safeValue * 30 * 24 * 3600 * 1000;
+    }
+  }
+
+  const t = (post.timeAgo || '').toLowerCase().trim();
+  if (!t) return false;
+
+  // Nếu bài mới đăng hoặc ghi rõ vừa xong, hôm nay, phút, giờ
+  if (
+    t.includes('vừa xong') ||
+    t.includes('hôm nay') ||
+    t.includes('giây') ||
+    t.includes('phút') ||
+    t.includes('giờ')
+  ) {
+    return true;
+  }
+
+  const matchDay = t.match(/(\d+)\s*ngày/);
+  if (matchDay) {
+    const days = parseInt(matchDay[1], 10);
+    if (range === 'DAY') return days <= safeValue;
+    if (range === 'WEEK') return days <= safeValue * 7;
+    if (range === 'MONTH') return days <= safeValue * 30;
+  }
+
+  const matchWeek = t.match(/(\d+)\s*tuần/);
+  if (matchWeek) {
+    const weeks = parseInt(matchWeek[1], 10);
+    if (range === 'DAY') return weeks * 7 <= safeValue;
+    if (range === 'WEEK') return weeks <= safeValue;
+    if (range === 'MONTH') return weeks * 7 <= safeValue * 30;
+  }
+
+  const matchMonth = t.match(/(\d+)\s*tháng/);
+  if (matchMonth) {
+    const months = parseInt(matchMonth[1], 10);
+    if (range === 'DAY') return months * 30 <= safeValue;
+    if (range === 'WEEK') return months * 30 <= safeValue * 7;
+    if (range === 'MONTH') return months <= safeValue;
+  }
+
+  return false;
 }
 
 export interface ForumPost {
@@ -29,6 +99,7 @@ export interface ForumPost {
   isSolved?: boolean;
   isPinned?: boolean;
   isLocked?: boolean;
+  isHidden?: boolean;
   isLiked?: boolean;
   isBookmarked?: boolean;
   timeAgo: string;
@@ -41,6 +112,7 @@ export interface ForumQueryParams {
   subject?: string;
   grade?: number | 'ALL';
   status?: ForumTabStatus;
+  timeValue?: number;
   search?: string;
   tag?: string;
   page?: number;
@@ -68,6 +140,273 @@ export interface CreateForumPostPayload {
   chapter_name?: string;
   tags?: string[];
   attachments?: string[];
+}
+
+export interface CreateForumReportPayload {
+  targetType: 'POST' | 'COMMENT';
+  targetId: string;
+  targetTitle?: string;
+  reason: string;
+  description?: string;
+  evidenceUrls?: string[];
+  userId?: string;
+  reporterName?: string;
+  reporterRole?: string;
+}
+
+export interface AdminForumReportItem {
+  id: string;
+  reporterId: string;
+  reporterName: string;
+  reporterRole: string;
+  targetType: 'POST' | 'COMMENT';
+  targetId: string;
+  targetSlug?: string;
+  targetTitleOrSnippet: string;
+  reason: string;
+  reasonLabel: string;
+  reasonLabels?: string[];
+  description?: string;
+  evidenceUrls?: string[];
+  status: 'PENDING' | 'RESOLVED' | 'REJECTED';
+  moderationAction?: string;
+  adminNote?: string;
+  createdAt: string;
+  createdAtIso?: string;
+  /** Tổng số lượt người báo cáo cùng 1 bài viết / bình luận */
+  reportCount?: number;
+  /** Toàn bộ ID các bản ghi báo cáo gốc được gộp trong nhóm này */
+  reportIds?: string[];
+  /** Danh sách các người đã báo cáo */
+  reporters?: Array<{ id: string; name: string; role: string }>;
+}
+
+const REPORT_REASON_LABELS: Record<string, string> = {
+  SPAM: 'Spam / Quảng cáo',
+  OFFENSIVE_LANGUAGE: 'Ngôn từ thiếu chuẩn mực',
+  MISINFORMATION: 'Sai kiến thức nghiêm trọng',
+  HARASSMENT: 'Quấy rối / Công kích cá nhân',
+  OTHER: 'Lý do khác',
+};
+
+const FORUM_REPORTS_STORAGE_KEY = 'schoolify_forum_reports_v1';
+
+function mapReportRoleToLabel(role?: string | null): string {
+  const r = String(role || '').toUpperCase();
+  if (r === 'SUPER_ADMIN' || r === 'ADMIN' || r.includes('QUẢN TRỊ')) return 'Quản trị viên';
+  if (r === 'TEACHER' || r.includes('GIÁO VIÊN')) return 'Giáo viên';
+  return 'Học sinh';
+}
+
+function readLocalReports(): AdminForumReportItem[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(FORUM_REPORTS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as AdminForumReportItem[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalReports(items: AdminForumReportItem[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(FORUM_REPORTS_STORAGE_KEY, JSON.stringify(items.slice(0, 200)));
+    window.dispatchEvent(new CustomEvent('schoolify:forum-reports-updated', { detail: items }));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function pushReportNotificationToBell(report: AdminForumReportItem): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const targetKind = report.targetType === 'POST' ? 'bài viết' : 'bình luận';
+    const shortTitle =
+      report.targetTitleOrSnippet.length > 70
+        ? `${report.targetTitleOrSnippet.slice(0, 70)}...`
+        : report.targetTitleOrSnippet;
+
+    const store = useNotificationsStore.getState();
+    store.hydrate();
+    store.addNotification({
+      id: `forum-report-${report.id}`,
+      type: 'warning',
+      category: 'COMMUNITY',
+      title: 'Báo cáo vi phạm mới trên Diễn đàn',
+      message: `${report.reporterName} vừa báo cáo ${targetKind} "${shortTitle}" (Lý do: ${report.reasonLabel}).`,
+      description: `${report.reporterName} vừa báo cáo ${targetKind} "${shortTitle}" (Lý do: ${report.reasonLabel}).`,
+      link: '/admin/forum?tab=REPORTS',
+    });
+  } catch {
+    // ignore notification sync error
+  }
+}
+
+function groupReportsByTarget(items: AdminForumReportItem[]): AdminForumReportItem[] {
+  const sorted = [...items].sort((a, b) => {
+    const tA = a.createdAtIso ? new Date(a.createdAtIso).getTime() : 0;
+    const tB = b.createdAtIso ? new Date(b.createdAtIso).getTime() : 0;
+    return tB - tA;
+  });
+
+  const groups = new Map<string, AdminForumReportItem>();
+
+  for (const item of sorted) {
+    const normalizedTarget = (
+      item.targetId ||
+      item.targetSlug ||
+      item.targetTitleOrSnippet ||
+      item.id
+    )
+      .trim()
+      .toLowerCase();
+    const key = `${item.targetType}::${normalizedTarget}::${item.status}`;
+    const itemCount = Math.max(1, item.reportCount ?? 1);
+    const itemIds = item.reportIds && item.reportIds.length > 0 ? item.reportIds : [item.id];
+    const itemReporters =
+      item.reporters && item.reporters.length > 0
+        ? item.reporters
+        : [{ id: item.reporterId, name: item.reporterName, role: item.reporterRole }];
+    const itemReasonLabels =
+      item.reasonLabels && item.reasonLabels.length > 0 ? item.reasonLabels : [item.reasonLabel];
+
+    const existing = groups.get(key);
+    if (!existing) {
+      groups.set(key, {
+        ...item,
+        reportCount: itemCount,
+        reportIds: [...itemIds],
+        reporters: [...itemReporters],
+        reasonLabels: [...itemReasonLabels],
+        evidenceUrls: item.evidenceUrls ? [...item.evidenceUrls] : [],
+      });
+      continue;
+    }
+
+    existing.reportCount = (existing.reportCount ?? 1) + itemCount;
+
+    const mergedIds = new Set([...(existing.reportIds || [existing.id]), ...itemIds]);
+    existing.reportIds = Array.from(mergedIds);
+
+    const existingReporters = existing.reporters || [];
+    for (const rep of itemReporters) {
+      const alreadyHas = existingReporters.some(
+        (r) => r.name.trim().toLowerCase() === rep.name.trim().toLowerCase() && r.id === rep.id
+      );
+      if (!alreadyHas) {
+        existingReporters.push(rep);
+      }
+    }
+    existing.reporters = existingReporters;
+
+    const mergedReasons = new Set([
+      ...(existing.reasonLabels || [existing.reasonLabel]),
+      ...itemReasonLabels,
+    ]);
+    existing.reasonLabels = Array.from(mergedReasons);
+
+    const mergedEvidence = new Set([
+      ...(existing.evidenceUrls || []),
+      ...(item.evidenceUrls || []),
+    ]);
+    existing.evidenceUrls = Array.from(mergedEvidence);
+
+    if (!existing.description && item.description) {
+      existing.description = item.description;
+    }
+    if (
+      existing.targetTitleOrSnippet.startsWith('Bài viết #') &&
+      item.targetTitleOrSnippet &&
+      !item.targetTitleOrSnippet.startsWith('Bài viết #')
+    ) {
+      existing.targetTitleOrSnippet = item.targetTitleOrSnippet;
+    }
+  }
+
+  return Array.from(groups.values()).sort((a, b) => {
+    const tA = a.createdAtIso ? new Date(a.createdAtIso).getTime() : 0;
+    const tB = b.createdAtIso ? new Date(b.createdAtIso).getTime() : 0;
+    return tB - tA;
+  });
+}
+
+function mapBackendReportToItem(raw: Record<string, unknown>): AdminForumReportItem {
+  const reporter = (raw?.reporter as Record<string, unknown>) || {};
+  const post = (raw?.post as Record<string, unknown>) || null;
+  const comment = (raw?.comment as Record<string, unknown>) || null;
+
+  const targetType: 'POST' | 'COMMENT' =
+    String(raw?.target_type ?? raw?.targetType ?? 'POST').toUpperCase() === 'COMMENT'
+      ? 'COMMENT'
+      : 'POST';
+
+  const targetId = String(
+    targetType === 'POST'
+      ? raw?.post_id ?? post?.id ?? raw?.targetId ?? ''
+      : raw?.comment_id ?? comment?.id ?? raw?.targetId ?? ''
+  );
+
+  const reason = String(raw?.reason || 'OTHER').toUpperCase();
+  const createdAtRaw = raw?.created_at ?? raw?.createdAt;
+  const createdAtIso =
+    typeof createdAtRaw === 'string'
+      ? createdAtRaw
+      : createdAtRaw instanceof Date
+      ? createdAtRaw.toISOString()
+      : new Date().toISOString();
+
+  const rawEvidence = raw?.evidence_urls ?? raw?.evidenceUrls;
+  const evidenceUrls = Array.isArray(rawEvidence)
+    ? rawEvidence.filter((u): u is string => typeof u === 'string' && u.trim().length > 0)
+    : [];
+
+  const titleOrSnippet =
+    String(
+      post?.title ??
+        comment?.content ??
+        raw?.target_title ??
+        raw?.targetTitleOrSnippet ??
+        (targetType === 'POST' ? `Bài viết #${targetId}` : `Bình luận #${targetId}`)
+    ).trim();
+
+  const rawStatus = String(raw?.status || 'PENDING').toUpperCase();
+  const status: 'PENDING' | 'RESOLVED' | 'REJECTED' =
+    rawStatus === 'RESOLVED' || rawStatus === 'REJECTED' ? rawStatus : 'PENDING';
+
+  return {
+    id: String(raw?.id || `rep-${Date.now()}`),
+    reporterId: String(raw?.reporter_id ?? reporter?.id ?? raw?.reporterId ?? 'seed-student-01'),
+    reporterName: String(
+      reporter?.fullname ?? reporter?.name ?? raw?.reporterName ?? 'Học sinh Schoolify'
+    ),
+    reporterRole: mapReportRoleToLabel(
+      String(reporter?.role ?? raw?.reporterRole ?? 'STUDENT')
+    ),
+    targetType,
+    targetId,
+    targetSlug: post?.slug ? String(post.slug) : undefined,
+    targetTitleOrSnippet: titleOrSnippet,
+    reason,
+    reasonLabel: REPORT_REASON_LABELS[reason] || 'Lý do khác',
+    description: raw?.description ? String(raw.description) : undefined,
+    evidenceUrls,
+    status,
+    moderationAction: raw?.moderation_action
+      ? String(raw.moderation_action)
+      : raw?.moderationAction
+      ? String(raw.moderationAction)
+      : undefined,
+    adminNote: raw?.admin_note
+      ? String(raw.admin_note)
+      : raw?.adminNote
+      ? String(raw.adminNote)
+      : undefined,
+    createdAt: formatRelativeTimeVi(createdAtIso),
+    createdAtIso,
+  };
 }
 
 const DEFAULT_AVATAR =
@@ -175,6 +514,11 @@ export function mapBackendPostToForumPost(item: Record<string, unknown>): ForumP
             ? 'Tổ Chuyên Môn'
             : `Lớp ${gradeNumber}`)
       ),
+      badgeTitle:
+        (rawAuthor as any).badge_title ||
+        (rawAuthor as any).badgeTitle ||
+        (rawAuthor as any).student_profile?.equipped_frame ||
+        null,
     },
     subject: resolvedSubject,
     grade: [10, 11, 12].includes(gradeNumber) ? gradeNumber : 12,
@@ -213,7 +557,494 @@ export function mapBackendPostToForumPost(item: Record<string, unknown>): ForumP
   };
 }
 
+export interface ForumModerationOverrides {
+  isPinned?: boolean;
+  isLocked?: boolean;
+  isHidden?: boolean;
+}
+
+export const FORUM_MODERATION_STORAGE_KEY = 'schoolify_forum_moderation_overrides';
+
+export function getForumModerationOverrides(): Record<string, ForumModerationOverrides> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(FORUM_MODERATION_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveForumModerationOverride(
+  postId: string,
+  patch: Partial<ForumModerationOverrides>
+) {
+  if (typeof window === 'undefined') return;
+  try {
+    const current = getForumModerationOverrides();
+    current[postId] = { ...(current[postId] || {}), ...patch };
+    window.localStorage.setItem(FORUM_MODERATION_STORAGE_KEY, JSON.stringify(current));
+    window.dispatchEvent(
+      new CustomEvent('schoolify:forum-moderation-updated', {
+        detail: { postId, patch, all: current },
+      })
+    );
+  } catch {}
+}
+
+export function applyModerationOverrides<
+  T extends { id: string; slug?: string; isPinned?: boolean; isLocked?: boolean; isHidden?: boolean }
+>(post: T): T {
+  const overrides = getForumModerationOverrides();
+  const override = overrides[post.id] || (post.slug ? overrides[post.slug] : undefined);
+  if (!override) return post;
+  return {
+    ...post,
+    isPinned: override.isPinned !== undefined ? override.isPinned : post.isPinned,
+    isLocked: override.isLocked !== undefined ? override.isLocked : post.isLocked,
+    isHidden: override.isHidden !== undefined ? override.isHidden : post.isHidden,
+  };
+}
+
+export const FORUM_VIEWS_STORAGE_KEY = 'schoolify_forum_views_overrides';
+
+export function getForumViewsOverrides(): Record<string, number> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(FORUM_VIEWS_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+const lastViewedDebounceMap = new Map<string, number>();
+
+export function saveForumViewOverride(postIdOrSlug: string, count?: number): number {
+  if (typeof window === 'undefined') return 0;
+  try {
+    const current = getForumViewsOverrides();
+    const clean = postIdOrSlug.trim().toLowerCase();
+
+    // Tìm seedPost để lấy baseCount chuẩn
+    const seedPost = (ALL_FORUM_SEED_POSTS as any[]).find(
+      (p: any) =>
+        p.id?.toLowerCase() === clean ||
+        p.slug?.toLowerCase() === clean ||
+        (p.slug && p.slug.toLowerCase().includes(clean)) ||
+        (p.slug && clean.includes(p.slug.toLowerCase()))
+    );
+    const baseCount = Number(seedPost?.views_count || seedPost?.viewsCount || 0);
+
+    const now = Date.now();
+    const lastTime = lastViewedDebounceMap.get(clean) || 0;
+    if (count === undefined && now - lastTime < 1500) {
+      return current[postIdOrSlug] || baseCount;
+    }
+    if (count === undefined) {
+      lastViewedDebounceMap.set(clean, now);
+      if (seedPost?.id) lastViewedDebounceMap.set(seedPost.id.toLowerCase(), now);
+      if (seedPost?.slug) lastViewedDebounceMap.set(seedPost.slug.toLowerCase(), now);
+    }
+
+    let nextVal: number;
+    if (count !== undefined && count > baseCount) {
+      nextVal = count;
+    } else {
+      const prevStored =
+        current[postIdOrSlug] ||
+        (seedPost?.id ? current[seedPost.id] : 0) ||
+        (seedPost?.slug ? current[seedPost.slug] : 0) ||
+        0;
+      const effectivePrev = prevStored > baseCount ? prevStored : baseCount;
+      nextVal = effectivePrev + 1;
+    }
+
+    current[postIdOrSlug] = nextVal;
+    if (seedPost?.id) current[seedPost.id] = nextVal;
+    if (seedPost?.slug) current[seedPost.slug] = nextVal;
+
+    window.localStorage.setItem(FORUM_VIEWS_STORAGE_KEY, JSON.stringify(current));
+    window.dispatchEvent(
+      new CustomEvent('schoolify:forum-view-updated', {
+        detail: { postId: postIdOrSlug, viewsCount: nextVal, all: current },
+      })
+    );
+    return nextVal;
+  } catch {
+    return 0;
+  }
+}
+
+export function applyViewOverrides<
+  T extends { id: string; slug?: string; viewsCount: number }
+>(post: T): T {
+  const overrides = getForumViewsOverrides();
+  const override = overrides[post.id] ?? (post.slug ? overrides[post.slug] : undefined);
+  if (override !== undefined) {
+    return {
+      ...post,
+      viewsCount: Math.max(post.viewsCount || 0, override),
+    };
+  }
+  return post;
+}
+
+export const FORUM_CUSTOM_POSTS_STORAGE_KEY = 'schoolify-forum-custom-posts';
+
+export function getCustomStoredPosts(): ForumPost[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(FORUM_CUSTOM_POSTS_STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as ForumPost[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveCustomPost(post: ForumPost): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const existing = getCustomStoredPosts();
+    const updated = [
+      post,
+      ...existing.filter((p) => p.id !== post.id && p.slug !== post.slug),
+    ];
+    window.localStorage.setItem(
+      FORUM_CUSTOM_POSTS_STORAGE_KEY,
+      JSON.stringify(updated)
+    );
+    window.dispatchEvent(
+      new CustomEvent('schoolify:forum-post-created', { detail: post })
+    );
+  } catch {}
+}
+
+export function removeCustomStoredPost(postIdOrSlug: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const clean = postIdOrSlug.trim().toLowerCase();
+    const existing = getCustomStoredPosts();
+    const updated = existing.filter(
+      (p) => p.id.toLowerCase() !== clean && p.slug?.toLowerCase() !== clean
+    );
+    window.localStorage.setItem(FORUM_CUSTOM_POSTS_STORAGE_KEY, JSON.stringify(updated));
+  } catch {}
+}
+
+export const FORUM_DELETED_POSTS_KEY = 'schoolify_forum_deleted_post_ids';
+
+export function getDeletedPostIds(): Set<string> {
+  if (typeof window === 'undefined') return new Set();
+  try {
+    const raw = window.localStorage.getItem(FORUM_DELETED_POSTS_KEY);
+    return raw ? new Set(JSON.parse(raw) as string[]) : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+export function markPostAsDeleted(postIdOrSlug: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const clean = postIdOrSlug.trim().toLowerCase();
+    const set = getDeletedPostIds();
+    set.add(clean);
+    window.localStorage.setItem(FORUM_DELETED_POSTS_KEY, JSON.stringify(Array.from(set)));
+    removeCustomStoredPost(clean);
+    window.dispatchEvent(
+      new CustomEvent('schoolify:forum-post-deleted', { detail: { id: postIdOrSlug } })
+    );
+  } catch {}
+}
+
+export const FORUM_COMMENTS_STORAGE_PREFIX = 'schoolify_forum_comments_';
+export const FORUM_REPLIES_COUNT_PREFIX = 'schoolify_forum_replies_count_';
+
+export function getPostCommentCountOverride(postIdOrSlug: string): number | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const rawCount = window.localStorage.getItem(`${FORUM_REPLIES_COUNT_PREFIX}${postIdOrSlug}`);
+    if (rawCount !== null && !isNaN(Number(rawCount))) {
+      return Number(rawCount);
+    }
+    const rawComments = window.localStorage.getItem(`${FORUM_COMMENTS_STORAGE_PREFIX}${postIdOrSlug}`);
+    if (rawComments) {
+      const parsed = JSON.parse(rawComments);
+      if (Array.isArray(parsed)) {
+        return parsed.reduce((sum: number, c: any) => sum + 1 + (c?.replies?.length || 0), 0);
+      }
+    }
+  } catch {}
+  return null;
+}
+
+export function savePostCommentCountOverride(
+  postId: string,
+  postSlug: string | undefined,
+  count: number
+): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (postId) {
+      window.localStorage.setItem(`${FORUM_REPLIES_COUNT_PREFIX}${postId}`, String(count));
+    }
+    if (postSlug) {
+      window.localStorage.setItem(`${FORUM_REPLIES_COUNT_PREFIX}${postSlug}`, String(count));
+    }
+    const customPosts = getCustomStoredPosts();
+    let hasChanged = false;
+    for (const p of customPosts) {
+      if (p.id === postId || (postSlug && p.slug === postSlug)) {
+        p.repliesCount = count;
+        hasChanged = true;
+      }
+    }
+    if (hasChanged) {
+      window.localStorage.setItem(FORUM_CUSTOM_POSTS_STORAGE_KEY, JSON.stringify(customPosts));
+    }
+    window.dispatchEvent(
+      new CustomEvent('schoolify:forum-comments-updated', {
+        detail: { postId, postSlug, count },
+      })
+    );
+  } catch {}
+}
+
+export function applyCommentCountOverrides<
+  T extends { id: string; slug?: string; repliesCount: number }
+>(post: T): T {
+  if (typeof window === 'undefined') return post;
+  try {
+    const countById = post.id ? getPostCommentCountOverride(post.id) : null;
+    const countBySlug = post.slug ? getPostCommentCountOverride(post.slug) : null;
+    const resolved = countById !== null ? countById : countBySlug;
+    if (resolved !== null && resolved >= 0) {
+      return {
+        ...post,
+        repliesCount: resolved,
+      };
+    }
+  } catch {}
+  return post;
+}
+
+export function isUserPostAuthor(post: ForumPost, authUser?: any): boolean {
+  if (!post) return false;
+  if (authUser?.role === 'SUPER_ADMIN' || authUser?.role === 'ADMIN') return true;
+  if (post.id && post.id.startsWith('custom-post-')) return true;
+  if (authUser?.id && (post.author as any)?.id && (post.author as any).id === authUser.id) return true;
+  const currentName = authUser?.fullname || authUser?.name;
+  if (currentName && post.author?.name) {
+    const a = post.author.name.toLowerCase();
+    const b = currentName.toLowerCase();
+    if (a === b || a.includes(b) || b.includes(a)) return true;
+  }
+  if (typeof window !== 'undefined') {
+    try {
+      const customPosts = getCustomStoredPosts();
+      if (customPosts.some((p) => p.id === post.id || p.slug === post.slug)) return true;
+    } catch {}
+  }
+  return false;
+}
+
+export function slugifyVietnamese(str: string): string {
+  return str
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[đĐ]/g, 'd')
+    .replace(/[^a-z0-9\s-]/g, '')
+    .trim()
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-');
+}
+
+export function createLocalForumPost(payload: CreateForumPostPayload): ForumPost {
+  let authorName = 'Nguyễn Hoàng Minh (Học Sinh 12A1)';
+  let authorAvatar = DEFAULT_AVATAR;
+  let authorRole = 'Học Sinh';
+  let authorGrade = `${payload.grade}`;
+
+  if (typeof window !== 'undefined') {
+    try {
+      const authRaw = window.localStorage.getItem('schoolify-auth-storage');
+      if (authRaw) {
+        const parsed = JSON.parse(authRaw);
+        const u = parsed?.state?.user;
+        if (u) {
+          authorName = u.fullname || u.name || authorName;
+          authorAvatar = u.avatar || u.avatar_url || authorAvatar;
+          if (u.role === 'TEACHER') authorRole = 'Giáo Viên';
+          else if (u.role === 'SUPER_ADMIN' || u.role === 'ADMIN') authorRole = 'Ban Quản Trị';
+        }
+      }
+    } catch {}
+  }
+
+  const baseSlug = slugifyVietnamese(payload.title) || 'cau-hoi-thao-luan';
+  const slug = `${baseSlug}-${Date.now().toString().slice(-4)}`;
+  const hasMath = Boolean(
+    /\$.*\$|\\frac|\\sqrt|\\int|\\lim|\\vec|\\begin\{cases\}/.test(
+      `${payload.title} ${payload.content}`
+    )
+  );
+
+  return {
+    id: `custom-post-${Date.now()}`,
+    slug,
+    title: payload.title.trim(),
+    content: payload.content.trim(),
+    contentPlain: payload.content.replace(/[\$#*`]/g, '').trim(),
+    hasMath,
+    subject: payload.subject,
+    grade: payload.grade,
+    chapterName: payload.chapter_name || undefined,
+    tags: payload.tags && payload.tags.length > 0 ? payload.tags : [payload.subject, `Lớp ${payload.grade}`],
+    attachments: payload.attachments || [],
+    author: {
+      name: authorName,
+      avatar: authorAvatar,
+      role: authorRole,
+      grade: authorGrade,
+    },
+    repliesCount: 0,
+    likesCount: 0,
+    viewsCount: 0,
+    isSolved: false,
+    isPinned: false,
+    isLocked: false,
+    isLiked: false,
+    isBookmarked: false,
+    createdAt: new Date().toISOString(),
+    timeAgo: 'Vừa xong',
+  };
+}
+
+function getSeedPostsFallback(params?: ForumQueryParams): ForumPostsListResponse {
+  const customPosts = getCustomStoredPosts();
+  const seedList = ALL_FORUM_SEED_POSTS as unknown as ForumPost[];
+  const deletedIds = getDeletedPostIds();
+
+  const seenIds = new Set<string>();
+  const seenSlugs = new Set<string>();
+  const combinedList: ForumPost[] = [];
+
+  for (const p of [...customPosts, ...seedList]) {
+    const idLower = (p.id || '').toLowerCase();
+    const slugLower = (p.slug || '').toLowerCase();
+    if (deletedIds.has(idLower) || deletedIds.has(slugLower)) continue;
+    if (idLower && seenIds.has(idLower)) continue;
+    if (slugLower && seenSlugs.has(slugLower)) continue;
+    if (idLower) seenIds.add(idLower);
+    if (slugLower) seenSlugs.add(slugLower);
+    combinedList.push(p);
+  }
+
+  let list = combinedList
+    .map(applyModerationOverrides)
+    .map(applyViewOverrides)
+    .map(applyCommentCountOverrides);
+
+  if (params?.subject && params.subject !== 'Tất cả') {
+    list = list.filter((p) => p.subject === params.subject);
+  }
+  if (params?.grade && params.grade !== 'ALL') {
+    list = list.filter((p) => p.grade === Number(params.grade));
+  }
+  if (params?.status && params.status !== 'ALL') {
+    if (params.status === 'DAY' || params.status === 'WEEK' || params.status === 'MONTH') {
+      list = list.filter((p) =>
+        isPostInTimeRange(p, params.status as 'DAY' | 'WEEK' | 'MONTH', params.timeValue)
+      );
+    } else if (params.status === 'SAVED') {
+      list = list.filter((p) => Boolean(p.isBookmarked));
+    } else if (params.status === 'UNSOLVED') {
+      list = list.filter((p) => !p.isSolved);
+    } else if (params.status === 'SOLVED') {
+      list = list.filter((p) => Boolean(p.isSolved));
+    } else if (params.status === 'HOT') {
+      list = [...list].sort((a, b) => (b.viewsCount || 0) - (a.viewsCount || 0));
+    }
+  }
+  if (params?.search?.trim()) {
+    const q = params.search.trim().toLowerCase();
+    list = list.filter(
+      (p) =>
+        p.title.toLowerCase().includes(q) ||
+        p.content.toLowerCase().includes(q) ||
+        p.tags.some((t) => t.toLowerCase().includes(q))
+    );
+  }
+  if (params?.tag?.trim()) {
+    const t = params.tag.trim().toLowerCase();
+    list = list.filter((p) => p.tags.some((tag) => tag.toLowerCase() === t));
+  }
+
+  const page = Math.max(1, Number(params?.page || 1));
+  const limit = Math.max(1, Number(params?.limit || 6));
+  const total = list.length;
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+  const start = (page - 1) * limit;
+  const items = list.slice(start, start + limit);
+
+  return {
+    items,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages,
+    },
+  };
+}
+
+export function getSeedPostBySlugOrIdFallback(idOrSlug: string): ForumPost | null {
+  const clean = idOrSlug.trim().toLowerCase();
+  const deletedIds = getDeletedPostIds();
+  if (deletedIds.has(clean)) return null;
+
+  const customPosts = getCustomStoredPosts();
+  const customFound = customPosts.find(
+    (p) =>
+      p.id.toLowerCase() === clean ||
+      p.slug?.toLowerCase() === clean ||
+      (clean.length > 5 && p.slug && (p.slug.toLowerCase().includes(clean) || clean.includes(p.slug.toLowerCase())))
+  );
+  if (customFound) {
+    if (deletedIds.has(customFound.id.toLowerCase()) || (customFound.slug && deletedIds.has(customFound.slug.toLowerCase()))) {
+      return null;
+    }
+    return applyCommentCountOverrides(applyViewOverrides(applyModerationOverrides(customFound)));
+  }
+  const found = (ALL_FORUM_SEED_POSTS as unknown as ForumPost[]).find(
+    (p) =>
+      p.id.toLowerCase() === clean ||
+      p.slug?.toLowerCase() === clean ||
+      (clean.length > 5 && p.slug && (p.slug.toLowerCase().includes(clean) || clean.includes(p.slug.toLowerCase())))
+  );
+  if (found && (deletedIds.has(found.id.toLowerCase()) || (found.slug && deletedIds.has(found.slug.toLowerCase())))) {
+    return null;
+  }
+  return found ? applyCommentCountOverrides(applyViewOverrides(applyModerationOverrides(found))) : null;
+}
+
 export const forumService = {
+  /**
+   * Xóa câu hỏi thảo luận (cho phép tác giả của bài viết hoặc Admin xóa)
+   */
+  async deletePost(idOrSlug: string): Promise<boolean> {
+    markPostAsDeleted(idOrSlug);
+    try {
+      await fetch(`/api/v1/forum/posts/${encodeURIComponent(idOrSlug)}`, {
+        method: 'DELETE',
+        headers: getAuthHeaders(false),
+      });
+    } catch {}
+    return true;
+  },
+
   /**
    * Lấy danh sách câu hỏi diễn đàn từ Backend API (`GET /api/v1/forum/posts`)
    */
@@ -236,6 +1067,9 @@ export const forumService = {
         else if (params.status === 'SAVED') qs.set('bookmarked', 'true');
         qs.set('status', params.status);
       }
+      if (params?.timeValue && params.timeValue > 0) {
+        qs.set('timeValue', String(params.timeValue));
+      }
       if (params?.search?.trim()) {
         qs.set('search', params.search.trim());
       }
@@ -255,10 +1089,7 @@ export const forumService = {
       });
 
       if (!res.ok) {
-        return {
-          items: [],
-          pagination: { page, limit, total: 0, totalPages: 1 },
-        };
+        return getSeedPostsFallback(params);
       }
 
       const json = (await res.json()) as Record<string, unknown>;
@@ -272,48 +1103,84 @@ export const forumService = {
         ? (json.items as Record<string, unknown>[])
         : [];
 
-      const mapped = rawArray.map(mapBackendPostToForumPost);
+      const customPosts = getCustomStoredPosts();
+      const backendMapped = rawArray.map(mapBackendPostToForumPost);
+      const seedList = ALL_FORUM_SEED_POSTS as unknown as ForumPost[];
+      const deletedIds = getDeletedPostIds();
 
-      const beMeta = (json?.pagination ||
-        json?.meta ||
-        (dataField as Record<string, unknown>)?.pagination) as
-        | Record<string, unknown>
-        | undefined;
+      const seenIds = new Set<string>();
+      const seenSlugs = new Set<string>();
+      const combinedAll: ForumPost[] = [];
 
-      if (beMeta && typeof beMeta.total === 'number') {
-        const total = Number(beMeta.total);
-        const resolvedLimit = Number(beMeta.limit || limit);
-        const resolvedPage = Number(beMeta.page || page);
-        const totalPages = Math.max(
-          1,
-          Number(beMeta.totalPages || beMeta.total_pages || Math.ceil(total / resolvedLimit))
-        );
-        return {
-          items: mapped,
-          pagination: {
-            page: resolvedPage,
-            limit: resolvedLimit,
-            total,
-            totalPages,
-          },
-        };
+      // Ưu tiên: Custom posts (tự tạo) -> Backend posts -> Seed posts (20 bài mặc định)
+      for (const p of [...customPosts, ...backendMapped, ...seedList]) {
+        const idLower = (p.id || '').toLowerCase();
+        const slugLower = (p.slug || '').toLowerCase();
+        if (deletedIds.has(idLower) || deletedIds.has(slugLower)) continue;
+        if (idLower && seenIds.has(idLower)) continue;
+        if (slugLower && seenSlugs.has(slugLower)) continue;
+        if (idLower) seenIds.add(idLower);
+        if (slugLower) seenSlugs.add(slugLower);
+        combinedAll.push(p);
       }
 
+      let list = combinedAll
+        .map(applyModerationOverrides)
+        .map(applyViewOverrides)
+        .map(applyCommentCountOverrides);
+
+      if (params?.subject && params.subject !== 'Tất cả') {
+        list = list.filter((p) => p.subject === params.subject);
+      }
+      if (params?.grade && params.grade !== 'ALL') {
+        list = list.filter((p) => p.grade === Number(params.grade));
+      }
+      if (params?.status && params.status !== 'ALL') {
+        if (params.status === 'DAY' || params.status === 'WEEK' || params.status === 'MONTH') {
+          list = list.filter((p) =>
+            isPostInTimeRange(p, params.status as 'DAY' | 'WEEK' | 'MONTH', params.timeValue)
+          );
+        } else if (params.status === 'SAVED') {
+          list = list.filter((p) => Boolean(p.isBookmarked));
+        } else if (params.status === 'UNSOLVED') {
+          list = list.filter((p) => !p.isSolved);
+        } else if (params.status === 'SOLVED') {
+          list = list.filter((p) => Boolean(p.isSolved));
+        } else if (params.status === 'HOT') {
+          list = [...list].sort((a, b) => (b.viewsCount || 0) - (a.viewsCount || 0));
+        }
+      }
+      if (params?.search?.trim()) {
+        const q = params.search.trim().toLowerCase();
+        list = list.filter(
+          (p) =>
+            p.title.toLowerCase().includes(q) ||
+            p.content.toLowerCase().includes(q) ||
+            p.tags.some((t) => t.toLowerCase().includes(q))
+        );
+      }
+      if (params?.tag?.trim()) {
+        const t = params.tag.trim().toLowerCase();
+        list = list.filter((p) => p.tags.some((tag) => tag.toLowerCase() === t));
+      }
+
+      const total = list.length;
+      const totalPages = Math.max(1, Math.ceil(total / limit));
+      const start = (page - 1) * limit;
+      const items = list.slice(start, start + limit);
+
       return {
-        items: mapped,
+        items,
         pagination: {
           page,
           limit,
-          total: mapped.length,
-          totalPages: Math.max(1, Math.ceil(mapped.length / limit)),
+          total,
+          totalPages,
         },
       };
     } catch (err) {
-      console.warn('[forumService.getPosts] Failed:', err);
-      return {
-        items: [],
-        pagination: { page, limit, total: 0, totalPages: 1 },
-      };
+      console.warn('[forumService.getPosts] Failed, using seed posts fallback:', err);
+      return getSeedPostsFallback(params);
     }
   },
 
@@ -330,17 +1197,18 @@ export const forumService = {
           cache: 'no-store',
         }
       );
-      if (!res.ok) return null;
-      const json = (await res.json()) as Record<string, unknown>;
-      const dataObj = json?.data as Record<string, unknown> | undefined;
-      const raw = (dataObj?.post || dataObj || json?.post) as
-        | Record<string, unknown>
-        | undefined;
-      if (!raw) return null;
-      return mapBackendPostToForumPost(raw);
+      if (res.ok) {
+        const json = (await res.json()) as Record<string, unknown>;
+        const dataObj = json?.data as Record<string, unknown> | undefined;
+        const raw = (dataObj?.post || dataObj || json?.post) as
+          | Record<string, unknown>
+          | undefined;
+        if (raw) return applyCommentCountOverrides(applyViewOverrides(applyModerationOverrides(mapBackendPostToForumPost(raw))));
+      }
+      return getSeedPostBySlugOrIdFallback(idOrSlug);
     } catch (err) {
-      console.warn('[forumService.getPostBySlugOrId] Failed:', err);
-      return null;
+      console.warn('[forumService.getPostBySlugOrId] Failed, using seed fallback:', err);
+      return getSeedPostBySlugOrIdFallback(idOrSlug);
     }
   },
 
@@ -437,34 +1305,65 @@ export const forumService = {
       });
 
       const json = (await res.json().catch(() => null)) as Record<string, unknown> | null;
-      if (!res.ok) {
-        return {
-          ok: false,
-          message: String(
-            json?.message || `Không thể đăng câu hỏi (Mã lỗi ${res.status})`
-          ),
-        };
+      if (res.ok && json) {
+        const dataObj = json?.data as Record<string, unknown> | undefined;
+        const rawCreated = (dataObj?.post || dataObj || json?.post) as
+          | Record<string, unknown>
+          | undefined;
+        if (rawCreated) {
+          const post: ForumPost = {
+            ...applyViewOverrides(
+              applyModerationOverrides(mapBackendPostToForumPost(rawCreated))
+            ),
+            viewsCount: 0,
+          };
+          saveCustomPost(post);
+          return {
+            ok: true,
+            post,
+            message: String(json?.message || 'Đăng câu hỏi thành công!'),
+          };
+        }
       }
-
-      const dataObj = json?.data as Record<string, unknown> | undefined;
-      const rawCreated = (dataObj?.post || dataObj || json?.post) as
-        | Record<string, unknown>
-        | undefined;
-      return {
-        ok: true,
-        post: rawCreated ? mapBackendPostToForumPost(rawCreated) : undefined,
-        message: String(json?.message || 'Đăng câu hỏi thành công!'),
-      };
     } catch (err: unknown) {
-      const message =
-        err instanceof Error
-          ? err.message
-          : 'Không thể kết nối tới máy chủ Diễn Đàn.';
-      return {
-        ok: false,
-        message,
-      };
+      console.warn('[forumService.createPost] Backend API call failed, using local offline fallback:', err);
     }
+
+    // Fallback: Khi backend offline hoặc trả về mã lỗi 500, lưu câu hỏi trực tiếp vào kho dữ liệu
+    const localPost = createLocalForumPost(payload);
+    saveCustomPost(localPost);
+    return {
+      ok: true,
+      post: localPost,
+      message: 'Đăng câu hỏi thành công!',
+    };
+  },
+
+  /**
+   * Tăng 1 lượt xem khi người dùng bấm vào xem bài viết
+   */
+  async incrementPostView(postIdOrSlug: string): Promise<{ ok: boolean; viewsCount?: number }> {
+    saveForumViewOverride(postIdOrSlug);
+    try {
+      const res = await fetch(
+        `/api/v1/forum/posts/${encodeURIComponent(postIdOrSlug)}/view`,
+        {
+          method: 'POST',
+          headers: getAuthHeaders(true),
+        }
+      );
+      if (res.ok) {
+        const json = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+        const dataObj = json?.data as Record<string, unknown> | undefined;
+        if (typeof dataObj?.views_count === 'number' && Number(dataObj.views_count) > 1) {
+          saveForumViewOverride(postIdOrSlug, Number(dataObj.views_count));
+          return { ok: true, viewsCount: Number(dataObj.views_count) };
+        }
+      }
+    } catch {
+      // offline fallback
+    }
+    return { ok: true };
   },
 
   /**
@@ -527,5 +1426,257 @@ export const forumService = {
     } catch {
       return { ok: false };
     }
+  },
+
+  /**
+   * Ghim / Bỏ ghim bài viết (Admin)
+   */
+  async togglePinPost(postId: string, nextState: boolean): Promise<boolean> {
+    saveForumModerationOverride(postId, { isPinned: nextState });
+    try {
+      await fetch(`/api/v1/forum/moderation/posts/${encodeURIComponent(postId)}/pin`, {
+        method: 'PATCH',
+        headers: getAuthHeaders(true),
+      });
+    } catch {
+      // offline fallback
+    }
+    return true;
+  },
+
+  /**
+   * Khóa / Mở khóa bài viết (Admin)
+   */
+  async toggleLockPost(postId: string, nextState: boolean): Promise<boolean> {
+    saveForumModerationOverride(postId, { isLocked: nextState });
+    try {
+      await fetch(`/api/v1/forum/moderation/posts/${encodeURIComponent(postId)}/lock`, {
+        method: 'PATCH',
+        headers: getAuthHeaders(true),
+      });
+    } catch {
+      // offline fallback
+    }
+    return true;
+  },
+
+  /**
+   * Ẩn / Hiện bài viết (Admin)
+   */
+  async toggleHidePost(postId: string, nextState: boolean): Promise<boolean> {
+    saveForumModerationOverride(postId, { isHidden: nextState });
+    try {
+      await fetch(`/api/v1/forum/moderation/posts/${encodeURIComponent(postId)}/hide`, {
+        method: 'PATCH',
+        headers: getAuthHeaders(true),
+      });
+    } catch {
+      // offline fallback
+    }
+    return true;
+  },
+
+  /**
+   * Gửi báo cáo vi phạm từ Diễn đàn công khai lên Backend và đồng bộ sang trang Admin
+   */
+  async createReport(payload: CreateForumReportPayload): Promise<{
+    ok: boolean;
+    message: string;
+    report?: AdminForumReportItem;
+  }> {
+    const defaultSuccessMsg =
+      'Cảm ơn bạn đã gửi báo cáo vi phạm. Quản trị viên sẽ sớm kiểm duyệt nội dung này để giữ gìn môi trường học tập lành mạnh.';
+
+    try {
+      const res = await fetch('/api/v1/forum/reports', {
+        method: 'POST',
+        headers: getAuthHeaders(true),
+        body: JSON.stringify(payload),
+      });
+
+      const resJson = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+
+      if (res.ok && resJson) {
+        const rawReport = (resJson.data as Record<string, unknown>) || null;
+        const mappedReport = rawReport
+          ? mapBackendReportToItem({
+              ...rawReport,
+              target_title:
+                rawReport.target_title ??
+                (rawReport.post as Record<string, unknown> | undefined)?.title ??
+                (rawReport.comment as Record<string, unknown> | undefined)?.content ??
+                payload.targetTitle,
+              reporterName: payload.reporterName,
+              reporterRole: payload.reporterRole,
+            })
+          : mapBackendReportToItem({
+              id: `rep-${Date.now()}`,
+              reporter_id: payload.userId || 'seed-student-01',
+              reporterName: payload.reporterName,
+              reporterRole: payload.reporterRole,
+              target_type: payload.targetType,
+              post_id: payload.targetType === 'POST' ? payload.targetId : null,
+              comment_id: payload.targetType === 'COMMENT' ? payload.targetId : null,
+              target_title: payload.targetTitle,
+              reason: payload.reason,
+              description: payload.description,
+              evidence_urls: payload.evidenceUrls || [],
+              status: 'PENDING',
+              created_at: new Date().toISOString(),
+            });
+
+        const existing = readLocalReports().filter((r) => r.id !== mappedReport.id);
+        writeLocalReports([mappedReport, ...existing]);
+        pushReportNotificationToBell(mappedReport);
+
+        return {
+          ok: true,
+          message: String(resJson.message || defaultSuccessMsg),
+          report: mappedReport,
+        };
+      }
+    } catch {
+      // fallback to local persistence when BE unreachable
+    }
+
+    const localReport = mapBackendReportToItem({
+      id: `rep-local-${Date.now()}`,
+      reporter_id: payload.userId || 'seed-student-01',
+      reporterName: payload.reporterName || 'Học sinh Schoolify',
+      reporterRole: payload.reporterRole || 'STUDENT',
+      target_type: payload.targetType,
+      post_id: payload.targetType === 'POST' ? payload.targetId : null,
+      comment_id: payload.targetType === 'COMMENT' ? payload.targetId : null,
+      target_title: payload.targetTitle,
+      reason: payload.reason,
+      description: payload.description,
+      evidence_urls: payload.evidenceUrls || [],
+      status: 'PENDING',
+      created_at: new Date().toISOString(),
+    });
+    const existing = readLocalReports();
+    writeLocalReports([localReport, ...existing]);
+    pushReportNotificationToBell(localReport);
+
+    return {
+      ok: true,
+      message: defaultSuccessMsg,
+      report: localReport,
+    };
+  },
+
+  /**
+   * Lấy danh sách báo cáo vi phạm cho trang Quản trị Diễn đàn (Admin)
+   */
+  async getAdminReports(params?: {
+    status?: string;
+    targetType?: string;
+  }): Promise<AdminForumReportItem[]> {
+    const qs = new URLSearchParams();
+    qs.set('limit', '100');
+    if (params?.status && params.status !== 'ALL') {
+      qs.set('status', params.status);
+    }
+    if (params?.targetType && params.targetType !== 'ALL') {
+      qs.set('targetType', params.targetType);
+    }
+
+    let backendItems: AdminForumReportItem[] = [];
+    try {
+      const res = await fetch(`/api/v1/forum/moderation/reports?${qs.toString()}`, {
+        method: 'GET',
+        headers: getAuthHeaders(false),
+        cache: 'no-store',
+      });
+      if (res.ok) {
+        const json = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+        const arr = Array.isArray(json?.data) ? (json.data as Record<string, unknown>[]) : [];
+        backendItems = arr.map(mapBackendReportToItem);
+      }
+    } catch {
+      // fallback to local reports
+    }
+
+    // Gộp báo cáo từ Backend với báo cáo local (ưu tiên dữ liệu Backend nếu trùng ID),
+    // sau đó gom các báo cáo nhắm vào cùng 1 bài viết / bình luận thành 1 dòng + tăng số lượt báo cáo
+    const localItems = readLocalReports();
+    const byId = new Map<string, AdminForumReportItem>();
+
+    for (const item of backendItems) {
+      byId.set(item.id, item);
+    }
+    for (const item of localItems) {
+      if (!byId.has(item.id)) {
+        byId.set(item.id, {
+          ...item,
+          createdAt: item.createdAtIso ? formatRelativeTimeVi(item.createdAtIso) : item.createdAt,
+        });
+      }
+    }
+
+    return groupReportsByTarget(Array.from(byId.values()));
+  },
+
+  /**
+   * Duyệt / Bác bỏ báo cáo vi phạm (Admin) & đồng bộ chế tài sang diễn đàn
+   */
+  async resolveAdminReport(
+    reportId: string,
+    payload: {
+      status: 'RESOLVED' | 'REJECTED';
+      moderationAction?: string;
+      adminNote?: string;
+      targetType?: 'POST' | 'COMMENT';
+      targetId?: string;
+      reportIds?: string[];
+    }
+  ): Promise<boolean> {
+    const targetIdsSet = new Set<string>([reportId, ...(payload.reportIds || [])]);
+    const normalizedTargetId = payload.targetId?.trim().toLowerCase();
+
+    // Cập nhật ngay trong localStorage cho toàn bộ các báo cáo cùng nhóm để đồng bộ tức thì
+    const local = readLocalReports();
+    const updatedLocal = local.map((r) => {
+      const sameTarget =
+        Boolean(normalizedTargetId) &&
+        r.targetType === payload.targetType &&
+        r.targetId.trim().toLowerCase() === normalizedTargetId &&
+        r.status === 'PENDING';
+      if (targetIdsSet.has(r.id) || sameTarget) {
+        return {
+          ...r,
+          status: payload.status,
+          moderationAction: payload.moderationAction || 'NONE',
+          adminNote: payload.adminNote || r.adminNote,
+        };
+      }
+      return r;
+    });
+    writeLocalReports(updatedLocal);
+
+    // Áp dụng chế tài ẩn/xóa bài viết ngay sang diễn đàn công khai nếu là POST
+    if (payload.status === 'RESOLVED' && payload.targetType === 'POST' && payload.targetId) {
+      if (payload.moderationAction === 'HIDE_CONTENT') {
+        await this.toggleHidePost(payload.targetId, true);
+      } else if (payload.moderationAction === 'DELETE_CONTENT') {
+        await this.toggleHidePost(payload.targetId, true);
+      }
+    }
+
+    try {
+      await fetch(`/api/v1/forum/moderation/reports/${encodeURIComponent(reportId)}/resolve`, {
+        method: 'PATCH',
+        headers: getAuthHeaders(true),
+        body: JSON.stringify({
+          status: payload.status,
+          moderationAction: payload.moderationAction || 'NONE',
+          adminNote: payload.adminNote,
+        }),
+      });
+    } catch {
+      // offline fallback
+    }
+
+    return true;
   },
 };

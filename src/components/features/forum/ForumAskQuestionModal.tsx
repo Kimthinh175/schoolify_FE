@@ -853,6 +853,7 @@ export function ForumAskQuestionModal({
       return;
     }
 
+    toast.success('Đăng câu hỏi thành công!');
     if (result.post && onPostCreated) {
       onPostCreated(result.post);
     }
