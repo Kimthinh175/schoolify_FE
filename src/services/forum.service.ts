@@ -4,6 +4,7 @@ import { type AuthorAchievementBadge } from '@/components/achievements/Achieveme
 import { ALL_FORUM_SEED_POSTS } from '@/data/forum-seed-posts';
 import { useNotificationsStore } from '@/store/notifications.store';
 import { useAuthStore } from '@/store/auth.store';
+import { achievementsService } from '@/services/achievements.service';
 
 export type ForumTabStatus =
   | 'ALL'
@@ -1224,6 +1225,41 @@ export function getSeedPostBySlugOrIdFallback(idOrSlug: string): ForumPost | nul
   return found ? applyCommentCountOverrides(applyViewOverrides(applyModerationOverrides(found))) : null;
 }
 
+async function enrichPostsWithLiveBadges(posts: ForumPost[]): Promise<ForumPost[]> {
+  if (!posts || posts.length === 0) return posts;
+  const authorIds = Array.from(
+    new Set(
+      posts
+        .map((p) => (p.author?.id ? String(p.author.id).trim() : ''))
+        .filter(Boolean)
+    )
+  );
+  if (authorIds.length === 0) return posts;
+
+  const badgeMap = await achievementsService.getBadgesForUsers(authorIds);
+  if (!badgeMap || Object.keys(badgeMap).length === 0) return posts;
+
+  return posts.map((p) => {
+    const authorId = p.author?.id ? String(p.author.id).trim() : '';
+    const liveBadge = authorId ? badgeMap[authorId] : undefined;
+    if (!liveBadge) return p;
+    return {
+      ...p,
+      author: {
+        ...p.author,
+        badgeTitle: liveBadge.badgeTitle || liveBadge.title || p.author.badgeTitle || null,
+        achievementBadge: {
+          code: liveBadge.code,
+          title: liveBadge.title,
+          icon: liveBadge.icon,
+          badgeTitle: liveBadge.badgeTitle ?? null,
+          category: liveBadge.category,
+        },
+      },
+    };
+  });
+}
+
 export const forumService = {
   /**
    * Xóa câu hỏi thảo luận (cho phép tác giả của bài viết hoặc Admin xóa)
@@ -1284,7 +1320,8 @@ export const forumService = {
       });
 
       if (!res.ok) {
-        return getSeedPostsFallback(params);
+        const fb = getSeedPostsFallback(params);
+        return { ...fb, items: await enrichPostsWithLiveBadges(fb.items) };
       }
 
       const json = (await res.json()) as Record<string, unknown>;
@@ -1307,8 +1344,8 @@ export const forumService = {
       const seenSlugs = new Set<string>();
       const combinedAll: ForumPost[] = [];
 
-      // Ưu tiên: Custom posts (tự tạo) -> Backend posts -> Seed posts (20 bài mặc định)
-      for (const p of [...customPosts, ...backendMapped, ...seedList]) {
+      // Ưu tiên: Backend posts mới nhất -> Custom posts (local) -> Seed posts (20 bài mặc định)
+      for (const p of [...backendMapped, ...customPosts, ...seedList]) {
         const idLower = (p.id || '').toLowerCase();
         const slugLower = (p.slug || '').toLowerCase();
         if (deletedIds.has(idLower) || deletedIds.has(slugLower)) continue;
@@ -1362,7 +1399,8 @@ export const forumService = {
       const total = list.length;
       const totalPages = Math.max(1, Math.ceil(total / limit));
       const start = (page - 1) * limit;
-      const items = list.slice(start, start + limit);
+      const slicedItems = list.slice(start, start + limit);
+      const items = await enrichPostsWithLiveBadges(slicedItems);
 
       return {
         items,
@@ -1375,7 +1413,8 @@ export const forumService = {
       };
     } catch (err) {
       console.warn('[forumService.getPosts] Failed, using seed posts fallback:', err);
-      return getSeedPostsFallback(params);
+      const fb = getSeedPostsFallback(params);
+      return { ...fb, items: await enrichPostsWithLiveBadges(fb.items) };
     }
   },
 
@@ -1398,12 +1437,24 @@ export const forumService = {
         const raw = (dataObj?.post || dataObj || json?.post) as
           | Record<string, unknown>
           | undefined;
-        if (raw) return applyCommentCountOverrides(applyViewOverrides(applyModerationOverrides(mapBackendPostToForumPost(raw))));
+        if (raw) {
+          const mapped = applyCommentCountOverrides(
+            applyViewOverrides(applyModerationOverrides(mapBackendPostToForumPost(raw)))
+          );
+          const [enriched] = await enrichPostsWithLiveBadges([mapped]);
+          return enriched || mapped;
+        }
       }
-      return getSeedPostBySlugOrIdFallback(idOrSlug);
+      const fallback = getSeedPostBySlugOrIdFallback(idOrSlug);
+      if (!fallback) return null;
+      const [enrichedFallback] = await enrichPostsWithLiveBadges([fallback]);
+      return enrichedFallback || fallback;
     } catch (err) {
       console.warn('[forumService.getPostBySlugOrId] Failed, using seed fallback:', err);
-      return getSeedPostBySlugOrIdFallback(idOrSlug);
+      const fallback = getSeedPostBySlugOrIdFallback(idOrSlug);
+      if (!fallback) return null;
+      const [enrichedFallback] = await enrichPostsWithLiveBadges([fallback]);
+      return enrichedFallback || fallback;
     }
   },
 

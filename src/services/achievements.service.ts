@@ -268,7 +268,38 @@ export function notifyUnlockedAchievements(
   }
 }
 
+export interface UserAchievementBadgePayload {
+  code: string;
+  title: string;
+  icon: string;
+  badgeTitle?: string | null;
+  category?: string;
+}
+
 export const achievementsService = {
+  async getBadgesForUsers(
+    userIds: string[]
+  ): Promise<Record<string, UserAchievementBadgePayload>> {
+    const unique = Array.from(new Set(userIds.map((id) => String(id || '').trim()).filter(Boolean)));
+    if (unique.length === 0) return {};
+    try {
+      const res = await fetch(
+        `/api/v1/achievements/badges?userIds=${encodeURIComponent(unique.join(','))}`,
+        {
+          method: 'GET',
+          headers: getAuthHeaders(false),
+          credentials: 'include',
+          cache: 'no-store',
+        }
+      );
+      if (!res.ok) return {};
+      const json = await res.json();
+      return (json?.data as Record<string, UserAchievementBadgePayload>) || {};
+    } catch {
+      return {};
+    }
+  },
+
   async getRuleCatalog(): Promise<AchievementRuleCatalogResponse> {
     const res = await fetch('/api/v1/achievements/rules', {
       method: 'GET',
