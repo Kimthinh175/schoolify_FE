@@ -22,7 +22,7 @@ const FOOTER_NAV = {
       { label: 'Diễn Đàn Học Thuật', href: '/forum' },
       { label: 'Gói Năng Lượng Tia Sáng', href: '/pricing' },
       { label: 'Hồ Sơ & Thành Tựu', href: '/student/achievements' },
-      { label: 'Cửa Hàng Ngọc Tri Thức', href: '/student/rewards' },
+      { label: 'Cửa Hàng & Túi Đồ', href: '/student/rewards' },
     ],
   },
   about: {

@@ -74,7 +74,7 @@ const ACTION_TYPE_LABELS: Record<string, { label: string; variant: 'success' | '
 
 export default function StudentRewardsStorePage() {
   const { user } = useAuthStore();
-  const [activeTab, setActiveTab] = React.useState<'STORE' | 'HISTORY' | 'QUOTA'>('STORE');
+  const [activeTab, setActiveTab] = React.useState<'STORE' | 'HISTORY' | 'QUOTA' | 'INVENTORY'>('STORE');
 
   // Số dư điểm & trạng thái điểm danh (Tách bạch Tia Sáng ⚡ & Ngọc Tri Thức 💎)
   const [balanceData, setBalanceData] = React.useState<ExamPointsBalanceResponse | null>(null);
@@ -105,6 +105,34 @@ export default function StudentRewardsStorePage() {
   const [historySearch, setHistorySearch] = React.useState('');
   const [selectedActionType, setSelectedActionType] = React.useState<string>('ALL');
   const [historyPage, setHistoryPage] = React.useState(1);
+
+  // Túi Đồ & Phần Thưởng (inventory)
+  const [inventoryItems, setInventoryItems] = React.useState<any[]>([]);
+  const [isInventoryLoading, setIsInventoryLoading] = React.useState(false);
+  const [inventoryCopiedId, setInventoryCopiedId] = React.useState<string | null>(null);
+  const [inventoryFilter, setInventoryFilter] = React.useState<'ALL' | 'UNUSED' | 'USED'>('ALL');
+
+  const switchTab = React.useCallback((tab: 'STORE' | 'HISTORY' | 'QUOTA' | 'INVENTORY') => {
+    setActiveTab(tab);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      if (tab === 'STORE') {
+        url.searchParams.delete('tab');
+      } else {
+        url.searchParams.set('tab', tab);
+      }
+      window.history.replaceState(null, '', url.pathname + url.search);
+    }
+  }, []);
+
+  // Đọc query param ?tab=... khi mount
+  React.useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const tab = params.get('tab');
+    if (tab === 'INVENTORY' || tab === 'STORE' || tab === 'HISTORY' || tab === 'QUOTA') {
+      setActiveTab(tab);
+    }
+  }, []);
 
   const loadAllData = React.useCallback(async () => {
     setIsLoading(true);
@@ -146,6 +174,23 @@ export default function StudentRewardsStorePage() {
       setIsLoading(false);
     }
   }, [user?.id]);
+
+  const loadInventory = React.useCallback(async () => {
+    if (!user?.id) return;
+    setIsInventoryLoading(true);
+    try {
+      const items = await catalogService.getInventory(user.id);
+      setInventoryItems(Array.isArray(items) ? items : []);
+    } finally {
+      setIsInventoryLoading(false);
+    }
+  }, [user?.id]);
+
+  React.useEffect(() => {
+    if (activeTab === 'INVENTORY') {
+      loadInventory();
+    }
+  }, [activeTab, loadInventory]);
 
   React.useEffect(() => {
     loadAllData();
@@ -205,6 +250,7 @@ export default function StudentRewardsStorePage() {
           res.data.diamonds ?? res.data.currentPoints ?? diamonds - item.points_required
         );
         setDiamonds(nextDiamonds);
+        notifyExamPointsUpdated(points, nextDiamonds);
         setRedeemedResult({
           item,
           voucherCode: res.data.voucherCode || `SCH-GIFT-${Date.now().toString().slice(-6)}`,
@@ -291,6 +337,17 @@ export default function StudentRewardsStorePage() {
     [storeItems, diamonds]
   );
 
+  const unusedInventoryCount = React.useMemo(
+    () => inventoryItems.filter((item) => !item.is_used).length,
+    [inventoryItems]
+  );
+
+  const filteredInventoryItems = React.useMemo(() => {
+    if (inventoryFilter === 'UNUSED') return inventoryItems.filter((item) => !item.is_used);
+    if (inventoryFilter === 'USED') return inventoryItems.filter((item) => Boolean(item.is_used));
+    return inventoryItems;
+  }, [inventoryItems, inventoryFilter]);
+
   const basicQuota = balanceData?.quotaByLevel?.BASIC?.maxExamsAvailable ?? Math.floor(points / 3);
   const mediumQuota = balanceData?.quotaByLevel?.MEDIUM?.maxExamsAvailable ?? Math.floor(points / 4);
   const advQuota = balanceData?.quotaByLevel?.ADVANCED?.maxExamsAvailable ?? Math.floor(points / 9);
@@ -322,16 +379,15 @@ export default function StudentRewardsStorePage() {
 
           {/* Cụm nút hành động bên phải */}
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <Link href="/student/inventory">
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-9 px-3.5 rounded-xl text-xs font-semibold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-[#00B8DD]/60 text-slate-700 dark:text-slate-200 gap-1.5 whitespace-nowrap shadow-2xs cursor-pointer"
-              >
-                <ShoppingBag className="w-3.5 h-3.5 text-[#00B8DD]" />
-                Túi đồ của tôi
-              </Button>
-            </Link>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => switchTab('INVENTORY')}
+              className="h-9 px-3.5 rounded-xl text-xs font-semibold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-[#00B8DD]/60 text-slate-700 dark:text-slate-200 gap-1.5 whitespace-nowrap shadow-2xs cursor-pointer"
+            >
+              <ShoppingBag className="w-3.5 h-3.5 text-[#00B8DD]" />
+              Túi đồ của tôi
+            </Button>
 
             <Button
               size="sm"
@@ -356,7 +412,7 @@ export default function StudentRewardsStorePage() {
         <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 dark:bg-slate-950 p-1.5 rounded-xl border border-slate-200 dark:border-slate-800 w-fit">
           <button
             type="button"
-            onClick={() => setActiveTab('STORE')}
+            onClick={() => switchTab('STORE')}
             className={cn(
               'flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer',
               activeTab === 'STORE'
@@ -370,7 +426,7 @@ export default function StudentRewardsStorePage() {
 
           <button
             type="button"
-            onClick={() => setActiveTab('HISTORY')}
+            onClick={() => switchTab('HISTORY')}
             className={cn(
               'flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer',
               activeTab === 'HISTORY'
@@ -384,7 +440,7 @@ export default function StudentRewardsStorePage() {
 
           <button
             type="button"
-            onClick={() => setActiveTab('QUOTA')}
+            onClick={() => switchTab('QUOTA')}
             className={cn(
               'flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer',
               activeTab === 'QUOTA'
@@ -394,6 +450,20 @@ export default function StudentRewardsStorePage() {
           >
             <FileCheck2 className="w-3.5 h-3.5" />
             Hạn Mức Làm Đề
+          </button>
+
+          <button
+            type="button"
+            onClick={() => switchTab('INVENTORY')}
+            className={cn(
+              'flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer',
+              activeTab === 'INVENTORY'
+                ? 'bg-[#00B8DD] text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+            )}
+          >
+            <ShoppingBag className="w-3.5 h-3.5" />
+            Túi Đồ Của Tôi{unusedInventoryCount > 0 ? ` (${unusedInventoryCount})` : ''}
           </button>
         </div>
       </section>
@@ -962,6 +1032,161 @@ export default function StudentRewardsStorePage() {
         </div>
       )}
 
+      {/* ===================================================================== */}
+      {/* TAB 4: TÚI ĐỒ & PHẦN THƯỞNG CỦA TÔI */}
+      {/* ===================================================================== */}
+      {activeTab === 'INVENTORY' && (
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                Túi Đồ &amp; Phần Thưởng Của Tôi
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Quản lý các mã voucher giảm giá, huy hiệu thành tích và quà tặng đã đổi từ Ngọc Tri Thức.
+              </p>
+            </div>
+
+            {inventoryItems.length > 0 && (
+              <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-950 p-1 rounded-xl border border-slate-200 dark:border-slate-800 w-fit shrink-0">
+                {[
+                  { key: 'ALL' as const, label: `Tất cả (${inventoryItems.length})` },
+                  { key: 'UNUSED' as const, label: `Sẵn sàng (${unusedInventoryCount})` },
+                  { key: 'USED' as const, label: `Đã dùng (${inventoryItems.length - unusedInventoryCount})` },
+                ].map((opt) => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => setInventoryFilter(opt.key)}
+                    className={cn(
+                      'px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer',
+                      inventoryFilter === opt.key
+                        ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-2xs'
+                        : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {isInventoryLoading ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <Card
+                  key={i}
+                  className="p-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs flex items-start gap-4 animate-pulse"
+                >
+                  <div className="h-20 w-20 rounded-xl bg-slate-200 dark:bg-slate-800 shrink-0" />
+                  <div className="flex-1 space-y-2.5">
+                    <div className="h-4 w-20 bg-slate-200 dark:bg-slate-800 rounded" />
+                    <div className="h-4 w-3/4 bg-slate-200 dark:bg-slate-800 rounded" />
+                    <div className="h-7 w-28 bg-slate-200 dark:bg-slate-800 rounded-lg" />
+                  </div>
+                </Card>
+              ))}
+            </div>
+          ) : filteredInventoryItems.length === 0 ? (
+            <Card className="p-10 text-center space-y-3 border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
+              <Gift className="w-8 h-8 text-slate-400 mx-auto" />
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {inventoryItems.length === 0
+                  ? 'Bạn chưa đổi phần thưởng nào.'
+                  : 'Không có phần thưởng nào trong mục lọc này.'}
+              </p>
+              {inventoryItems.length === 0 ? (
+                <Button
+                  size="sm"
+                  className="text-xs bg-[#00B8DD] hover:bg-[#009bbd] text-white rounded-xl cursor-pointer"
+                  onClick={() => switchTab('STORE')}
+                >
+                  Đến Cửa hàng đổi quà ngay
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="text-xs rounded-xl cursor-pointer"
+                  onClick={() => setInventoryFilter('ALL')}
+                >
+                  Xem tất cả phần thưởng
+                </Button>
+              )}
+            </Card>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {filteredInventoryItems.map((item: any) => {
+                const itemName = item.name || item.item?.name || 'Phần thưởng';
+                const itemImage = item.image || item.item?.image_url || item.item?.image || '';
+                const itemCode = item.code || '';
+                return (
+                  <Card
+                    key={item.id}
+                    className="p-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs flex items-start gap-4"
+                  >
+                    <div className="h-20 w-20 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 shrink-0 border border-slate-200/60 dark:border-slate-700 flex items-center justify-center">
+                      {itemImage ? (
+                        <img
+                          src={itemImage}
+                          alt={itemName}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <Gift className="w-7 h-7 text-slate-400" />
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-0 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <Badge variant={item.is_used ? 'secondary' : 'success'} className="text-[10px]">
+                          {item.is_used ? 'ĐÃ SỬ DỤNG' : 'SẴN SÀNG DÙNG'}
+                        </Badge>
+                        <span className="text-[11px] text-slate-400">
+                          {item.acquired_at
+                            ? new Date(item.acquired_at).toLocaleDateString('vi-VN')
+                            : ''}
+                        </span>
+                      </div>
+                      <h4 className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                        {itemName}
+                      </h4>
+                      {itemCode && (
+                        <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                          <span className="font-mono text-xs font-bold text-[#007D99] dark:text-[#00B8DD] bg-[#00B8DD]/10 px-2.5 py-1 rounded-lg border border-[#00B8DD]/25">
+                            {itemCode}
+                          </span>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 px-2 text-xs hover:text-[#00B8DD]"
+                            onClick={() => {
+                              navigator.clipboard.writeText(itemCode);
+                              setInventoryCopiedId(item.id);
+                              toast.success(`Đã sao chép mã: ${itemCode}`);
+                              setTimeout(() => setInventoryCopiedId(null), 2000);
+                            }}
+                            leftIcon={
+                              inventoryCopiedId === item.id ? (
+                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                              ) : (
+                                <Copy className="w-3.5 h-3.5" />
+                              )
+                            }
+                          >
+                            {inventoryCopiedId === item.id ? 'Đã chép' : 'Sao chép'}
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Modal xác nhận đổi quà thành công */}
       <Dialog
         isOpen={Boolean(redeemedResult)}
@@ -1011,11 +1236,15 @@ export default function StudentRewardsStorePage() {
             >
               Tiếp tục đổi quà
             </Button>
-            <Link href="/student/inventory" className="flex-1">
-              <Button className="w-full justify-center rounded-xl bg-[#00B8DD] hover:bg-[#009bbd] text-white text-xs font-semibold">
-                Mở Túi Đồ
-              </Button>
-            </Link>
+            <Button
+              className="flex-1 justify-center rounded-xl bg-[#00B8DD] hover:bg-[#009bbd] text-white text-xs font-semibold cursor-pointer"
+              onClick={() => {
+                setRedeemedResult(null);
+                switchTab('INVENTORY');
+              }}
+            >
+              Mở Túi Đồ
+            </Button>
           </div>
         </div>
       </Dialog>

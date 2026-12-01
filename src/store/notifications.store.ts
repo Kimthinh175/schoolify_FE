@@ -202,7 +202,7 @@ export function resolveNotificationLink(
   }
   // 4. Túi đồ / Voucher vừa đổi
   if (text.includes('túi đồ') || text.includes('voucher') || text.includes('đổi quà')) {
-    return '/student/inventory';
+    return '/student/rewards?tab=INVENTORY';
   }
   // 5. Bài khắc phục / Lộ trình / Chuyên đề / Luyện thi
   if (

@@ -1,5 +1,25 @@
 import { SubscriptionPackage } from '@/types';
 
+function getCatalogAuthHeaders(): Record<string, string> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem('schoolify-auth-storage');
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    const state = parsed?.state || {};
+    const token = state.token || '';
+    const userId = state.user?.id || '';
+    const role = state.currentRole || state.user?.role || 'STUDENT';
+    return {
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(userId ? { 'x-user-id': String(userId) } : {}),
+      ...(role ? { 'x-user-role': String(role) } : {}),
+    };
+  } catch {
+    return {};
+  }
+}
+
 export interface OrderItem {
   id: string;
   code: string;
@@ -461,24 +481,29 @@ export const catalogService = {
     }
   },
 
-  /** Đổi quà bằng Điểm Năng Lượng (`POST /api/v1/catalog/store-items/:id/redeem`) */
+  /** Đổi quà bằng Ngọc Tri Thức (`POST /api/v1/catalog/store-items/:id/redeem`) */
   async redeemStoreItem(itemId: string, userId?: string): Promise<any> {
+    const authHeaders = getCatalogAuthHeaders();
+    const effectiveUserId = userId || authHeaders['x-user-id'] || undefined;
     const res = await fetch(`/api/v1/catalog/store-items/${encodeURIComponent(itemId)}/redeem`, {
       method: 'POST',
       credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId }),
+      headers: { 'Content-Type': 'application/json', ...authHeaders },
+      body: JSON.stringify({ userId: effectiveUserId }),
     });
-    const json = await res.json();
+    const json = await res.json().catch(() => ({}));
     return { ok: res.ok, status: res.status, ...json };
   },
 
   /** Lấy danh sách quà trong Túi đồ học sinh từ PostgreSQL (`GET /api/v1/catalog/inventory`) */
   async getInventory(userId?: string): Promise<any[]> {
     try {
-      const q = userId ? `?userId=${encodeURIComponent(userId)}` : '';
+      const authHeaders = getCatalogAuthHeaders();
+      const effectiveUserId = userId || authHeaders['x-user-id'] || '';
+      const q = effectiveUserId ? `?userId=${encodeURIComponent(effectiveUserId)}` : '';
       const res = await fetch(`/api/v1/catalog/inventory${q}`, {
         method: 'GET',
+        headers: authHeaders,
         credentials: 'include',
         cache: 'no-store',
       });

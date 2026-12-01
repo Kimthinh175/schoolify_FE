@@ -144,15 +144,9 @@ const NAV_ITEMS: NavItem[] = [
     roles: ['STUDENT'],
   },
   {
-    label: 'Cửa Hàng Đổi Quà',
+    label: 'Cửa Hàng & Túi Đồ',
     href: '/student/rewards',
     icon: <ShoppingBag className="w-5 h-5" />,
-    roles: ['STUDENT'],
-  },
-  {
-    label: 'Túi Đồ & Phần Thưởng',
-    href: '/student/inventory',
-    icon: <Gift className="w-5 h-5" />,
     roles: ['STUDENT'],
   },
 ];
@@ -236,7 +230,11 @@ export function AppSidebar({
       {/* Nav links */}
       <div className="flex-1 overflow-y-auto p-3 space-y-1.5 no-scrollbar">
         {filteredNavItems.map((item) => {
-          const matches = (href: string) => pathname === href || pathname.startsWith(href + '/');
+          const matches = (href: string) =>
+            pathname === href ||
+            pathname.startsWith(href + '/') ||
+            (href === '/student/rewards' &&
+              (pathname.startsWith('/student/store') || pathname.startsWith('/student/inventory')));
           // Chỉ active mục khớp cụ thể nhất (tránh /student và /student/exams cùng sáng)
           const isActive =
             matches(item.href) &&
