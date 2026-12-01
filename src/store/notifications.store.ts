@@ -279,7 +279,8 @@ function readInitialNotifications(): AppNotificationItem[] {
       if (Array.isArray(parsed)) {
         const mapped = parsed
           .slice(0, MAX_ITEMS)
-          .map((item) => mapRawNotificationToItem(item, Boolean(item?.remote)));
+          .map((item) => mapRawNotificationToItem(item, Boolean(item?.remote)))
+          .filter((it) => it.title.trim().toLowerCase() !== 'unauthorized');
 
         // Tách sạch các thông báo báo cáo dành riêng cho Admin nếu trước đây bị lưu nhầm vào kho chung
         migratedAdminItems = mapped.filter((it) => isAdminOnlyNotification(it));

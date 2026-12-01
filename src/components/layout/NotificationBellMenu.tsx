@@ -93,7 +93,10 @@ function isTransientValidationToast(title: string): boolean {
     lower.startsWith('hôm nay bạn đã điểm danh') ||
     lower.startsWith('bạn cần ') ||
     lower.startsWith('không thể ') ||
-    lower.startsWith('lỗi kết nối') ||
+    lower.startsWith('lỗi ') ||
+    lower.startsWith('phiên đăng nhập') ||
+    lower === 'unauthorized' ||
+    lower.includes('unauthorized') ||
     lower.startsWith('có lỗi xảy ra')
   );
 }

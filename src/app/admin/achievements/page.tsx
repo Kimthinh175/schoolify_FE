@@ -21,6 +21,8 @@ import {
   Zap,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { useRouter } from 'next/navigation';
+import { useAuthStore } from '@/store/auth.store';
 import {
   achievementsService,
   AdminAchievementItem,
@@ -46,6 +48,8 @@ const CATEGORY_LABELS: Record<string, { label: string; isPrimary?: boolean }> = 
 };
 
 export default function AdminAchievementsPage() {
+  const router = useRouter();
+  const logout = useAuthStore((s) => s.logout);
   const [stats, setStats] = React.useState<AdminAchievementsStatsResponse | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [apiError, setApiError] = React.useState<string | null>(null);
@@ -75,6 +79,14 @@ export default function AdminAchievementsPage() {
   // Seed loading state
   const [isSeeding, setIsSeeding] = React.useState(false);
 
+  const handleReloginAdmin = React.useCallback(() => {
+    if (typeof document !== 'undefined') {
+      document.cookie = 'access_token=; path=/; max-age=0; SameSite=Lax';
+    }
+    logout();
+    router.replace('/admin');
+  }, [logout, router]);
+
   // Load stats strictly from API
   const fetchStats = React.useCallback(async () => {
     setLoading(true);
@@ -83,9 +95,17 @@ export default function AdminAchievementsPage() {
       const data = await achievementsService.getAdminStats();
       setStats(data);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Không thể tải dữ liệu thành tựu từ máy chủ';
-      setApiError(msg);
-      toast.error(msg);
+      const rawMsg =
+        err instanceof Error ? err.message : 'Không thể tải dữ liệu thành tựu từ máy chủ';
+      const isAuthErr =
+        rawMsg.toLowerCase().includes('unauthorized') ||
+        rawMsg.includes('401') ||
+        rawMsg.toLowerCase().includes('phiên đăng nhập');
+      setApiError(
+        isAuthErr
+          ? 'Phiên đăng nhập Quản trị chưa có JWT hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại tài khoản Admin để tải dữ liệu từ API.'
+          : rawMsg
+      );
     } finally {
       setLoading(false);
     }
@@ -102,10 +122,17 @@ export default function AdminAchievementsPage() {
         }
       } catch (err) {
         if (!cancelled) {
-          const msg =
+          const rawMsg =
             err instanceof Error ? err.message : 'Không thể tải dữ liệu thành tựu từ máy chủ';
-          setApiError(msg);
-          toast.error(msg);
+          const isAuthErr =
+            rawMsg.toLowerCase().includes('unauthorized') ||
+            rawMsg.includes('401') ||
+            rawMsg.toLowerCase().includes('phiên đăng nhập');
+          setApiError(
+            isAuthErr
+              ? 'Phiên đăng nhập Quản trị chưa có JWT hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại tài khoản Admin để tải dữ liệu từ API.'
+              : rawMsg
+          );
         }
       } finally {
         if (!cancelled) {
@@ -402,15 +429,26 @@ export default function AdminAchievementsPage() {
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{apiError}</p>
             </div>
           </div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={fetchStats}
-            className="rounded-xl border-slate-200 dark:border-slate-700 hover:border-[#00B8DD] hover:text-[#00B8DD] shrink-0"
-          >
-            <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
-            Thử lại
-          </Button>
+          <div className="flex items-center gap-2 shrink-0">
+            {apiError.toLowerCase().includes('đăng nhập') && (
+              <Button
+                size="sm"
+                onClick={handleReloginAdmin}
+                className="rounded-xl bg-[#00B8DD] hover:bg-[#009FC0] text-white"
+              >
+                Đăng nhập lại Admin
+              </Button>
+            )}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={fetchStats}
+              className="rounded-xl border-slate-200 dark:border-slate-700 hover:border-[#00B8DD] hover:text-[#00B8DD]"
+            >
+              <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
+              Thử lại
+            </Button>
+          </div>
         </div>
       )}
 

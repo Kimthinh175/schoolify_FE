@@ -9,7 +9,7 @@ import { useAuthStore } from '@/store/auth.store';
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, currentRole, isAuthenticated, setRole } = useAuthStore();
+  const { user, token, currentRole, isAuthenticated, setRole } = useAuthStore();
   const [authHydrated, setAuthHydrated] = React.useState(false);
 
   React.useEffect(() => {
@@ -39,27 +39,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   React.useEffect(() => {
     if (!authHydrated) return;
 
-    const hasAdminCookie =
-      typeof document !== 'undefined' &&
-      (document.cookie.includes('access_token=mock-super-admin') ||
-        document.cookie.includes('access_token='));
-
-    // Nếu có cookie Admin nhưng Zustand chưa hydrate -> tự động khôi phục phiên Admin
-    if ((!isAuthenticated || !user || !isAdminRole) && hasAdminCookie) {
-      const defaultAdmin = {
-        id: 'seed-admin-01',
-        role: 'SUPER_ADMIN' as const,
-        fullname: 'Kim Thịnh (Super Admin)',
-        email: 'admin@schoolify.top',
-        status: true,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      };
-      useAuthStore.getState().login(defaultAdmin, 'mock-super-admin-token-2026', 'SUPER_ADMIN');
-      return;
+    // Xóa cookie mock cũ nếu tồn tại trong trình duyệt để không ghi đè JWT thật từ Backend
+    if (typeof document !== 'undefined' && document.cookie.includes('access_token=mock-')) {
+      document.cookie = 'access_token=; path=/; max-age=0; SameSite=Lax';
     }
 
-    // Nếu chưa đăng nhập mà vào trang con /admin/* -> đưa về /admin để hiện form login
+    // Nếu chưa đăng nhập mà vào trang con /admin/* -> đưa về /admin để đăng nhập bằng JWT thật
     if (!isAuthenticated || !user) {
       if (!isRootOrLogin) {
         router.replace('/admin');
@@ -73,16 +58,17 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       return;
     }
 
-    // Đồng bộ cookie access_token cho edge proxy nếu chưa có
-    if (typeof document !== 'undefined' && !document.cookie.includes('access_token=')) {
-      document.cookie = `access_token=mock-super-admin-token-2026; path=/; max-age=2592000; SameSite=Lax`;
+    // Chỉ đồng bộ cookie access_token nếu đang giữ JWT thật (3 phần), tuyệt đối không ghi đè bằng mock token
+    const hasRealJwt = typeof token === 'string' && token.split('.').length === 3;
+    if (typeof document !== 'undefined' && hasRealJwt && !document.cookie.includes('access_token=')) {
+      document.cookie = `access_token=${token}; path=/; max-age=2592000; SameSite=Lax`;
     }
 
     // Đồng bộ currentRole = SUPER_ADMIN cho menu Sidebar Admin
     if (currentRole !== 'SUPER_ADMIN') {
       setRole('SUPER_ADMIN');
     }
-  }, [authHydrated, isAuthenticated, user, isAdminRole, isRootOrLogin, currentRole, setRole, router]);
+  }, [authHydrated, isAuthenticated, user, token, isAdminRole, isRootOrLogin, currentRole, setRole, router]);
 
   if (isRootOrLogin) {
     return <>{children}</>;

@@ -42,10 +42,10 @@ export default function AdminEntryPage() {
 
   React.useEffect(() => {
     if (!authHydrated) return;
-    if (isAuthenticated && user && isAdminRole) {
+    const hasRealJwt = typeof token === 'string' && token.split('.').length === 3;
+    if (isAuthenticated && user && isAdminRole && hasRealJwt) {
       if (typeof document !== 'undefined') {
-        const cookieVal = token || 'mock-super-admin-token-2026';
-        document.cookie = `access_token=${cookieVal}; path=/; max-age=2592000; SameSite=Lax`;
+        document.cookie = `access_token=${token}; path=/; max-age=2592000; SameSite=Lax`;
       }
       router.push('/admin/dashboard');
     }
