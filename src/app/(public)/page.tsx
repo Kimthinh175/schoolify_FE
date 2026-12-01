@@ -1,11 +1,49 @@
 'use client';
 
 import * as React from 'react';
-import Script from 'next/script';
 import { HOMEPAGE_FINAL_HTML } from '@/components/features/home/homepage-final-html';
 import { HomePageSkeletonOverlay } from '@/components/skeletons/home-skeleton';
 
-// Completely isolate the 82KB pure HTML/CSS/JS homepage DOM from React re-renders
+const DESKTOP_CSS_HREF = '/homepage/styles.css?v=20261201_desktop_v14';
+const MOBILE_CSS_HREF = '/homepage/mobile.css?v=20261201_mobile_v1';
+const DESKTOP_APP_JS = '/homepage/app.js?v=20261201_desktop_v14';
+const MOBILE_APP_JS = '/homepage/mobile.js?v=20261201_mobile_v1';
+
+const scriptPromises = new Map<string, Promise<void>>();
+
+function loadScriptOnce(src: string): Promise<void> {
+  const existing = scriptPromises.get(src);
+  if (existing) return existing;
+
+  const p = new Promise<void>((resolve, reject) => {
+    const found = document.querySelector(`script[data-homepage-src="${src}"]`) as HTMLScriptElement | null;
+    if (found && found.dataset.loaded === '1') {
+      resolve();
+      return;
+    }
+
+    const el = found || document.createElement('script');
+    el.src = src;
+    el.async = false;
+    el.dataset.homepageSrc = src;
+    el.onload = () => {
+      el.dataset.loaded = '1';
+      resolve();
+    };
+    el.onerror = () => {
+      scriptPromises.delete(src);
+      reject(new Error(`Failed to load ${src}`));
+    };
+    if (!found) {
+      document.body.appendChild(el);
+    }
+  });
+
+  scriptPromises.set(src, p);
+  return p;
+}
+
+// Completely isolate the pure HTML/CSS/JS homepage DOM from React re-renders
 const StaticHomepageRoot = React.memo(
   function StaticHomepageRoot() {
     return (
@@ -19,7 +57,6 @@ const StaticHomepageRoot = React.memo(
 );
 
 export default function HomePage() {
-  // Skeleton phủ trang cho tới khi CSS + GSAP/Lenis + app.js nạp xong và hiệu ứng được khởi tạo.
   const [skeletonPhase, setSkeletonPhase] = React.useState<'show' | 'leaving' | 'gone'>('show');
 
   React.useEffect(() => {
@@ -32,11 +69,9 @@ export default function HomePage() {
     let revealTimer: ReturnType<typeof setTimeout> | null = null;
     const revealHomepage = () => {
       if (revealTimer) return;
-      // Chờ vài khung hình để hiệu ứng khởi tạo xong phía dưới rồi mới mờ skeleton
-      revealTimer = setTimeout(() => setSkeletonPhase((p) => (p === 'show' ? 'leaving' : p)), 220);
+      revealTimer = setTimeout(() => setSkeletonPhase((p) => (p === 'show' ? 'leaving' : p)), 180);
     };
-    // Failsafe: không bao giờ để skeleton kẹt quá 6s (mạng chậm / script lỗi)
-    const failsafe = setTimeout(revealHomepage, 6000);
+    const failsafe = setTimeout(revealHomepage, 5000);
     (window as any).__schoolifyRevealHomepage = revealHomepage;
     return () => {
       clearTimeout(failsafe);
@@ -49,9 +84,9 @@ export default function HomePage() {
     let isCached = false;
     try {
       isCached =
-        (typeof window !== 'undefined' && Boolean((window as any).__schoolifyPreloaderShown)) ||
+        Boolean((window as any).__schoolifyPreloaderShown) ||
         sessionStorage.getItem('schoolify_preloader_seen') === '1';
-    } catch (e) {
+    } catch (_) {
       isCached = false;
     }
 
@@ -68,75 +103,71 @@ export default function HomePage() {
     }
 
     let cancelled = false;
-    let pollInterval: any = null;
+    let activeMode: 'mobile' | 'desktop' | null = null;
+    const mobileMq = window.matchMedia('(max-width: 767.98px)');
 
-    const tryInit = () => {
+    const teardownActive = () => {
+      if (activeMode === 'mobile') {
+        (window as any).__destroySchoolifyHomepageMobile?.();
+      } else if (activeMode === 'desktop') {
+        (window as any).__destroySchoolifyHomepage?.();
+      }
+      activeMode = null;
+    };
+
+    const bootForViewport = async () => {
       if (cancelled) return;
-      if (typeof window !== 'undefined' && (window as any).__initSchoolifyHomepage) {
-        (window as any).__initSchoolifyHomepage();
-        (window as any).__schoolifyRevealHomepage?.();
-        if (pollInterval) {
-          clearInterval(pollInterval);
-          pollInterval = null;
+      const wantMobile = mobileMq.matches;
+      const targetMode = wantMobile ? 'mobile' : 'desktop';
+      if (activeMode === targetMode) return;
+
+      teardownActive();
+
+      try {
+        if (wantMobile) {
+          await loadScriptOnce(MOBILE_APP_JS);
+          if (cancelled || !mobileMq.matches) return;
+          activeMode = 'mobile';
+          (window as any).__initSchoolifyHomepageMobile?.();
+          (window as any).__schoolifyRevealHomepage?.();
+        } else {
+          await loadScriptOnce('/homepage/vendor/gsap.min.js');
+          await loadScriptOnce('/homepage/vendor/ScrollTrigger.min.js');
+          await loadScriptOnce('/homepage/vendor/lenis.min.js');
+          await loadScriptOnce(DESKTOP_APP_JS);
+          if (cancelled || mobileMq.matches) return;
+          activeMode = 'desktop';
+          (window as any).__initSchoolifyHomepage?.();
+          (window as any).__schoolifyRevealHomepage?.();
         }
+      } catch (_) {
+        (window as any).__schoolifyRevealHomepage?.();
       }
     };
 
-    // Try immediately on mount
-    tryInit();
+    bootForViewport();
 
-    // Poll until script loaded and initialized (up to 2.5s)
-    let attempts = 0;
-    pollInterval = setInterval(() => {
-      attempts++;
-      if (attempts > 50 || cancelled) {
-        if (pollInterval) clearInterval(pollInterval);
-        return;
-      }
-      tryInit();
-    }, 50);
+    const onViewportChange = () => {
+      bootForViewport();
+    };
+    mobileMq.addEventListener('change', onViewportChange);
 
     return () => {
       cancelled = true;
-      if (pollInterval) clearInterval(pollInterval);
+      mobileMq.removeEventListener('change', onViewportChange);
       document.body.classList.remove('is-loading');
-      if (typeof window !== 'undefined' && (window as any).__destroySchoolifyHomepage) {
-        (window as any).__destroySchoolifyHomepage();
-      }
+      teardownActive();
     };
   }, []);
 
   return (
     <>
-      <link rel="stylesheet" href="/homepage/styles.css?v=20261201_cyl_fix_v11" />
+      <link rel="stylesheet" href={DESKTOP_CSS_HREF} media="(min-width: 768px)" />
+      <link rel="stylesheet" href={MOBILE_CSS_HREF} media="(max-width: 767.98px)" />
       <StaticHomepageRoot />
       {skeletonPhase !== 'gone' && (
         <HomePageSkeletonOverlay leaving={skeletonPhase === 'leaving'} />
       )}
-
-      <Script
-        src="/homepage/vendor/gsap.min.js"
-        strategy="afterInteractive"
-      />
-      <Script
-        src="/homepage/vendor/ScrollTrigger.min.js"
-        strategy="afterInteractive"
-      />
-      <Script
-        src="/homepage/vendor/lenis.min.js"
-        strategy="afterInteractive"
-      />
-      <Script
-        src="/homepage/app.js?v=20261201_scroll_fix_v12"
-        strategy="afterInteractive"
-        onLoad={() => {
-          if (typeof window !== 'undefined' && (window as any).__initSchoolifyHomepage) {
-            (window as any).__initSchoolifyHomepage();
-            (window as any).__schoolifyRevealHomepage?.();
-          }
-        }}
-      />
     </>
   );
 }
-
