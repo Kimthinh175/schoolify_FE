@@ -747,54 +747,94 @@ export function getForumViewsOverrides(): Record<string, number> {
 
 const lastViewedDebounceMap = new Map<string, number>();
 
+function resolveKnownPostForViews(postIdOrSlug: string): {
+  id?: string;
+  slug?: string;
+  baseCount: number;
+} {
+  const clean = postIdOrSlug.trim().toLowerCase();
+  const customPost = getCustomStoredPosts().find(
+    (p) => p.id?.toLowerCase() === clean || p.slug?.toLowerCase() === clean
+  );
+  if (customPost) {
+    return {
+      id: customPost.id,
+      slug: customPost.slug,
+      baseCount: Number(customPost.viewsCount || 0),
+    };
+  }
+  const seedPost = (ALL_FORUM_SEED_POSTS as any[]).find(
+    (p: any) =>
+      p.id?.toLowerCase() === clean ||
+      p.slug?.toLowerCase() === clean ||
+      (p.slug && p.slug.toLowerCase().includes(clean)) ||
+      (p.slug && clean.includes(p.slug.toLowerCase()))
+  );
+  return {
+    id: seedPost?.id,
+    slug: seedPost?.slug,
+    baseCount: Number(seedPost?.views_count || seedPost?.viewsCount || 0),
+  };
+}
+
 export function saveForumViewOverride(postIdOrSlug: string, count?: number): number {
   if (typeof window === 'undefined') return 0;
   try {
     const current = getForumViewsOverrides();
     const clean = postIdOrSlug.trim().toLowerCase();
-
-    // Tìm seedPost để lấy baseCount chuẩn
-    const seedPost = (ALL_FORUM_SEED_POSTS as any[]).find(
-      (p: any) =>
-        p.id?.toLowerCase() === clean ||
-        p.slug?.toLowerCase() === clean ||
-        (p.slug && p.slug.toLowerCase().includes(clean)) ||
-        (p.slug && clean.includes(p.slug.toLowerCase()))
-    );
-    const baseCount = Number(seedPost?.views_count || seedPost?.viewsCount || 0);
+    const knownPost = resolveKnownPostForViews(postIdOrSlug);
+    const baseCount = knownPost.baseCount;
 
     const now = Date.now();
-    const lastTime = lastViewedDebounceMap.get(clean) || 0;
-    if (count === undefined && now - lastTime < 1500) {
-      return current[postIdOrSlug] || baseCount;
+    const keysToCheck = [
+      clean,
+      knownPost.id?.toLowerCase(),
+      knownPost.slug?.toLowerCase(),
+    ].filter((k): k is string => Boolean(k));
+    const lastTime = Math.max(
+      0,
+      ...keysToCheck.map((k) => lastViewedDebounceMap.get(k) || 0)
+    );
+    if (count === undefined && now - lastTime < 5000) {
+      return (
+        current[postIdOrSlug] ??
+        (knownPost.id ? current[knownPost.id] : undefined) ??
+        (knownPost.slug ? current[knownPost.slug] : undefined) ??
+        baseCount
+      );
     }
     if (count === undefined) {
-      lastViewedDebounceMap.set(clean, now);
-      if (seedPost?.id) lastViewedDebounceMap.set(seedPost.id.toLowerCase(), now);
-      if (seedPost?.slug) lastViewedDebounceMap.set(seedPost.slug.toLowerCase(), now);
+      for (const k of keysToCheck) {
+        lastViewedDebounceMap.set(k, now);
+      }
     }
 
     let nextVal: number;
     if (count !== undefined && count > baseCount) {
       nextVal = count;
     } else {
-      const prevStored =
-        current[postIdOrSlug] ||
-        (seedPost?.id ? current[seedPost.id] : 0) ||
-        (seedPost?.slug ? current[seedPost.slug] : 0) ||
-        0;
+      const prevStored = Math.max(
+        Number(current[postIdOrSlug] || 0),
+        Number(knownPost.id ? current[knownPost.id] || 0 : 0),
+        Number(knownPost.slug ? current[knownPost.slug] || 0 : 0)
+      );
       const effectivePrev = prevStored > baseCount ? prevStored : baseCount;
       nextVal = effectivePrev + 1;
     }
 
     current[postIdOrSlug] = nextVal;
-    if (seedPost?.id) current[seedPost.id] = nextVal;
-    if (seedPost?.slug) current[seedPost.slug] = nextVal;
+    if (knownPost.id) current[knownPost.id] = nextVal;
+    if (knownPost.slug) current[knownPost.slug] = nextVal;
 
     window.localStorage.setItem(FORUM_VIEWS_STORAGE_KEY, JSON.stringify(current));
     window.dispatchEvent(
       new CustomEvent('schoolify:forum-view-updated', {
-        detail: { postId: postIdOrSlug, viewsCount: nextVal, all: current },
+        detail: {
+          postId: knownPost.id || postIdOrSlug,
+          postSlug: knownPost.slug || postIdOrSlug,
+          viewsCount: nextVal,
+          all: current,
+        },
       })
     );
     return nextVal;
@@ -1345,7 +1385,7 @@ export const forumService = {
   async getPostBySlugOrId(idOrSlug: string): Promise<ForumPost | null> {
     try {
       const res = await fetch(
-        `/api/v1/forum/posts/${encodeURIComponent(idOrSlug)}`,
+        `/api/v1/forum/posts/${encodeURIComponent(idOrSlug)}?trackView=false`,
         {
           method: 'GET',
           headers: getAuthHeaders(false),
@@ -1548,7 +1588,22 @@ export const forumService = {
    * Tăng 1 lượt xem khi người dùng bấm vào xem bài viết
    */
   async incrementPostView(postIdOrSlug: string): Promise<{ ok: boolean; viewsCount?: number }> {
-    saveForumViewOverride(postIdOrSlug);
+    const clean = postIdOrSlug.trim().toLowerCase();
+    const knownPost = resolveKnownPostForViews(postIdOrSlug);
+    const keysToCheck = [
+      clean,
+      knownPost.id?.toLowerCase(),
+      knownPost.slug?.toLowerCase(),
+    ].filter((k): k is string => Boolean(k));
+    const lastTime = Math.max(
+      0,
+      ...keysToCheck.map((k) => lastViewedDebounceMap.get(k) || 0)
+    );
+    if (Date.now() - lastTime < 5000) {
+      return { ok: true };
+    }
+
+    const nextCount = saveForumViewOverride(postIdOrSlug);
     try {
       const res = await fetch(
         `/api/v1/forum/posts/${encodeURIComponent(postIdOrSlug)}/view`,
@@ -1560,7 +1615,7 @@ export const forumService = {
       if (res.ok) {
         const json = (await res.json().catch(() => null)) as Record<string, unknown> | null;
         const dataObj = json?.data as Record<string, unknown> | undefined;
-        if (typeof dataObj?.views_count === 'number' && Number(dataObj.views_count) > 1) {
+        if (typeof dataObj?.views_count === 'number' && Number(dataObj.views_count) > nextCount) {
           saveForumViewOverride(postIdOrSlug, Number(dataObj.views_count));
           return { ok: true, viewsCount: Number(dataObj.views_count) };
         }
@@ -1568,7 +1623,7 @@ export const forumService = {
     } catch {
       // offline fallback
     }
-    return { ok: true };
+    return { ok: true, viewsCount: nextCount };
   },
 
   /**
