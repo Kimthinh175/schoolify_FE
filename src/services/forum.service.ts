@@ -3,6 +3,7 @@ import { ForumCommentItem } from '@/components/features/forum/ForumCommentSectio
 import { type AuthorAchievementBadge } from '@/components/achievements/AchievementBadgeIcon';
 import { ALL_FORUM_SEED_POSTS } from '@/data/forum-seed-posts';
 import { useNotificationsStore } from '@/store/notifications.store';
+import { useAuthStore } from '@/store/auth.store';
 
 export type ForumTabStatus =
   | 'ALL'
@@ -418,31 +419,81 @@ function mapBackendReportToItem(raw: Record<string, unknown>): AdminForumReportI
 const DEFAULT_AVATAR =
   'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120&auto=format&fit=crop&q=80';
 
+function getCurrentAuthSnapshot(): {
+  token: string | null;
+  user: {
+    id?: string;
+    fullname?: string;
+    name?: string;
+    avatar?: string;
+    avatar_url?: string;
+    role?: string;
+  } | null;
+} {
+  if (typeof window === 'undefined') return { token: null, user: null };
+  try {
+    const storeState = useAuthStore.getState();
+    if (storeState?.isAuthenticated && storeState?.user?.id) {
+      return {
+        token: storeState.token || null,
+        user: storeState.user as {
+          id?: string;
+          fullname?: string;
+          name?: string;
+          avatar?: string;
+          avatar_url?: string;
+          role?: string;
+        },
+      };
+    }
+  } catch {
+    // fallback to localStorage below
+  }
+  try {
+    const raw = window.localStorage.getItem('schoolify-auth-storage');
+    if (!raw) return { token: null, user: null };
+    const parsed = JSON.parse(raw) as {
+      state?: {
+        isAuthenticated?: boolean;
+        token?: string;
+        user?: {
+          id?: string;
+          fullname?: string;
+          name?: string;
+          avatar?: string;
+          avatar_url?: string;
+          role?: string;
+        };
+      };
+    };
+    if (parsed?.state?.isAuthenticated === false) {
+      return { token: null, user: null };
+    }
+    return {
+      token: parsed?.state?.token || null,
+      user: parsed?.state?.user || null,
+    };
+  } catch {
+    return { token: null, user: null };
+  }
+}
+
 function getAuthHeaders(includeJsonContentType = false): Record<string, string> {
   const headers: Record<string, string> = includeJsonContentType
     ? { 'Content-Type': 'application/json' }
     : {};
   if (typeof window === 'undefined') return headers;
-  try {
-    const raw = window.localStorage.getItem('schoolify-auth-storage');
-    if (!raw) return headers;
-    const parsed = JSON.parse(raw) as {
-      state?: { token?: string; user?: { id?: string; fullname?: string; name?: string } };
-    };
-    const token = parsed?.state?.token;
-    const userId = parsed?.state?.user?.id;
-    const userName = parsed?.state?.user?.fullname || parsed?.state?.user?.name;
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
-    }
-    if (userId) {
-      headers['x-user-id'] = String(userId);
-    }
-    if (userName) {
-      headers['x-user-name'] = encodeURIComponent(String(userName));
-    }
-  } catch {
-    // ignore storage read error
+  const { token, user } = getCurrentAuthSnapshot();
+  const userId = user?.id;
+  const userName = user?.fullname || user?.name;
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+  if (userId) {
+    headers['x-user-id'] = String(userId);
+  }
+  if (userName) {
+    headers['x-user-name'] = encodeURIComponent(String(userName));
   }
   return headers;
 }
@@ -875,24 +926,11 @@ export function setSavedPostsForUser(
   }
 }
 
-export function isUserPostAuthor(post: ForumPost, authUser?: any): boolean {
+export function isUserPostAuthor(post: ForumPost, authUser?: { id?: string } | null): boolean {
   if (!post || !authUser || !authUser.id) return false;
-  const userRole = String(authUser.role || '').toUpperCase();
-  if (userRole === 'SUPER_ADMIN' || userRole === 'ADMIN') return true;
-
   const postAuthorId = (post.author as { id?: string } | undefined)?.id;
-  if (postAuthorId) {
-    return String(postAuthorId) === String(authUser.id);
-  }
-
-  // Fallback chỉ áp dụng cho bài cũ không có author.id: phải khớp chính xác tuyệt đối tên đầy đủ
-  const currentName = String(authUser.fullname || authUser.name || '')
-    .trim()
-    .toLowerCase();
-  const postAuthorName = String(post.author?.name || '')
-    .trim()
-    .toLowerCase();
-  return Boolean(currentName && postAuthorName && currentName === postAuthorName);
+  if (!postAuthorId) return false;
+  return String(postAuthorId).trim() === String(authUser.id).trim();
 }
 
 export function slugifyVietnamese(str: string): string {
@@ -915,20 +953,14 @@ export function createLocalForumPost(payload: CreateForumPostPayload): ForumPost
   let authorGrade = `${payload.grade}`;
 
   if (typeof window !== 'undefined') {
-    try {
-      const authRaw = window.localStorage.getItem('schoolify-auth-storage');
-      if (authRaw) {
-        const parsed = JSON.parse(authRaw);
-        const u = parsed?.state?.user;
-        if (u) {
-          authorId = u.id ? String(u.id) : undefined;
-          authorName = u.fullname || u.name || authorName;
-          authorAvatar = u.avatar || u.avatar_url || authorAvatar;
-          if (u.role === 'TEACHER') authorRole = 'Giáo Viên';
-          else if (u.role === 'SUPER_ADMIN' || u.role === 'ADMIN') authorRole = 'Ban Quản Trị';
-        }
-      }
-    } catch {}
+    const { user: u } = getCurrentAuthSnapshot();
+    if (u) {
+      authorId = u.id ? String(u.id) : undefined;
+      authorName = u.fullname || u.name || authorName;
+      authorAvatar = u.avatar || u.avatar_url || authorAvatar;
+      if (u.role === 'TEACHER') authorRole = 'Giáo Viên';
+      else if (u.role === 'SUPER_ADMIN' || u.role === 'ADMIN') authorRole = 'Ban Quản Trị';
+    }
   }
 
   const baseSlug = slugifyVietnamese(payload.title) || 'cau-hoi-thao-luan';
@@ -1089,6 +1121,7 @@ export const forumService = {
       await fetch(`/api/v1/forum/posts/${encodeURIComponent(idOrSlug)}`, {
         method: 'DELETE',
         headers: getAuthHeaders(false),
+        credentials: 'include',
       });
     } catch {}
     return true;
@@ -1342,6 +1375,7 @@ export const forumService = {
     post?: ForumPost;
     message?: string;
   }> {
+    const activeAuthUser = getCurrentAuthSnapshot().user;
     try {
       const res = await fetch('/api/v1/forum/posts', {
         method: 'POST',
@@ -1356,6 +1390,7 @@ export const forumService = {
           chapter_name: payload.chapter_name,
           tags: payload.tags || [payload.subject, `Lớp ${payload.grade}`],
           attachments: payload.attachments || [],
+          ...(activeAuthUser?.id ? { authorId: String(activeAuthUser.id) } : {}),
           has_math: /\$.*\$|\\frac|\\sqrt|\\int|\\lim|\\vec|\\begin\{cases\}/.test(
             `${payload.title} ${payload.content}`
           ),
@@ -1369,9 +1404,22 @@ export const forumService = {
           | Record<string, unknown>
           | undefined;
         if (rawCreated) {
+          const mappedPost = mapBackendPostToForumPost(rawCreated);
+          const resolvedAuthor =
+            activeAuthUser?.id &&
+            (!mappedPost.author?.id || String(mappedPost.author.id) !== String(activeAuthUser.id))
+              ? {
+                  ...mappedPost.author,
+                  id: String(activeAuthUser.id),
+                  name: activeAuthUser.fullname || activeAuthUser.name || mappedPost.author.name,
+                }
+              : mappedPost.author;
           const post: ForumPost = {
             ...applyViewOverrides(
-              applyModerationOverrides(mapBackendPostToForumPost(rawCreated))
+              applyModerationOverrides({
+                ...mappedPost,
+                author: resolvedAuthor,
+              })
             ),
             viewsCount: 0,
           };
