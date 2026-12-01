@@ -27,6 +27,8 @@ import {
   achievementsService,
   AdminAchievementItem,
   AdminAchievementsStatsResponse,
+  formatAchievementRewardText,
+  getAchievementRewards,
 } from '@/services/achievements.service';
 import { usersService, AdminUserItem } from '@/services/users.service';
 import { Card } from '@/components/ui/card';
@@ -256,6 +258,8 @@ export default function AdminAchievementsPage() {
       rewardType: 'GEM',
       rewardValue: 2,
       rewardAmount: 2,
+      rewardLightning: 0,
+      rewardGem: 2,
       badgeTitle: '',
       isActive: true,
       unlocksCount: 0,
@@ -264,7 +268,12 @@ export default function AdminAchievementsPage() {
   };
 
   const openEditModal = (item: AdminAchievementItem) => {
-    setEditingItem({ ...item });
+    const { lightning, gem } = getAchievementRewards(item);
+    setEditingItem({
+      ...item,
+      rewardLightning: lightning,
+      rewardGem: gem,
+    });
     setIsEditModalOpen(true);
   };
 
@@ -755,17 +764,25 @@ export default function AdminAchievementsPage() {
 
                           {/* Reward */}
                           <td className="px-5 py-4 text-center">
-                            {item.rewardType === 'LIGHTNING' ? (
-                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 whitespace-nowrap">
-                                <Zap className="w-3 h-3 text-[#00B8DD]" />
-                                +{item.rewardValue ?? item.rewardAmount} Sét
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-[#00B8DD]/10 text-[#0089A7] dark:text-[#5CE1FF] border border-[#00B8DD]/25 whitespace-nowrap">
-                                <Sparkles className="w-3 h-3 text-[#00B8DD]" />
-                                +{item.rewardValue ?? item.rewardAmount} Ngọc
-                              </span>
-                            )}
+                            {(() => {
+                              const { lightning, gem } = getAchievementRewards(item);
+                              return (
+                                <div className="flex flex-wrap items-center justify-center gap-1.5">
+                                  {lightning > 0 && (
+                                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 whitespace-nowrap">
+                                      <Zap className="w-3 h-3 text-[#00B8DD]" />
+                                      +{lightning} Sét
+                                    </span>
+                                  )}
+                                  {(gem > 0 || lightning === 0) && (
+                                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-[#00B8DD]/10 text-[#0089A7] dark:text-[#5CE1FF] border border-[#00B8DD]/25 whitespace-nowrap">
+                                      <Sparkles className="w-3 h-3 text-[#00B8DD]" />
+                                      +{gem} Ngọc
+                                    </span>
+                                  )}
+                                </div>
+                              );
+                            })()}
                           </td>
 
                           {/* Unlocks Count */}
@@ -909,9 +926,7 @@ export default function AdminAchievementsPage() {
                     </div>
 
                     <Badge className="bg-[#00B8DD]/10 text-[#0089A7] dark:text-[#5CE1FF] border border-[#00B8DD]/25 font-bold text-xs shrink-0">
-                      {tier.rewardType === 'LIGHTNING'
-                        ? `+${tier.rewardValue ?? tier.rewardAmount} Sét`
-                        : `+${tier.rewardValue ?? tier.rewardAmount} Ngọc`}
+                      {formatAchievementRewardText(tier)}
                     </Badge>
                   </div>
 
@@ -1093,9 +1108,7 @@ export default function AdminAchievementsPage() {
               {stats?.achievements.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.icon} {item.title} ({item.code}) - Thưởng{' '}
-                  {item.rewardType === 'LIGHTNING'
-                    ? `${item.rewardValue ?? item.rewardAmount} Sét`
-                    : `${item.rewardValue ?? item.rewardAmount} Ngọc`}
+                  {formatAchievementRewardText(item)}
                 </option>
               ))}
             </select>
@@ -1297,46 +1310,78 @@ export default function AdminAchievementsPage() {
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  Phần Thưởng:
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                  <Zap className="w-3.5 h-3.5 text-[#00B8DD]" />
+                  <span>Thưởng Sét:</span>
                 </label>
-                <div className="flex items-center gap-2">
-                  <select
-                    value={editingItem.rewardType || 'GEM'}
-                    onChange={(e) =>
-                      setEditingItem((prev) =>
-                        prev
-                          ? {
-                              ...prev,
-                              rewardType: e.target.value as 'LIGHTNING' | 'GEM',
-                            }
-                          : prev
-                      )
-                    }
-                    className="h-9 px-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
-                  >
-                    <option value="LIGHTNING">Sét</option>
-                    <option value="GEM">Ngọc</option>
-                  </select>
+                <div className="relative">
                   <Input
                     type="number"
                     min={0}
-                    value={editingItem.rewardValue ?? editingItem.rewardAmount ?? 2}
-                    onChange={(e) =>
-                      setEditingItem((prev) =>
-                        prev
-                          ? {
-                              ...prev,
-                              rewardValue: Number(e.target.value),
-                              rewardAmount: Number(e.target.value),
-                            }
-                          : prev
-                      )
-                    }
-                    className="h-9 text-xs"
+                    value={editingItem.rewardLightning ?? 0}
+                    onChange={(e) => {
+                      const nextLightning = Math.max(0, Number(e.target.value) || 0);
+                      setEditingItem((prev) => {
+                        if (!prev) return prev;
+                        const nextGem = Math.max(0, Number(prev.rewardGem) || 0);
+                        return {
+                          ...prev,
+                          rewardLightning: nextLightning,
+                          rewardType:
+                            nextLightning > 0 && nextGem > 0
+                              ? 'BOTH'
+                              : nextLightning > 0
+                                ? 'LIGHTNING'
+                                : 'GEM',
+                          rewardValue: nextLightning + nextGem,
+                          rewardAmount: nextLightning + nextGem,
+                        };
+                      });
+                    }}
+                    className="h-9 text-xs pr-10"
                   />
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-slate-400 pointer-events-none">
+                    Sét
+                  </span>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-[#00B8DD]" />
+                  <span>Thưởng Ngọc:</span>
+                </label>
+                <div className="relative">
+                  <Input
+                    type="number"
+                    min={0}
+                    value={editingItem.rewardGem ?? 0}
+                    onChange={(e) => {
+                      const nextGem = Math.max(0, Number(e.target.value) || 0);
+                      setEditingItem((prev) => {
+                        if (!prev) return prev;
+                        const nextLightning = Math.max(0, Number(prev.rewardLightning) || 0);
+                        return {
+                          ...prev,
+                          rewardGem: nextGem,
+                          rewardType:
+                            nextLightning > 0 && nextGem > 0
+                              ? 'BOTH'
+                              : nextLightning > 0
+                                ? 'LIGHTNING'
+                                : 'GEM',
+                          rewardValue: nextLightning + nextGem,
+                          rewardAmount: nextLightning + nextGem,
+                        };
+                      });
+                    }}
+                    className="h-9 text-xs pr-12"
+                  />
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-slate-400 pointer-events-none">
+                    Ngọc
+                  </span>
                 </div>
               </div>
 

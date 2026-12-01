@@ -16,6 +16,7 @@ import {
   achievementsService,
   AchievementItem,
   AchievementSummary,
+  getAchievementRewards,
 } from '@/services/achievements.service';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -272,27 +273,26 @@ export default function StudentAchievementsPage() {
                     </div>
                   </div>
 
-                  {/* Reward Pill */}
-                  <div
-                    className={cn(
-                      'px-2.5 py-1 rounded-full text-xs font-bold shrink-0 border flex items-center gap-1',
-                      ach.rewardType === 'LIGHTNING'
-                        ? 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700'
-                        : 'bg-[#00B8DD]/10 text-[#0089A7] border-[#00B8DD]/25 dark:text-[#5CE1FF]'
-                    )}
-                  >
-                    {ach.rewardType === 'LIGHTNING' ? (
-                      <>
-                        <Zap className="w-3.5 h-3.5 text-[#00B8DD]" />
-                        <span>+{ach.rewardValue ?? ach.rewardAmount} Sét</span>
-                      </>
-                    ) : (
-                      <>
-                        <Sparkles className="w-3.5 h-3.5 text-[#00B8DD]" />
-                        <span>+{ach.rewardValue ?? ach.rewardAmount} Ngọc</span>
-                      </>
-                    )}
-                  </div>
+                  {/* Reward Pill(s) */}
+                  {(() => {
+                    const { lightning, gem } = getAchievementRewards(ach);
+                    return (
+                      <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
+                        {lightning > 0 && (
+                          <div className="px-2.5 py-1 rounded-full text-xs font-bold border flex items-center gap-1 bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700">
+                            <Zap className="w-3.5 h-3.5 text-[#00B8DD]" />
+                            <span>+{lightning} Sét</span>
+                          </div>
+                        )}
+                        {(gem > 0 || lightning === 0) && (
+                          <div className="px-2.5 py-1 rounded-full text-xs font-bold border flex items-center gap-1 bg-[#00B8DD]/10 text-[#0089A7] border-[#00B8DD]/25 dark:text-[#5CE1FF]">
+                            <Sparkles className="w-3.5 h-3.5 text-[#00B8DD]" />
+                            <span>+{gem} Ngọc</span>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed mb-3">

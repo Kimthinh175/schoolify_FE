@@ -8,6 +8,8 @@ export interface AchievementTask {
   completed?: boolean;
 }
 
+export type AchievementRewardType = 'LIGHTNING' | 'GEM' | 'BOTH';
+
 export interface AchievementItem {
   id: string;
   code: string;
@@ -18,9 +20,11 @@ export interface AchievementItem {
   ruleType: string;
   threshold: number;
   badgeTitle?: string | null;
-  rewardType: 'LIGHTNING' | 'GEM';
+  rewardType: AchievementRewardType;
   rewardValue: number;
   rewardAmount: number;
+  rewardLightning?: number;
+  rewardGem?: number;
   progress: number;
   completedTasksCount?: number;
   totalTasksCount?: number;
@@ -52,9 +56,11 @@ export interface AdminAchievementItem {
   category: string;
   ruleType: string;
   threshold: number;
-  rewardType: 'LIGHTNING' | 'GEM';
+  rewardType: AchievementRewardType;
   rewardValue: number;
   rewardAmount: number;
+  rewardLightning?: number;
+  rewardGem?: number;
   badgeTitle?: string | null;
   tasks?: AchievementTask[];
   isActive: boolean;
@@ -92,11 +98,55 @@ export interface SaveAchievementPayload {
   category?: string;
   ruleType?: string;
   threshold?: number;
-  rewardType?: 'LIGHTNING' | 'GEM';
+  rewardType?: AchievementRewardType;
   rewardValue?: number;
   rewardAmount?: number;
+  rewardLightning?: number;
+  rewardGem?: number;
   badgeTitle?: string | null;
   isActive?: boolean;
+}
+
+export function getAchievementRewards(item: {
+  rewardType?: string;
+  rewardValue?: number;
+  rewardAmount?: number;
+  rewardLightning?: number;
+  rewardGem?: number;
+}): { lightning: number; gem: number } {
+  if (typeof item.rewardLightning === 'number' || typeof item.rewardGem === 'number') {
+    return {
+      lightning: Math.max(0, Number(item.rewardLightning) || 0),
+      gem: Math.max(0, Number(item.rewardGem) || 0),
+    };
+  }
+  const type = String(item.rewardType || 'GEM').toUpperCase();
+  const bothMatch = /^BOTH:L(\d+):G(\d+)$/.exec(type);
+  if (bothMatch) {
+    return {
+      lightning: Math.max(0, Number(bothMatch[1]) || 0),
+      gem: Math.max(0, Number(bothMatch[2]) || 0),
+    };
+  }
+  const val = Math.max(0, Number(item.rewardValue ?? item.rewardAmount ?? 0) || 0);
+  if (type === 'LIGHTNING') {
+    return { lightning: val, gem: 0 };
+  }
+  return { lightning: 0, gem: val };
+}
+
+export function formatAchievementRewardText(item: {
+  rewardType?: string;
+  rewardValue?: number;
+  rewardAmount?: number;
+  rewardLightning?: number;
+  rewardGem?: number;
+}): string {
+  const { lightning, gem } = getAchievementRewards(item);
+  const parts: string[] = [];
+  if (lightning > 0) parts.push(`+${lightning} Sét`);
+  if (gem > 0) parts.push(`+${gem} Ngọc`);
+  return parts.length > 0 ? parts.join(' & ') : '0 thưởng';
 }
 
 function getAuthHeaders(includeJson = false): Record<string, string> {
@@ -228,6 +278,11 @@ export const achievementsService = {
   },
 
   async updateAchievement(id: string, body: SaveAchievementPayload): Promise<boolean> {
+    const { lightning, gem } = getAchievementRewards(body);
+    const derivedType: AchievementRewardType =
+      lightning > 0 && gem > 0 ? 'BOTH' : lightning > 0 ? 'LIGHTNING' : 'GEM';
+    const derivedValue = lightning + gem;
+
     const res = await fetch(`/api/v1/achievements/${encodeURIComponent(id)}`, {
       method: 'PUT',
       headers: getAuthHeaders(true),
@@ -240,11 +295,15 @@ export const achievementsService = {
         rule_type: body.ruleType,
         ruleType: body.ruleType,
         threshold: body.threshold,
-        reward_type: body.rewardType,
-        rewardType: body.rewardType,
-        reward_value: body.rewardValue ?? body.rewardAmount,
-        rewardValue: body.rewardValue ?? body.rewardAmount,
-        rewardAmount: body.rewardValue ?? body.rewardAmount,
+        reward_type: derivedType,
+        rewardType: derivedType,
+        reward_value: derivedValue,
+        rewardValue: derivedValue,
+        rewardAmount: derivedValue,
+        rewardLightning: lightning,
+        reward_lightning: lightning,
+        rewardGem: gem,
+        reward_gem: gem,
         badgeTitle: body.badgeTitle,
         is_active: body.isActive,
         isActive: body.isActive,
@@ -269,6 +328,11 @@ export const achievementsService = {
   },
 
   async createAchievement(body: SaveAchievementPayload): Promise<boolean> {
+    const { lightning, gem } = getAchievementRewards(body);
+    const derivedType: AchievementRewardType =
+      lightning > 0 && gem > 0 ? 'BOTH' : lightning > 0 ? 'LIGHTNING' : 'GEM';
+    const derivedValue = lightning + gem;
+
     const res = await fetch('/api/v1/achievements', {
       method: 'POST',
       headers: getAuthHeaders(true),
@@ -282,11 +346,15 @@ export const achievementsService = {
         rule_type: body.ruleType,
         ruleType: body.ruleType,
         threshold: body.threshold,
-        reward_type: body.rewardType || 'GEM',
-        rewardType: body.rewardType || 'GEM',
-        reward_value: body.rewardValue ?? body.rewardAmount ?? 1,
-        rewardValue: body.rewardValue ?? body.rewardAmount ?? 1,
-        rewardAmount: body.rewardValue ?? body.rewardAmount ?? 1,
+        reward_type: derivedType,
+        rewardType: derivedType,
+        reward_value: derivedValue,
+        rewardValue: derivedValue,
+        rewardAmount: derivedValue,
+        rewardLightning: lightning,
+        reward_lightning: lightning,
+        rewardGem: gem,
+        reward_gem: gem,
         badgeTitle: body.badgeTitle,
         is_active: body.isActive,
         isActive: body.isActive,
