@@ -284,12 +284,12 @@ export default function StudentAchievementsPage() {
                     {ach.rewardType === 'LIGHTNING' ? (
                       <>
                         <Zap className="w-3.5 h-3.5 text-[#00B8DD]" />
-                        <span>+{ach.rewardAmount} Sét</span>
+                        <span>+{ach.rewardValue ?? ach.rewardAmount} Sét</span>
                       </>
                     ) : (
                       <>
                         <Sparkles className="w-3.5 h-3.5 text-[#00B8DD]" />
-                        <span>+{ach.rewardAmount} Ngọc</span>
+                        <span>+{ach.rewardValue ?? ach.rewardAmount} Ngọc</span>
                       </>
                     )}
                   </div>

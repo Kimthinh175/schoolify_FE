@@ -19,8 +19,8 @@ export interface AchievementItem {
   threshold: number;
   badgeTitle?: string | null;
   rewardType: 'LIGHTNING' | 'GEM';
+  rewardValue: number;
   rewardAmount: number;
-  rewardDiamonds: number;
   progress: number;
   completedTasksCount?: number;
   totalTasksCount?: number;
@@ -52,8 +52,8 @@ export interface AdminAchievementItem {
   category: string;
   ruleType: string;
   threshold: number;
-  rewardDiamonds: number;
   rewardType: 'LIGHTNING' | 'GEM';
+  rewardValue: number;
   rewardAmount: number;
   badgeTitle?: string | null;
   tasks?: AchievementTask[];
@@ -92,8 +92,8 @@ export interface SaveAchievementPayload {
   category?: string;
   ruleType?: string;
   threshold?: number;
-  rewardDiamonds?: number;
   rewardType?: 'LIGHTNING' | 'GEM';
+  rewardValue?: number;
   rewardAmount?: number;
   badgeTitle?: string | null;
   isActive?: boolean;
@@ -240,10 +240,11 @@ export const achievementsService = {
         rule_type: body.ruleType,
         ruleType: body.ruleType,
         threshold: body.threshold,
-        reward_diamonds: body.rewardDiamonds,
-        rewardDiamonds: body.rewardDiamonds,
+        reward_type: body.rewardType,
         rewardType: body.rewardType,
-        rewardAmount: body.rewardAmount,
+        reward_value: body.rewardValue ?? body.rewardAmount,
+        rewardValue: body.rewardValue ?? body.rewardAmount,
+        rewardAmount: body.rewardValue ?? body.rewardAmount,
         badgeTitle: body.badgeTitle,
         is_active: body.isActive,
         isActive: body.isActive,
@@ -281,10 +282,11 @@ export const achievementsService = {
         rule_type: body.ruleType,
         ruleType: body.ruleType,
         threshold: body.threshold,
-        reward_diamonds: body.rewardDiamonds,
-        rewardDiamonds: body.rewardDiamonds,
-        rewardType: body.rewardType,
-        rewardAmount: body.rewardAmount,
+        reward_type: body.rewardType || 'GEM',
+        rewardType: body.rewardType || 'GEM',
+        reward_value: body.rewardValue ?? body.rewardAmount ?? 1,
+        rewardValue: body.rewardValue ?? body.rewardAmount ?? 1,
+        rewardAmount: body.rewardValue ?? body.rewardAmount ?? 1,
         badgeTitle: body.badgeTitle,
         is_active: body.isActive,
         isActive: body.isActive,

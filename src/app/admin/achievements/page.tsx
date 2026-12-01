@@ -253,8 +253,8 @@ export default function AdminAchievementsPage() {
       category: 'LEARNING',
       ruleType: 'CUSTOM',
       threshold: 1,
-      rewardDiamonds: 2,
       rewardType: 'GEM',
+      rewardValue: 2,
       rewardAmount: 2,
       badgeTitle: '',
       isActive: true,
@@ -758,12 +758,12 @@ export default function AdminAchievementsPage() {
                             {item.rewardType === 'LIGHTNING' ? (
                               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 whitespace-nowrap">
                                 <Zap className="w-3 h-3 text-[#00B8DD]" />
-                                +{item.rewardAmount} Sét
+                                +{item.rewardValue ?? item.rewardAmount} Sét
                               </span>
                             ) : (
                               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-[#00B8DD]/10 text-[#0089A7] dark:text-[#5CE1FF] border border-[#00B8DD]/25 whitespace-nowrap">
                                 <Sparkles className="w-3 h-3 text-[#00B8DD]" />
-                                +{item.rewardDiamonds || item.rewardAmount} Ngọc
+                                +{item.rewardValue ?? item.rewardAmount} Ngọc
                               </span>
                             )}
                           </td>
@@ -910,8 +910,8 @@ export default function AdminAchievementsPage() {
 
                     <Badge className="bg-[#00B8DD]/10 text-[#0089A7] dark:text-[#5CE1FF] border border-[#00B8DD]/25 font-bold text-xs shrink-0">
                       {tier.rewardType === 'LIGHTNING'
-                        ? `+${tier.rewardAmount} Sét`
-                        : `+${tier.rewardDiamonds || tier.rewardAmount} Ngọc`}
+                        ? `+${tier.rewardValue ?? tier.rewardAmount} Sét`
+                        : `+${tier.rewardValue ?? tier.rewardAmount} Ngọc`}
                     </Badge>
                   </div>
 
@@ -1094,8 +1094,8 @@ export default function AdminAchievementsPage() {
                 <option key={item.id} value={item.id}>
                   {item.icon} {item.title} ({item.code}) - Thưởng{' '}
                   {item.rewardType === 'LIGHTNING'
-                    ? `${item.rewardAmount} Sét`
-                    : `${item.rewardDiamonds || item.rewardAmount} Ngọc`}
+                    ? `${item.rewardValue ?? item.rewardAmount} Sét`
+                    : `${item.rewardValue ?? item.rewardAmount} Ngọc`}
                 </option>
               ))}
             </select>
@@ -1323,17 +1323,14 @@ export default function AdminAchievementsPage() {
                   <Input
                     type="number"
                     min={0}
-                    value={editingItem.rewardAmount ?? 2}
+                    value={editingItem.rewardValue ?? editingItem.rewardAmount ?? 2}
                     onChange={(e) =>
                       setEditingItem((prev) =>
                         prev
                           ? {
                               ...prev,
+                              rewardValue: Number(e.target.value),
                               rewardAmount: Number(e.target.value),
-                              rewardDiamonds:
-                                prev.rewardType === 'GEM'
-                                  ? Number(e.target.value)
-                                  : prev.rewardDiamonds,
                             }
                           : prev
                       )
