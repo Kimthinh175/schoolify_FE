@@ -2,38 +2,29 @@
 
 import * as React from 'react';
 import {
+  AlertCircle,
   Award,
-  Sparkles,
-  Zap,
-  CheckCircle2,
-  XCircle,
-  RotateCcw,
-  Plus,
-  Edit,
-  Trash2,
-  Gift,
-  Search,
-  Filter,
-  Clock,
-  User,
-  Users,
-  Shield,
-  Flame,
-  Trophy,
-  ExternalLink,
-  Crown,
-  Layers,
   Check,
-  ChevronRight,
+  CheckCircle2,
+  Clock,
+  Crown,
+  Edit,
+  Filter,
+  Gift,
   Info,
+  Loader2,
+  Plus,
+  RotateCcw,
+  Search,
+  Sparkles,
+  Trash2,
+  Zap,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   achievementsService,
   AdminAchievementItem,
-  AdminRecentUnlock,
   AdminAchievementsStatsResponse,
-  FALLBACK_FIVE_TIERS,
 } from '@/services/achievements.service';
 import { usersService, AdminUserItem } from '@/services/users.service';
 import { Card } from '@/components/ui/card';
@@ -41,19 +32,23 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Dialog } from '@/components/ui/dialog';
+import { cn } from '@/lib/utils';
 
-const CATEGORY_LABELS: Record<string, { label: string; color: string }> = {
-  TIER: { label: '5 Cấp Bậc Danh Hiệu', color: 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950 dark:text-amber-300' },
-  LEARNING: { label: 'Học Tập & Luyện Đề', color: 'bg-blue-100 text-blue-800 border-blue-300 dark:bg-blue-950 dark:text-blue-300' },
-  STREAK: { label: 'Chuyên Cần (Streak)', color: 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300' },
-  FORUM: { label: 'Cộng Đồng Diễn Đàn', color: 'bg-cyan-100 text-cyan-800 border-cyan-300 dark:bg-cyan-950 dark:text-cyan-300' },
-  LEADERBOARD: { label: 'Bảng Xếp Hạng', color: 'bg-purple-100 text-purple-800 border-purple-300 dark:bg-purple-950 dark:text-purple-300' },
-  SPECIAL: { label: 'Sự Kiện Đặc Biệt', color: 'bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-950 dark:text-rose-300' },
+const CATEGORY_LABELS: Record<string, { label: string; isPrimary?: boolean }> = {
+  TIER: { label: '5 Cấp Bậc Danh Hiệu', isPrimary: true },
+  LEARNING: { label: 'Học Tập & Luyện Đề' },
+  EXAM: { label: 'Luyện Đề & Khảo Thí' },
+  SCORE: { label: 'Điểm Số' },
+  STREAK: { label: 'Chuyên Cần (Streak)' },
+  FORUM: { label: 'Cộng Đồng Diễn Đàn' },
+  LEADERBOARD: { label: 'Bảng Xếp Hạng' },
+  SPECIAL: { label: 'Sự Kiện Đặc Biệt' },
 };
 
 export default function AdminAchievementsPage() {
   const [stats, setStats] = React.useState<AdminAchievementsStatsResponse | null>(null);
   const [loading, setLoading] = React.useState(true);
+  const [apiError, setApiError] = React.useState<string | null>(null);
   const [activeTab, setActiveTab] = React.useState<'achievements' | 'showcase' | 'audit'>('achievements');
 
   // Filters & Search
@@ -80,22 +75,48 @@ export default function AdminAchievementsPage() {
   // Seed loading state
   const [isSeeding, setIsSeeding] = React.useState(false);
 
-  // Load stats
+  // Load stats strictly from API
   const fetchStats = React.useCallback(async () => {
     setLoading(true);
+    setApiError(null);
     try {
       const data = await achievementsService.getAdminStats();
       setStats(data);
-    } catch {
-      toast.error('Không thể tải dữ liệu thành tựu');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Không thể tải dữ liệu thành tựu từ máy chủ';
+      setApiError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
   }, []);
 
   React.useEffect(() => {
-    fetchStats();
-  }, [fetchStats]);
+    let cancelled = false;
+    (async () => {
+      try {
+        const data = await achievementsService.getAdminStats();
+        if (!cancelled) {
+          setStats(data);
+          setApiError(null);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          const msg =
+            err instanceof Error ? err.message : 'Không thể tải dữ liệu thành tựu từ máy chủ';
+          setApiError(msg);
+          toast.error(msg);
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Load students for award selector
   const loadStudents = React.useCallback(async () => {
@@ -105,7 +126,7 @@ export default function AdminAchievementsPage() {
       const res = await usersService.getUsers({ limit: 100 });
       setStudents(res.items || []);
     } catch {
-      // fallback
+      toast.error('Không thể tải danh sách học sinh từ API');
     } finally {
       setLoadingStudents(false);
     }
@@ -113,49 +134,45 @@ export default function AdminAchievementsPage() {
 
   // Handle Toggle Active
   const handleToggle = async (id: string, currentStatus: boolean, title: string) => {
-    try {
-      // Optimistic update
-      setStats((prev) => {
-        if (!prev) return prev;
-        return {
-          ...prev,
-          activeAchievements: currentStatus
-            ? prev.activeAchievements - 1
-            : prev.activeAchievements + 1,
-          achievements: prev.achievements.map((item) =>
-            item.id === id ? { ...item, isActive: !currentStatus } : item
-          ),
-        };
-      });
+    // Optimistic update
+    setStats((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        activeAchievements: currentStatus
+          ? Math.max(0, prev.activeAchievements - 1)
+          : prev.activeAchievements + 1,
+        achievements: prev.achievements.map((item) =>
+          item.id === id ? { ...item, isActive: !currentStatus } : item
+        ),
+      };
+    });
 
-      const ok = await achievementsService.toggleAchievement(id);
-      if (ok) {
-        toast.success(`Đã ${currentStatus ? 'tắt' : 'bật'} kích hoạt "${title}"`);
-      } else {
-        toast.info(`Đã cập nhật trạng thái tạm thời cho "${title}"`);
-      }
-    } catch {
-      toast.error('Lỗi khi đổi trạng thái');
-      fetchStats();
+    try {
+      await achievementsService.toggleAchievement(id);
+      toast.success(`Đã ${currentStatus ? 'tạm dừng' : 'kích hoạt'} "${title}"`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Lỗi khi đổi trạng thái kích hoạt');
+      await fetchStats();
     }
   };
 
   // Handle Seed 5 Tiers
   const handleSeedDefaults = async () => {
-    if (!confirm('Khôi phục hoặc cập nhật 5 cấp bậc thành tựu chuẩn (Đồng, Bạc, Vàng, Bạch Kim, Huyền Thoại) với quy tắc 1-trong-3 điều kiện?')) {
+    if (
+      !confirm(
+        'Khôi phục hoặc đồng bộ 5 cấp bậc thành tựu chuẩn (Đồng, Bạc, Vàng, Bạch Kim, Huyền Thoại) với quy tắc 1-trong-3 điều kiện?'
+      )
+    ) {
       return;
     }
     setIsSeeding(true);
     try {
-      const ok = await achievementsService.seedDefaultAchievements();
-      if (ok) {
-        toast.success('Đã khôi phục thành công 5 cấp bậc Thành Tựu chuẩn!');
-      } else {
-        toast.success('Đã áp dụng cấu hình 5 cấp chuẩn vào hệ thống!');
-      }
+      await achievementsService.seedDefaultAchievements();
+      toast.success('Đã đồng bộ thành công danh mục 5 cấp bậc Thành Tựu chuẩn!');
       await fetchStats();
-    } catch {
-      toast.error('Lỗi khi khôi phục dữ liệu mặc định');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Lỗi khi khôi phục dữ liệu mặc định');
     } finally {
       setIsSeeding(false);
     }
@@ -183,23 +200,16 @@ export default function AdminAchievementsPage() {
 
     setIsAwarding(true);
     try {
-      const ok = await achievementsService.awardAchievement(
-        selectedAwardUser,
-        selectedAwardAchievement
+      await achievementsService.awardAchievement(selectedAwardUser, selectedAwardAchievement);
+      const ach = stats?.achievements.find((a) => a.id === selectedAwardAchievement);
+      const stu = students.find((s) => s.id === selectedAwardUser);
+      toast.success(
+        `Đã trao danh hiệu "${ach?.title || 'Thành tựu'}" cho ${stu?.name || 'học sinh'}!`
       );
-      if (ok) {
-        const ach = stats?.achievements.find((a) => a.id === selectedAwardAchievement);
-        const stu = students.find((s) => s.id === selectedAwardUser);
-        toast.success(
-          `Đã trao danh hiệu "${ach?.title || 'Thành tựu'}" cho ${stu?.name || 'học sinh'}!`
-        );
-        setIsAwardModalOpen(false);
-        await fetchStats();
-      } else {
-        toast.error('Không thể trao thành tựu (có thể học sinh đã sở hữu)');
-      }
-    } catch {
-      toast.error('Lỗi khi gửi yêu cầu trao tặng');
+      setIsAwardModalOpen(false);
+      await fetchStats();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Không thể trao thành tựu cho học sinh');
     } finally {
       setIsAwarding(false);
     }
@@ -213,7 +223,7 @@ export default function AdminAchievementsPage() {
       title: '',
       description: 'Hoàn thành 1 trong các điều kiện...',
       icon: '🏆',
-      category: 'TIER',
+      category: 'LEARNING',
       ruleType: 'CUSTOM',
       threshold: 1,
       rewardDiamonds: 2,
@@ -233,7 +243,7 @@ export default function AdminAchievementsPage() {
 
   // Submit Edit / Create
   const handleSaveAchievement = async () => {
-    if (!editingItem?.title || !editingItem?.code) {
+    if (!editingItem?.title?.trim() || !editingItem?.code?.trim()) {
       toast.error('Vui lòng điền đủ Tiêu đề và Mã định danh');
       return;
     }
@@ -241,26 +251,16 @@ export default function AdminAchievementsPage() {
     setIsSaving(true);
     try {
       if (editingItem.id) {
-        // Update
-        const ok = await achievementsService.updateAchievement(editingItem.id, editingItem);
-        if (ok) {
-          toast.success(`Đã cập nhật danh hiệu "${editingItem.title}"`);
-        } else {
-          toast.info(`Đã lưu thay đổi tạm thời cho "${editingItem.title}"`);
-        }
+        await achievementsService.updateAchievement(editingItem.id, editingItem);
+        toast.success(`Đã cập nhật danh hiệu "${editingItem.title}"`);
       } else {
-        // Create
-        const ok = await achievementsService.createAchievement(editingItem);
-        if (ok) {
-          toast.success(`Đã tạo mới danh hiệu "${editingItem.title}"`);
-        } else {
-          toast.info(`Đã ghi nhận tạo mới "${editingItem.title}"`);
-        }
+        await achievementsService.createAchievement(editingItem);
+        toast.success(`Đã tạo mới danh hiệu "${editingItem.title}"`);
       }
       setIsEditModalOpen(false);
       await fetchStats();
-    } catch {
-      toast.error('Lỗi khi lưu thông tin');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Lỗi khi lưu thành tựu');
     } finally {
       setIsSaving(false);
     }
@@ -268,28 +268,27 @@ export default function AdminAchievementsPage() {
 
   // Delete Achievement
   const handleDeleteAchievement = async (id: string, title: string) => {
-    if (!confirm(`Bạn có chắc chắn muốn xóa danh hiệu "${title}"? Thao tác này không thể hoàn tác.`)) {
+    if (
+      !confirm(`Bạn có chắc chắn muốn xóa danh hiệu "${title}"? Thao tác này không thể hoàn tác.`)
+    ) {
       return;
     }
 
     try {
-      const ok = await achievementsService.deleteAchievement(id);
-      if (ok) {
-        toast.success(`Đã xóa "${title}"`);
-      } else {
-        toast.info(`Đã gỡ danh hiệu "${title}" khỏi hệ thống`);
-      }
+      await achievementsService.deleteAchievement(id);
+      toast.success(`Đã xóa danh hiệu "${title}"`);
       await fetchStats();
-    } catch {
-      toast.error('Lỗi khi xóa thành tựu');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Lỗi khi xóa thành tựu');
     }
   };
 
+  const allAchievements = stats?.achievements;
+
   // Filtered achievements
   const filteredAchievements = React.useMemo(() => {
-    if (!stats?.achievements) return [];
-    return stats.achievements.filter((item) => {
-      // Search query
+    if (!allAchievements) return [];
+    return allAchievements.filter((item) => {
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         const matchTitle = item.title.toLowerCase().includes(q);
@@ -297,17 +296,22 @@ export default function AdminAchievementsPage() {
         const matchDesc = item.description?.toLowerCase().includes(q);
         if (!matchTitle && !matchCode && !matchDesc) return false;
       }
-      // Category filter
       if (selectedCategory !== 'ALL' && item.category !== selectedCategory) {
         return false;
       }
-      // Status filter
       if (selectedStatus === 'ACTIVE' && !item.isActive) return false;
       if (selectedStatus === 'INACTIVE' && item.isActive) return false;
 
       return true;
     });
-  }, [stats?.achievements, searchQuery, selectedCategory, selectedStatus]);
+  }, [allAchievements, searchQuery, selectedCategory, selectedStatus]);
+
+  // 5 Tier achievements dynamically from API
+  const tierAchievements = React.useMemo(() => {
+    return (allAchievements || [])
+      .filter((item) => item.category === 'TIER')
+      .sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
+  }, [allAchievements]);
 
   // Filtered students for award modal
   const filteredStudents = React.useMemo(() => {
@@ -319,36 +323,37 @@ export default function AdminAchievementsPage() {
   }, [students, awardUserSearch]);
 
   return (
-    <div className="space-y-6 pb-12">
-      {/* Top Banner & Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-6 rounded-2xl shadow-lg border border-slate-800">
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-2">
-            <span className="p-2 rounded-xl bg-amber-500/20 text-amber-400 border border-amber-500/30">
-              <Award className="w-6 h-6" />
-            </span>
-            <h1 className="text-2xl font-bold tracking-tight">
-              Quản Lý Thành Tựu & Danh Hiệu
+    <div className="w-full max-w-full space-y-5 pb-12">
+      {/* 1. Header đồng nhất với giao diện Admin Schoolify */}
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Award className="w-6 h-6 text-[#00B8DD] shrink-0" />
+            <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white">
+              Quản Lý Thành Tựu &amp; Danh Hiệu
             </h1>
-            <Badge className="bg-amber-500/20 text-amber-300 border-amber-500/40 font-mono text-xs ml-2">
+            <Badge className="bg-[#00B8DD]/10 text-[#0089A7] dark:text-[#5CE1FF] border border-[#00B8DD]/25 font-semibold text-xs">
               Chuẩn 5 Cấp Bậc
             </Badge>
           </div>
-          <p className="text-sm text-slate-300 max-w-2xl">
-            Cấu hình danh mục 5 Cấp Bậc (Đồng 🥉, Bạc 🥈, Vàng 🥇, Bạch Kim 💎, Huyền Thoại 👑), quy tắc
-            <strong className="text-amber-400 font-semibold"> 1 trong 3 điều kiện</strong> mở khóa, phần thưởng Sét/Ngọc và nhật ký trao tặng.
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-2xl">
+            Cấu hình danh mục 5 Cấp Bậc (Đồng, Bạc, Vàng, Bạch Kim, Huyền Thoại), quy tắc{' '}
+            <strong className="text-slate-700 dark:text-slate-200 font-semibold">
+              1 trong 3 điều kiện
+            </strong>{' '}
+            mở khóa, phần thưởng Sét/Ngọc và nhật ký trao tặng trực tiếp từ API.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="outline"
             size="sm"
             onClick={fetchStats}
             disabled={loading}
-            className="border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-slate-200"
+            className="h-9 rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-[#00B8DD] hover:text-[#00B8DD]"
           >
-            <RotateCcw className={`w-4 h-4 mr-1.5 ${loading ? 'animate-spin' : ''}`} />
+            <RotateCcw className={cn('w-3.5 h-3.5 mr-1.5', loading && 'animate-spin')} />
             Làm mới
           </Button>
 
@@ -357,10 +362,10 @@ export default function AdminAchievementsPage() {
             size="sm"
             onClick={handleSeedDefaults}
             disabled={isSeeding}
-            className="border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300"
-            title="Khôi phục hoặc cập nhật 5 cấp chuẩn vào hệ thống"
+            className="h-9 rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-[#00B8DD] hover:text-[#00B8DD]"
+            title="Khôi phục hoặc đồng bộ 5 cấp chuẩn vào hệ thống"
           >
-            <Sparkles className="w-4 h-4 mr-1.5 text-amber-400" />
+            <Sparkles className="w-3.5 h-3.5 mr-1.5 text-[#00B8DD]" />
             {isSeeding ? 'Đang nạp...' : 'Khôi phục 5 Cấp Chuẩn'}
           </Button>
 
@@ -368,16 +373,16 @@ export default function AdminAchievementsPage() {
             variant="outline"
             size="sm"
             onClick={() => openAwardModal()}
-            className="border-cyan-500/40 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300"
+            className="h-9 rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-[#00B8DD] hover:text-[#00B8DD]"
           >
-            <Gift className="w-4 h-4 mr-1.5 text-cyan-400" />
+            <Gift className="w-3.5 h-3.5 mr-1.5 text-[#00B8DD]" />
             Trao Tặng Học Sinh
           </Button>
 
           <Button
             size="sm"
             onClick={openCreateModal}
-            className="bg-[#00B8DD] hover:bg-[#00a0c0] text-white font-medium shadow-md shadow-cyan-900/40"
+            className="h-9 rounded-xl bg-[#00B8DD] hover:bg-[#009FC0] text-white font-semibold shadow-xs"
           >
             <Plus className="w-4 h-4 mr-1.5" />
             Thêm Thành Tựu
@@ -385,45 +390,67 @@ export default function AdminAchievementsPage() {
         </div>
       </div>
 
-      {/* KPI Stats Cards */}
+      {/* API Error Banner */}
+      {apiError && (
+        <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-300">
+            <AlertCircle className="w-5 h-5 text-rose-500 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-semibold text-slate-900 dark:text-white">
+                Không thể đồng bộ dữ liệu từ API Thành Tựu
+              </p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{apiError}</p>
+            </div>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={fetchStats}
+            className="rounded-xl border-slate-200 dark:border-slate-700 hover:border-[#00B8DD] hover:text-[#00B8DD] shrink-0"
+          >
+            <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
+            Thử lại
+          </Button>
+        </div>
+      )}
+
+      {/* 2. KPI Stats Cards — đồng nhất bảng màu Slate + #00B8DD */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Total Achievements */}
-        <Card className="p-5 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
+        <Card className="p-4 sm:p-5 border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-2xl shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Tổng Thành Tựu
             </span>
-            <div className="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400">
-              <Award className="w-5 h-5" />
+            <div className="w-9 h-9 rounded-xl bg-[#00B8DD]/10 text-[#009BBD] dark:text-[#5CE1FF] flex items-center justify-center">
+              <Award className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-3 flex items-baseline gap-2">
-            <span className="text-3xl font-extrabold text-slate-900 dark:text-white">
-              {stats?.totalAchievements ?? 5}
+            <span className="text-3xl font-black text-slate-900 dark:text-white tabular-nums">
+              {stats?.totalAchievements ?? 0}
             </span>
             <span className="text-xs text-slate-500">danh hiệu hệ thống</span>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Bao gồm 5 cấp danh hiệu cốt lõi & các huy hiệu phụ
+            Bao gồm 5 cấp danh hiệu cốt lõi &amp; các huy hiệu phụ
           </p>
         </Card>
 
-        {/* Active Achievements */}
-        <Card className="p-5 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
+        <Card className="p-4 sm:p-5 border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-2xl shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Đang Kích Hoạt
             </span>
-            <div className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400">
-              <CheckCircle2 className="w-5 h-5" />
+            <div className="w-9 h-9 rounded-xl bg-[#00B8DD]/10 text-[#009BBD] dark:text-[#5CE1FF] flex items-center justify-center">
+              <CheckCircle2 className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-3 flex items-baseline gap-2">
-            <span className="text-3xl font-extrabold text-emerald-600 dark:text-emerald-400">
-              {stats?.activeAchievements ?? 5}
+            <span className="text-3xl font-black text-[#009BBD] dark:text-[#5CE1FF] tabular-nums">
+              {stats?.activeAchievements ?? 0}
             </span>
             <span className="text-xs text-slate-500">
-              / {stats?.totalAchievements ?? 5} khả dụng
+              / {stats?.totalAchievements ?? 0} khả dụng
             </span>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
@@ -431,19 +458,18 @@ export default function AdminAchievementsPage() {
           </p>
         </Card>
 
-        {/* Total Student Unlocks */}
-        <Card className="p-5 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
+        <Card className="p-4 sm:p-5 border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-2xl shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Tổng Lượt Mở Khóa
             </span>
-            <div className="p-2 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400">
-              <Sparkles className="w-5 h-5" />
+            <div className="w-9 h-9 rounded-xl bg-[#00B8DD]/10 text-[#009BBD] dark:text-[#5CE1FF] flex items-center justify-center">
+              <Sparkles className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-3 flex items-baseline gap-2">
-            <span className="text-3xl font-extrabold text-amber-600 dark:text-amber-400">
-              {stats?.totalUnlocks ?? 93}
+            <span className="text-3xl font-black text-slate-900 dark:text-white tabular-nums">
+              {stats?.totalUnlocks ?? 0}
             </span>
             <span className="text-xs text-slate-500">lượt mở khóa</span>
           </div>
@@ -452,63 +478,72 @@ export default function AdminAchievementsPage() {
           </p>
         </Card>
 
-        {/* Unlock Rule Mechanism */}
-        <Card className="p-5 border-slate-200 dark:border-slate-800 bg-gradient-to-br from-cyan-500/10 via-white to-amber-500/5 dark:from-cyan-950/30 dark:via-slate-900 dark:to-amber-950/20 shadow-sm">
+        <Card className="p-4 sm:p-5 border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-2xl shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-cyan-700 dark:text-cyan-400">
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Cơ Chế Đạt Chuẩn
             </span>
-            <div className="p-2 rounded-xl bg-cyan-100 dark:bg-cyan-950 text-cyan-600 dark:text-cyan-400">
-              <Zap className="w-5 h-5" />
+            <div className="w-9 h-9 rounded-xl bg-[#00B8DD]/10 text-[#009BBD] dark:text-[#5CE1FF] flex items-center justify-center">
+              <Zap className="w-4 h-4" />
             </div>
           </div>
-          <div className="mt-2">
-            <Badge className="bg-cyan-500 text-white font-semibold text-xs px-2.5 py-0.5">
+          <div className="mt-2.5">
+            <Badge className="bg-[#00B8DD] text-white font-semibold text-[11px] px-2.5 py-0.5">
               1 TRONG 3 ĐIỀU KIỆN
             </Badge>
           </div>
-          <p className="text-xs text-slate-600 dark:text-slate-300 mt-2 line-clamp-2">
-            Học sinh chỉ cần thỏa mãn <strong>bất kỳ 1 trong 3 nhiệm vụ</strong> của từng cấp là mở khóa thành công và nhận thưởng!
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-2 line-clamp-2">
+            Học sinh chỉ cần thỏa mãn{' '}
+            <strong className="text-slate-700 dark:text-slate-200">
+              bất kỳ 1 trong 3 nhiệm vụ
+            </strong>{' '}
+            của từng cấp là mở khóa thành công.
           </p>
         </Card>
       </div>
 
-      {/* Main Tabs Navigation */}
-      <div className="flex border-b border-slate-200 dark:border-slate-800 space-x-6 text-sm font-medium">
+      {/* 3. Main Tabs Navigation — đồng nhất style với Admin Forum */}
+      <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-2xl border border-slate-200/60 dark:border-slate-700/60 w-fit max-w-full overflow-x-auto">
         <button
+          type="button"
           onClick={() => setActiveTab('achievements')}
-          className={`pb-3 border-b-2 flex items-center gap-2 transition-colors ${
+          className={cn(
+            'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap',
             activeTab === 'achievements'
-              ? 'border-[#00B8DD] text-[#00B8DD] font-semibold'
-              : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-          }`}
+              ? 'bg-white dark:bg-slate-900 text-[#00B8DD] shadow-xs'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+          )}
         >
           <Award className="w-4 h-4" />
-          Danh Mục Thành Tựu ({filteredAchievements.length})
+          <span>Danh Mục Thành Tựu ({filteredAchievements.length})</span>
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('showcase')}
-          className={`pb-3 border-b-2 flex items-center gap-2 transition-colors ${
+          className={cn(
+            'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap',
             activeTab === 'showcase'
-              ? 'border-[#00B8DD] text-[#00B8DD] font-semibold'
-              : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-          }`}
+              ? 'bg-white dark:bg-slate-900 text-[#00B8DD] shadow-xs'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+          )}
         >
-          <Crown className="w-4 h-4 text-amber-500" />
-          Tổng Quan 5 Cấp Bậc Chuẩn
+          <Crown className="w-4 h-4" />
+          <span>Tổng Quan 5 Cấp Bậc Chuẩn ({tierAchievements.length})</span>
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('audit')}
-          className={`pb-3 border-b-2 flex items-center gap-2 transition-colors ${
+          className={cn(
+            'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap',
             activeTab === 'audit'
-              ? 'border-[#00B8DD] text-[#00B8DD] font-semibold'
-              : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-          }`}
+              ? 'bg-white dark:bg-slate-900 text-[#00B8DD] shadow-xs'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+          )}
         >
-          <Clock className="w-4 h-4 text-indigo-500" />
-          Nhật Ký Mở Khóa ({stats?.recentUnlocks?.length ?? 0})
+          <Clock className="w-4 h-4" />
+          <span>Nhật Ký Mở Khóa ({stats?.recentUnlocks?.length ?? 0})</span>
         </button>
       </div>
 
@@ -516,19 +551,19 @@ export default function AdminAchievementsPage() {
       {activeTab === 'achievements' && (
         <div className="space-y-4">
           {/* Filters Bar */}
-          <Card className="p-4 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+          <Card className="p-3.5 border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-2xl shadow-xs">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
               <div className="relative w-full sm:w-80">
-                <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                 <Input
                   placeholder="Tìm theo tên, mã code, mô tả..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-9 h-9"
+                  className="pl-9 h-9 rounded-xl bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800"
                 />
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+              <div className="flex flex-wrap items-center gap-2">
                 <div className="flex items-center gap-1.5 text-xs text-slate-500">
                   <Filter className="w-3.5 h-3.5" />
                   <span>Danh mục:</span>
@@ -536,11 +571,13 @@ export default function AdminAchievementsPage() {
                 <select
                   value={selectedCategory}
                   onChange={(e) => setSelectedCategory(e.target.value)}
-                  className="h-9 px-3 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#00B8DD]"
+                  className="h-9 px-3 text-xs font-medium rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#00B8DD] cursor-pointer"
                 >
                   <option value="ALL">Tất Cả Danh Mục</option>
                   <option value="TIER">5 Cấp Bậc Danh Hiệu</option>
-                  <option value="LEARNING">Học Tập & Luyện Đề</option>
+                  <option value="LEARNING">Học Tập &amp; Luyện Đề</option>
+                  <option value="EXAM">Luyện Đề &amp; Khảo Thí</option>
+                  <option value="SCORE">Điểm Số</option>
                   <option value="STREAK">Chuyên Cần</option>
                   <option value="FORUM">Diễn Đàn</option>
                   <option value="LEADERBOARD">Bảng Xếp Hạng</option>
@@ -550,7 +587,7 @@ export default function AdminAchievementsPage() {
                 <select
                   value={selectedStatus}
                   onChange={(e) => setSelectedStatus(e.target.value)}
-                  className="h-9 px-3 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#00B8DD]"
+                  className="h-9 px-3 text-xs font-medium rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#00B8DD] cursor-pointer"
                 >
                   <option value="ALL">Tất Cả Trạng Thái</option>
                   <option value="ACTIVE">Đang Kích Hoạt</option>
@@ -561,37 +598,62 @@ export default function AdminAchievementsPage() {
           </Card>
 
           {/* Achievements Table */}
-          <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+          <Card className="border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-2xl shadow-xs overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm text-slate-600 dark:text-slate-300">
                 <thead className="bg-slate-50 dark:bg-slate-800/60 text-xs uppercase text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-slate-800">
                   <tr>
-                    <th scope="col" className="px-5 py-3.5 w-16 text-center">Huy Hiệu</th>
-                    <th scope="col" className="px-5 py-3.5">Tên Danh Hiệu & Mã</th>
-                    <th scope="col" className="px-5 py-3.5">Phân Loại</th>
-                    <th scope="col" className="px-5 py-3.5">Điều Kiện Mở Khóa (1-trong-3)</th>
-                    <th scope="col" className="px-5 py-3.5 text-center">Phần Thưởng</th>
-                    <th scope="col" className="px-5 py-3.5 text-center">Lượt Mở</th>
-                    <th scope="col" className="px-5 py-3.5 text-center">Trạng Thái</th>
-                    <th scope="col" className="px-5 py-3.5 text-right">Thao Tác</th>
+                    <th scope="col" className="px-5 py-3.5 w-16 text-center">
+                      Huy Hiệu
+                    </th>
+                    <th scope="col" className="px-5 py-3.5">
+                      Tên Danh Hiệu &amp; Mã
+                    </th>
+                    <th scope="col" className="px-5 py-3.5">
+                      Phân Loại
+                    </th>
+                    <th scope="col" className="px-5 py-3.5">
+                      Điều Kiện Mở Khóa
+                    </th>
+                    <th scope="col" className="px-5 py-3.5 text-center">
+                      Phần Thưởng
+                    </th>
+                    <th scope="col" className="px-5 py-3.5 text-center">
+                      Lượt Mở
+                    </th>
+                    <th scope="col" className="px-5 py-3.5 text-center">
+                      Trạng Thái
+                    </th>
+                    <th scope="col" className="px-5 py-3.5 text-right">
+                      Thao Tác
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {filteredAchievements.length === 0 ? (
+                  {loading && !stats ? (
+                    <tr>
+                      <td colSpan={8} className="px-5 py-12 text-center text-slate-400">
+                        <Loader2 className="w-6 h-6 mx-auto text-[#00B8DD] animate-spin mb-2" />
+                        <p className="text-xs font-medium">Đang tải dữ liệu thành tựu từ API...</p>
+                      </td>
+                    </tr>
+                  ) : filteredAchievements.length === 0 ? (
                     <tr>
                       <td colSpan={8} className="px-5 py-12 text-center text-slate-400">
                         <Award className="w-10 h-10 mx-auto text-slate-300 dark:text-slate-600 mb-2" />
-                        <p className="font-medium text-slate-600 dark:text-slate-300">Không tìm thấy thành tựu nào</p>
+                        <p className="font-medium text-slate-600 dark:text-slate-300">
+                          Không tìm thấy thành tựu nào
+                        </p>
                         <p className="text-xs text-slate-400 mt-1">
-                          Thử đổi bộ lọc hoặc bấm &ldquo;Khôi phục 5 Cấp Chuẩn&rdquo; để nạp lại dữ liệu.
+                          Thử đổi bộ lọc hoặc bấm &ldquo;Khôi phục 5 Cấp Chuẩn&rdquo; để đồng bộ lại dữ liệu từ máy chủ.
                         </p>
                       </td>
                     </tr>
                   ) : (
                     filteredAchievements.map((item) => {
-                      const catBadge = CATEGORY_LABELS[item.category] || {
+                      const catMeta = CATEGORY_LABELS[item.category] || {
                         label: item.category,
-                        color: 'bg-slate-100 text-slate-800 border-slate-300',
+                        isPrimary: false,
                       };
                       return (
                         <tr
@@ -600,7 +662,7 @@ export default function AdminAchievementsPage() {
                         >
                           {/* Badge / Icon */}
                           <td className="px-5 py-4 text-center">
-                            <div className="w-11 h-11 mx-auto rounded-xl flex items-center justify-center text-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-inner">
+                            <div className="w-11 h-11 mx-auto rounded-xl flex items-center justify-center text-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
                               {item.icon || '🏆'}
                             </div>
                           </td>
@@ -608,36 +670,46 @@ export default function AdminAchievementsPage() {
                           {/* Title & Code */}
                           <td className="px-5 py-4">
                             <div className="font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
-                              {item.title}
+                              <span>{item.title}</span>
                               {item.category === 'TIER' && (
-                                <span className="inline-block w-2 h-2 rounded-full bg-amber-500" title="Cấp bậc chính" />
+                                <span
+                                  className="inline-block w-1.5 h-1.5 rounded-full bg-[#00B8DD]"
+                                  title="Cấp bậc chính"
+                                />
                               )}
                             </div>
-                            <div className="text-xs font-mono text-slate-500 mt-0.5">
+                            <div className="text-xs font-mono text-slate-400 mt-0.5">
                               {item.code}
                             </div>
                             {item.badgeTitle && (
-                              <div className="text-xs text-indigo-600 dark:text-indigo-400 mt-0.5 font-medium">
+                              <div className="text-xs text-[#0089A7] dark:text-[#5CE1FF] mt-0.5 font-medium">
                                 Danh xưng: {item.badgeTitle}
                               </div>
                             )}
                           </td>
 
-                          {/* Category */}
+                          {/* Category — đồng nhất 2 sắc thái (Primary Cyan cho 5 cấp bậc, Neutral Slate cho nhóm phụ) */}
                           <td className="px-5 py-4">
-                            <span className={`inline-block px-2.5 py-1 rounded-full text-xs font-medium border ${catBadge.color}`}>
-                              {catBadge.label}
+                            <span
+                              className={cn(
+                                'inline-block px-2.5 py-1 rounded-full text-xs font-semibold border whitespace-nowrap',
+                                catMeta.isPrimary
+                                  ? 'bg-[#00B8DD]/10 text-[#0089A7] border-[#00B8DD]/25 dark:text-[#5CE1FF]'
+                                  : 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
+                              )}
+                            >
+                              {catMeta.label}
                             </span>
                           </td>
 
                           {/* Requirements */}
                           <td className="px-5 py-4 max-w-md">
-                            <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+                            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                               {item.description}
                             </p>
                             {item.category === 'TIER' && (
-                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-600 dark:text-amber-400 mt-1">
-                                <Zap className="w-3 h-3 text-amber-500" />
+                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0089A7] dark:text-[#5CE1FF] mt-1">
+                                <Zap className="w-3 h-3 text-[#00B8DD]" />
                                 Đạt 1 trong 3 điều kiện trên là nhận thưởng
                               </span>
                             )}
@@ -646,19 +718,21 @@ export default function AdminAchievementsPage() {
                           {/* Reward */}
                           <td className="px-5 py-4 text-center">
                             {item.rewardType === 'LIGHTNING' ? (
-                              <Badge className="bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950 dark:text-amber-300 font-semibold gap-1">
-                                ⚡ +{item.rewardAmount} Sét
-                              </Badge>
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 whitespace-nowrap">
+                                <Zap className="w-3 h-3 text-[#00B8DD]" />
+                                +{item.rewardAmount} Sét
+                              </span>
                             ) : (
-                              <Badge className="bg-cyan-100 text-cyan-800 border-cyan-300 dark:bg-cyan-950 dark:text-cyan-300 font-semibold gap-1">
-                                💎 +{item.rewardDiamonds || item.rewardAmount} Ngọc
-                              </Badge>
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-[#00B8DD]/10 text-[#0089A7] dark:text-[#5CE1FF] border border-[#00B8DD]/25 whitespace-nowrap">
+                                <Sparkles className="w-3 h-3 text-[#00B8DD]" />
+                                +{item.rewardDiamonds || item.rewardAmount} Ngọc
+                              </span>
                             )}
                           </td>
 
                           {/* Unlocks Count */}
                           <td className="px-5 py-4 text-center">
-                            <span className="inline-block px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                            <span className="inline-block px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 tabular-nums whitespace-nowrap">
                               {item.unlocksCount} học sinh
                             </span>
                           </td>
@@ -666,28 +740,31 @@ export default function AdminAchievementsPage() {
                           {/* Active Status Toggle */}
                           <td className="px-5 py-4 text-center">
                             <button
+                              type="button"
                               onClick={() => handleToggle(item.id, item.isActive, item.title)}
-                              className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-[#00B8DD] focus:ring-offset-2 ${
-                                item.isActive ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700'
-                              }`}
+                              className={cn(
+                                'relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#00B8DD] focus:ring-offset-2',
+                                item.isActive ? 'bg-[#00B8DD]' : 'bg-slate-300 dark:bg-slate-700'
+                              )}
                               title={item.isActive ? 'Nhấn để tạm dừng' : 'Nhấn để kích hoạt'}
                             >
                               <span
-                                className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform shadow ${
+                                className={cn(
+                                  'inline-block h-4 w-4 transform rounded-full bg-white transition-transform shadow',
                                   item.isActive ? 'translate-x-6' : 'translate-x-1'
-                                }`}
+                                )}
                               />
                             </button>
                           </td>
 
                           {/* Actions */}
                           <td className="px-5 py-4 text-right">
-                            <div className="flex items-center justify-end gap-1.5">
+                            <div className="flex items-center justify-end gap-1">
                               <Button
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => openAwardModal(item.id)}
-                                className="h-8 w-8 p-0 text-cyan-600 hover:text-cyan-700 hover:bg-cyan-50 dark:hover:bg-cyan-950"
+                                className="h-8 w-8 p-0 text-slate-500 hover:text-[#00B8DD] hover:bg-[#00B8DD]/10 cursor-pointer"
                                 title="Trao tặng trực tiếp cho học sinh"
                               >
                                 <Gift className="w-4 h-4" />
@@ -697,7 +774,7 @@ export default function AdminAchievementsPage() {
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => openEditModal(item)}
-                                className="h-8 w-8 p-0 text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800"
+                                className="h-8 w-8 p-0 text-slate-500 hover:text-[#00B8DD] hover:bg-[#00B8DD]/10 cursor-pointer"
                                 title="Chỉnh sửa cấu hình"
                               >
                                 <Edit className="w-4 h-4" />
@@ -707,7 +784,7 @@ export default function AdminAchievementsPage() {
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => handleDeleteAchievement(item.id, item.title)}
-                                className="h-8 w-8 p-0 text-rose-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950"
+                                className="h-8 w-8 p-0 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
                                 title="Xóa thành tựu"
                               >
                                 <Trash2 className="w-4 h-4" />
@@ -725,225 +802,137 @@ export default function AdminAchievementsPage() {
         </div>
       )}
 
-      {/* TAB 2: Showcase 5 Cấp Bậc Chuẩn */}
+      {/* TAB 2: Tổng Quan 5 Cấp Bậc Chuẩn (Dữ liệu trực tiếp từ API + Màu đồng nhất) */}
       {activeTab === 'showcase' && (
-        <div className="space-y-6">
-          <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 p-4 rounded-xl flex items-start gap-3">
-            <Info className="w-5 h-5 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
-            <div className="text-xs text-amber-900 dark:text-amber-200 space-y-1">
-              <p className="font-semibold text-sm text-amber-800 dark:text-amber-300">
+        <div className="space-y-5">
+          <div className="bg-[#00B8DD]/5 border border-[#00B8DD]/25 p-4 rounded-2xl flex items-start gap-3">
+            <Info className="w-5 h-5 text-[#00B8DD] mt-0.5 shrink-0" />
+            <div className="text-xs text-slate-600 dark:text-slate-300 space-y-1">
+              <p className="font-bold text-sm text-slate-900 dark:text-white">
                 Quy Tắc Đạt Chuẩn 5 Cấp Bậc (1 Trong 3 Điều Kiện)
               </p>
-              <p>
-                Học sinh không cần phải hoàn thành toàn bộ 3 nhiệm vụ cùng một lúc. Hệ thống tự động kiểm tra mỗi khi học sinh đăng nhập, giải đề, đăng bài viết hoặc duy trì chuỗi học tập. Chỉ cần thỏa mãn <strong className="underline">ít nhất 1 điều kiện</strong> là cấp bậc danh hiệu tương ứng sẽ được mở khóa và trả thưởng ngay lập tức.
+              <p className="leading-relaxed">
+                Học sinh không cần hoàn thành toàn bộ 3 nhiệm vụ cùng lúc. Hệ thống tự động kiểm tra
+                mỗi khi học sinh đăng nhập, giải đề, đăng bài diễn đàn hoặc duy trì chuỗi học tập.
+                Chỉ cần thỏa mãn{' '}
+                <strong className="text-slate-900 dark:text-white">ít nhất 1 điều kiện</strong> là
+                cấp bậc tương ứng sẽ được mở khóa và trả thưởng ngay.
               </p>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {/* 1. Đồng */}
-            <Card className="relative overflow-hidden p-6 border-amber-300/80 dark:border-amber-900/60 bg-gradient-to-br from-amber-50/50 via-white to-amber-100/20 dark:from-amber-950/20 dark:via-slate-900 dark:to-slate-900 shadow-md">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-14 h-14 rounded-2xl flex items-center justify-center text-3xl bg-amber-100 dark:bg-amber-950/80 border border-amber-300 dark:border-amber-700 shadow">
-                    🥉
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-lg text-slate-900 dark:text-white">Thành Tựu Đồng</h3>
-                    <p className="text-xs text-amber-700 dark:text-amber-400 font-medium">Danh xưng: Tân Binh Học Đường</p>
-                  </div>
-                </div>
-                <Badge className="bg-amber-500 text-white font-bold text-xs">
-                  ⚡ 2 Sét
-                </Badge>
-              </div>
-
-              <div className="mt-5 space-y-2.5">
-                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                  3 Điều kiện (Chỉ cần 1 trong 3):
-                </p>
-                <div className="space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
-                  <div className="flex items-center gap-2 p-2 rounded-lg bg-white/80 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
-                    <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                    <span>Đăng nhập lần đầu tiên</span>
-                  </div>
-                  <div className="flex items-center gap-2 p-2 rounded-lg bg-white/80 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
-                    <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                    <span>Hoàn thành bài học đầu tiên</span>
-                  </div>
-                  <div className="flex items-center gap-2 p-2 rounded-lg bg-white/80 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
-                    <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                    <span>Đăng bài trên diễn đàn đầu tiên</span>
-                  </div>
-                </div>
-              </div>
+          {loading && tierAchievements.length === 0 ? (
+            <div className="py-12 text-center text-slate-400">
+              <Loader2 className="w-6 h-6 mx-auto text-[#00B8DD] animate-spin mb-2" />
+              <p className="text-xs">Đang tải cấu hình 5 cấp bậc từ API...</p>
+            </div>
+          ) : tierAchievements.length === 0 ? (
+            <Card className="p-8 text-center border-slate-200 dark:border-slate-800 rounded-2xl">
+              <p className="text-sm text-slate-500">
+                Chưa có dữ liệu 5 cấp bậc. Nhấn &ldquo;Khôi phục 5 Cấp Chuẩn&rdquo; để đồng bộ từ API.
+              </p>
             </Card>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {tierAchievements.map((tier, idx) => (
+                <Card
+                  key={tier.id}
+                  className={cn(
+                    'p-5 border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-2xl shadow-xs hover:border-[#00B8DD]/50 transition-all flex flex-col justify-between gap-4',
+                    idx === tierAchievements.length - 1 &&
+                      tierAchievements.length === 5 &&
+                      'md:col-span-2 lg:col-span-2'
+                  )}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <div className="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shrink-0">
+                        {tier.icon || '🏆'}
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-[#009BBD] dark:text-[#5CE1FF]">
+                            Cấp {tier.order || idx + 1}
+                          </span>
+                          <span className="text-[11px] text-slate-400">•</span>
+                          <span className="text-[11px] text-slate-500 tabular-nums">
+                            {tier.unlocksCount} học sinh đã đạt
+                          </span>
+                        </div>
+                        <h3 className="font-bold text-base text-slate-900 dark:text-white">
+                          {tier.title}
+                        </h3>
+                        {tier.badgeTitle && (
+                          <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                            Danh xưng: {tier.badgeTitle}
+                          </p>
+                        )}
+                      </div>
+                    </div>
 
-            {/* 2. Bạc */}
-            <Card className="relative overflow-hidden p-6 border-slate-300 dark:border-slate-700 bg-gradient-to-br from-slate-100/60 via-white to-slate-200/30 dark:from-slate-800/40 dark:via-slate-900 dark:to-slate-900 shadow-md">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-14 h-14 rounded-2xl flex items-center justify-center text-3xl bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-600 shadow">
-                    🥈
+                    <Badge className="bg-[#00B8DD]/10 text-[#0089A7] dark:text-[#5CE1FF] border border-[#00B8DD]/25 font-bold text-xs shrink-0">
+                      {tier.rewardType === 'LIGHTNING'
+                        ? `+${tier.rewardAmount} Sét`
+                        : `+${tier.rewardDiamonds || tier.rewardAmount} Ngọc`}
+                    </Badge>
                   </div>
-                  <div>
-                    <h3 className="font-bold text-lg text-slate-900 dark:text-white">Thành Tựu Bạc</h3>
-                    <p className="text-xs text-slate-600 dark:text-slate-400 font-medium">Danh xưng: Học Sinh Chuyên Cần</p>
-                  </div>
-                </div>
-                <Badge className="bg-slate-600 text-white font-bold text-xs">
-                  ⚡ 5 Sét
-                </Badge>
-              </div>
 
-              <div className="mt-5 space-y-2.5">
-                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                  3 Điều kiện (Chỉ cần 1 trong 3):
-                </p>
-                <div className="space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
-                  <div className="flex items-center gap-2 p-2 rounded-lg bg-white/80 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
-                    <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                    <span>Hoàn thành 7 bài giải</span>
+                  <div className="space-y-2">
+                    <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+                      Điều kiện mở khóa (chỉ cần 1 trong 3):
+                    </p>
+                    {tier.tasks && tier.tasks.length > 0 ? (
+                      <div
+                        className={cn(
+                          'gap-2 text-xs text-slate-700 dark:text-slate-300',
+                          idx === tierAchievements.length - 1 && tierAchievements.length === 5
+                            ? 'grid grid-cols-1 sm:grid-cols-3'
+                            : 'space-y-1.5'
+                        )}
+                      >
+                        {tier.tasks.map((task) => (
+                          <div
+                            key={task.id}
+                            className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/70"
+                          >
+                            <Check className="w-3.5 h-3.5 text-[#00B8DD] shrink-0" />
+                            <span>{task.label}</span>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/70">
+                        {tier.description}
+                      </p>
+                    )}
                   </div>
-                  <div className="flex items-center gap-2 p-2 rounded-lg bg-white/80 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
-                    <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                    <span>Đăng 2 bài viết diễn đàn</span>
-                  </div>
-                  <div className="flex items-center gap-2 p-2 rounded-lg bg-white/80 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
-                    <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                    <span>Học liên tục 3 ngày (Streak 3)</span>
-                  </div>
-                </div>
-              </div>
-            </Card>
-
-            {/* 3. Vàng */}
-            <Card className="relative overflow-hidden p-6 border-yellow-400/80 dark:border-yellow-700/60 bg-gradient-to-br from-yellow-50/70 via-white to-amber-100/40 dark:from-yellow-950/20 dark:via-slate-900 dark:to-slate-900 shadow-md">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-14 h-14 rounded-2xl flex items-center justify-center text-3xl bg-yellow-100 dark:bg-yellow-950/80 border border-yellow-400 dark:border-yellow-600 shadow">
-                    🥇
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-lg text-slate-900 dark:text-white">Thành Tựu Vàng</h3>
-                    <p className="text-xs text-yellow-700 dark:text-yellow-400 font-medium">Danh xưng: Chiến Binh Xuất Sắc</p>
-                  </div>
-                </div>
-                <Badge className="bg-yellow-500 text-white font-bold text-xs">
-                  💎 2 Ngọc
-                </Badge>
-              </div>
-
-              <div className="mt-5 space-y-2.5">
-                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                  3 Điều kiện (Chỉ cần 1 trong 3):
-                </p>
-                <div className="space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
-                  <div className="flex items-center gap-2 p-2 rounded-lg bg-white/80 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
-                    <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                    <span>Hoàn thành 15 bài giải</span>
-                  </div>
-                  <div className="flex items-center gap-2 p-2 rounded-lg bg-white/80 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
-                    <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                    <span>Đạt điểm ≥ 8 bài kiểm tra</span>
-                  </div>
-                  <div className="flex items-center gap-2 p-2 rounded-lg bg-white/80 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
-                    <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                    <span>Học liên tục 7 ngày (Streak 7)</span>
-                  </div>
-                </div>
-              </div>
-            </Card>
-
-            {/* 4. Bạch Kim */}
-            <Card className="relative overflow-hidden p-6 border-cyan-400/80 dark:border-cyan-700/60 bg-gradient-to-br from-cyan-50/70 via-white to-blue-100/40 dark:from-cyan-950/20 dark:via-slate-900 dark:to-slate-900 shadow-md">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-14 h-14 rounded-2xl flex items-center justify-center text-3xl bg-cyan-100 dark:bg-cyan-950/80 border border-cyan-400 dark:border-cyan-600 shadow">
-                    💎
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-lg text-slate-900 dark:text-white">Thành Tựu Bạch Kim</h3>
-                    <p className="text-xs text-cyan-700 dark:text-cyan-400 font-medium">Danh xưng: Bậc Thầy Kiến Thức</p>
-                  </div>
-                </div>
-                <Badge className="bg-cyan-600 text-white font-bold text-xs">
-                  💎 2 Ngọc
-                </Badge>
-              </div>
-
-              <div className="mt-5 space-y-2.5">
-                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                  3 Điều kiện (Chỉ cần 1 trong 3):
-                </p>
-                <div className="space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
-                  <div className="flex items-center gap-2 p-2 rounded-lg bg-white/80 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
-                    <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                    <span>Hoàn thành 20 bài giải</span>
-                  </div>
-                  <div className="flex items-center gap-2 p-2 rounded-lg bg-white/80 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
-                    <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                    <span>Đăng 7 bài viết diễn đàn</span>
-                  </div>
-                  <div className="flex items-center gap-2 p-2 rounded-lg bg-white/80 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
-                    <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                    <span>Học liên tục 20 ngày (Streak 20)</span>
-                  </div>
-                </div>
-              </div>
-            </Card>
-
-            {/* 5. Huyền Thoại */}
-            <Card className="relative overflow-hidden p-6 border-purple-400/80 dark:border-purple-700/60 bg-gradient-to-br from-purple-50/70 via-white to-pink-100/40 dark:from-purple-950/20 dark:via-slate-900 dark:to-slate-900 shadow-md md:col-span-2 lg:col-span-2">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-14 h-14 rounded-2xl flex items-center justify-center text-3xl bg-purple-100 dark:bg-purple-950/80 border border-purple-400 dark:border-purple-600 shadow">
-                    👑
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-lg text-slate-900 dark:text-white">Thành Tựu Huyền Thoại</h3>
-                    <p className="text-xs text-purple-700 dark:text-purple-400 font-medium">Danh xưng: Huyền Thoại Bất Bại</p>
-                  </div>
-                </div>
-                <Badge className="bg-purple-600 text-white font-bold text-xs">
-                  💎 3 Ngọc
-                </Badge>
-              </div>
-
-              <div className="mt-5 space-y-2.5">
-                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                  3 Điều kiện (Chỉ cần 1 trong 3):
-                </p>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs text-slate-700 dark:text-slate-300">
-                  <div className="flex items-center gap-2 p-2.5 rounded-lg bg-white/80 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
-                    <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                    <span>Hoàn thành 30 bài giải</span>
-                  </div>
-                  <div className="flex items-center gap-2 p-2.5 rounded-lg bg-white/80 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
-                    <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                    <span>Học liên tục 30 ngày (Streak 30)</span>
-                  </div>
-                  <div className="flex items-center gap-2 p-2.5 rounded-lg bg-white/80 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
-                    <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                    <span>Đạt Top 1 Bảng Xếp Hạng</span>
-                  </div>
-                </div>
-              </div>
-            </Card>
-          </div>
+                </Card>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
       {/* TAB 3: Audit Logs / Lượt Mở Khóa Gần Đây */}
       {activeTab === 'audit' && (
-        <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+        <Card className="border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-2xl shadow-xs overflow-hidden">
           <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
             <div>
-              <h3 className="font-semibold text-slate-900 dark:text-white">Nhật Ký Học Sinh Mở Khóa Gần Đây</h3>
-              <p className="text-xs text-slate-500">Ghi nhận thời gian và danh hiệu học sinh đã đạt được</p>
+              <h3 className="font-semibold text-slate-900 dark:text-white">
+                Nhật Ký Học Sinh Mở Khóa Gần Đây
+              </h3>
+              <p className="text-xs text-slate-500">
+                Ghi nhận thời gian và danh hiệu học sinh đã đạt được từ hệ thống
+              </p>
             </div>
-            <Button variant="outline" size="sm" onClick={fetchStats} className="h-8 text-xs">
-              <RotateCcw className="w-3.5 h-3.5 mr-1" />
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={fetchStats}
+              disabled={loading}
+              className="h-8 text-xs rounded-xl border-slate-200 dark:border-slate-700 hover:border-[#00B8DD] hover:text-[#00B8DD]"
+            >
+              <RotateCcw className={cn('w-3.5 h-3.5 mr-1', loading && 'animate-spin')} />
               Làm mới
             </Button>
           </div>
@@ -952,14 +941,22 @@ export default function AdminAchievementsPage() {
             <table className="w-full text-left text-sm text-slate-600 dark:text-slate-300">
               <thead className="bg-slate-50 dark:bg-slate-800/60 text-xs uppercase text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-slate-800">
                 <tr>
-                  <th scope="col" className="px-5 py-3.5">Học Sinh</th>
-                  <th scope="col" className="px-5 py-3.5">Danh Hiệu Đạt Được</th>
-                  <th scope="col" className="px-5 py-3.5">Mã Thành Tựu</th>
-                  <th scope="col" className="px-5 py-3.5 text-right">Thời Gian Mở Khóa</th>
+                  <th scope="col" className="px-5 py-3.5">
+                    Học Sinh
+                  </th>
+                  <th scope="col" className="px-5 py-3.5">
+                    Danh Hiệu Đạt Được
+                  </th>
+                  <th scope="col" className="px-5 py-3.5">
+                    Mã Thành Tựu
+                  </th>
+                  <th scope="col" className="px-5 py-3.5 text-right">
+                    Thời Gian Mở Khóa
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {(!stats?.recentUnlocks || stats.recentUnlocks.length === 0) ? (
+                {!stats?.recentUnlocks || stats.recentUnlocks.length === 0 ? (
                   <tr>
                     <td colSpan={4} className="px-5 py-12 text-center text-slate-400">
                       Chưa có dữ liệu mở khóa mới
@@ -967,25 +964,24 @@ export default function AdminAchievementsPage() {
                   </tr>
                 ) : (
                   stats.recentUnlocks.map((log) => (
-                    <tr key={log.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
-                      {/* Student */}
+                    <tr
+                      key={log.id}
+                      className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors"
+                    >
                       <td className="px-5 py-4">
                         <div className="flex items-center gap-3">
-                          <div className="w-9 h-9 rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center font-bold text-slate-600 dark:text-slate-300 text-xs">
+                          <div className="w-9 h-9 rounded-full bg-[#00B8DD]/10 text-[#0089A7] dark:text-[#5CE1FF] flex items-center justify-center font-bold text-xs shrink-0">
                             {log.userName ? log.userName.charAt(0).toUpperCase() : 'H'}
                           </div>
                           <div>
                             <div className="font-medium text-slate-900 dark:text-white">
                               {log.userName}
                             </div>
-                            <div className="text-xs text-slate-400">
-                              {log.userEmail}
-                            </div>
+                            <div className="text-xs text-slate-400">{log.userEmail}</div>
                           </div>
                         </div>
                       </td>
 
-                      {/* Achievement */}
                       <td className="px-5 py-4">
                         <div className="flex items-center gap-2">
                           <span className="text-xl">{log.achievementIcon || '🏆'}</span>
@@ -995,14 +991,14 @@ export default function AdminAchievementsPage() {
                         </div>
                       </td>
 
-                      {/* Code */}
                       <td className="px-5 py-4 font-mono text-xs text-slate-500">
                         {log.achievementCode}
                       </td>
 
-                      {/* Time */}
                       <td className="px-5 py-4 text-right text-xs text-slate-500">
-                        {log.unlockedAt ? new Date(log.unlockedAt).toLocaleString('vi-VN') : 'Vừa xong'}
+                        {log.unlockedAt
+                          ? new Date(log.unlockedAt).toLocaleString('vi-VN')
+                          : 'Vừa xong'}
                       </td>
                     </tr>
                   ))
@@ -1019,7 +1015,7 @@ export default function AdminAchievementsPage() {
         onClose={() => setIsAwardModalOpen(false)}
         title={
           <div className="flex items-center gap-2 text-slate-900 dark:text-white">
-            <Gift className="w-5 h-5 text-cyan-500" />
+            <Gift className="w-5 h-5 text-[#00B8DD]" />
             <span>Trao Tặng Danh Hiệu Cho Học Sinh</span>
           </div>
         }
@@ -1039,7 +1035,7 @@ export default function AdminAchievementsPage() {
               size="sm"
               onClick={handleAwardSubmit}
               disabled={isAwarding || !selectedAwardUser || !selectedAwardAchievement}
-              className="bg-[#00B8DD] hover:bg-[#00a0c0] text-white"
+              className="bg-[#00B8DD] hover:bg-[#009FC0] text-white"
             >
               {isAwarding ? 'Đang trao...' : 'Xác Nhận Trao Tặng'}
             </Button>
@@ -1047,7 +1043,6 @@ export default function AdminAchievementsPage() {
         }
       >
         <div className="space-y-4 py-2">
-          {/* Chọn danh hiệu */}
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
               Chọn Thành Tựu / Cấp Bậc:
@@ -1055,17 +1050,19 @@ export default function AdminAchievementsPage() {
             <select
               value={selectedAwardAchievement}
               onChange={(e) => setSelectedAwardAchievement(e.target.value)}
-              className="w-full h-10 px-3 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#00B8DD]"
+              className="w-full h-10 px-3 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#00B8DD]"
             >
               {stats?.achievements.map((item) => (
                 <option key={item.id} value={item.id}>
-                  {item.icon} {item.title} ({item.code}) - Thưởng {item.rewardType === 'LIGHTNING' ? `⚡ ${item.rewardAmount} Sét` : `💎 ${item.rewardDiamonds || item.rewardAmount} Ngọc`}
+                  {item.icon} {item.title} ({item.code}) - Thưởng{' '}
+                  {item.rewardType === 'LIGHTNING'
+                    ? `${item.rewardAmount} Sét`
+                    : `${item.rewardDiamonds || item.rewardAmount} Ngọc`}
                 </option>
               ))}
             </select>
           </div>
 
-          {/* Tìm kiếm học sinh */}
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
               Chọn Học Sinh Nhận Danh Hiệu:
@@ -1081,11 +1078,15 @@ export default function AdminAchievementsPage() {
             </div>
 
             {loadingStudents ? (
-              <p className="text-xs text-slate-400 py-3 text-center">Đang tải danh sách học sinh...</p>
+              <p className="text-xs text-slate-400 py-3 text-center">
+                Đang tải danh sách học sinh...
+              </p>
             ) : (
-              <div className="max-h-48 overflow-y-auto border border-slate-200 dark:border-slate-800 rounded-lg divide-y divide-slate-100 dark:divide-slate-800 mt-2">
+              <div className="max-h-48 overflow-y-auto border border-slate-200 dark:border-slate-800 rounded-xl divide-y divide-slate-100 dark:divide-slate-800 mt-2">
                 {filteredStudents.length === 0 ? (
-                  <p className="text-xs text-slate-400 p-4 text-center">Không tìm thấy học sinh phù hợp</p>
+                  <p className="text-xs text-slate-400 p-4 text-center">
+                    Không tìm thấy học sinh phù hợp
+                  </p>
                 ) : (
                   filteredStudents.map((u) => {
                     const isSelected = selectedAwardUser === u.id;
@@ -1093,11 +1094,12 @@ export default function AdminAchievementsPage() {
                       <div
                         key={u.id}
                         onClick={() => setSelectedAwardUser(u.id)}
-                        className={`p-2.5 flex items-center justify-between cursor-pointer transition-colors text-xs ${
+                        className={cn(
+                          'p-2.5 flex items-center justify-between cursor-pointer transition-colors text-xs',
                           isSelected
-                            ? 'bg-cyan-50 dark:bg-cyan-950/60 border-l-4 border-cyan-500'
+                            ? 'bg-[#00B8DD]/10 border-l-4 border-[#00B8DD]'
                             : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'
-                        }`}
+                        )}
                       >
                         <div>
                           <div className="font-semibold text-slate-900 dark:text-white">
@@ -1107,7 +1109,7 @@ export default function AdminAchievementsPage() {
                             {u.email} • {u.schoolName || 'Trường THPT'}
                           </div>
                         </div>
-                        {isSelected && <Check className="w-4 h-4 text-cyan-600" />}
+                        {isSelected && <Check className="w-4 h-4 text-[#00B8DD]" />}
                       </div>
                     );
                   })
@@ -1124,7 +1126,7 @@ export default function AdminAchievementsPage() {
         onClose={() => setIsEditModalOpen(false)}
         title={
           <div className="flex items-center gap-2 text-slate-900 dark:text-white">
-            <Edit className="w-5 h-5 text-indigo-500" />
+            <Edit className="w-5 h-5 text-[#00B8DD]" />
             <span>{editingItem?.id ? 'Chỉnh Sửa Thành Tựu' : 'Thêm Mới Thành Tựu'}</span>
           </div>
         }
@@ -1144,7 +1146,7 @@ export default function AdminAchievementsPage() {
               size="sm"
               onClick={handleSaveAchievement}
               disabled={isSaving}
-              className="bg-[#00B8DD] hover:bg-[#00a0c0] text-white"
+              className="bg-[#00B8DD] hover:bg-[#009FC0] text-white"
             >
               {isSaving ? 'Đang lưu...' : 'Lưu Thay Đổi'}
             </Button>
@@ -1154,7 +1156,6 @@ export default function AdminAchievementsPage() {
         {editingItem && (
           <div className="space-y-4 py-2">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {/* Code */}
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                   Mã Code (Định Danh):
@@ -1162,7 +1163,9 @@ export default function AdminAchievementsPage() {
                 <Input
                   value={editingItem.code || ''}
                   onChange={(e) =>
-                    setEditingItem((prev) => (prev ? { ...prev, code: e.target.value.toUpperCase() } : prev))
+                    setEditingItem((prev) =>
+                      prev ? { ...prev, code: e.target.value.toUpperCase() } : prev
+                    )
                   }
                   placeholder="VD: TIER_BRONZE, QUIZ_MASTER"
                   className="h-9 font-mono text-xs uppercase"
@@ -1170,7 +1173,6 @@ export default function AdminAchievementsPage() {
                 />
               </div>
 
-              {/* Title */}
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                   Tên Hiển Thị:
@@ -1187,7 +1189,6 @@ export default function AdminAchievementsPage() {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {/* Icon */}
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                   Icon (Emoji / Ký hiệu):
@@ -1198,24 +1199,25 @@ export default function AdminAchievementsPage() {
                     setEditingItem((prev) => (prev ? { ...prev, icon: e.target.value } : prev))
                   }
                   placeholder="VD: 🥉, 🥈, 🥇, 💎, 👑"
-                  className="h-9 text-xs text-center text-lg"
+                  className="h-9 text-center text-lg"
                 />
               </div>
 
-              {/* Category */}
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                   Danh Mục:
                 </label>
                 <select
-                  value={editingItem.category || 'TIER'}
+                  value={editingItem.category || 'LEARNING'}
                   onChange={(e) =>
                     setEditingItem((prev) => (prev ? { ...prev, category: e.target.value } : prev))
                   }
                   className="w-full h-9 px-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#00B8DD]"
                 >
                   <option value="TIER">5 Cấp Bậc (TIER)</option>
-                  <option value="LEARNING">Học Tập & Luyện Đề</option>
+                  <option value="LEARNING">Học Tập &amp; Luyện Đề</option>
+                  <option value="EXAM">Luyện Đề &amp; Khảo Thí</option>
+                  <option value="SCORE">Điểm Số</option>
                   <option value="STREAK">Chuyên Cần</option>
                   <option value="FORUM">Diễn Đàn</option>
                   <option value="LEADERBOARD">Bảng Xếp Hạng</option>
@@ -1223,7 +1225,6 @@ export default function AdminAchievementsPage() {
                 </select>
               </div>
 
-              {/* Badge Title */}
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                   Danh Xưng Học Sinh:
@@ -1231,7 +1232,9 @@ export default function AdminAchievementsPage() {
                 <Input
                   value={editingItem.badgeTitle || ''}
                   onChange={(e) =>
-                    setEditingItem((prev) => (prev ? { ...prev, badgeTitle: e.target.value } : prev))
+                    setEditingItem((prev) =>
+                      prev ? { ...prev, badgeTitle: e.target.value } : prev
+                    )
                   }
                   placeholder="VD: Tân Binh Học Đường"
                   className="h-9 text-xs"
@@ -1239,15 +1242,16 @@ export default function AdminAchievementsPage() {
               </div>
             </div>
 
-            {/* Description / Requirements */}
             <div className="space-y-1">
               <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Mô Tả & Điều Kiện Mở Khóa (1 trong 3):
+                Mô Tả &amp; Điều Kiện Mở Khóa:
               </label>
               <textarea
                 value={editingItem.description || ''}
                 onChange={(e) =>
-                  setEditingItem((prev) => (prev ? { ...prev, description: e.target.value } : prev))
+                  setEditingItem((prev) =>
+                    prev ? { ...prev, description: e.target.value } : prev
+                  )
                 }
                 rows={3}
                 placeholder="Hoàn thành 1 trong các điều kiện: ..."
@@ -1256,7 +1260,6 @@ export default function AdminAchievementsPage() {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {/* Reward Type & Amount */}
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                   Phần Thưởng:
@@ -1276,12 +1279,12 @@ export default function AdminAchievementsPage() {
                     }
                     className="h-9 px-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
                   >
-                    <option value="LIGHTNING">⚡ Sét</option>
-                    <option value="GEM">💎 Ngọc</option>
+                    <option value="LIGHTNING">Sét</option>
+                    <option value="GEM">Ngọc</option>
                   </select>
                   <Input
                     type="number"
-                    min={1}
+                    min={0}
                     value={editingItem.rewardAmount ?? 2}
                     onChange={(e) =>
                       setEditingItem((prev) =>
@@ -1302,7 +1305,6 @@ export default function AdminAchievementsPage() {
                 </div>
               </div>
 
-              {/* Threshold */}
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                   Ngưỡng Tiêu Chí (Threshold):
@@ -1312,7 +1314,9 @@ export default function AdminAchievementsPage() {
                   min={1}
                   value={editingItem.threshold ?? 1}
                   onChange={(e) =>
-                    setEditingItem((prev) => (prev ? { ...prev, threshold: Number(e.target.value) } : prev))
+                    setEditingItem((prev) =>
+                      prev ? { ...prev, threshold: Number(e.target.value) } : prev
+                    )
                   }
                   className="h-9 text-xs"
                 />
