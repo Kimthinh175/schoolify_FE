@@ -18,6 +18,7 @@ import {
   LayoutDashboard,
   User,
   Award,
+  Trophy,
   CreditCard,
   ChevronDown,
 } from 'lucide-react';
@@ -1055,6 +1056,14 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
                               >
                                 <Award className="w-4 h-4 text-amber-500" />
                                 <span>Lịch Sử Luyện Thi &amp; Điểm Số</span>
+                              </Link>
+                              <Link
+                                href="/student/achievements"
+                                onClick={() => setUserMenuOpen(false)}
+                                className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-primary transition-colors font-medium"
+                              >
+                                <Trophy className="w-4 h-4 text-[#00B8DD]" />
+                                <span>Thành Tựu &amp; Huy Hiệu</span>
                               </Link>
                             </>
                           )}
