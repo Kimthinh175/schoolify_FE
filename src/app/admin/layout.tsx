@@ -9,22 +9,22 @@ import { useAuthStore } from '@/store/auth.store';
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, token, currentRole, isAuthenticated, setRole } = useAuthStore();
+  const { user, token, currentRole, isAuthenticated, setRole, logout } = useAuthStore();
   const [authHydrated, setAuthHydrated] = React.useState(false);
 
   React.useEffect(() => {
     if (useAuthStore.persist?.hasHydrated?.()) {
-      setAuthHydrated(true);
-    } else {
-      const unsub = useAuthStore.persist?.onFinishHydration?.(() => {
-        setAuthHydrated(true);
-      });
-      const timer = setTimeout(() => setAuthHydrated(true), 150);
-      return () => {
-        unsub?.();
-        clearTimeout(timer);
-      };
+      const timer = setTimeout(() => setAuthHydrated(true), 0);
+      return () => clearTimeout(timer);
     }
+    const unsub = useAuthStore.persist?.onFinishHydration?.(() => {
+      setAuthHydrated(true);
+    });
+    const timer = setTimeout(() => setAuthHydrated(true), 150);
+    return () => {
+      unsub?.();
+      clearTimeout(timer);
+    };
   }, []);
 
   const isRootOrLogin = pathname === '/admin' || pathname === '/admin/login';
@@ -35,6 +35,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     const cRole = String(currentRole || '').toUpperCase();
     return uRole === 'SUPER_ADMIN' || uRole === 'ADMIN' || cRole === 'SUPER_ADMIN' || cRole === 'ADMIN';
   }, [user, currentRole]);
+
+  const hasRealJwt = React.useMemo(() => {
+    return typeof token === 'string' && token.trim().split('.').length === 3;
+  }, [token]);
 
   React.useEffect(() => {
     if (!authHydrated) return;
@@ -52,14 +56,24 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       return;
     }
 
-    // Nếu đã đăng nhập nhưng role != admin -> đưa ra trang 403
-    if (!isAdminRole) {
-      router.replace('/403');
+    // Nếu đang ở /admin/* nhưng chỉ có token mock cũ -> xóa phiên mock và yêu cầu đăng nhập lại
+    if (isAdminRole && !hasRealJwt) {
+      if (!isRootOrLogin) {
+        logout();
+        router.replace('/admin');
+      }
       return;
     }
 
-    // Chỉ đồng bộ cookie access_token nếu đang giữ JWT thật (3 phần), tuyệt đối không ghi đè bằng mock token
-    const hasRealJwt = typeof token === 'string' && token.split('.').length === 3;
+    // Nếu đã đăng nhập nhưng role != admin -> đưa ra trang 403
+    if (!isAdminRole) {
+      if (!isRootOrLogin) {
+        router.replace('/403');
+      }
+      return;
+    }
+
+    // Chỉ đồng bộ cookie access_token nếu đang giữ JWT thật (3 phần)
     if (typeof document !== 'undefined' && hasRealJwt && !document.cookie.includes('access_token=')) {
       document.cookie = `access_token=${token}; path=/; max-age=2592000; SameSite=Lax`;
     }
@@ -68,16 +82,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     if (currentRole !== 'SUPER_ADMIN') {
       setRole('SUPER_ADMIN');
     }
-  }, [authHydrated, isAuthenticated, user, token, isAdminRole, isRootOrLogin, currentRole, setRole, router]);
+  }, [authHydrated, isAuthenticated, user, token, hasRealJwt, isAdminRole, isRootOrLogin, currentRole, setRole, logout, router]);
 
   if (isRootOrLogin) {
     return <>{children}</>;
   }
 
-  const isAuthorized = Boolean(
-    (isAuthenticated && user && isAdminRole) ||
-      (typeof document !== 'undefined' && document.cookie.includes('access_token='))
-  );
+  const isAuthorized = Boolean(isAuthenticated && user && isAdminRole && hasRealJwt);
 
   if (!isAuthorized) {
     return (

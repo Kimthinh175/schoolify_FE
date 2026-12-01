@@ -9,7 +9,7 @@ import { toast } from 'sonner';
 
 export default function AdminEntryPage() {
   const router = useRouter();
-  const { user, currentRole, isAuthenticated, login, token } = useAuthStore();
+  const { user, currentRole, isAuthenticated, login, logout, token } = useAuthStore();
   const [authHydrated, setAuthHydrated] = React.useState(false);
 
   const [account, setAccount] = React.useState('');
@@ -20,17 +20,17 @@ export default function AdminEntryPage() {
 
   React.useEffect(() => {
     if (useAuthStore.persist?.hasHydrated?.()) {
-      setAuthHydrated(true);
-    } else {
-      const unsub = useAuthStore.persist?.onFinishHydration?.(() => {
-        setAuthHydrated(true);
-      });
-      const timer = setTimeout(() => setAuthHydrated(true), 150);
-      return () => {
-        unsub?.();
-        clearTimeout(timer);
-      };
+      const timer = setTimeout(() => setAuthHydrated(true), 0);
+      return () => clearTimeout(timer);
     }
+    const unsub = useAuthStore.persist?.onFinishHydration?.(() => {
+      setAuthHydrated(true);
+    });
+    const timer = setTimeout(() => setAuthHydrated(true), 150);
+    return () => {
+      unsub?.();
+      clearTimeout(timer);
+    };
   }, []);
 
   const isAdminRole = React.useMemo(() => {
@@ -40,16 +40,39 @@ export default function AdminEntryPage() {
     return uRole === 'SUPER_ADMIN' || uRole === 'ADMIN' || cRole === 'SUPER_ADMIN' || cRole === 'ADMIN';
   }, [user, currentRole]);
 
+  const hasRealJwt = React.useMemo(() => {
+    return typeof token === 'string' && token.trim().split('.').length === 3;
+  }, [token]);
+
+  const getRedirectTarget = React.useCallback(() => {
+    if (typeof window === 'undefined') return '/admin/dashboard';
+    const params = new URLSearchParams(window.location.search);
+    const redirect = params.get('redirect') || '';
+    if (redirect.startsWith('/admin/') && redirect !== '/admin/login') {
+      return redirect;
+    }
+    return '/admin/dashboard';
+  }, []);
+
   React.useEffect(() => {
     if (!authHydrated) return;
-    const hasRealJwt = typeof token === 'string' && token.split('.').length === 3;
+
+    // Nếu đang có phiên mock cũ (không phải JWT 3 phần) thì xóa sạch để đăng nhập lấy JWT thật
+    if (isAuthenticated && user && isAdminRole && !hasRealJwt) {
+      if (typeof document !== 'undefined') {
+        document.cookie = 'access_token=; path=/; max-age=0; SameSite=Lax';
+      }
+      logout();
+      return;
+    }
+
     if (isAuthenticated && user && isAdminRole && hasRealJwt) {
       if (typeof document !== 'undefined') {
         document.cookie = `access_token=${token}; path=/; max-age=2592000; SameSite=Lax`;
       }
-      router.push('/admin/dashboard');
+      router.replace(getRedirectTarget());
     }
-  }, [authHydrated, isAuthenticated, user, isAdminRole, token, router]);
+  }, [authHydrated, isAuthenticated, user, isAdminRole, hasRealJwt, token, logout, router, getRedirectTarget]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -66,100 +89,59 @@ export default function AdminEntryPage() {
         ? account.trim()
         : `${account.trim()}@schoolify.top`;
 
-      let data: any = null;
-      let isNetworkError = false;
+      const res = await fetch('/api/v1/auth/login', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: emailToLogin,
+          password,
+        }),
+      });
 
-      try {
-        const res = await fetch('/api/v1/auth/login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            email: emailToLogin,
-            password,
-          }),
-        });
+      const data = await res.json().catch(() => null);
 
-        data = await res.json();
-
-        if (res.ok && data?.user) {
-          const loggedRole = String(data.user.role || '').toUpperCase();
-          if (loggedRole !== 'SUPER_ADMIN' && loggedRole !== 'ADMIN') {
-            login(data.user, data.accessToken || '');
-            router.replace('/403');
-            return;
-          }
-
-          const tokenToSave = data.accessToken || 'mock-super-admin-token-2026';
-          if (typeof document !== 'undefined') {
-            document.cookie = `access_token=${tokenToSave}; path=/; max-age=2592000; SameSite=Lax`;
-          }
-
-          login(data.user, tokenToSave, 'SUPER_ADMIN');
-          toast.success('Đăng nhập Quản trị viên thành công!');
-          router.push('/admin/dashboard');
+      if (res.ok && data?.user) {
+        const loggedRole = String(data.user.role || '').toUpperCase();
+        if (loggedRole !== 'SUPER_ADMIN' && loggedRole !== 'ADMIN') {
+          login(data.user, data.accessToken || '');
+          router.replace('/403');
           return;
         }
 
-        if (res.status === 400 || res.status === 401) {
-          const msg = Array.isArray(data?.message)
-            ? data.message.join(', ')
-            : data?.message || 'Tài khoản hoặc mật khẩu không chính xác.';
-          setErrorMessage(msg);
+        const tokenToSave = typeof data.accessToken === 'string' ? data.accessToken.trim() : '';
+        if (tokenToSave.split('.').length !== 3) {
+          setErrorMessage('Backend không trả về JWT hợp lệ. Vui lòng kiểm tra dịch vụ xác thực.');
           return;
         }
-      } catch (e) {
-        isNetworkError = true;
+
+        if (typeof document !== 'undefined') {
+          document.cookie = `access_token=${tokenToSave}; path=/; max-age=2592000; SameSite=Lax`;
+        }
+
+        login(data.user, tokenToSave, 'SUPER_ADMIN');
+        toast.success('Đăng nhập Quản trị viên thành công!');
+        router.replace(getRedirectTarget());
+        return;
       }
 
-      // Khi kết nối máy chủ xác thực Backend bị gián đoạn (fetch failed), hỗ trợ kiểm tra tài khoản quản trị chuẩn
-      if (isNetworkError || !data?.user) {
-        const normalizedAcc = account.trim().toLowerCase();
-        const normalizedEmail = emailToLogin.toLowerCase();
-        const isAdminAcc =
-          normalizedAcc === 'admin' ||
-          normalizedEmail === 'admin@schoolify.top' ||
-          normalizedEmail === 'thinh@schoolify.edu.vn';
-
-        if (isAdminAcc && password === '123456') {
-          const tokenToSave = 'mock-super-admin-token-2026';
-          if (typeof document !== 'undefined') {
-            document.cookie = `access_token=${tokenToSave}; path=/; max-age=2592000; SameSite=Lax`;
-          }
-
-          login(
-            {
-              id: 'seed-admin-01',
-              role: 'SUPER_ADMIN',
-              fullname: 'Kim Thịnh (Super Admin)',
-              email: emailToLogin,
-              status: true,
-              created_at: new Date().toISOString(),
-              updated_at: new Date().toISOString(),
-            },
-            tokenToSave,
-            'SUPER_ADMIN'
-          );
-          toast.success('Đăng nhập Quản trị viên thành công!');
-          router.push('/admin/dashboard');
-          return;
-        }
-
-        const msg = isNetworkError
-          ? 'Không thể kết nối máy chủ xác thực Backend. Vui lòng kiểm tra lại tài khoản hoặc mật khẩu.'
-          : Array.isArray(data?.message)
-          ? data.message.join(', ')
-          : data?.message || 'Tài khoản hoặc mật khẩu không chính xác.';
-        setErrorMessage(msg);
-      }
-    } catch (err: any) {
-      setErrorMessage(err?.message || 'Không thể kết nối máy chủ xác thực.');
+      const msg = Array.isArray(data?.message)
+        ? data.message.join(', ')
+        : data?.message || 'Tài khoản hoặc mật khẩu không chính xác.';
+      setErrorMessage(msg);
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Không thể kết nối máy chủ xác thực Backend.';
+      setErrorMessage(msg);
     } finally {
       setIsLoading(false);
     }
   };
 
-  // Khi đang kiểm tra trạng thái đăng nhập hoặc đang redirect (đã login)
-  if (!authHydrated || (isAuthenticated && user)) {
+  // Chỉ hiển thị spinner khi đang hydrate hoặc đã có phiên Admin JWT thật đang chuyển hướng
+  if (!authHydrated || (isAuthenticated && user && isAdminRole && hasRealJwt)) {
     return (
       <div className="min-h-screen w-full bg-slate-950 flex items-center justify-center">
         <RefreshCw className="w-6 h-6 animate-spin text-[#00B8DD]" />
