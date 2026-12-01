@@ -3049,7 +3049,7 @@ html.dark #cong-nghe .ori-mini-card:focus-visible {
 }
 
 .impact-horizon-cut path {
-  fill: var(--bg-soft);
+  fill: var(--bg);
   transition: fill 0.32s ease;
 }
 
