@@ -1,12 +1,17 @@
 /* ==========================================================================
    SCHOOLIFY — DEDICATED MOBILE HOMEPAGE RUNTIME (<= 767.98px)
-   Zero GSAP, zero ScrollTrigger, zero Lenis. Pure native touch scrolling,
-   IntersectionObserver-gated RAFs, and full live BFF API integration.
+   100% Faithful to Desktop Choreography (Zero GSAP / Zero Lenis Touch Hijack):
+   - CAD Blueprint Preloader + Top Scroll Progress Plane
+   - Starry Sky Hero + Scroll Takeoff + Tap-to-Auto-Cruise Tour (.scroll-dock)
+   - Sticky CargoKite Plane Wipe -> 1-3-5 9-Glider Squadron (#chuyen-dich)
+   - Sticky Blueprint 3D Origami Folding + 4 Live Mini Polyhedra (#cong-nghe)
+   - 3 Circular Protractor Dials + Horizon Glider Flyby (#tac-dong)
+   - Live Leaderboard Top 3 Cylinders, News CMS, FAQ, Contact, Verified Reviews
    ========================================================================== */
 (function () {
   'use strict';
 
-  let isActive = false;
+  let isHomepageActive = false;
   let cleanups = [];
   let toastTimer = null;
 
@@ -22,7 +27,7 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => {
       toastEl.hidden = true;
-    }, 3400);
+    }, 3600);
   }
 
   const prefersReducedMotion =
@@ -30,13 +35,16 @@
     window.matchMedia &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  const clamp01 = (v) => Math.max(0, Math.min(1, v));
+
   // =========================================================================
-  // 1. COMPACT MOBILE PRELOADER
+  // 1. CAD BLUEPRINT PRELOADER
   // =========================================================================
   function initMobilePreloader() {
     const preloader = document.getElementById('preloader');
     const loaderNum = document.getElementById('loaderNum');
     const loaderBar = document.getElementById('loaderBar');
+    const loaderFacets = document.getElementById('loaderFacets');
     const drawPaths = preloader ? preloader.querySelectorAll('.loader-draw-path') : [];
 
     const finishPreloader = () => {
@@ -55,22 +63,21 @@
       }
     };
 
-    let alreadySeen = false;
+    let cached = false;
     try {
-      alreadySeen =
+      cached =
         Boolean(window.__schoolifyPreloaderShown) ||
         sessionStorage.getItem('schoolify_preloader_seen') === '1' ||
         document.documentElement.classList.contains('preloader-cached');
     } catch (_) {
-      alreadySeen = true;
+      cached = true;
     }
 
-    if (!preloader || alreadySeen || prefersReducedMotion) {
+    if (!preloader || cached || prefersReducedMotion) {
       finishPreloader();
       return;
     }
 
-    // Reveal underlying skeleton overlay immediately so preloader animates cleanly
     if (typeof window.__schoolifyRevealHomepage === 'function') {
       window.__schoolifyRevealHomepage();
     }
@@ -79,13 +86,14 @@
       p.style.strokeDasharray = '100';
       p.style.strokeDashoffset = '100';
     });
+    if (loaderFacets) loaderFacets.style.opacity = '0';
 
-    const dur = 580;
+    const dur = 760;
     const t0 = performance.now();
     let rafId = 0;
 
     const tick = (now) => {
-      const p = Math.min(1, (now - t0) / dur);
+      const p = clamp01((now - t0) / dur);
       const eased = 1 - Math.pow(1 - p, 3);
       const pct = Math.round(eased * 100);
 
@@ -94,11 +102,15 @@
       drawPaths.forEach((pathEl) => {
         pathEl.style.strokeDashoffset = String((1 - eased) * 100);
       });
+      if (loaderFacets) {
+        loaderFacets.style.opacity = String(clamp01((eased - 0.35) / 0.65));
+      }
 
       if (p < 1) {
         rafId = requestAnimationFrame(tick);
       } else {
-        finishPreloader();
+        preloader.classList.add('is-done');
+        setTimeout(finishPreloader, 240);
       }
     };
 
@@ -109,7 +121,7 @@
   // =========================================================================
   // 2. TOP SCROLL PROGRESS BAR
   // =========================================================================
-  function initScrollProgress() {
+  function initScrollProgressBar() {
     const wrap = document.getElementById('scrollProgressWrap');
     const fill = document.getElementById('scrollProgressFill');
     if (!wrap || !fill) return;
@@ -129,8 +141,8 @@
       rafPending = false;
       const y = window.scrollY || document.documentElement.scrollTop || 0;
       const pct = Math.max(0, Math.min(100, (y / docH) * 100));
-      fill.style.width = `${pct.toFixed(1)}%`;
-      wrap.classList.toggle('is-active', y > 10);
+      fill.style.width = `${pct.toFixed(2)}%`;
+      wrap.classList.toggle('is-active', y > 12);
     };
 
     const onScroll = () => {
@@ -147,65 +159,33 @@
 
     measure();
     render();
-    const lateMeasure = setTimeout(measure, 700);
-
+    const tLate = setTimeout(measure, 700);
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onResize, { passive: true });
-
     addCleanup(() => {
-      clearTimeout(lateMeasure);
+      clearTimeout(tLate);
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onResize);
     });
   }
 
   // =========================================================================
-  // 3. HERO STARFIELD (PAUSED OFF-SCREEN) & GLIDER TAP INTERACTION
+  // 3. HERO CONSTELLATION SKY CANVAS (PAUSED WHEN OFF-SCREEN)
   // =========================================================================
-  function initMobileHero() {
+  function initHeroSkyCanvas() {
     const hero = document.getElementById('hero');
     const canvas = document.getElementById('skyCanvas');
-    const plane = document.getElementById('heroShipRig');
-    if (!hero) return;
-
-    // Tap plane -> playful hop + smooth glide to #chuyen-dich
-    if (plane) {
-      let hopTimer = 0;
-      const triggerGlide = () => {
-        plane.classList.add('is-tapped');
-        clearTimeout(hopTimer);
-        hopTimer = setTimeout(() => plane.classList.remove('is-tapped'), 380);
-        const nextSec = document.getElementById('chuyen-dich');
-        if (nextSec) {
-          nextSec.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth', block: 'start' });
-        }
-      };
-      const onPlaneKey = (e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          triggerGlide();
-        }
-      };
-      plane.addEventListener('click', triggerGlide);
-      plane.addEventListener('keydown', onPlaneKey);
-      addCleanup(() => {
-        clearTimeout(hopTimer);
-        plane.removeEventListener('click', triggerGlide);
-        plane.removeEventListener('keydown', onPlaneKey);
-      });
-    }
-
-    if (!canvas) return;
+    if (!hero || !canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
     let w = 0;
     let h = 0;
-    let stars = [];
+    let nodes = [];
     let rafId = 0;
     let visible = true;
 
-    const buildStars = () => {
+    const resize = () => {
       const dpr = Math.min(1.5, window.devicePixelRatio || 1);
       w = hero.clientWidth || window.innerWidth;
       h = hero.clientHeight || window.innerHeight;
@@ -213,69 +193,71 @@
       canvas.height = Math.round(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      const count = 30;
-      stars = Array.from({ length: count }, (_, idx) => ({
+      const count = 34;
+      nodes = Array.from({ length: count }, (_, i) => ({
         x: Math.random() * w,
         y: Math.random() * h,
-        r: idx % 6 === 0 ? 1.8 : 1.1,
-        vx: (Math.random() - 0.5) * 0.14,
+        vx: (Math.random() - 0.5) * 0.16,
         vy: -0.08 - Math.random() * 0.16,
+        r: i % 5 === 0 ? 1.9 : 1.15,
+        cyan: i % 4 === 0,
+        amber: i === 7 || i === 21,
         a: 0.35 + Math.random() * 0.55,
-        cyan: idx % 4 === 0,
       }));
     };
 
-    const drawFrame = () => {
+    const draw = () => {
       rafId = 0;
       if (!visible) return;
       ctx.clearRect(0, 0, w, h);
 
-      for (let i = 0; i < stars.length; i++) {
-        const s = stars[i];
+      for (let i = 0; i < nodes.length; i++) {
+        const n = nodes[i];
         if (!prefersReducedMotion) {
-          s.x += s.vx;
-          s.y += s.vy;
-          if (s.y < -4) s.y = h + 4;
-          if (s.x < -4) s.x = w + 4;
-          if (s.x > w + 4) s.x = -4;
+          n.x += n.vx;
+          n.y += n.vy;
+          if (n.y < -6) n.y = h + 6;
+          if (n.x < -6) n.x = w + 6;
+          if (n.x > w + 6) n.x = -6;
         }
         ctx.beginPath();
-        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-        ctx.fillStyle = s.cyan
-          ? `rgba(0, 212, 255, ${s.a.toFixed(2)})`
-          : `rgba(241, 245, 249, ${s.a.toFixed(2)})`;
+        ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
+        ctx.fillStyle = n.amber
+          ? `rgba(245, 158, 11, ${n.a.toFixed(2)})`
+          : n.cyan
+          ? `rgba(0, 212, 255, ${n.a.toFixed(2)})`
+          : `rgba(241, 245, 249, ${n.a.toFixed(2)})`;
         ctx.fill();
       }
 
-      // Subtle constellation links between nearby cyan/bright stars
-      ctx.lineWidth = 0.65;
-      for (let i = 0; i < stars.length; i++) {
-        for (let j = i + 1; j < stars.length; j++) {
-          const dx = stars[i].x - stars[j].x;
-          const dy = stars[i].y - stars[j].y;
+      ctx.lineWidth = 0.7;
+      for (let i = 0; i < nodes.length; i++) {
+        for (let j = i + 1; j < nodes.length; j++) {
+          const dx = nodes[i].x - nodes[j].x;
+          const dy = nodes[i].y - nodes[j].y;
           const d2 = dx * dx + dy * dy;
-          if (d2 < 8800) {
-            const alpha = (1 - d2 / 8800) * 0.16;
-            ctx.strokeStyle = `rgba(0, 212, 255, ${alpha.toFixed(3)})`;
+          if (d2 < 9600) {
+            const alpha = (1 - d2 / 9600) * 0.18;
+            ctx.strokeStyle = `rgba(0, 184, 221, ${alpha.toFixed(3)})`;
             ctx.beginPath();
-            ctx.moveTo(stars[i].x, stars[i].y);
-            ctx.lineTo(stars[j].x, stars[j].y);
+            ctx.moveTo(nodes[i].x, nodes[i].y);
+            ctx.lineTo(nodes[j].x, nodes[j].y);
             ctx.stroke();
           }
         }
       }
 
       if (!prefersReducedMotion) {
-        rafId = requestAnimationFrame(drawFrame);
+        rafId = requestAnimationFrame(draw);
       }
     };
 
-    buildStars();
-    drawFrame();
+    resize();
+    draw();
 
     const onResize = () => {
-      buildStars();
-      if (!rafId && visible) drawFrame();
+      resize();
+      if (!rafId && visible) draw();
     };
     window.addEventListener('resize', onResize, { passive: true });
 
@@ -284,13 +266,13 @@
         (entries) => {
           visible = Boolean(entries[0] && entries[0].isIntersecting);
           if (visible && !rafId && !prefersReducedMotion) {
-            rafId = requestAnimationFrame(drawFrame);
+            rafId = requestAnimationFrame(draw);
           } else if (!visible && rafId) {
             cancelAnimationFrame(rafId);
             rafId = 0;
           }
         },
-        { threshold: 0.05 }
+        { threshold: 0.02 }
       );
       obs.observe(hero);
       addCleanup(() => obs.disconnect());
@@ -303,69 +285,230 @@
   }
 
   // =========================================================================
-  // 4. REVEAL OBSERVER & IMPACT DIAL COUNTERS (#tac-dong)
+  // 4. HERO TAKEOFF + ACT II/III CARGOKITE VOYAGE (#chuyen-dich) + ACT V FLYBY
   // =========================================================================
-  function initRevealsAndImpact() {
-    const reveals = document.querySelectorAll('#schoolify-homepage-root .reveal');
-    const impactSec = document.getElementById('tac-dong');
+  function initFlightScrollChoreography() {
+    const heroSection = document.getElementById('hero');
+    const heroShipRig = document.getElementById('heroShipRig');
+    const heroHeadline = heroSection ? heroSection.querySelector('.sky-hero__headline') : null;
 
-    if (!('IntersectionObserver' in window) || prefersReducedMotion) {
-      reveals.forEach((el) => el.classList.add('is-visible'));
-      if (impactSec) {
-        impactSec.classList.add('is-visible');
-        impactSec.querySelectorAll('.count-up[data-target]').forEach((el) => {
-          el.textContent = el.getAttribute('data-target') || '0';
-        });
+    const flightSection = document.getElementById('chuyen-dich');
+    const horizGlider = document.getElementById('horizShip');
+    const beforeLayer = document.getElementById('textBeforeLayer');
+    const afterLayer = document.getElementById('textAfterLayer');
+    const swarmConvoy = document.getElementById('swarmConvoy');
+    const swarmUnits = flightSection ? Array.from(flightSection.querySelectorAll('.swarm-unit')) : [];
+    const swarmHeadline = swarmConvoy ? swarmConvoy.querySelector('.swarm-headline') : null;
+
+    const impactSection = document.getElementById('tac-dong');
+    const isoGliderRig = document.getElementById('isoGliderRig');
+    const isoWingmanHigh = document.getElementById('isoWingmanHigh');
+    const isoWingmanLow = document.getElementById('isoWingmanLow');
+
+    // Wrap words in .swarm-headline for kinetic word lighting (matching desktop)
+    if (swarmHeadline && !swarmHeadline.dataset.wordsWrapped) {
+      swarmHeadline.dataset.wordsWrapped = '1';
+      const wrapWords = (node) => {
+        if (node.nodeType === Node.TEXT_NODE) {
+          const text = node.nodeValue || '';
+          if (!text.trim()) return;
+          const frag = document.createDocumentFragment();
+          text.split(/(\s+)/).forEach((part) => {
+            if (!part) return;
+            if (/^\s+$/.test(part)) {
+              frag.appendChild(document.createTextNode(' '));
+            } else {
+              const sp = document.createElement('span');
+              sp.className = 'swarm-word is-dim';
+              sp.textContent = part;
+              frag.appendChild(sp);
+            }
+          });
+          node.parentNode.replaceChild(frag, node);
+        } else if (node.nodeType === Node.ELEMENT_NODE) {
+          Array.from(node.childNodes).forEach(wrapWords);
+        }
+      };
+      wrapWords(swarmHeadline);
+    }
+
+    const cdWords = afterLayer ? Array.from(afterLayer.querySelectorAll('.cd-word')) : [];
+    const swarmWords = swarmHeadline ? Array.from(swarmHeadline.querySelectorAll('.swarm-word')) : [];
+
+    let rafPending = false;
+
+    const renderScrollScene = () => {
+      rafPending = false;
+      const vh = window.innerHeight || 720;
+      const vw = window.innerWidth || 390;
+
+      // 1. Hero Plane Upward Launch on Scroll
+      if (heroSection && heroShipRig && !prefersReducedMotion) {
+        const hr = heroSection.getBoundingClientRect();
+        if (hr.bottom > -80 && hr.top <= 40) {
+          const pHero = clamp01(-hr.top / Math.max(1, hr.height * 0.82));
+          const liftY = -pHero * vh * 0.92;
+          const sc = 1 + pHero * 0.14;
+          heroShipRig.style.transform = `translate3d(0, ${liftY.toFixed(1)}px, 0) scale(${sc.toFixed(3)})`;
+          if (heroHeadline) {
+            const hAlpha = clamp01(1 - pHero * 1.45);
+            heroHeadline.style.opacity = hAlpha.toFixed(3);
+            heroHeadline.style.transform = `translate3d(0, ${(-pHero * 32).toFixed(1)}px, 0)`;
+          }
+        }
       }
-      return;
-    }
 
-    const revObs = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add('is-visible');
-            revObs.unobserve(entry.target);
-          }
-        });
-      },
-      { threshold: 0.12, rootMargin: '0px 0px -24px 0px' }
-    );
-    reveals.forEach((el) => revObs.observe(el));
-    addCleanup(() => revObs.disconnect());
+      // 2. Act II & III (#chuyen-dich): Giant CAD Glider Wipe -> 1-3-5 9-Glider Squadron
+      if (flightSection) {
+        const fr = flightSection.getBoundingClientRect();
+        const scrollable = Math.max(1, fr.height - vh);
+        const p = clamp01(-fr.top / scrollable);
+        const shipW = horizGlider ? horizGlider.offsetWidth || Math.min(vw * 1.48, 580) : 480;
 
-    if (impactSec) {
-      let counted = false;
-      const impObs = new IntersectionObserver(
-        (entries) => {
-          if (entries[0] && entries[0].isIntersecting && !counted) {
-            counted = true;
-            impactSec.classList.add('is-visible');
-            impactSec.querySelectorAll('.count-up[data-target]').forEach((counter) => {
-              const target = Number(counter.getAttribute('data-target')) || 0;
-              const startT = performance.now();
-              const dur = 900;
-              const step = (now) => {
-                const p = Math.min(1, (now - startT) / dur);
-                const eased = 1 - Math.pow(1 - p, 3);
-                counter.textContent = String(Math.round(target * eased));
-                if (p < 1) requestAnimationFrame(step);
-                else counter.textContent = String(target);
-              };
-              requestAnimationFrame(step);
-            });
-            impObs.unobserve(impactSec);
+        // Phase 1 (0.00 -> 0.34): Giant CAD Glider sweeps right-to-left & wipes text
+        if (horizGlider) {
+          if (p <= 0.36) {
+            const pPlane = clamp01(p / 0.34);
+            const startX = vw * 0.98;
+            const endX = -(shipW + vw * 0.18);
+            const curX = startX + (endX - startX) * pPlane;
+            const bobY = prefersReducedMotion ? 0 : Math.sin(pPlane * Math.PI * 3) * 4;
+            horizGlider.style.transform = `translate3d(${curX.toFixed(1)}px, ${bobY.toFixed(1)}px, 0)`;
+
+            const eraseX = curX + shipW * 0.36;
+            const revealX = curX + shipW * 0.68;
+            const keepLeftPct = Math.max(0, Math.min(100, (eraseX / vw) * 100));
+            const eraseRightPct = 100 - keepLeftPct;
+            const revealLeftPct = Math.max(0, Math.min(100, (revealX / vw) * 100));
+
+            if (beforeLayer) {
+              beforeLayer.style.clipPath =
+                p <= 0.002 ? 'inset(0 0% 0 0)' : `inset(0 ${eraseRightPct.toFixed(1)}% 0 0)`;
+              beforeLayer.style.opacity = '1';
+            }
+            if (afterLayer) {
+              afterLayer.style.clipPath =
+                p <= 0.002 ? 'inset(0 0 0 100%)' : `inset(0 0 0 ${revealLeftPct.toFixed(1)}%)`;
+            }
+          } else {
+            horizGlider.style.transform = `translate3d(${-(shipW + vw * 0.25)}px, 0, 0)`;
+            if (beforeLayer) beforeLayer.style.clipPath = 'inset(0 100% 0 0)';
+            if (afterLayer) afterLayer.style.clipPath = 'inset(0 0 0 0%)';
           }
-        },
-        { threshold: 0.2 }
-      );
-      impObs.observe(impactSec);
-      addCleanup(() => impObs.disconnect());
-    }
+        }
+
+        // Progressive word lighting on #textAfterLayer (0.14 -> 0.42)
+        if (cdWords.length) {
+          const wp = clamp01((p - 0.14) / 0.26);
+          const litCount = Math.floor(wp * cdWords.length);
+          for (let i = 0; i < cdWords.length; i++) {
+            cdWords[i].className =
+              i < litCount
+                ? 'cd-word is-lit'
+                : i === litCount && wp > 0 && wp < 1
+                ? 'cd-word is-active-word'
+                : 'cd-word is-dim';
+          }
+        }
+
+        // Fade out #textAfterLayer (0.50 -> 0.58) so 9-Glider Convoy enters cleanly
+        if (afterLayer) {
+          if (p < 0.50) {
+            afterLayer.style.opacity = '1';
+            afterLayer.style.transform = 'translate3d(0, 0, 0)';
+          } else {
+            const pOut = clamp01((p - 0.50) / 0.08);
+            afterLayer.style.opacity = (1 - pOut).toFixed(3);
+            afterLayer.style.transform = `translate3d(${(-pOut * vw * 0.14).toFixed(1)}px, 0, 0)`;
+          }
+        }
+
+        // Phase 2 (0.50 -> 1.00): 9-Glider 1-3-5 Squadron enters, holds centered, then sweeps out
+        if (swarmConvoy) {
+          let convoyX = vw * 1.08;
+          let convoyAlpha = 0;
+          if (p >= 0.50 && p < 0.60) {
+            const pIn = clamp01((p - 0.50) / 0.10);
+            const easedIn = 1 - Math.pow(1 - pIn, 3);
+            convoyX = vw * 1.08 * (1 - easedIn);
+            convoyAlpha = clamp01(pIn * 1.6);
+          } else if (p >= 0.60 && p <= 0.84) {
+            const drift = ((p - 0.60) / 0.24) * -10;
+            convoyX = drift;
+            convoyAlpha = 1;
+          } else if (p > 0.84) {
+            const pExit = clamp01((p - 0.84) / 0.16);
+            const easedOut = pExit * pExit;
+            convoyX = -10 - easedOut * vw * 1.15;
+            convoyAlpha = clamp01(1 - pExit * 1.15);
+          }
+          swarmConvoy.style.transform = `translate3d(${convoyX.toFixed(1)}px, 0, 0)`;
+          swarmConvoy.style.opacity = convoyAlpha.toFixed(3);
+
+          // Fan out the 9 gliders from lead slot into 1-3-5 formation (0.50 -> 0.62)
+          const pFan = clamp01((p - 0.50) / 0.12);
+          const eFan = 1 - Math.pow(1 - pFan, 3);
+          for (let i = 0; i < swarmUnits.length; i++) {
+            const u = swarmUnits[i];
+            const slot = Number(u.getAttribute('data-slot') || 0);
+            const uy = -slot * 26 * (1 - eFan);
+            const rot = slot * -6 * (1 - eFan);
+            const sc = slot === 0 ? 1 : 0.76 + 0.24 * eFan;
+            u.style.transform = `translate3d(0, ${uy.toFixed(1)}px, 0) rotate(${rot.toFixed(1)}deg) scale(${sc.toFixed(3)})`;
+          }
+        }
+
+        // Progressive word lighting on .swarm-headline (0.57 -> 0.78)
+        if (swarmWords.length) {
+          const swp = clamp01((p - 0.57) / 0.20);
+          const litCount = Math.floor(swp * swarmWords.length);
+          for (let i = 0; i < swarmWords.length; i++) {
+            swarmWords[i].className =
+              i < litCount
+                ? 'swarm-word is-lit'
+                : i === litCount && swp > 0 && swp < 1
+                ? 'swarm-word is-active-word'
+                : 'swarm-word is-dim';
+          }
+        }
+      }
+
+      // 3. Act V (#tac-dong): Horizon Iso Glider Parallax
+      if (impactSection && isoGliderRig && !prefersReducedMotion) {
+        const ir = impactSection.getBoundingClientRect();
+        if (ir.top < vh * 1.1 && ir.bottom > -100) {
+          const pImp = clamp01((vh * 0.9 - ir.top) / Math.max(1, ir.height + vh * 0.6));
+          const xp = 16 + (-16 - 16) * pImp;
+          const yp = -10 + (10 - -10) * pImp;
+          isoGliderRig.style.transform = `translate3d(${xp.toFixed(1)}px, ${yp.toFixed(1)}px, 0)`;
+          if (isoWingmanHigh) {
+            isoWingmanHigh.style.transform = `translate3d(${(40 - 80 * pImp).toFixed(1)}px, ${(24 - 48 * pImp).toFixed(1)}px, 0)`;
+          }
+          if (isoWingmanLow) {
+            isoWingmanLow.style.transform = `translate3d(${(28 - 56 * pImp).toFixed(1)}px, ${(18 - 36 * pImp).toFixed(1)}px, 0)`;
+          }
+        }
+      }
+    };
+
+    const onScroll = () => {
+      if (!rafPending) {
+        rafPending = true;
+        requestAnimationFrame(renderScrollScene);
+      }
+    };
+
+    renderScrollScene();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    addCleanup(() => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    });
   }
 
   // =========================================================================
-  // 5. 4 TECH PILLARS (#cong-nghe) — QUICK-JUMP + VISIBLE-ONLY 3D POLYHEDRA
+  // 5. ACT IV: RIGID ORIGAMI 4 PILLARS + 4 LIVE MINI CANVASES (#cong-nghe)
   // =========================================================================
   const ORIGAMI_GEO = (() => {
     const PHI = (1 + Math.sqrt(5)) / 2;
@@ -716,33 +859,50 @@
     return { makeNet, pose, apply };
   })();
 
-  function initMobileOrigamiPillars() {
+  function initOrigamiPolyhedra() {
+    const { makeNet, pose, apply } = ORIGAMI_GEO;
     const root = document.getElementById('cong-nghe');
     if (!root) return;
 
-    // Quick-jump 2x2 pills
-    root.querySelectorAll('.ori-mini-card[data-target-pillar]').forEach((btn) => {
-      const onTap = () => {
-        const key = btn.getAttribute('data-target-pillar');
-        const target = root.querySelector(`.ori-pillar[data-sheet="${key}"]`);
-        if (target) {
-          target.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth', block: 'start' });
-        }
-      };
-      btn.addEventListener('click', onTap);
-      addCleanup(() => btn.removeEventListener('click', onTap));
-    });
-
-    const { makeNet, pose, apply } = ORIGAMI_GEO;
     const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
     const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
     const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
     const mixRgb = (a, b, t) => a.map((v, i) => Math.round(v * (1 - t) + b[i] * t));
     const rgb = (c, k = 1) => `rgb(${Math.round(c[0] * k)},${Math.round(c[1] * k)},${Math.round(c[2] * k)})`;
-    const LIGHT = [-0.35, -0.55, -0.76];
-    const LL = Math.hypot(...LIGHT);
-    const FONT = 'system-ui, "Segoe UI", Roboto, sans-serif';
+    const reduce = prefersReducedMotion;
 
+    let BAR = 64;
+    let FOLD_PX = 240;
+    const readVars = () => {
+      const hdr = document.querySelector('header');
+      if (hdr) {
+        const hh = Math.round(hdr.getBoundingClientRect().height);
+        if (hh >= 44 && hh <= 100) {
+          BAR = hh;
+          root.style.setProperty('--ori-bar', `${hh}px`);
+        }
+      }
+      FOLD_PX = parseFloat(getComputedStyle(root).getPropertyValue('--ori-fold')) || 240;
+    };
+    readVars();
+
+    // Subtle paper grain texture
+    try {
+      const c = document.createElement('canvas');
+      c.width = c.height = 128;
+      const g = c.getContext('2d');
+      const img = g.createImageData(128, 128);
+      for (let i = 0; i < img.data.length; i += 4) {
+        img.data[i] = 15;
+        img.data[i + 1] = 35;
+        img.data[i + 2] = 58;
+        img.data[i + 3] = Math.floor(Math.random() * 11);
+      }
+      g.putImageData(img, 0, 0);
+      root.style.setProperty('--ori-noise', `url(${c.toDataURL()})`);
+    } catch (_) {}
+
+    const FONT = 'system-ui, "Segoe UI", Roboto, sans-serif';
     function makeLabel(name, f, cnt) {
       const k = f.poly.length;
       const j = (cnt[k] = cnt[k] || 0);
@@ -765,11 +925,11 @@
       if (name === 'soccer') {
         if (k === 5) return { type: 'bt', big: 'AI', small: '24/7' };
         const h = [
-          ['?', 'GỢI Ý BƯỚC'],
-          ['✗', 'CHỈ CHỖ SAI'],
+          ['?', 'GỢI Ý TỪNG BƯỚC'],
+          ['✗', 'KHOANH BƯỚC SAI'],
           ['fx', 'BẤM CASIO'],
           ['O(n)', 'TỐI ƯU CODE'],
-          ['1s', 'PHẢN HỒI'],
+          ['1s', 'TRẢ LỜI NHANH'],
         ][j % 5];
         return { type: 'bt', big: h[0], small: h[1] };
       }
@@ -777,29 +937,39 @@
       return { type: 'diamond' };
     }
 
+    const fitCache = new Map();
+    function fitSize(ctx, txt, size, maxW, weight) {
+      const key = txt + '|' + weight + '|' + size.toFixed(2) + '|' + maxW.toFixed(2);
+      let v = fitCache.get(key);
+      if (v === undefined) {
+        ctx.font = `${weight} ${size}px ${FONT}`;
+        const w = ctx.measureText(txt).width;
+        v = w > maxW ? (size * maxW) / w : size;
+        fitCache.set(key, v);
+      }
+      return v;
+    }
+
     function drawLabel(ctx, L, r, tone, accent) {
       const dark = tone === 4;
       const ink = dark ? '#ffffff' : '#1c2b3a';
-      const soft = dark ? 'rgba(255,255,255,0.82)' : 'rgba(28,43,58,0.75)';
-      const maxW = r * 1.68;
+      const soft = dark ? 'rgba(255,255,255,0.8)' : 'rgba(28,43,58,0.74)';
+      const maxW = r * 1.7;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      const fit = (txt, sz, wt) => {
-        ctx.font = `${wt} ${sz}px ${FONT}`;
-        const w = ctx.measureText(txt).width;
-        return w > maxW ? (sz * maxW) / w : sz;
+      ctx.lineJoin = 'round';
+      const small = (txt, y) => {
+        const s = fitSize(ctx, txt, r * 0.25, maxW, 700);
+        ctx.font = `700 ${s}px ${FONT}`;
+        ctx.fillStyle = soft;
+        ctx.fillText(txt, 0, y);
       };
       if (L.type === 'bt') {
-        const s1 = fit(L.big, r * 0.72, 800);
+        const s1 = fitSize(ctx, L.big, r * 0.74, maxW, 800);
         ctx.font = `800 ${s1}px ${FONT}`;
         ctx.fillStyle = ink;
         ctx.fillText(L.big, 0, -r * 0.12);
-        if (L.small) {
-          const s2 = fit(L.small, r * 0.24, 700);
-          ctx.font = `700 ${s2}px ${FONT}`;
-          ctx.fillStyle = soft;
-          ctx.fillText(L.small, 0, r * 0.52);
-        }
+        if (L.small) small(L.small, r * 0.54);
       } else if (L.type === 'bubbles') {
         const gap = r * 0.42;
         const rad = r * 0.15;
@@ -810,35 +980,36 @@
           ctx.beginPath();
           if (L.box) ctx.rect(x - rad, y - rad, rad * 2, rad * 2);
           else ctx.arc(x, y, rad, 0, Math.PI * 2);
-          ctx.fillStyle = on ? accent : 'rgba(255,255,255,0.75)';
+          ctx.fillStyle = on ? accent : 'rgba(255,255,255,0.7)';
           ctx.fill();
           ctx.lineWidth = r * 0.04;
           ctx.strokeStyle = ink;
           ctx.stroke();
+          ctx.font = `800 ${rad * 1.15}px ${FONT}`;
+          ctx.fillStyle = on ? '#ffffff' : ink;
+          ctx.fillText(L.box ? (on ? '✓' : '') : 'ABCD'[k], x, y + rad * 0.06);
         }
-        const s2 = fit(L.small, r * 0.24, 700);
-        ctx.font = `700 ${s2}px ${FONT}`;
-        ctx.fillStyle = soft;
-        ctx.fillText(L.small, 0, r * 0.5);
+        small(L.small, r * 0.52);
       } else if (L.type === 'ts') {
-        const w = r * 0.48;
+        const w = r * 0.5;
         for (let q = 0; q < 2; q++) {
           const ch = q ? 'S' : 'Đ';
-          const x = q ? r * 0.35 : -r * 0.35;
+          const x = q ? r * 0.36 : -r * 0.36;
           const on = q === 0;
           ctx.beginPath();
           ctx.rect(x - w / 2, -r * 0.1 - w / 2, w, w);
-          ctx.fillStyle = on ? accent : 'rgba(255,255,255,0.75)';
+          ctx.fillStyle = on ? accent : 'rgba(255,255,255,0.7)';
           ctx.fill();
           ctx.lineWidth = r * 0.04;
           ctx.strokeStyle = ink;
           ctx.stroke();
-          ctx.font = `800 ${w * 0.64}px ${FONT}`;
+          ctx.font = `800 ${w * 0.66}px ${FONT}`;
           ctx.fillStyle = on ? '#ffffff' : ink;
-          ctx.fillText(ch, x, -r * 0.08);
+          ctx.fillText(ch, x, -r * 0.1 + w * 0.04);
         }
+        small(L.small, r * 0.5);
       } else if (L.type === 'diamond') {
-        const s = r * 0.6;
+        const s = r * 0.62;
         ctx.beginPath();
         ctx.moveTo(0, -s);
         ctx.lineTo(s * 0.72, 0);
@@ -849,115 +1020,141 @@
         ctx.globalAlpha *= 0.55;
         ctx.fill();
         ctx.globalAlpha /= 0.55;
+        ctx.lineWidth = r * 0.05;
+        ctx.strokeStyle = 'rgba(28,43,58,0.55)';
+        ctx.stroke();
       }
     }
 
-    const pillars = Array.from(root.querySelectorAll('.ori-pillar[data-sheet]'));
-    const sheets = [];
+    const LIGHT = [-0.35, -0.55, -0.76];
+    const LL = Math.hypot(...LIGHT);
 
-    pillars.forEach((sec) => {
-      const canvas = sec.querySelector('.ori-stage canvas');
-      if (!canvas) return;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
+    class Sheet {
+      constructor(section, opts = {}) {
+        const sheetKey = section.dataset.sheet || section.dataset.miniSheet || 'truncOcta';
+        this.isMini = Boolean(opts && opts.isMini);
+        this.section = section;
+        this.canvas = section.querySelector('canvas');
+        this.ctx = this.canvas.getContext('2d');
+        this.net = makeNet(sheetKey);
+        this.accent = getComputedStyle(section).getPropertyValue('--accent').trim() || '#0097b8';
+        const acc = hexRgb(this.accent.startsWith('#') && this.accent.length === 7 ? this.accent : '#0097b8');
+        const white = [255, 255, 255];
+        this.palette = [
+          [255, 255, 255],
+          mixRgb(acc, white, 0.78),
+          mixRgb(acc, white, 0.52),
+          mixRgb(acc, white, 0.28),
+          [34, 48, 64],
+        ];
+        this.innerRgb = mixRgb(acc, white, 0.66);
+        this.cfg =
+          sheetKey === 'gem'
+            ? { yaw: 0, pitch: -1.22, spinZ: true }
+            : { yaw: 1.05, pitch: 0.55, spinZ: false };
 
-      const key = sec.getAttribute('data-sheet') || 'truncOcta';
-      const net = makeNet(key);
-      const accent = (getComputedStyle(sec).getPropertyValue('--accent') || '#0097b8').trim() || '#0097b8';
-      const acc = hexRgb(accent.startsWith('#') && accent.length === 7 ? accent : '#0097b8');
-      const white = [255, 255, 255];
-      const palette = [[255, 255, 255], mixRgb(acc, white, 0.78), mixRgb(acc, white, 0.52), mixRgb(acc, white, 0.28), [34, 48, 64]];
-      const innerRgb = mixRgb(acc, white, 0.66);
-      const cfg = key === 'gem' ? { yaw: 0, pitch: -1.22, spinZ: true } : { yaw: 1.05, pitch: 0.55, spinZ: false };
+        const faces = this.net.faces;
+        const key = faces.map((f) => (f.depth === 0 ? 0 : f.depth - 1 + 0.14 * Math.min(f.rank, 6)));
+        const maxKey = Math.max(...key);
+        this.win = clamp(0.64 - 0.03 * this.net.maxDepth, 0.28, 0.6);
+        this.starts = key.map((k) => (maxKey > 0 ? ((1 - this.win) * k) / maxKey : 0));
 
-      const keys = net.faces.map((f) => (f.depth === 0 ? 0 : f.depth - 1 + 0.14 * Math.min(f.rank, 6)));
-      const maxK = Math.max(...keys);
-      const win = clamp(0.64 - 0.03 * net.maxDepth, 0.28, 0.6);
-      const starts = keys.map((k) => (maxK > 0 ? ((1 - win) * k) / maxK : 0));
+        this.info = faces.map((f) => {
+          const P = f.poly;
+          let r = Infinity;
+          for (let q = 0; q < P.length; q++) {
+            const [x1, y1] = P[q];
+            const [x2, y2] = P[(q + 1) % P.length];
+            const ex = x2 - x1;
+            const ey = y2 - y1;
+            r = Math.min(r, Math.abs(ex * (f.c[1] - y1) - ey * (f.c[0] - x1)) / Math.hypot(ex, ey));
+          }
+          return { r };
+        });
+        const cnt = {};
+        this.labels = this.isMini ? [] : faces.map((f) => makeLabel(sheetKey, f, cnt));
 
-      const cnt = {};
-      const labels = net.faces.map((f) => makeLabel(key, f, cnt));
-      const radii = net.faces.map((f) => {
-        const P = f.poly;
-        let r = Infinity;
-        for (let q = 0; q < P.length; q++) {
-          const [x1, y1] = P[q];
-          const [x2, y2] = P[(q + 1) % P.length];
-          const ex = x2 - x1;
-          const ey = y2 - y1;
-          r = Math.min(r, Math.abs(ex * (f.c[1] - y1) - ey * (f.c[0] - x1)) / Math.hypot(ex, ey));
-        }
-        return r;
-      });
+        this.cur = this.isMini || reduce ? 1 : 0;
+        this.spin = 0;
+        this.last = NaN;
+        this.poseKey = NaN;
+        this.M = null;
+        this.V3 = null;
+        this.angles = null;
+        this.c3 = [0, 0, 0];
+        this.q = 1;
+        this.vis = false;
+        this.top = 0;
+        this.height = 0;
+        this.w = 0;
+        this.h = 0;
+        this.resize();
+        this._ro = new ResizeObserver(() => {
+          this.resize();
+          this.last = NaN;
+        });
+        this._ro.observe(this.canvas);
+      }
 
-      const item = {
-        sec,
-        canvas,
-        ctx,
-        net,
-        accent,
-        palette,
-        innerRgb,
-        cfg,
-        win,
-        starts,
-        labels,
-        radii,
-        fold: prefersReducedMotion ? 1 : 0.08,
-        targetFold: prefersReducedMotion ? 1 : 0.08,
-        spin: 0,
-        poseKey: NaN,
-        M: null,
-        V3: null,
-        c3: [0, 0, 0],
-        w: 0,
-        h: 0,
-        visible: false,
-        dragging: false,
-        lastX: 0,
-      };
+      resize() {
+        const dpr = Math.min(1.5, window.devicePixelRatio || 1) * this.q;
+        const cw = this.canvas.clientWidth || (this.isMini ? 120 : 200);
+        const ch = this.canvas.clientHeight || (this.isMini ? 84 : cw);
+        this.w = cw;
+        this.h = ch;
+        this.canvas.width = Math.round(cw * dpr);
+        this.canvas.height = Math.round(ch * dpr);
+        this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const isDark =
+          document.documentElement.classList.contains('dark') ||
+          document.documentElement.getAttribute('data-theme') === 'dark';
+        const g = this.ctx.createRadialGradient(cw / 2, ch * 0.92, 2, cw / 2, ch * 0.92, Math.min(cw, ch) * 0.34);
+        g.addColorStop(0, isDark ? 'rgba(0,0,0,0.44)' : 'rgba(28,43,58,0.22)');
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        this.shadow = g;
+      }
 
-      item.resize = () => {
-        const dpr = Math.min(1.5, window.devicePixelRatio || 1);
-        item.w = canvas.clientWidth || 300;
-        item.h = canvas.clientHeight || 220;
-        canvas.width = Math.round(item.w * dpr);
-        canvas.height = Math.round(item.h * dpr);
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      };
+      measure() {
+        const r = this.section.getBoundingClientRect();
+        this.top = r.top + window.scrollY;
+        this.height = r.height;
+      }
 
-      item.draw = () => {
-        if (item.poseKey !== item.fold) {
-          item.poseKey = item.fold;
-          const angles = net.faces.map((f, i) =>
-            i === net.root ? 0 : ease(clamp((item.fold - item.starts[i]) / item.win)) * f.fold
-          );
-          item.M = pose(net, angles);
-          item.V3 = net.faces.map((f, i) => f.poly.map(([x, y]) => apply(item.M[i], x, y)));
-          let cx = 0;
-          let cy = 0;
-          let cz = 0;
-          let total = 0;
-          item.V3.forEach((vs) =>
-            vs.forEach((v) => {
-              cx += v[0];
-              cy += v[1];
-              cz += v[2];
-              total++;
-            })
-          );
-          item.c3 = [cx / total, cy / total, cz / total];
-        }
+      updatePose() {
+        if (this.poseKey === this.cur) return;
+        this.poseKey = this.cur;
+        const net = this.net;
+        const foldT = this.cur;
+        this.angles = net.faces.map((f, i) =>
+          i === net.root ? 0 : ease(clamp((foldT - this.starts[i]) / this.win)) * f.fold
+        );
+        this.M = pose(net, this.angles);
+        this.V3 = net.faces.map((f, i) => f.poly.map(([x, y]) => apply(this.M[i], x, y)));
+        let cx = 0;
+        let cy = 0;
+        let cz = 0;
+        let cnt = 0;
+        this.V3.forEach((vs) =>
+          vs.forEach((v) => {
+            cx += v[0];
+            cy += v[1];
+            cz += v[2];
+            cnt++;
+          })
+        );
+        this.c3 = [cx / cnt, cy / cnt, cz / cnt];
+      }
 
-        const { w, h, M, V3 } = item;
-        const [cx, cy, cz] = item.c3;
+      draw() {
+        this.updatePose();
+        const { ctx, w, h, net, cfg, M, V3, angles } = this;
+        const [cx, cy, cz] = this.c3;
         ctx.clearRect(0, 0, w, h);
-
         const n = net.faces.length;
-        const ez = ease(item.fold);
-        const yaw = cfg.spinZ ? 0 : cfg.yaw * ez + item.spin;
+        const ez = ease(this.cur);
+        const yaw = cfg.spinZ ? 0 : cfg.yaw * ez + this.spin;
         const pitch = cfg.pitch * ez;
-        const spZ = cfg.spinZ ? item.spin : 0;
+        const spZ = cfg.spinZ ? this.spin : 0;
         const cS = Math.cos(spZ);
         const sS = Math.sin(spZ);
         const cY = Math.cos(yaw);
@@ -993,7 +1190,7 @@
           return out;
         });
 
-        const fit = 0.42 - 0.04 * ez;
+        const fit = (this.isMini ? 0.43 : 0.4) - 0.05 * ez;
         const scale = (Math.min(w, h) * fit) / R;
         const camD = R * 7;
         const prj = (q) => {
@@ -1002,12 +1199,26 @@
         };
         const ptOf = (i, x, y) => prj(cam(apply(M[i], x, y)));
 
+        if (ez > 0.02) {
+          ctx.save();
+          ctx.globalAlpha = ez;
+          ctx.translate(0, h * 0.92);
+          ctx.scale(1, 0.18);
+          ctx.translate(0, -h * 0.92);
+          ctx.fillStyle = this.shadow;
+          ctx.beginPath();
+          ctx.arc(w / 2, h * 0.92, w * 0.34, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
         const order = Array.from({ length: n }, (_, i) => i).sort((a, b) => zs[b] - zs[a]);
-        const isDark =
+        const acc = this.accent;
+        const isDarkTheme =
           document.documentElement.classList.contains('dark') ||
           document.documentElement.getAttribute('data-theme') === 'dark';
-
         ctx.lineJoin = 'round';
+
         for (let oi = 0; oi < n; oi++) {
           const i = order[oi];
           const f = net.faces[i];
@@ -1035,7 +1246,7 @@
             nz = -nz;
           }
           const lam = clamp((nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2]) / LL);
-          const shade = 0.58 + 0.42 * lam;
+          const k = 0.58 + 0.42 * lam;
 
           ctx.beginPath();
           for (let q = 0; q < pts.length; q++) {
@@ -1043,160 +1254,433 @@
             else ctx.moveTo(pts[q][0], pts[q][1]);
           }
           ctx.closePath();
-          ctx.fillStyle = rgb(front ? palette[f.tone] : innerRgb, shade);
+          ctx.fillStyle = rgb(front ? this.palette[f.tone] : this.innerRgb, k);
           ctx.fill();
-          ctx.lineWidth = 1.1;
+          ctx.lineWidth = this.isMini ? 0.85 : 1.1;
           ctx.strokeStyle =
-            isDark && front && f.tone === 4
+            isDarkTheme && front && f.tone === 4
               ? 'rgba(148,210,255,0.58)'
-              : isDark
+              : isDarkTheme
               ? 'rgba(12,34,56,0.85)'
-              : 'rgba(28,43,58,0.88)';
+              : 'rgba(28,43,58,0.9)';
           ctx.stroke();
 
-          const L = labels[i];
-          if (front && L && area > 260) {
-            const rr = radii[i];
+          if (front && f.tone !== 4) {
+            const cc = f.c;
+            ctx.beginPath();
+            for (let q = 0; q < f.poly.length; q++) {
+              const p = ptOf(i, cc[0] + (f.poly[q][0] - cc[0]) * 0.7, cc[1] + (f.poly[q][1] - cc[1]) * 0.7);
+              if (q) ctx.lineTo(p[0], p[1]);
+              else ctx.moveTo(p[0], p[1]);
+            }
+            ctx.closePath();
+            ctx.globalAlpha = 0.4;
+            ctx.strokeStyle = acc;
+            ctx.lineWidth = this.isMini ? 0.7 : 0.95;
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+          }
+
+          const L = this.labels[i];
+          if (!this.isMini && front && L && area > 220) {
+            const rr = this.info[i].r;
             const pc = ptOf(i, f.c[0], f.c[1]);
-            const approxS = Math.min(scale * 0.72, Math.sqrt(area) / (rr * 2.4));
-            if (approxS * rr * 0.25 > 5) {
+            const s = Math.min(scale * 0.78, Math.sqrt(area) / (rr * 2.35));
+            const al = clamp((s * rr * 0.25 - 4.8) / 2.2);
+            if (al > 0.02 && s > 0) {
               ctx.save();
               ctx.translate(pc[0], pc[1]);
-              ctx.scale(approxS, approxS);
-              drawLabel(ctx, L, rr, f.tone, accent);
+              ctx.scale(s, s);
+              ctx.globalAlpha = al;
+              drawLabel(ctx, L, rr, f.tone, acc);
               ctx.restore();
             }
           }
-        }
-      };
 
-      // Finger swipe to spin 3D polyhedron horizontally
-      const onDown = (e) => {
-        item.dragging = true;
-        item.lastX = e.clientX;
-      };
-      const onMove = (e) => {
-        if (!item.dragging) return;
-        const dx = e.clientX - item.lastX;
-        item.lastX = e.clientX;
-        item.spin += dx * 0.012;
-        if (prefersReducedMotion) item.draw();
-      };
-      const onUp = () => {
-        item.dragging = false;
-      };
-      canvas.addEventListener('pointerdown', onDown, { passive: true });
-      window.addEventListener('pointermove', onMove, { passive: true });
-      window.addEventListener('pointerup', onUp, { passive: true });
-      addCleanup(() => {
-        canvas.removeEventListener('pointerdown', onDown);
-        window.removeEventListener('pointermove', onMove);
-        window.removeEventListener('pointerup', onUp);
-      });
-
-      item.resize();
-      item.draw();
-      sheets.push(item);
-    });
-
-    if (!sheets.length) return;
-
-    let rafId = 0;
-    const stepLoop = () => {
-      rafId = 0;
-      let anyVisible = false;
-      for (let i = 0; i < sheets.length; i++) {
-        const s = sheets[i];
-        if (!s.visible) continue;
-        anyVisible = true;
-        s.fold += (s.targetFold - s.fold) * 0.065;
-        if (Math.abs(s.targetFold - s.fold) < 0.002) s.fold = s.targetFold;
-        if (!s.dragging) s.spin += 0.008;
-        s.draw();
-      }
-      if (anyVisible && !prefersReducedMotion) {
-        rafId = requestAnimationFrame(stepLoop);
-      }
-    };
-
-    if ('IntersectionObserver' in window) {
-      const obs = new IntersectionObserver(
-        (entries) => {
-          entries.forEach((entry) => {
-            const found = sheets.find((s) => s.sec === entry.target);
-            if (!found) return;
-            found.visible = entry.isIntersecting;
-            if (entry.isIntersecting) {
-              found.targetFold = 1;
-            }
-          });
-          if (!rafId && !prefersReducedMotion && sheets.some((s) => s.visible)) {
-            rafId = requestAnimationFrame(stepLoop);
+          if (!this.isMini && f.hinge && angles[i] < f.fold * 0.995) {
+            const p = ptOf(i, f.hinge.a[0], f.hinge.a[1]);
+            const q = ptOf(i, f.hinge.b[0], f.hinge.b[1]);
+            ctx.save();
+            ctx.setLineDash([4, 4]);
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = acc;
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(p[0], p[1]);
+            ctx.lineTo(q[0], q[1]);
+            ctx.stroke();
+            ctx.restore();
           }
-        },
-        { threshold: 0.15 }
-      );
-      sheets.forEach((s) => obs.observe(s.sec));
-      addCleanup(() => obs.disconnect());
+        }
+      }
     }
 
+    const sheets = Array.from(root.querySelectorAll('.ori-pillar[data-sheet]')).map((s) => new Sheet(s));
+    if (!sheets.length) return;
+    const miniSheets = Array.from(root.querySelectorAll('.ori-mini-card[data-mini-sheet]')).map(
+      (card) => new Sheet(card, { isMini: true })
+    );
+    const allSheets = [...sheets, ...miniSheets];
+    const oriIntroEl = root.querySelector('.ori-pillar.ori-intro');
+    const oriIntroGlider = document.getElementById('oriIntroGlider');
+    const introBox = { top: 0, height: 0, gliderW: 68 };
+    const sheetByKey = new Map(sheets.map((s) => [s.section.dataset.sheet, s]));
+
+    miniSheets.forEach((m, i) => {
+      m.spin = i * 0.85;
+      const card = m.section;
+      const onClick = () => {
+        const targetKey = card.dataset.targetPillar || card.dataset.miniSheet;
+        const targetSheet = sheetByKey.get(targetKey);
+        if (!targetSheet) return;
+        const offset = Math.min(Math.round(targetSheet.height * 0.42), Math.round(FOLD_PX * 0.78));
+        const targetY = Math.max(0, targetSheet.top - BAR + offset);
+        window.scrollTo({ top: targetY, behavior: reduce ? 'auto' : 'smooth' });
+      };
+      card.addEventListener('click', onClick);
+      addCleanup(() => card.removeEventListener('click', onClick));
+    });
+
+    const measureAll = () => {
+      allSheets.forEach((s) => s.measure());
+      if (oriIntroEl) {
+        const r = oriIntroEl.getBoundingClientRect();
+        introBox.top = r.top + window.scrollY;
+        introBox.height = r.height;
+      }
+      if (oriIntroGlider) {
+        introBox.gliderW = oriIntroGlider.offsetWidth || 68;
+      }
+    };
+    measureAll();
+    sheets.forEach((s) => s.draw());
+    miniSheets.forEach((m) => {
+      m.cur = 1;
+      m.poseKey = NaN;
+      m.draw();
+      m.last = m.spin;
+    });
+
     const onResize = () => {
-      sheets.forEach((s) => {
-        s.resize();
-        s.draw();
+      readVars();
+      measureAll();
+      allSheets.forEach((s) => {
+        s.last = NaN;
       });
     };
     window.addEventListener('resize', onResize, { passive: true });
 
+    const bodyRo = new ResizeObserver(() => measureAll());
+    bodyRo.observe(document.body);
+
     const themeObs = new MutationObserver(() => {
-      sheets.forEach((s) => s.draw());
+      allSheets.forEach((s) => {
+        s.resize();
+        s.last = NaN;
+      });
     });
     themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme'] });
 
+    let lastT = performance.now();
+    let animFrames = 0;
+    let slowFrames = 0;
+    let oriRaf = 0;
+    let oriDisposed = false;
+    let gliderFlightState = 'idle';
+    let gliderFlightStart = 0;
+    let gliderLastKey = '';
+
+    window.__triggerOriIntroDwell = () => {
+      if (gliderFlightState === 'idle') {
+        gliderFlightState = 'active';
+        gliderFlightStart = performance.now();
+      }
+    };
+
+    function frame(now) {
+      if (oriDisposed || document.hidden) {
+        if (!oriDisposed) oriRaf = requestAnimationFrame(frame);
+        return;
+      }
+      const dt = Math.min(0.05, (now - lastT) / 1000);
+      lastT = now;
+      let drewSheet = null;
+      const sy = window.scrollY;
+      const vh = window.innerHeight || 720;
+      const vw = window.innerWidth || 390;
+      const kS = 1 - Math.exp(-dt * 24);
+      const decay = Math.exp(-dt * 9);
+
+      if (oriIntroEl) {
+        const introTop = introBox.top - sy;
+        const introBottom = introTop + introBox.height;
+        const firstNextTop = sheets[0] ? sheets[0].top - sy : Infinity;
+        const introVisible = introBottom > BAR && introTop < vh && firstNextTop > BAR + 2;
+
+        if (introVisible) {
+          for (let mi = 0; mi < miniSheets.length; mi++) {
+            const m = miniSheets[mi];
+            m.cur = 1;
+            if (!reduce) m.spin += dt * 0.42;
+            if (m.spin !== m.last) {
+              m.draw();
+              m.last = m.spin;
+            }
+          }
+        }
+
+        if (oriIntroGlider) {
+          const gw = introBox.gliderW || 68;
+          const leftExitX = -(gw + 40);
+          const rightExitX = vw + 48;
+          const centerX = Math.max(12, (vw - gw) * 0.5);
+          let gx = leftExitX;
+          let gy = 0;
+          let gRot = 0;
+          let gAlpha = 0;
+          let hovering = false;
+
+          if (!reduce) {
+            if (introTop > vh * 0.9) {
+              gliderFlightState = 'idle';
+            } else if (
+              gliderFlightState === 'idle' &&
+              introVisible &&
+              introTop <= BAR + Math.round(vh * 0.28) &&
+              firstNextTop > BAR + 40
+            ) {
+              gliderFlightState = 'active';
+              gliderFlightStart = now;
+            }
+
+            if (gliderFlightState === 'active') {
+              const elapsed = Math.max(0, (now - gliderFlightStart) / 1000);
+              const IN_DUR = 0.48;
+              const HOVER_DUR = 1.8;
+              const OUT_DUR = 0.52;
+              const TOTAL = IN_DUR + HOVER_DUR + OUT_DUR;
+              if (elapsed < IN_DUR) {
+                const p = elapsed / IN_DUR;
+                const e = 1 - Math.pow(1 - p, 3);
+                gx = leftExitX + (centerX - leftExitX) * e;
+                gy = -Math.sin(p * Math.PI) * 5;
+                gRot = -5 * (1 - e);
+                gAlpha = clamp(p * 4);
+                hovering = p > 0.72;
+              } else if (elapsed < IN_DUR + HOVER_DUR) {
+                const h = elapsed - IN_DUR;
+                gx = centerX + Math.sin(h * 2.6) * 6;
+                gy = Math.sin(h * 3.2) * 4;
+                gRot = Math.cos(h * 2.8) * 3;
+                gAlpha = 1;
+                hovering = true;
+              } else if (elapsed < TOTAL) {
+                const p = (elapsed - IN_DUR - HOVER_DUR) / OUT_DUR;
+                const e = p * p;
+                gx = centerX + (rightExitX - centerX) * e;
+                gy = -7 * e;
+                gAlpha = p > 0.86 ? clamp((1 - p) / 0.14) : 1;
+              } else {
+                gliderFlightState = 'done';
+                gx = rightExitX;
+                gAlpha = 0;
+              }
+            }
+          } else if (introVisible) {
+            gx = centerX;
+            gAlpha = 0.92;
+          }
+
+          const sKey = `${gx.toFixed(1)}|${gy.toFixed(1)}|${gRot.toFixed(1)}|${gAlpha.toFixed(2)}|${hovering ? 1 : 0}`;
+          if (sKey !== gliderLastKey) {
+            gliderLastKey = sKey;
+            oriIntroGlider.classList.toggle('is-hovering', hovering);
+            oriIntroGlider.style.transform = `translate3d(${gx.toFixed(1)}px, ${gy.toFixed(1)}px, 0) rotate(${gRot.toFixed(1)}deg)`;
+            oriIntroGlider.style.opacity = String(gAlpha);
+          }
+        }
+      }
+
+      for (let idx = 0; idx < sheets.length; idx++) {
+        const s = sheets[idx];
+        const nxt = sheets[idx + 1];
+        const top = s.top - sy;
+        const bottom = top + s.height;
+        const nextTop = nxt ? nxt.top - sy : Infinity;
+        const visible = bottom > BAR && top < vh && nextTop > BAR + 2;
+        if (!visible) {
+          s.vis = false;
+          continue;
+        }
+
+        const tgt = reduce ? 1 : clamp((BAR - top) / (FOLD_PX * 0.78));
+        if (!s.vis) {
+          s.cur = tgt;
+          s.vis = true;
+          s.last = NaN;
+        } else {
+          s.cur += (tgt - s.cur) * kS;
+          if (Math.abs(tgt - s.cur) < 0.0006) s.cur = tgt;
+        }
+
+        if (!reduce && s.cur > 0.985) s.spin += dt * 0.5;
+        else s.spin *= decay;
+
+        const key = s.cur + s.spin * 7;
+        if (key !== s.last) {
+          s.draw();
+          s.last = key;
+          drewSheet = s;
+        }
+      }
+
+      if (drewSheet) {
+        animFrames++;
+        if (dt > 0.026) slowFrames++;
+        if (animFrames >= 40) {
+          if (slowFrames >= 7 && drewSheet.q > 0.55) {
+            drewSheet.q = Math.max(0.55, drewSheet.q * 0.82);
+            drewSheet.resize();
+            drewSheet.last = NaN;
+          }
+          animFrames = 0;
+          slowFrames = 0;
+        }
+      }
+
+      oriRaf = requestAnimationFrame(frame);
+    }
+
+    oriRaf = requestAnimationFrame(frame);
+
     addCleanup(() => {
-      cancelAnimationFrame(rafId);
+      oriDisposed = true;
+      delete window.__triggerOriIntroDwell;
+      cancelAnimationFrame(oriRaf);
       window.removeEventListener('resize', onResize);
+      bodyRo.disconnect();
       themeObs.disconnect();
+      allSheets.forEach((s) => {
+        if (s._ro) s._ro.disconnect();
+      });
     });
   }
 
   // =========================================================================
-  // 6. TOP 3 CHAMPIONS PODIUM (#bang-vang) — MAGIC RING + LIVE LEADERBOARD
+  // 6. REVEALS & #tac-dong CIRCULAR PROTRACTOR DIAL UNLOCK + COUNT-UP
   // =========================================================================
-  function initMobilePodium() {
+  function initRevealsAndImpactDials() {
+    document.documentElement.classList.add('js-ready');
+    const reveals = document.querySelectorAll('#schoolify-homepage-root .reveal');
+    const impactSec = document.getElementById('tac-dong');
+
+    if ('IntersectionObserver' in window && reveals.length) {
+      const obs = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('is-visible');
+              obs.unobserve(entry.target);
+            }
+          });
+        },
+        { threshold: 0.12 }
+      );
+      reveals.forEach((el) => obs.observe(el));
+      addCleanup(() => obs.disconnect());
+    } else {
+      reveals.forEach((el) => el.classList.add('is-visible'));
+    }
+
+    if (impactSec) {
+      let unlocked = false;
+      const triggerImpact = () => {
+        if (unlocked) return;
+        unlocked = true;
+        impactSec.classList.add('is-impact-unlocked');
+        impactSec.querySelectorAll('.count-up[data-target]').forEach((el) => {
+          const target = Number(el.getAttribute('data-target')) || 0;
+          if (prefersReducedMotion) {
+            el.textContent = String(target);
+            return;
+          }
+          const t0 = performance.now();
+          const dur = 920;
+          const step = (now) => {
+            const p = clamp01((now - t0) / dur);
+            const eased = 1 - Math.pow(1 - p, 3);
+            el.textContent = String(Math.round(target * eased));
+            if (p < 1) requestAnimationFrame(step);
+            else el.textContent = String(target);
+          };
+          requestAnimationFrame(step);
+        });
+      };
+
+      window.__triggerImpactSection = triggerImpact;
+      addCleanup(() => {
+        delete window.__triggerImpactSection;
+      });
+
+      if ('IntersectionObserver' in window) {
+        const impObs = new IntersectionObserver(
+          (entries) => {
+            if (entries[0] && entries[0].isIntersecting) {
+              triggerImpact();
+              impObs.unobserve(impactSec);
+            }
+          },
+          { threshold: 0.2 }
+        );
+        impObs.observe(impactSec);
+        addCleanup(() => impObs.disconnect());
+      } else {
+        triggerImpact();
+      }
+    }
+  }
+
+  // =========================================================================
+  // 7. TOP 3 CHAMPIONS PODIUM (#bang-vang)
+  // =========================================================================
+  function initChampionshipPodium() {
     const arena = document.getElementById('bang-vang');
-    if (!arena) return;
+    const podium = document.getElementById('champPodium');
+    if (!arena || !podium) return;
 
     const MAGIC_SUBJECT_PATHS = [
       '<path d="M18 4H7l6 8-6 8h11"/>',
-      '<path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/>',
-      '<path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="m22 22-5-10-5 10"/>',
+      '<path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="1.5"/>',
+      '<path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/>',
       '<circle cx="12" cy="12" r="1"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(45 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(-45 12 12)"/>',
       '<polygon points="12 2.5 20.2 7.25 20.2 16.75 12 21.5 3.8 16.75 3.8 7.25"/><circle cx="12" cy="12" r="4.2"/>',
-      '<path d="M4 4c5 0 5 16 10 16s5-16 6-16"/><path d="M20 20c-5 0-5-16-10-16s-5 16-6 16"/>',
-      '<line x1="3" y1="21" x2="21" y2="21"/><polygon points="12 3 20 8 4 8"/>',
+      '<path d="M4 4c5 0 5 16 10 16s5-16 6-16"/><path d="M20 20c-5 0-5-16-10-16s-5 16-6 16"/><line x1="7" y1="8" x2="17" y2="8"/><line x1="7" y1="16" x2="17" y2="16"/>',
+      '<line x1="3" y1="21" x2="21" y2="21"/><line x1="6" y1="18" x2="6" y2="10"/><line x1="10" y1="18" x2="10" y2="10"/><line x1="14" y1="18" x2="14" y2="10"/><line x1="18" y1="18" x2="18" y2="10"/><polygon points="12 3 20 8 4 8"/>',
       '<circle cx="12" cy="12" r="9.5"/><line x1="2.5" y1="12" x2="21.5" y2="12"/><ellipse cx="12" cy="12" rx="4.5" ry="9.5"/>',
-      '<polyline points="8 7 3 12 8 17"/><polyline points="16 7 21 12 16 17"/>',
-      '<line x1="12" y1="3" x2="12" y2="21"/><path d="M4 7h16"/>',
-      '<path d="M12 2L4 21"/><path d="M12 2l8 19"/><circle cx="12" cy="5.5" r="1.7"/>',
+      '<polyline points="8 7 3 12 8 17"/><polyline points="16 7 21 12 16 17"/><line x1="13.5" y1="5" x2="10.5" y2="19"/>',
+      '<line x1="12" y1="3" x2="12" y2="21"/><line x1="7" y1="21" x2="17" y2="21"/><path d="M4 7h16"/>',
+      '<path d="M12 2L4 21"/><path d="M12 2l8 19"/><circle cx="12" cy="5.5" r="1.7"/><path d="M6.5 15a8 8 0 0 0 11 0"/>',
       '<polygon points="12 3 21 19 3 19"/>',
     ];
 
     const slotsHtml = MAGIC_SUBJECT_PATHS.map(
       (paths, idx) =>
-        `<div class="cyl-magic-slot" style="--angle:${idx * 30}deg"><div class="cyl-magic-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${paths}</svg></div></div>`
+        `<div class="cyl-magic-slot" style="--angle:${idx * 30}deg"><div class="cyl-magic-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${paths}</svg></div></div>`
     ).join('');
 
-    const magicHtml = `<div class="cyl-magic-track-outer"></div><div class="cyl-magic-track-inner"></div><div class="cyl-magic-rotator">${slotsHtml}</div>`;
+    const magicMarkup = `<div class="cyl-magic-track-outer"></div><div class="cyl-magic-track-inner"></div><div class="cyl-magic-rotator">${slotsHtml}</div>`;
     arena.querySelectorAll('.cyl-magic-floor').forEach((el) => {
-      el.innerHTML = magicHtml;
+      el.innerHTML = magicMarkup;
     });
 
-    const FALLBACK = [
+    const FALLBACK_TOP3 = [
       { fullname: 'Nguyễn Minh Khôi', gradeLevel: '12', totalExams: 14, avgScore: 9.85, points: 240, avatarUrl: null },
       { fullname: 'Trần Khánh Linh', gradeLevel: '12', totalExams: 12, avgScore: 9.6, points: 195, avatarUrl: null },
       { fullname: 'Lê Hoàng Nam', gradeLevel: '11', totalExams: 11, avgScore: 9.5, points: 170, avatarUrl: null },
     ];
+
+    let currentTop3 = FALLBACK_TOP3.slice();
+    let hasAnimated = false;
 
     const getInitials = (name) => {
       const parts = String(name || 'HV').trim().split(/\s+/);
@@ -1205,19 +1689,42 @@
         : (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
     };
 
-    const fmtGems = (val) => {
+    const formatGems = (val) => {
       const n = Number(val);
       if (!Number.isFinite(n) || n < 0) return '0';
       return Number.isInteger(n) ? String(n) : n.toFixed(1);
     };
 
-    const renderTop3 = (rows) => {
-      [1, 2, 3].forEach((idx) => {
-        const d = rows[idx - 1] || FALLBACK[idx - 1];
-        const av = document.getElementById('chAvatar' + idx);
-        const nm = document.getElementById('chName' + idx);
-        const meta = document.getElementById('chSchool' + idx);
-        const gm = document.getElementById('chGems' + idx);
+    const animateGems = (el, targetVal, delayMs) => {
+      if (!el) return;
+      const target = Math.max(0, Number(targetVal) || 0);
+      if (prefersReducedMotion) {
+        el.textContent = `${formatGems(target)} Ngọc`;
+        return;
+      }
+      setTimeout(() => {
+        const dur = 720;
+        const t0 = performance.now();
+        const isDec = !Number.isInteger(target);
+        const step = (now) => {
+          const p = clamp01((now - t0) / dur);
+          const eased = 1 - Math.pow(1 - p, 3);
+          const cur = target * eased;
+          el.textContent = `${isDec ? cur.toFixed(1) : Math.round(cur)} Ngọc`;
+          if (p < 1) requestAnimationFrame(step);
+          else el.textContent = `${formatGems(target)} Ngọc`;
+        };
+        requestAnimationFrame(step);
+      }, delayMs);
+    };
+
+    const renderTop3 = (rows, runAnim = false) => {
+      [1, 2, 3].forEach((rankIdx) => {
+        const d = rows[rankIdx - 1] || FALLBACK_TOP3[rankIdx - 1];
+        const av = document.getElementById('chAvatar' + rankIdx);
+        const nm = document.getElementById('chName' + rankIdx);
+        const meta = document.getElementById('chSchool' + rankIdx);
+        const gm = document.getElementById('chGems' + rankIdx);
         const initials = getInitials(d.fullname);
 
         if (av) {
@@ -1240,43 +1747,67 @@
           const gr = d.gradeLevel ? `Lớp ${d.gradeLevel}` : 'THPT';
           const ex = Number.isFinite(Number(d.totalExams)) ? Number(d.totalExams) : 0;
           const avg = Number(d.avgScore || 0).toFixed(1);
-          meta.textContent = `${gr} • ${ex} đề • ${avg}đ`;
+          meta.textContent = `${gr} • ${ex} đề • TB ${avg}đ`;
         }
         if (gm) {
-          gm.textContent = `${fmtGems(d.points)} Ngọc`;
+          const pts = d.points != null ? Number(d.points) : 0;
+          if (runAnim) {
+            animateGems(gm, pts, rankIdx === 3 ? 180 : rankIdx === 2 ? 320 : 460);
+          } else {
+            gm.textContent = `${formatGems(pts)} Ngọc`;
+          }
         }
       });
     };
 
-    renderTop3(FALLBACK);
+    renderTop3(currentTop3, false);
+
+    if ('IntersectionObserver' in window) {
+      const obs = new IntersectionObserver(
+        (entries) => {
+          if (entries[0] && entries[0].isIntersecting && !hasAnimated) {
+            hasAnimated = true;
+            arena.classList.add('is-visible');
+            renderTop3(currentTop3, true);
+            obs.unobserve(arena);
+          }
+        },
+        { threshold: 0.2 }
+      );
+      obs.observe(arena);
+      addCleanup(() => obs.disconnect());
+    } else {
+      arena.classList.add('is-visible');
+    }
 
     fetch('/api/v1/catalog/leaderboard')
-      .then((r) => (r.ok ? r.json() : null))
+      .then((res) => (res.ok ? res.json() : null))
       .then((json) => {
-        if (!isActive || !json?.success || !Array.isArray(json?.data) || !json.data.length) return;
-        const top = json.data.slice(0, 3);
-        while (top.length < 3) top.push(FALLBACK[top.length]);
-        renderTop3(top);
+        if (!isHomepageActive || !json?.success || !Array.isArray(json?.data) || !json.data.length) return;
+        const liveTop = json.data.slice(0, 3);
+        while (liveTop.length < 3) liveTop.push(FALLBACK_TOP3[liveTop.length]);
+        currentTop3 = liveTop;
+        renderTop3(currentTop3, hasAnimated);
       })
       .catch(() => {});
   }
 
   // =========================================================================
-  // 7. NEWS FILTERS & LIVE CMS (#tin-tuc)
+  // 8. NEWS FILTERS & LIVE CMS (#tin-tuc)
   // =========================================================================
-  function initMobileNews() {
-    const sec = document.getElementById('tin-tuc');
-    if (!sec) return;
-    const grid = sec.querySelector('.news-grid');
-    const btns = sec.querySelectorAll('.news-filter-btn[data-filter]');
+  function initNewsSection() {
+    const newsSection = document.getElementById('tin-tuc');
+    if (!newsSection) return;
+    const newsGrid = newsSection.querySelector('.news-grid');
+    const filterBtns = newsSection.querySelectorAll('.news-filter-btn[data-filter]');
 
     const bindFilters = () => {
-      btns.forEach((btn) => {
+      filterBtns.forEach((btn) => {
         btn.onclick = () => {
-          btns.forEach((b) => b.classList.remove('is-active'));
+          filterBtns.forEach((b) => b.classList.remove('is-active'));
           btn.classList.add('is-active');
           const f = btn.getAttribute('data-filter');
-          sec.querySelectorAll('.news-card[data-cat]').forEach((card) => {
+          newsSection.querySelectorAll('.news-card[data-cat]').forEach((card) => {
             const cat = card.getAttribute('data-cat');
             card.style.display = f === 'all' || cat === f ? 'flex' : 'none';
           });
@@ -1286,11 +1817,11 @@
 
     bindFilters();
 
-    if (!grid) return;
+    if (!newsGrid) return;
     fetch('/api/v1/news/articles?onlyPublic=true')
       .then((r) => (r.ok ? r.json() : null))
       .then((json) => {
-        if (!isActive || !Array.isArray(json?.data) || !json.data.length) return;
+        if (!isHomepageActive || !Array.isArray(json?.data) || !json.data.length) return;
         const esc = (s) =>
           String(s || '')
             .replace(/&/g, '&amp;')
@@ -1312,24 +1843,25 @@
         };
         const getVis = (k) => {
           if (k === 'casio') {
-            return `<div class="news-visual news-visual--casio"><div class="news-casio-screen"><span class="news-casio-fn">f(x) = x³ − 3x + 1</span><span class="news-casio-step">Table [Menu 8] • Step: 0.25</span></div><div class="news-visual-caption">Tiết kiệm 60% thời gian xử lý câu Đúng / Sai</div></div>`;
+            return `<div class="news-visual news-visual--casio"><div class="news-casio-screen"><span class="news-casio-fn">f(x) = x³ − 3x + 1</span><span class="news-casio-step">Table [Menu 8] • Step: 0.25 quét nghiệm nhanh</span></div><div class="news-visual-caption">Tiết kiệm 60% thời gian xử lý câu Đúng / Sai</div></div>`;
           }
           if (k === 'tin') {
-            return `<div class="news-visual news-visual--code"><div class="news-code-snippet"><code>SELECT hs_id, MAX(diem) FROM ket_qua GROUP BY hs_id;</code></div><div class="news-visual-caption">CSDL Quan hệ SQL &amp; Tối ưu O(n)</div></div>`;
+            return `<div class="news-visual news-visual--code"><div class="news-code-snippet"><code>SELECT hs_id, MAX(diem) FROM ket_qua GROUP BY hs_id;</code></div><div class="news-visual-caption">CSDL Quan hệ SQL &amp; Tối ưu thuật toán O(n)</div></div>`;
           }
-          return `<div class="news-visual news-visual--matran"><div class="news-visual-bar"><span class="bar-seg bar-seg--1" style="width:35%">12 TN</span><span class="bar-seg bar-seg--2" style="width:40%">4 Đ/S</span><span class="bar-seg bar-seg--3" style="width:25%">6 Điền</span></div><div class="news-visual-caption">3 dạng thức mới 2025 • 90 phút</div></div>`;
+          return `<div class="news-visual news-visual--matran"><div class="news-visual-bar"><span class="bar-seg bar-seg--1" style="width: 35%;">12 TN (3đ)</span><span class="bar-seg bar-seg--2" style="width: 40%;">4 Đ/S (4đ)</span><span class="bar-seg bar-seg--3" style="width: 25%;">6 Điền (3đ)</span></div><div class="news-visual-caption">3 dạng thức mới 2025 • Tối ưu phân bổ 90 phút</div></div>`;
         };
 
-        grid.innerHTML = json.data
+        newsGrid.innerHTML = json.data
           .map((a, idx) => {
             const cat = getCat(a);
+            const isFeatured = idx === 0 || a.is_featured;
             const tag = a.category?.name || (a.tags && a.tags[0]) || 'Chuyên Đề';
             const author = a.author_name || 'Schoolify';
             const readT = a.reading_time_minutes ? `${a.reading_time_minutes} phút đọc` : '3 phút đọc';
             const href = a.slug ? `/news/${encodeURIComponent(a.slug)}` : '#';
-            return `<article class="news-card" data-cat="${cat}">
+            return `<article class="news-card ${isFeatured ? 'news-card--featured' : ''}" data-cat="${cat}">
               <div class="news-card__top">
-                <span class="news-tag ${idx === 0 ? 'news-tag--cyan' : ''}">${esc(tag)}</span>
+                <span class="news-tag ${isFeatured ? 'news-tag--cyan' : ''}">${esc(tag)}</span>
                 <span class="news-badge">${esc(author)}</span>
               </div>
               ${getVis(cat)}
@@ -1338,9 +1870,9 @@
                 <p class="news-card__desc">${esc(a.excerpt || '')}</p>
               </div>
               <div class="news-card__foot">
-                <span>${fmtDate(a.published_at || a.created_at)}</span>
-                <span>•</span>
-                <span>${readT}</span>
+                <span class="news-meta-item">${fmtDate(a.published_at || a.created_at)}</span>
+                <span class="news-meta-sep">•</span>
+                <span class="news-meta-item">${readT}</span>
               </div>
             </article>`;
           })
@@ -1351,16 +1883,17 @@
   }
 
   // =========================================================================
-  // 8. FAQ ACCORDION (#hoi-dap) & CONTACT FORM (#lien-he)
+  // 9. FAQ ACCORDION (#hoi-dap), CONTACT (#lien-he) & AUTH MODAL (#authModal)
   // =========================================================================
-  function initMobileFaqAndContact() {
-    const items = document.querySelectorAll('#faqAccordion .faq-item');
-    items.forEach((item) => {
+  function initFaqContactAndAuth() {
+    // FAQ Accordion
+    const faqItems = document.querySelectorAll('#faqAccordion .faq-item');
+    faqItems.forEach((item) => {
       const btn = item.querySelector('.faq-trigger');
       if (!btn) return;
       const onTap = () => {
         const willOpen = !item.classList.contains('is-open');
-        items.forEach((other) => {
+        faqItems.forEach((other) => {
           const ob = other.querySelector('.faq-trigger');
           const open = other === item ? willOpen : false;
           other.classList.toggle('is-open', open);
@@ -1371,8 +1904,9 @@
       addCleanup(() => btn.removeEventListener('click', onTap));
     });
 
-    const form = document.getElementById('contactForm');
-    if (form) {
+    // Contact Form
+    const contactForm = document.getElementById('contactForm');
+    if (contactForm) {
       const nameIn = document.getElementById('contactName');
       const methodIn = document.getElementById('contactMethod');
       const msgIn = document.getElementById('contactMessage');
@@ -1402,20 +1936,39 @@
           submitBtn.textContent = 'Đã gửi tin nhắn thành công ✓';
           setTimeout(() => {
             submitBtn.textContent = 'Gửi tin nhắn tới Schoolify →';
-          }, 3000);
+          }, 3200);
         }
-        form.reset();
+        contactForm.reset();
         showAppToast(`Cảm ơn ${nv}! Yêu cầu "${selectedTopic}" đã được ghi nhận.`);
       };
-      form.addEventListener('submit', onSubmit);
-      addCleanup(() => form.removeEventListener('submit', onSubmit));
+      contactForm.addEventListener('submit', onSubmit);
+      addCleanup(() => contactForm.removeEventListener('submit', onSubmit));
     }
+
+    // Auth CTA triggers -> Next.js /login (or /luyen-thi when logged in)
+    const isLogged = () => {
+      try {
+        const raw = localStorage.getItem('schoolify-auth-storage');
+        return Boolean(raw && JSON.parse(raw)?.state?.isAuthenticated);
+      } catch (_) {
+        return false;
+      }
+    };
+
+    document.querySelectorAll('#schoolify-homepage-root [data-open-login]').forEach((btn) => {
+      const onTap = (e) => {
+        e.preventDefault();
+        window.location.href = isLogged() ? '/luyen-thi' : '/login';
+      };
+      btn.addEventListener('click', onTap);
+      addCleanup(() => btn.removeEventListener('click', onTap));
+    });
   }
 
   // =========================================================================
-  // 9. VERIFIED STUDENT REVIEWS (#danh-gia)
+  // 10. VERIFIED USER REVIEWS (#danh-gia)
   // =========================================================================
-  function initMobileReviews() {
+  function initUserReviewsSection() {
     const section = document.getElementById('danh-gia');
     const avgScoreEl = document.getElementById('reviewsAvgScore');
     const avgStarsEl = document.getElementById('reviewsAvgStars');
@@ -1456,13 +2009,13 @@
     const loadReviews = async () => {
       const auth = getAuth();
       try {
-        const res = await fetch('/api/v1/reviews?limit=8', {
+        const res = await fetch('/api/v1/reviews?limit=12', {
           headers: auth.token ? { Authorization: `Bearer ${auth.token}` } : {},
           credentials: 'include',
           cache: 'no-store',
         });
         const json = await res.json().catch(() => null);
-        if (!isActive) return;
+        if (!isHomepageActive) return;
         const summary = json?.data?.summary || { totalReviews: 0, averageRating: 0 };
         const items = Array.isArray(json?.data?.items) ? json.data.items : [];
         const elig = json?.data?.myEligibility || null;
@@ -1475,7 +2028,7 @@
 
         if (!items.length) {
           gridEl.innerHTML =
-            '<div class="reviews-empty-card">Chưa có đánh giá nào. Hãy hoàn thành bài thi chính thức đầu tiên và chia sẻ cảm nhận!</div>';
+            '<div class="reviews-empty-card">Chưa có đánh giá nào được gửi. Hãy là học viên đầu tiên hoàn thành bài thi chính thức (không tính Đánh giá năng lực) và chia sẻ cảm nhận!</div>';
         } else {
           gridEl.innerHTML = items
             .map((it) => {
@@ -1515,9 +2068,9 @@
                 .map((n) => `<button type="button" class="reviews-star-btn ${n <= rating ? 'is-active' : ''}" data-star="${n}">★</button>`)
                 .join('')}</div>
             </div>
-            <textarea id="homepageReviewContent" class="reviews-textarea" maxlength="800" placeholder="Chia sẻ trải nghiệm luyện đề trên Schoolify (tối thiểu 10 ký tự)..." required>${esc(existing?.content || '')}</textarea>
+            <textarea id="homepageReviewContent" class="reviews-textarea" maxlength="800" placeholder="Chia sẻ trải nghiệm làm đề thi, ma trận 2025 hoặc lời giải Gia Sư AI của bạn (tối thiểu 10 ký tự)..." required>${esc(existing?.content || '')}</textarea>
             <div class="reviews-form__foot">
-              <button type="submit" class="cta-solid reviews-btn" id="homepageReviewSubmitBtn">${existing ? 'Cập nhật đánh giá ✓' : 'Gửi đánh giá →'}</button>
+              <button type="submit" class="cta-solid reviews-btn" id="homepageReviewSubmitBtn">${existing ? 'Cập nhật đánh giá ✓' : 'Gửi đánh giá của bạn →'}</button>
             </div>
           </form>`;
 
@@ -1537,7 +2090,7 @@
               ev.preventDefault();
               const val = rText.value.trim();
               if (val.length < 10) {
-                showAppToast('Vui lòng nhập tối thiểu 10 ký tự.');
+                showAppToast('Vui lòng nhập nội dung đánh giá tối thiểu 10 ký tự.');
                 return;
               }
               const latest = getAuth();
@@ -1557,7 +2110,7 @@
                   showAppToast(postJson?.message || 'Không thể gửi đánh giá lúc này.');
                   return;
                 }
-                showAppToast('Cảm ơn bạn! Đánh giá đã được ghi nhận.');
+                showAppToast('Cảm ơn bạn! Đánh giá đã được cập nhật.');
                 await loadReviews();
               } catch (_) {
                 showAppToast('Không thể kết nối máy chủ.');
@@ -1574,66 +2127,158 @@
   }
 
   // =========================================================================
-  // 10. AUTH CTA ROUTING & LEFT BACK-TO-TOP BUTTON
+  // 11. FLOATING .scroll-dock (BACK-TO-TOP + AUTO-SCROLL CRUISE TOUR)
   // =========================================================================
-  function initMobileAuthAndBackTop() {
-    const isLogged = () => {
-      try {
-        const raw = localStorage.getItem('schoolify-auth-storage');
-        return Boolean(raw && JSON.parse(raw)?.state?.isAuthenticated);
-      } catch (_) {
-        return false;
+  function initScrollDockAndAutoCruise() {
+    const backBtn = document.getElementById('backToTopBtn');
+    const heroPlane = document.getElementById('heroShipRig');
+    if (!backBtn || !backBtn.parentNode) return;
+
+    const origParent = backBtn.parentNode;
+    const dock = document.createElement('div');
+    dock.className = 'scroll-dock';
+    dock.id = 'scrollDock';
+    origParent.insertBefore(dock, backBtn);
+    dock.appendChild(backBtn);
+
+    const autoBtn = document.createElement('button');
+    autoBtn.type = 'button';
+    autoBtn.className = 'auto-scroll-btn';
+    autoBtn.id = 'autoScrollBtn';
+    autoBtn.setAttribute('aria-label', 'Bật chế độ tự lướt xuống từng phần');
+    autoBtn.setAttribute('aria-pressed', 'false');
+    autoBtn.innerHTML =
+      '<svg class="auto-scroll-btn__icon auto-scroll-btn__icon--play" viewBox="0 0 24 24" aria-hidden="true">' +
+      '<path d="M7 10l5 5 5-5M7 5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '</svg>' +
+      '<svg class="auto-scroll-btn__icon auto-scroll-btn__icon--pause" viewBox="0 0 24 24" aria-hidden="true">' +
+      '<rect x="7" y="5" width="3.5" height="14" rx="1" fill="currentColor"/>' +
+      '<rect x="13.5" y="5" width="3.5" height="14" rx="1" fill="currentColor"/>' +
+      '</svg>';
+    dock.appendChild(autoBtn);
+
+    let autoActive = false;
+    let autoRaf = 0;
+    let lastTs = 0;
+    let curY = 0;
+
+    const checkChatOpen = () => {
+      const chatBox = document.querySelector('[aria-label="Đóng hộp thoại"], [placeholder*="Nhập câu hỏi"]');
+      dock.classList.toggle('is-chat-open', Boolean(chatBox));
+    };
+
+    const setAutoUi = (on) => {
+      autoBtn.classList.toggle('is-active', on);
+      autoBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    };
+
+    const stopAuto = (finished, silent) => {
+      if (!autoActive) return;
+      autoActive = false;
+      cancelAnimationFrame(autoRaf);
+      autoRaf = 0;
+      setAutoUi(false);
+      if (!silent) {
+        showAppToast(finished ? 'Đã lướt tới cuối trang.' : 'Đã dừng tự lướt.');
       }
     };
 
-    document.querySelectorAll('#schoolify-homepage-root [data-open-login]').forEach((btn) => {
-      const onTap = (e) => {
-        e.preventDefault();
-        window.location.href = isLogged() ? '/luyen-thi' : '/login';
-      };
-      btn.addEventListener('click', onTap);
-      addCleanup(() => btn.removeEventListener('click', onTap));
-    });
+    const startAuto = () => {
+      if (autoActive) return;
+      const maxScroll = Math.max(
+        0,
+        Math.max(document.body.scrollHeight, document.documentElement.scrollHeight) - window.innerHeight
+      );
+      curY = window.scrollY || 0;
+      if (curY >= maxScroll - 24) {
+        curY = 0;
+        window.scrollTo(0, 0);
+      }
+      autoActive = true;
+      lastTs = performance.now();
+      setAutoUi(true);
+      showAppToast('Đang tự lướt — chạm màn hình để dừng.');
 
-    const authModal = document.getElementById('authModal');
-    const authClose = document.getElementById('authModalClose');
-    const authBackdrop = document.getElementById('authModalBackdrop');
-    const closeAuth = () => {
-      if (!authModal) return;
-      authModal.classList.remove('is-open');
-      authModal.setAttribute('aria-hidden', 'true');
+      const closingCta = document.querySelector('section.closing-cta');
+      const targetEnd = closingCta
+        ? Math.min(maxScroll, Math.max(0, closingCta.getBoundingClientRect().top + curY - 60))
+        : maxScroll;
+
+      const step = (now) => {
+        if (!autoActive) return;
+        const dt = Math.min(0.05, (now - lastTs) / 1000);
+        lastTs = now;
+        // Steady readable mobile cruise speed (px/sec)
+        curY += 215 * dt;
+        if (curY >= targetEnd) {
+          window.scrollTo(0, targetEnd);
+          stopAuto(true, false);
+          return;
+        }
+        window.scrollTo(0, curY);
+        autoRaf = requestAnimationFrame(step);
+      };
+      autoRaf = requestAnimationFrame(step);
     };
-    if (authClose) authClose.addEventListener('click', closeAuth);
-    if (authBackdrop) authBackdrop.addEventListener('click', closeAuth);
-    addCleanup(() => {
-      if (authClose) authClose.removeEventListener('click', closeAuth);
-      if (authBackdrop) authBackdrop.removeEventListener('click', closeAuth);
-    });
 
-    const backBtn = document.getElementById('backToTopBtn');
-    if (backBtn) {
-      const onScroll = () => {
-        const y = window.scrollY || document.documentElement.scrollTop || 0;
-        backBtn.classList.toggle('is-visible', y > 420);
-      };
-      const onBackTap = () => {
-        window.scrollTo({ top: 0, behavior: prefersReducedMotion ? 'auto' : 'smooth' });
-      };
-      onScroll();
-      window.addEventListener('scroll', onScroll, { passive: true });
-      backBtn.addEventListener('click', onBackTap);
-      addCleanup(() => {
-        window.removeEventListener('scroll', onScroll);
-        backBtn.removeEventListener('click', onBackTap);
-      });
+    const toggleAuto = () => {
+      if (autoActive) stopAuto(false, false);
+      else startAuto();
+    };
+
+    autoBtn.addEventListener('click', toggleAuto);
+    if (heroPlane) {
+      heroPlane.addEventListener('click', toggleAuto);
     }
+
+    const onBackTap = () => {
+      stopAuto(false, true);
+      window.scrollTo({ top: 0, behavior: prefersReducedMotion ? 'auto' : 'smooth' });
+    };
+    backBtn.addEventListener('click', onBackTap);
+
+    const onUserTouch = (e) => {
+      if (!autoActive) return;
+      if (e && e.target && (dock.contains(e.target) || (heroPlane && heroPlane.contains(e.target)))) {
+        return;
+      }
+      stopAuto(false, false);
+    };
+
+    const onScroll = () => {
+      const y = window.scrollY || document.documentElement.scrollTop || 0;
+      backBtn.classList.toggle('is-visible', y > 460);
+    };
+
+    onScroll();
+    checkChatOpen();
+    const chatTimer = setInterval(checkChatOpen, 600);
+
+    window.addEventListener('touchstart', onUserTouch, { passive: true });
+    window.addEventListener('wheel', onUserTouch, { passive: true });
+    window.addEventListener('scroll', onScroll, { passive: true });
+
+    addCleanup(() => {
+      stopAuto(false, true);
+      clearInterval(chatTimer);
+      autoBtn.removeEventListener('click', toggleAuto);
+      if (heroPlane) heroPlane.removeEventListener('click', toggleAuto);
+      backBtn.removeEventListener('click', onBackTap);
+      window.removeEventListener('touchstart', onUserTouch);
+      window.removeEventListener('wheel', onUserTouch);
+      window.removeEventListener('scroll', onScroll);
+      if (dock.parentNode) {
+        dock.parentNode.insertBefore(backBtn, dock);
+        dock.parentNode.removeChild(dock);
+      }
+    });
   }
 
   // =========================================================================
-  // PUBLIC BOOTSTRAP / DESTROY HOOKS FOR NEXT.JS SPA
+  // PUBLIC HOOKS FOR NEXT.JS SPA
   // =========================================================================
   function destroyMobileHomepage() {
-    isActive = false;
+    isHomepageActive = false;
     clearTimeout(toastTimer);
     while (cleanups.length) {
       const fn = cleanups.pop();
@@ -1645,17 +2290,18 @@
 
   function initMobileHomepage() {
     destroyMobileHomepage();
-    isActive = true;
+    isHomepageActive = true;
     initMobilePreloader();
-    initScrollProgress();
-    initMobileHero();
-    initRevealsAndImpact();
-    initMobileOrigamiPillars();
-    initMobilePodium();
-    initMobileNews();
-    initMobileFaqAndContact();
-    initMobileReviews();
-    initMobileAuthAndBackTop();
+    initScrollProgressBar();
+    initHeroSkyCanvas();
+    initFlightScrollChoreography();
+    initOrigamiPolyhedra();
+    initRevealsAndImpactDials();
+    initChampionshipPodium();
+    initNewsSection();
+    initFaqContactAndAuth();
+    initUserReviewsSection();
+    initScrollDockAndAutoCruise();
   }
 
   window.__initSchoolifyHomepageMobile = initMobileHomepage;
