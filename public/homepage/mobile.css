@@ -45,6 +45,7 @@
 
 html,
 body {
+  scroll-behavior: auto !important;
   overflow-x: clip;
 }
 
@@ -390,22 +391,21 @@ html.preloader-cached #preloader {
 }
 
 /* ==========================================================================
-   ACT I: MIDNIGHT OBSIDIAN SKY + ORIGAMI EXAM GLIDER (#hero)
-   Same exact desktop layout: Left-aligned headline + Bottom-center 3D glider
-   positioned cleanly so text & plane never collide on phone viewports!
+   ACT I: MIDNIGHT OBSIDIAN SKY + CENTERED 3D ORIGAMI GLIDER (#hero)
+   Mobile Clean Banner: Starry constellation sky + centered 3D plane ONLY!
    ========================================================================== */
 .sky-hero {
   position: relative;
   width: 100%;
   min-height: 100svh;
   background:
-    radial-gradient(circle at 50% 74%, rgba(0, 184, 221, 0.16) 0%, transparent 46%),
-    radial-gradient(circle at 50% 40%, #111827 0%, #090D16 58%, #05070D 100%);
+    radial-gradient(circle at 50% 54%, rgba(0, 184, 221, 0.2) 0%, transparent 52%),
+    radial-gradient(circle at 50% 42%, #111827 0%, #090D16 58%, #05070D 100%);
   color: #FFFFFF;
   overflow: hidden;
   display: flex;
-  flex-direction: column;
-  justify-content: space-between;
+  align-items: center;
+  justify-content: center;
 }
 
 .sky-canvas {
@@ -423,109 +423,29 @@ html.preloader-cached #preloader {
   pointer-events: none;
 }
 
-/* Foreground Headline in Upper Half */
+/* Hide all text/buttons on mobile Hero banner — keep ONLY the centered 3D plane */
 .sky-hero__ui {
-  position: relative;
-  z-index: 4;
-  width: 100%;
-  padding: 96px 20px 12px;
-  display: flex;
-  flex-direction: column;
-  pointer-events: none;
+  display: none !important;
 }
 
-.sky-hero__headline {
-  max-width: 100%;
-}
-
-.sky-hero__headline a,
-.sky-hero__headline button {
-  pointer-events: auto;
-}
-
-.sky-hero__eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.76);
-  margin-bottom: 14px;
-}
-
-.sky-hero__eyebrow i {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--brand-bright);
-  box-shadow: 0 0 10px var(--brand-bright);
-  flex-shrink: 0;
-}
-
-.sky-hero__title {
-  font-size: clamp(32px, 8.8vw, 42px);
-  font-weight: 700;
-  line-height: 1.12;
-  letter-spacing: -0.035em;
-  color: #FFFFFF;
-  margin-bottom: 22px;
-}
-
-.sky-hero__title .t-dot {
-  color: var(--brand-bright);
-}
-
-.sky-hero__title .t-accent {
-  color: var(--brand-bright);
-}
-
-.sky-hero__actions {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.sky-hero__cta-primary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  padding: 14px 24px;
-  border-radius: 999px;
-  background: linear-gradient(135deg, #00D4FF 0%, #009BBD 100%);
-  color: #041019;
-  font-size: 14.5px;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  box-shadow:
-    0 12px 30px rgba(0, 212, 255, 0.38),
-    inset 0 1px 0 rgba(255, 255, 255, 0.5);
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
-
-.sky-hero__cta-primary:active {
-  transform: scale(0.97);
-}
-
-/* Centerpiece 3D Origami Exam Glider Perched on Runway Below Headline */
+/* Centerpiece 3D Origami Exam Glider Centered in Starry Sky */
 .hero-glider-stage {
-  position: relative;
+  position: absolute;
+  inset: 0;
   z-index: 3;
   width: 100%;
+  height: 100%;
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: center;
-  margin-top: auto;
-  padding-top: 8px;
+  padding-top: 24px;
   pointer-events: none;
 }
 
 .hero-glider-rig {
-  width: min(62vw, 238px);
-  margin-bottom: -8px;
-  opacity: 0.94;
+  width: min(74vw, 286px);
+  margin: 0;
+  opacity: 1;
   will-change: transform;
   pointer-events: auto;
   cursor: pointer;
@@ -535,7 +455,7 @@ html.preloader-cached #preloader {
   width: 100%;
   height: auto;
   overflow: visible;
-  filter: drop-shadow(0 16px 32px rgba(0, 212, 255, 0.24));
+  filter: drop-shadow(0 20px 38px rgba(0, 212, 255, 0.32));
 }
 
 .glider-body-float {
@@ -753,8 +673,8 @@ html.preloader-cached #preloader {
   --ori-ink-soft: #475569;
   --ori-rule: rgba(15, 23, 42, 0.14);
   --ori-pin-shadow: 0 -1px 0 var(--ori-rule), 0 -18px 38px -18px rgba(15, 23, 42, 0.14);
-  --ori-bar: 64px;
-  --ori-pin-h: calc(100svh - var(--ori-bar));
+  --ori-bar: 0px;
+  --ori-pin-h: 100svh;
   --ori-fold: 240px;
   --ori-gap: 72px;
   --ori-serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif;
@@ -799,7 +719,7 @@ html.preloader-cached #preloader {
 
 #cong-nghe .ori-pin {
   position: sticky;
-  top: var(--ori-bar);
+  top: 0;
   height: var(--ori-pin-h);
   overflow: hidden;
   background-color: var(--ori-paper);
@@ -808,7 +728,7 @@ html.preloader-cached #preloader {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 12px 18px;
+  padding: 48px 18px 18px;
 }
 
 #cong-nghe .ori-pillar:first-of-type .ori-pin {
@@ -817,13 +737,13 @@ html.preloader-cached #preloader {
 
 /* Intro Card: Flying Glider + Serif Title + 2x2 Live 3D Mini Polyhedra */
 #cong-nghe .ori-intro .ori-pin {
-  padding-top: 52px;
-  padding-bottom: 16px;
+  padding-top: 64px;
+  padding-bottom: 18px;
 }
 
 #cong-nghe .ori-intro-glider-track {
   position: absolute;
-  top: 12px;
+  top: 18px;
   left: 0;
   right: 0;
   height: 44px;
