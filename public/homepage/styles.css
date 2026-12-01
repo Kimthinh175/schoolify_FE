@@ -6104,26 +6104,38 @@ html.is-low-end .sky-canvas {
 #tac-dong .impact-dial .impact-stat__val {
   position: relative;
   z-index: 2;
-  font-size: clamp(2.5rem, 3.6vw, 3.25rem) !important;
+  font-size: clamp(2.4rem, 3.3vw, 3.05rem) !important;
   font-weight: 700 !important;
   line-height: 1 !important;
   color: #ffffff !important;
-  margin-bottom: 8px !important;
+  margin-bottom: 4px !important;
 }
 
-#tac-dong .impact-dial .impact-stat__val sup {
-  font-size: 1.15rem !important;
-  color: #00e5ff !important;
-  margin-left: 4px;
-  margin-top: 2px;
+.impact-dial__sub {
+  position: relative;
+  z-index: 2;
+  display: block;
+  font-size: 0.84rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: #38bdf8;
+  margin-bottom: 8px;
+  line-height: 1.15;
+}
+
+.impact-dial__sub--gold {
+  font-size: 0.98rem;
+  color: #fbbf24;
 }
 
 .impact-dial__title {
   position: relative;
   z-index: 2;
   display: block;
-  font-size: 1.04rem;
+  max-width: 184px;
+  font-size: 0.96rem;
   font-weight: 700;
+  line-height: 1.28;
   color: #f8fafc;
   margin-bottom: 8px;
   letter-spacing: -0.01em;
@@ -6133,10 +6145,12 @@ html.is-low-end .sky-canvas {
   position: relative;
   z-index: 2;
   display: inline-block;
-  padding: 4px 12px;
+  max-width: 192px;
+  padding: 4px 10px;
   border-radius: 999px;
-  font-size: 0.76rem;
+  font-size: 0.72rem;
   font-weight: 600;
+  line-height: 1.25;
   color: #7dd3fc;
   background: rgba(0, 212, 255, 0.14);
   border: 1px solid rgba(0, 212, 255, 0.3);
@@ -6932,17 +6946,28 @@ html.is-low-end .sky-canvas {
   }
 
   #tac-dong .impact-stat__val {
-    font-size: 2.2rem !important;
+    font-size: 2.05rem !important;
     margin-bottom: 2px !important;
   }
 
+  .impact-dial__sub {
+    font-size: 0.75rem !important;
+    margin-bottom: 4px !important;
+  }
+
+  .impact-dial__sub--gold {
+    font-size: 0.86rem !important;
+  }
+
   .impact-dial__title {
-    font-size: 0.92rem !important;
+    max-width: 164px !important;
+    font-size: 0.86rem !important;
+    line-height: 1.24 !important;
     margin-bottom: 4px !important;
   }
 
   .impact-dial__tag {
-    font-size: 0.72rem !important;
+    font-size: 0.68rem !important;
     padding: 2px 8px !important;
     max-width: 165px !important;
     white-space: normal !important;
