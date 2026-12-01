@@ -1384,6 +1384,8 @@ export const forumService = {
             const unlocked = Array.isArray(dataObj?.unlockedAchievements)
               ? (dataObj.unlockedAchievements as Array<{
                   title?: string;
+                  icon?: string;
+                  badgeTitle?: string | null;
                   rewardLightning?: number;
                   rewardGem?: number;
                 }>)
@@ -1392,11 +1394,11 @@ export const forumService = {
               const parts: string[] = [];
               if ((ach.rewardLightning || 0) > 0) parts.push(`+${ach.rewardLightning} Sét ⚡`);
               if ((ach.rewardGem || 0) > 0) parts.push(`+${ach.rewardGem} Ngọc 💎`);
-              toast.success(`🏆 Mở khóa thành tựu: ${ach.title || 'Thành tựu mới'}!`, {
-                description:
-                  parts.length > 0
-                    ? `Bạn đã nhận thưởng ${parts.join(' & ')} và gắn huy hiệu lên Diễn đàn!`
-                    : 'Chúc mừng bạn đã hoàn thành đủ 3/3 điều kiện!',
+              const rewardText =
+                parts.length > 0 ? `Nhận thưởng ${parts.join(' & ')}` : 'Đã mở khóa thành tựu';
+              const titleSuffix = ach.badgeTitle ? ` • Danh hiệu: "${ach.badgeTitle}"` : '';
+              toast.success(`${ach.icon || '🏆'} Mở khóa thành tựu: ${ach.title || 'Thành tựu mới'}!`, {
+                description: `${rewardText}${titleSuffix}`,
               });
             }
           }

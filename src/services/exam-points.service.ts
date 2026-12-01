@@ -1,5 +1,8 @@
-import { toast } from 'sonner';
 import { useNotificationsStore } from '@/store/notifications.store';
+import {
+  notifyUnlockedAchievements,
+  UnlockedAchievementPayload,
+} from '@/services/achievements.service';
 
 export interface ExamPointsQuotaItem {
   code: 'BASIC' | 'MEDIUM' | 'ADVANCED';
@@ -299,8 +302,11 @@ export const examPointsService = {
       }),
     });
     const json = await res.json();
-    if (json?.data?.currentPoints !== undefined) {
+    if (json?.data?.currentPoints !== undefined || json?.data?.diamonds !== undefined) {
       notifyExamPointsUpdated(json.data.currentPoints, json.data.diamonds);
+    }
+    if (res.ok && Array.isArray(json?.data?.unlockedAchievements) && json.data.unlockedAchievements.length > 0) {
+      notifyUnlockedAchievements(json.data.unlockedAchievements as UnlockedAchievementPayload[]);
     }
     return json;
   },
@@ -368,23 +374,8 @@ export const examPointsService = {
     }
     if (res.ok && typeof window !== 'undefined') {
       useNotificationsStore.getState().syncFromBackend().catch(() => {});
-      const unlocked = Array.isArray(json?.data?.unlockedAchievements)
-        ? (json.data.unlockedAchievements as Array<{
-            title?: string;
-            rewardLightning?: number;
-            rewardGem?: number;
-          }>)
-        : [];
-      for (const ach of unlocked) {
-        const parts: string[] = [];
-        if ((ach.rewardLightning || 0) > 0) parts.push(`+${ach.rewardLightning} Sét ⚡`);
-        if ((ach.rewardGem || 0) > 0) parts.push(`+${ach.rewardGem} Ngọc 💎`);
-        toast.success(`🏆 Mở khóa thành tựu: ${ach.title || 'Thành tựu mới'}!`, {
-          description:
-            parts.length > 0
-              ? `Bạn đã nhận thưởng ${parts.join(' & ')} và gắn huy hiệu lên Diễn đàn!`
-              : 'Chúc mừng bạn đã hoàn thành đủ 3/3 điều kiện!',
-        });
+      if (Array.isArray(json?.data?.unlockedAchievements) && json.data.unlockedAchievements.length > 0) {
+        notifyUnlockedAchievements(json.data.unlockedAchievements as UnlockedAchievementPayload[]);
       }
     }
     return { ok: res.ok, status: res.status, ...json };

@@ -1,4 +1,6 @@
+import { toast } from 'sonner';
 import { useAuthStore } from '@/store/auth.store';
+import { useNotificationsStore } from '@/store/notifications.store';
 
 export interface AchievementTask {
   id: string;
@@ -6,6 +8,39 @@ export interface AchievementTask {
   current?: number;
   target: number;
   completed?: boolean;
+}
+
+export interface AchievementRuleDefinition {
+  code: string;
+  label: string;
+  descriptionTemplate: string;
+  unit: string;
+  defaultCategory: string;
+  triggerEvent: string;
+  triggerEndpoint: string;
+  isManualOnly?: boolean;
+}
+
+export interface AchievementCategoryDefinition {
+  code: string;
+  label: string;
+  isPrimary?: boolean;
+}
+
+export interface AchievementRuleCatalogResponse {
+  rules: AchievementRuleDefinition[];
+  categories: AchievementCategoryDefinition[];
+  rewardTypes: Array<{ code: string; label: string }>;
+}
+
+export interface UnlockedAchievementPayload {
+  id?: string;
+  code?: string;
+  title?: string;
+  icon?: string;
+  badgeTitle?: string | null;
+  rewardLightning?: number;
+  rewardGem?: number;
 }
 
 export type AchievementRewardType = 'LIGHTNING' | 'GEM' | 'BOTH';
@@ -18,7 +53,10 @@ export interface AchievementItem {
   icon: string;
   category: string;
   ruleType: string;
+  effectiveRuleType?: string;
+  ruleLabel?: string;
   threshold: number;
+  currentProgress?: number;
   badgeTitle?: string | null;
   rewardType: AchievementRewardType;
   rewardValue: number;
@@ -55,6 +93,8 @@ export interface AdminAchievementItem {
   icon: string;
   category: string;
   ruleType: string;
+  effectiveRuleType?: string;
+  ruleLabel?: string;
   threshold: number;
   rewardType: AchievementRewardType;
   rewardValue: number;
@@ -205,7 +245,73 @@ async function parseErrorMessage(res: Response, fallback: string): Promise<strin
   return fallback;
 }
 
+export function notifyUnlockedAchievements(
+  unlocked?: UnlockedAchievementPayload[] | null
+) {
+  if (typeof window === 'undefined' || !Array.isArray(unlocked) || unlocked.length === 0) {
+    return;
+  }
+  window.dispatchEvent(
+    new CustomEvent('tokens-updated', { detail: { refreshFromBackend: true } })
+  );
+  useNotificationsStore.getState().syncFromBackend().catch(() => {});
+
+  for (const ach of unlocked) {
+    const parts: string[] = [];
+    if ((ach.rewardLightning || 0) > 0) parts.push(`+${ach.rewardLightning} Sét ⚡`);
+    if ((ach.rewardGem || 0) > 0) parts.push(`+${ach.rewardGem} Ngọc 💎`);
+    const rewardText = parts.length > 0 ? `Nhận thưởng ${parts.join(' & ')}` : 'Đã mở khóa thành tựu';
+    const titleSuffix = ach.badgeTitle ? ` • Danh hiệu: "${ach.badgeTitle}"` : '';
+    toast.success(`${ach.icon || '🏆'} Mở khóa thành tựu: ${ach.title || 'Thành tựu mới'}!`, {
+      description: `${rewardText}${titleSuffix}`,
+    });
+  }
+}
+
 export const achievementsService = {
+  async getRuleCatalog(): Promise<AchievementRuleCatalogResponse> {
+    const res = await fetch('/api/v1/achievements/rules', {
+      method: 'GET',
+      headers: getAuthHeaders(false),
+      credentials: 'include',
+      cache: 'no-store',
+    });
+    if (!res.ok) {
+      throw new Error(await parseErrorMessage(res, 'Không thể tải danh mục quy tắc thành tựu'));
+    }
+    const json = await res.json();
+    return (
+      (json?.data as AchievementRuleCatalogResponse) || {
+        rules: [],
+        categories: [],
+        rewardTypes: [],
+      }
+    );
+  },
+
+  async evaluateMyAchievements(): Promise<{
+    newlyUnlocked: UnlockedAchievementPayload[];
+    summary: AchievementSummary;
+  }> {
+    const res = await fetch('/api/v1/achievements/evaluate', {
+      method: 'POST',
+      headers: getAuthHeaders(true),
+      credentials: 'include',
+    });
+    if (!res.ok) {
+      throw new Error(await parseErrorMessage(res, 'Không thể đánh giá tiến độ thành tựu'));
+    }
+    const json = await res.json();
+    const data = json?.data as {
+      newlyUnlocked: UnlockedAchievementPayload[];
+      summary: AchievementSummary;
+    };
+    if (data?.newlyUnlocked?.length) {
+      notifyUnlockedAchievements(data.newlyUnlocked);
+    }
+    return data;
+  },
+
   async getMyAchievements(): Promise<AchievementsResponse> {
     const headers = getAuthHeaders(false);
 

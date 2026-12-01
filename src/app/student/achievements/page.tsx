@@ -62,6 +62,11 @@ export default function StudentAchievementsPage() {
           highestTitle: null,
         }
       );
+      if (typeof window !== 'undefined' && (res.summary?.unlockedCount || 0) > 0) {
+        window.dispatchEvent(
+          new CustomEvent('tokens-updated', { detail: { refreshFromBackend: true } })
+        );
+      }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Không thể tải dữ liệu thành tựu từ máy chủ');
     } finally {
@@ -311,7 +316,7 @@ export default function StudentAchievementsPage() {
                   {ach.description}
                 </p>
 
-                {ach.tasks && ach.tasks.length > 0 && (
+                {ach.tasks && ach.tasks.length > 0 ? (
                   <div className="space-y-2 bg-slate-50/90 dark:bg-slate-800/50 p-2.5 rounded-xl border border-slate-200/60 dark:border-slate-800 mb-2">
                     <div className="flex items-center justify-between gap-1 mb-1">
                       <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
@@ -354,6 +359,24 @@ export default function StudentAchievementsPage() {
                         </span>
                       </div>
                     ))}
+                  </div>
+                ) : (
+                  <div className="bg-slate-50/90 dark:bg-slate-800/50 p-2.5 rounded-xl border border-slate-200/60 dark:border-slate-800 mb-2 flex items-center justify-between gap-2 text-xs">
+                    <span className="text-slate-600 dark:text-slate-300 font-medium truncate">
+                      {ach.ruleLabel || 'Điều kiện hoàn thành'}
+                    </span>
+                    <span
+                      className={cn(
+                        'text-[11px] tabular-nums shrink-0 font-bold',
+                        ach.unlocked
+                          ? 'text-[#0089A7] dark:text-[#5CE1FF]'
+                          : 'text-slate-500 dark:text-slate-400'
+                      )}
+                    >
+                      {ach.unlocked
+                        ? `${ach.threshold}/${ach.threshold} ✓`
+                        : `${Math.min(ach.currentProgress ?? 0, ach.threshold)}/${ach.threshold}`}
+                    </span>
                   </div>
                 )}
               </div>

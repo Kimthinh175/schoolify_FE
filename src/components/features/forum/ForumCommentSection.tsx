@@ -32,6 +32,10 @@ import { MathRenderer } from '@/components/ui/math-renderer';
 import { cn } from '@/lib/utils';
 import { useNotificationsStore } from '@/store/notifications.store';
 import { useAuthStore } from '@/store/auth.store';
+import {
+  notifyUnlockedAchievements,
+  UnlockedAchievementPayload,
+} from '@/services/achievements.service';
 import { ReportModal } from './ReportModal';
 import { savePostCommentCountOverride } from '@/services/forum.service';
 import {
@@ -122,9 +126,20 @@ export function ForumCommentSection({
   currentUser,
   isGlobalTopPostOfMonth = false,
 }: ForumCommentSectionProps) {
-  const { user: authUser, currentRole, isAuthenticated } = useAuthStore();
+  const { user: authUser, token: authToken, currentRole, isAuthenticated } = useAuthStore();
   const currentUserId = currentUser?.id || authUser?.id || 'seed-student-01';
   const currentUserName = currentUser?.name || authUser?.fullname || 'Bạn (Học Sinh)';
+
+  const buildAuthHeaders = (): Record<string, string> => {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (authToken) {
+      headers.Authorization = `Bearer ${authToken}`;
+    }
+    if (isAuthenticated && authUser?.id) {
+      headers['x-user-id'] = authUser.id;
+    }
+    return headers;
+  };
 
   const [postAuthorIdState, setPostAuthorIdState] = React.useState<string | undefined>(postAuthorId);
   const [commentError, setCommentError] = React.useState<string | null>(null);
@@ -772,7 +787,8 @@ export function ForumCommentSection({
         `/api/v1/forum/posts/${idOrSlug}/comments`,
         {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: buildAuthHeaders(),
+          credentials: 'include',
           body: JSON.stringify({
             content: trimmed,
             attachments: attachedImages.length > 0 ? attachedImages : undefined,
@@ -812,6 +828,9 @@ export function ForumCommentSection({
           'Đã thêm lời giải thành công & tự động cập nhật số lượng thảo luận!'
         );
         setTimeout(() => setApiSuccessMessage(null), 4000);
+        if (Array.isArray(json?.data?.unlockedAchievements) && json.data.unlockedAchievements.length > 0) {
+          notifyUnlockedAchievements(json.data.unlockedAchievements as UnlockedAchievementPayload[]);
+        }
       }
 
       const newComment: ForumCommentItem = {
@@ -934,7 +953,8 @@ export function ForumCommentSection({
         `/api/v1/forum/posts/${idOrSlug}/comments`,
         {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: buildAuthHeaders(),
+          credentials: 'include',
           body: JSON.stringify({
             content: trimmedReply,
             parentId: rootCommentId,
@@ -973,6 +993,9 @@ export function ForumCommentSection({
           'Đã gửi phản hồi cấp 2 & bắn Notification tới người nhận!'
         );
         setTimeout(() => setApiSuccessMessage(null), 4000);
+        if (Array.isArray(json?.data?.unlockedAchievements) && json.data.unlockedAchievements.length > 0) {
+          notifyUnlockedAchievements(json.data.unlockedAchievements as UnlockedAchievementPayload[]);
+        }
       }
 
       const newReply: ForumReplyItem = {

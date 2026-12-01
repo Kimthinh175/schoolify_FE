@@ -27,6 +27,8 @@ import {
   achievementsService,
   AdminAchievementItem,
   AdminAchievementsStatsResponse,
+  AchievementCategoryDefinition,
+  AchievementRuleDefinition,
   formatAchievementRewardText,
   getAchievementRewards,
 } from '@/services/achievements.service';
@@ -54,6 +56,8 @@ export default function AdminAchievementsPage() {
   const router = useRouter();
   const logout = useAuthStore((s) => s.logout);
   const [stats, setStats] = React.useState<AdminAchievementsStatsResponse | null>(null);
+  const [ruleCatalog, setRuleCatalog] = React.useState<AchievementRuleDefinition[]>([]);
+  const [categoryCatalog, setCategoryCatalog] = React.useState<AchievementCategoryDefinition[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [apiError, setApiError] = React.useState<string | null>(null);
   const [activeTab, setActiveTab] = React.useState<'achievements' | 'showcase' | 'audit'>('achievements');
@@ -118,9 +122,14 @@ export default function AdminAchievementsPage() {
     let cancelled = false;
     (async () => {
       try {
-        const data = await achievementsService.getAdminStats();
+        const [data, catalog] = await Promise.all([
+          achievementsService.getAdminStats(),
+          achievementsService.getRuleCatalog().catch(() => null),
+        ]);
         if (!cancelled) {
           setStats(data);
+          if (catalog?.rules?.length) setRuleCatalog(catalog.rules);
+          if (catalog?.categories?.length) setCategoryCatalog(catalog.categories);
           setApiError(null);
         }
       } catch (err) {
@@ -759,10 +768,15 @@ export default function AdminAchievementsPage() {
                             <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                               {item.description}
                             </p>
-                            {item.category === 'TIER' && (
+                            {item.category === 'TIER' ? (
                               <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0089A7] dark:text-[#5CE1FF] mt-1">
                                 <Zap className="w-3 h-3 text-[#00B8DD]" />
                                 Hoàn thành đủ cả 3 điều kiện trên mới nhận thưởng &amp; huy hiệu
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0089A7] dark:text-[#5CE1FF] mt-1">
+                                <Zap className="w-3 h-3 text-[#00B8DD]" />
+                                {item.ruleLabel || item.effectiveRuleType || item.ruleType} • Mốc: {item.threshold}
                               </span>
                             )}
                           </td>
@@ -1300,14 +1314,17 @@ export default function AdminAchievementsPage() {
                   }}
                   className="w-full h-9 px-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#00B8DD]"
                 >
-                  <option value="TIER">5 Cấp Bậc (TIER)</option>
-                  <option value="LEARNING">Học Tập &amp; Luyện Đề</option>
-                  <option value="EXAM">Luyện Đề &amp; Khảo Thí</option>
-                  <option value="SCORE">Điểm Số</option>
-                  <option value="STREAK">Chuyên Cần</option>
-                  <option value="FORUM">Diễn Đàn</option>
-                  <option value="LEADERBOARD">Bảng Xếp Hạng</option>
-                  <option value="SPECIAL">Đặc Biệt</option>
+                  {(categoryCatalog.length > 0
+                    ? categoryCatalog
+                    : Object.entries(CATEGORY_LABELS).map(([code, meta]) => ({
+                        code,
+                        label: meta.label,
+                      }))
+                  ).map((cat) => (
+                    <option key={cat.code} value={cat.code}>
+                      {cat.label}
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -1331,28 +1348,65 @@ export default function AdminAchievementsPage() {
             {editingItem.category !== 'TIER' && (
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  Loại Điều Kiện (Tự Động Mở Khóa):
+                  Loại Điều Kiện (Tự Động Mở Khóa qua API):
                 </label>
                 <select
                   value={editingItem.ruleType || 'EXAM_COUNT'}
-                  onChange={(e) =>
-                    setEditingItem((prev) =>
-                      prev ? { ...prev, ruleType: e.target.value } : prev
-                    )
-                  }
+                  onChange={(e) => {
+                    const nextRuleCode = e.target.value;
+                    const ruleDef = ruleCatalog.find((r) => r.code === nextRuleCode);
+                    setEditingItem((prev) => {
+                      if (!prev) return prev;
+                      const thresholdVal = Math.max(1, Number(prev.threshold) || 1);
+                      const autoDesc =
+                        !prev.id && (!prev.description || prev.description.trim() === '') && ruleDef
+                          ? ruleDef.descriptionTemplate.replace('{threshold}', String(thresholdVal))
+                          : prev.description;
+                      return {
+                        ...prev,
+                        ruleType: nextRuleCode,
+                        description: autoDesc,
+                      };
+                    });
+                  }}
                   className="w-full h-9 px-2.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#00B8DD]"
                 >
-                  <option value="EXAM_COUNT">Hoàn thành bài luyện thi (Toán / Tin)</option>
-                  <option value="HIGH_SCORE_8_COUNT">Đạt điểm ≥ 8.0 bài luyện thi</option>
-                  <option value="HIGH_SCORE_COUNT">Đạt điểm ≥ 8.5 bài luyện thi</option>
-                  <option value="PERFECT_SCORE">Đạt điểm 10/10 bài luyện thi</option>
-                  <option value="FORUM_POST_COUNT">Đăng bài viết trên Diễn đàn</option>
-                  <option value="FORUM_COMMENT_COUNT">Bình luận / trả lời trên Diễn đàn</option>
-                  <option value="STREAK_DAYS">Số ngày học liên tục / điểm danh</option>
-                  <option value="LOGIN_COUNT">Đăng nhập hệ thống</option>
-                  <option value="TOP1_LEADERBOARD">Đạt Top 1 Bảng Xếp Hạng</option>
-                  <option value="CUSTOM">Tự động nhận diện theo mô tả / Admin trao thủ công</option>
+                  {ruleCatalog.length > 0 ? (
+                    ruleCatalog.map((rule) => (
+                      <option key={rule.code} value={rule.code}>
+                        {rule.label}
+                      </option>
+                    ))
+                  ) : (
+                    <>
+                      <option value="EXAM_COUNT">Hoàn thành bài luyện thi (Toán / Tin)</option>
+                      <option value="HIGH_SCORE_8_COUNT">Đạt điểm ≥ 8 bài luyện thi</option>
+                      <option value="HIGH_SCORE_COUNT">Đạt điểm ≥ 8.5 bài luyện thi</option>
+                      <option value="PERFECT_SCORE">Đạt điểm 10 tuyệt đối</option>
+                      <option value="FORUM_POST_COUNT">Đăng bài viết trên Diễn đàn</option>
+                      <option value="FORUM_COMMENT_COUNT">Bình luận / trả lời trên Diễn đàn</option>
+                      <option value="DAILY_CLAIM">Điểm danh nhận Tia Sáng</option>
+                      <option value="STREAK_DAYS">Học liên tục N ngày</option>
+                      <option value="LOGIN_COUNT">Đăng nhập hệ thống</option>
+                      <option value="TOP1_LEADERBOARD">Đạt Top 1 Bảng Xếp Hạng</option>
+                      <option value="CUSTOM">Tự động nhận diện theo mô tả / Trao tay</option>
+                    </>
+                  )}
                 </select>
+                {(() => {
+                  const activeRule = ruleCatalog.find(
+                    (r) => r.code === (editingItem.ruleType || 'EXAM_COUNT')
+                  );
+                  if (!activeRule) return null;
+                  return (
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Kích hoạt tự động qua API:{' '}
+                      <span className="font-mono text-[#0089A7] dark:text-[#5CE1FF]">
+                        {activeRule.triggerEndpoint}
+                      </span>
+                    </p>
+                  );
+                })()}
               </div>
             )}
 
@@ -1368,7 +1422,7 @@ export default function AdminAchievementsPage() {
                   )
                 }
                 rows={3}
-                placeholder="Hoàn thành 1 trong các điều kiện: ..."
+                placeholder="VD: Hoàn thành 1 bài luyện thi Toán hoặc Tin học trên Schoolify."
                 className="w-full p-2.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#00B8DD]"
               />
             </div>
