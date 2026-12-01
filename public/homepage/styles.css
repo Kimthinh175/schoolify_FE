@@ -5413,6 +5413,461 @@ body,
   color: var(--fg);
 }
 
+/* ==========================================================================
+   SIMPLE 3D CYLINDER PODIUMS (2 - 1 - 3) + FLOOR SUBJECT MAGIC CIRCLES
+   ========================================================================== */
+.champ-head--centered {
+  justify-content: center;
+  text-align: center;
+  align-items: center !important;
+  margin-bottom: 24px !important;
+}
+
+.cyl-podium-grid {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 32px;
+  align-items: end;
+  padding: 20px 8px 8px;
+}
+
+@media (min-width: 900px) {
+  .cyl-podium-grid {
+    grid-template-columns: 1fr 1.16fr 1fr;
+    gap: 20px;
+    padding: 28px 18px 12px;
+  }
+  .cyl-podium--2 { order: 1; }
+  .cyl-podium--1 { order: 2; }
+  .cyl-podium--3 { order: 3; }
+}
+
+.cyl-podium {
+  --cyl-accent: #0097b8;
+  --cyl-tint: #00b8dd;
+  --cyl-height: 112px;
+  --cyl-width: 150px;
+  --ring-size: 236px;
+  --orbit-r: 92px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  position: relative;
+}
+
+.cyl-podium--1 {
+  --cyl-accent: #d99a12;
+  --cyl-tint: #f59e0b;
+  --cyl-height: 162px;
+  --cyl-width: 168px;
+  --ring-size: 274px;
+  --orbit-r: 108px;
+}
+
+.cyl-podium--2 {
+  --cyl-accent: #0097b8;
+  --cyl-tint: #00b8dd;
+  --cyl-height: 122px;
+  --cyl-width: 152px;
+  --ring-size: 238px;
+  --orbit-r: 94px;
+}
+
+.cyl-podium--3 {
+  --cyl-accent: #5b5bd6;
+  --cyl-tint: #6366f1;
+  --cyl-height: 90px;
+  --cyl-width: 146px;
+  --ring-size: 224px;
+  --orbit-r: 88px;
+}
+
+.cyl-pilot {
+  position: relative;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 12px;
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 0.55s ease, transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.champ-arena.is-visible .cyl-podium--3 .cyl-pilot { opacity: 1; transform: translateY(0); transition-delay: 0.22s; }
+.champ-arena.is-visible .cyl-podium--2 .cyl-pilot { opacity: 1; transform: translateY(0); transition-delay: 0.38s; }
+.champ-arena.is-visible .cyl-podium--1 .cyl-pilot { opacity: 1; transform: translateY(0); transition-delay: 0.54s; }
+
+.cyl-avatar-wrap {
+  position: relative;
+  margin-bottom: 10px;
+}
+
+.cyl-avatar {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  font: 800 19px/1 var(--font);
+  color: #ffffff;
+  background: linear-gradient(135deg, var(--cyl-tint), var(--cyl-accent));
+  border: 3px solid #ffffff;
+  box-shadow: 0 12px 24px -8px color-mix(in srgb, var(--cyl-accent) 55%, rgba(15, 23, 42, 0.45));
+  position: relative;
+  z-index: 2;
+}
+
+.cyl-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.cyl-podium--1 .cyl-avatar {
+  width: 78px;
+  height: 78px;
+  font-size: 22px;
+  box-shadow:
+    0 0 0 4px rgba(245, 158, 11, 0.24),
+    0 16px 32px -8px rgba(217, 154, 18, 0.55);
+}
+
+.cyl-avatar-ring {
+  position: absolute;
+  inset: -9px;
+  border-radius: 50%;
+  border: 1.5px dashed var(--cyl-tint);
+  opacity: 0.85;
+  animation: cylSpinSlow 18s linear infinite;
+  pointer-events: none;
+}
+
+.cyl-rank-badge {
+  position: absolute;
+  bottom: -6px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font: 800 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: var(--cyl-accent);
+  color: #ffffff;
+  border: 2px solid #ffffff;
+  z-index: 3;
+  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.24);
+}
+
+.cyl-podium--1 .cyl-rank-badge {
+  width: 27px;
+  height: 27px;
+  font-size: 12px;
+}
+
+.cyl-pilot-name {
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  color: var(--fg);
+}
+
+.cyl-podium--1 .cyl-pilot-name {
+  font-size: 18px;
+}
+
+.cyl-pilot-meta {
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.cyl-pilot-gems {
+  margin-top: 7px;
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--cyl-accent);
+  background: color-mix(in srgb, var(--cyl-tint) 11%, #ffffff);
+  border: 1px solid color-mix(in srgb, var(--cyl-tint) 32%, var(--line));
+}
+
+/* Pedestal Stage: 3D Cylinder + Tilted Subject Magic Circle at Foot */
+.cyl-pedestal-stage {
+  position: relative;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-bottom: 54px;
+  isolation: isolate;
+}
+
+.cyl-column {
+  position: relative;
+  z-index: 4;
+  width: var(--cyl-width);
+  height: var(--cyl-height);
+  display: flex;
+  flex-direction: column;
+  transform-origin: bottom center;
+  transform: scaleY(0.18) translateY(24px);
+  opacity: 0;
+  transition:
+    transform 0.8s cubic-bezier(0.22, 1.18, 0.36, 1),
+    opacity 0.4s ease,
+    filter 0.3s ease;
+}
+
+.champ-arena.is-visible .cyl-podium--3 .cyl-column { opacity: 1; transform: scaleY(1) translateY(0); transition-delay: 0.1s; }
+.champ-arena.is-visible .cyl-podium--2 .cyl-column { opacity: 1; transform: scaleY(1) translateY(0); transition-delay: 0.25s; }
+.champ-arena.is-visible .cyl-podium--1 .cyl-column { opacity: 1; transform: scaleY(1) translateY(0); transition-delay: 0.42s; }
+
+.cyl-podium:hover .cyl-column {
+  transform: translateY(-4px);
+  filter: drop-shadow(0 14px 26px color-mix(in srgb, var(--cyl-tint) 28%, transparent));
+}
+
+.cyl-cap-top {
+  position: relative;
+  z-index: 3;
+  height: 26px;
+  width: 100%;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse at 38% 36%, color-mix(in srgb, var(--cyl-tint) 24%, #ffffff), color-mix(in srgb, var(--cyl-accent) 42%, #e2e8f0));
+  border: 1.5px solid color-mix(in srgb, var(--cyl-tint) 60%, #ffffff);
+  box-shadow: inset 0 2px 6px rgba(255, 255, 255, 0.85);
+}
+
+.cyl-body {
+  position: relative;
+  z-index: 2;
+  margin-top: -13px;
+  flex: 1;
+  padding-top: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0 0 50% 50% / 0 0 18px 18px;
+  border-left: 1px solid color-mix(in srgb, var(--cyl-tint) 36%, var(--line));
+  border-right: 1px solid color-mix(in srgb, var(--cyl-tint) 36%, var(--line));
+  border-bottom: 2px solid color-mix(in srgb, var(--cyl-tint) 58%, var(--line));
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--cyl-accent) 28%, #e2e8f0) 0%,
+    color-mix(in srgb, var(--cyl-tint) 10%, #ffffff) 28%,
+    color-mix(in srgb, var(--cyl-accent) 22%, #f1f5f9) 64%,
+    color-mix(in srgb, var(--cyl-accent) 38%, #cbd5e1) 100%
+  );
+  box-shadow: 0 16px 26px -14px rgba(15, 23, 42, 0.28);
+}
+
+.cyl-cap-bottom {
+  position: relative;
+  z-index: 1;
+  margin-top: -10px;
+  width: 92%;
+  height: 16px;
+  align-self: center;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--cyl-tint) 42%, transparent), transparent 72%);
+  pointer-events: none;
+}
+
+.cyl-rank-num {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(24px, 3vw, 34px);
+  font-weight: 800;
+  line-height: 1;
+  color: color-mix(in srgb, var(--cyl-accent) 85%, #0f172a);
+}
+
+.cyl-rank-role {
+  margin-top: 3px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* Tilted Floor Magic Circle with 12 Wireframe Subject Icons (DGNL Aesthetic) */
+.cyl-magic-floor {
+  position: absolute;
+  bottom: 54px;
+  left: 50%;
+  width: var(--ring-size);
+  height: var(--ring-size);
+  margin-left: calc(var(--ring-size) * -0.5);
+  margin-bottom: calc(var(--ring-size) * -0.5);
+  transform-origin: center center;
+  transform: perspective(760px) rotateX(69deg) scale(0.42);
+  opacity: 0;
+  z-index: 2;
+  pointer-events: none;
+  transition: opacity 0.7s ease 0.15s, transform 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.15s;
+}
+
+.champ-arena.is-visible .cyl-magic-floor {
+  opacity: 1;
+  transform: perspective(760px) rotateX(69deg) scale(1);
+}
+
+.cyl-magic-track-outer,
+.cyl-magic-track-inner,
+.cyl-magic-ticks {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+}
+
+.cyl-magic-track-outer {
+  border: 1.5px solid color-mix(in srgb, var(--cyl-tint) 42%, transparent);
+  box-shadow: 0 0 22px color-mix(in srgb, var(--cyl-tint) 22%, transparent);
+}
+
+.cyl-magic-track-inner {
+  inset: 14%;
+  border: 1.5px dashed color-mix(in srgb, var(--cyl-tint) 58%, transparent);
+  animation: cylSpinSlow 28s linear infinite reverse;
+}
+
+.cyl-magic-ticks {
+  inset: 26%;
+  border: 1px dotted color-mix(in srgb, var(--cyl-accent) 45%, transparent);
+}
+
+.cyl-magic-rotator {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  animation: cylSpinSlow 44s linear infinite;
+}
+
+.cyl-podium:hover .cyl-magic-rotator {
+  animation-duration: 18s;
+}
+
+.cyl-magic-slot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform: rotate(var(--angle)) translateY(calc(-1 * var(--orbit-r)));
+}
+
+.cyl-magic-glyph {
+  position: absolute;
+  left: -11px;
+  top: -11px;
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: color-mix(in srgb, var(--cyl-accent) 72%, #334155);
+  animation: cylCounterSpin 44s linear infinite;
+}
+
+.cyl-podium:hover .cyl-magic-glyph {
+  animation-duration: 18s;
+  color: var(--cyl-tint);
+}
+
+.cyl-magic-glyph-upright {
+  display: flex;
+  transform: rotate(calc(-1 * var(--angle)));
+}
+
+.cyl-magic-glyph svg {
+  width: 20px;
+  height: 20px;
+  display: block;
+}
+
+.cyl-foot {
+  position: relative;
+  z-index: 4;
+  margin-top: 10px;
+  display: flex;
+  justify-content: center;
+}
+
+@keyframes cylSpinSlow {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+@keyframes cylCounterSpin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(-360deg); }
+}
+
+/* Dark Mode for 3D Cylinder + Magic Circle Podiums */
+:is(html[data-theme="dark"], html.dark) .cyl-avatar,
+:is(html[data-theme="dark"], html.dark) .cyl-rank-badge {
+  border-color: #0f172a;
+}
+
+:is(html[data-theme="dark"], html.dark) .cyl-pilot-gems {
+  color: color-mix(in srgb, var(--cyl-tint) 75%, #ffffff);
+  background: color-mix(in srgb, var(--cyl-tint) 16%, #0f172a);
+  border-color: color-mix(in srgb, var(--cyl-tint) 42%, rgba(148, 163, 184, 0.25));
+}
+
+:is(html[data-theme="dark"], html.dark) .cyl-cap-top {
+  background:
+    radial-gradient(ellipse at 38% 36%, color-mix(in srgb, var(--cyl-tint) 38%, #1e293b), color-mix(in srgb, var(--cyl-accent) 48%, #0f172a));
+  border-color: color-mix(in srgb, var(--cyl-tint) 65%, rgba(255, 255, 255, 0.25));
+  box-shadow: inset 0 2px 8px rgba(255, 255, 255, 0.2);
+}
+
+:is(html[data-theme="dark"], html.dark) .cyl-body {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--cyl-accent) 26%, #0b1120) 0%,
+    color-mix(in srgb, var(--cyl-tint) 22%, #1e293b) 28%,
+    color-mix(in srgb, var(--cyl-accent) 24%, #0f172a) 68%,
+    color-mix(in srgb, var(--cyl-accent) 34%, #020617) 100%
+  );
+  border-color: color-mix(in srgb, var(--cyl-tint) 45%, rgba(148, 163, 184, 0.22));
+  box-shadow: 0 20px 32px -12px rgba(0, 0, 0, 0.65);
+}
+
+:is(html[data-theme="dark"], html.dark) .cyl-rank-num {
+  color: color-mix(in srgb, var(--cyl-tint) 82%, #ffffff);
+}
+
+:is(html[data-theme="dark"], html.dark) .cyl-magic-glyph {
+  color: color-mix(in srgb, var(--cyl-tint) 80%, #e2e8f0);
+}
+
+@media (max-width: 899px) {
+  .cyl-podium-grid {
+    gap: 28px;
+  }
+  .cyl-podium--1 { --ring-size: 236px; --orbit-r: 92px; --cyl-height: 132px; --cyl-width: 152px; }
+  .cyl-podium--2,
+  .cyl-podium--3 { --ring-size: 214px; --orbit-r: 82px; --cyl-height: 102px; --cyl-width: 140px; }
+  .cyl-pedestal-stage { padding-bottom: 36px; }
+}
+
 .champ-controls {
   display: flex;
   flex-wrap: wrap;

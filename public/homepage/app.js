@@ -2951,67 +2951,41 @@
   }
 
   function initChampionshipPodium() {
-    const tabs = document.querySelectorAll('#champTabs .champ-tab[data-board]');
+    const arena = document.getElementById('bang-vang');
     const podium = document.getElementById('champPodium');
-    const tableBody = document.getElementById('champTableBody');
-    const toggleBtn = document.getElementById('toggleFullBoardBtn');
-    const toggleLabel = document.getElementById('toggleBoardLabel');
-    const boardExpand = document.getElementById('champBoardExpand');
+    if (!arena || !podium) return;
 
-    if (!tabs.length || !podium) return;
+    // 12 Subject wireframe SVG paths matching DiagnosticGateOverlay magic ring
+    const MAGIC_SUBJECT_PATHS = [
+      '<path d="M18 4H7l6 8-6 8h11"/>',
+      '<path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="1.5"/>',
+      '<path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/>',
+      '<circle cx="12" cy="12" r="1"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(45 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(-45 12 12)"/>',
+      '<polygon points="12 2.5 20.2 7.25 20.2 16.75 12 21.5 3.8 16.75 3.8 7.25"/><circle cx="12" cy="12" r="4.2"/>',
+      '<path d="M4 4c5 0 5 16 10 16s5-16 6-16"/><path d="M20 20c-5 0-5-16-10-16s-5 16-6 16"/><line x1="7" y1="8" x2="17" y2="8"/><line x1="7" y1="16" x2="17" y2="16"/>',
+      '<line x1="3" y1="21" x2="21" y2="21"/><line x1="6" y1="18" x2="6" y2="10"/><line x1="10" y1="18" x2="10" y2="10"/><line x1="14" y1="18" x2="14" y2="10"/><line x1="18" y1="18" x2="18" y2="10"/><polygon points="12 3 20 8 4 8"/>',
+      '<circle cx="12" cy="12" r="9.5"/><line x1="2.5" y1="12" x2="21.5" y2="12"/><ellipse cx="12" cy="12" rx="4.5" ry="9.5"/>',
+      '<polyline points="8 7 3 12 8 17"/><polyline points="16 7 21 12 16 17"/><line x1="13.5" y1="5" x2="10.5" y2="19"/>',
+      '<line x1="12" y1="3" x2="12" y2="21"/><line x1="7" y1="21" x2="17" y2="21"/><path d="M4 7h16"/><path d="M4 7l-2 6h4l-2-6z"/><path d="M20 7l-2 6h4l-2-6z"/>',
+      '<path d="M12 2L4 21"/><path d="M12 2l8 19"/><circle cx="12" cy="5.5" r="1.7"/><path d="M6.5 15a8 8 0 0 0 11 0"/>',
+      '<polygon points="12 3 21 19 3 19"/><line x1="2" y1="13" x2="8.5" y2="11"/><line x1="15.5" y1="11" x2="22" y2="9"/><line x1="16.5" y1="13" x2="22" y2="14"/>'
+    ];
 
-    // Baseline offline/instant data (zero CLS)
-    const BOARDS = {
-      all: [
-        { avatar: 'MK', name: 'Nguyễn Minh Khôi', school: 'THPT Chuyên KHTN', streak: '14 đề tuần này', score: '9.85đ', scale: 0.985, gems: '+240 Ngọc' },
-        { avatar: 'KL', name: 'Trần Khánh Linh', school: 'THPT Lê Quý Đôn', streak: '12 đề tuần này', score: '9.60đ', scale: 0.96, gems: '+195 Ngọc' },
-        { avatar: 'HN', name: 'Lê Hoàng Nam', school: 'THPT Phan Châu Trinh', streak: '11 đề tuần này', score: '9.50đ', scale: 0.95, gems: '+170 Ngọc' }
-      ],
-      math: [
-        { avatar: 'MK', name: 'Nguyễn Minh Khôi', school: 'Chuyên Toán KHTN', streak: '10 đề Toán VDC', score: '9.90đ', scale: 0.99, gems: '+180 Ngọc' },
-        { avatar: 'BA', name: 'Phạm Bảo Anh', school: 'THPT Chu Văn An', streak: '9 đề Toán 2025', score: '9.65đ', scale: 0.965, gems: '+155 Ngọc' },
-        { avatar: 'ĐP', name: 'Vũ Đức Phúc', school: 'THPT Kim Liên', streak: '8 đề Toán 11–12', score: '9.45đ', scale: 0.945, gems: '+130 Ngọc' }
-      ],
-      cs: [
-        { avatar: 'KL', name: 'Trần Khánh Linh', school: 'Đội tuyển Tin LQĐ', streak: '11 đề Python & SQL', score: '9.80đ', scale: 0.98, gems: '+175 Ngọc' },
-        { avatar: 'HN', name: 'Lê Hoàng Nam', school: 'THPT Phan Châu Trinh', streak: '10 đề Thuật toán', score: '9.60đ', scale: 0.96, gems: '+150 Ngọc' },
-        { avatar: 'QM', name: 'Đặng Quang Minh', school: 'THPT Gia Định', streak: '9 đề CS & ICT', score: '9.40đ', scale: 0.94, gems: '+125 Ngọc' }
-      ]
-    };
+    const slotsHtml = MAGIC_SUBJECT_PATHS.map((paths, idx) => {
+      const deg = idx * 30;
+      return `<div class="cyl-magic-slot" style="--angle:${deg}deg"><div class="cyl-magic-glyph"><div class="cyl-magic-glyph-upright"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round">${paths}</svg></div></div></div>`;
+    }).join('');
 
-    const IN_PAGE_TABLE_DATA = {
-      all: [
-        { rank: 4, name: 'Phạm Bảo Anh', school: 'Lớp 12A2 • THPT Chu Văn An', streak: 10, score: '9.40', gems: '+140 Ngọc' },
-        { rank: 5, name: 'Đặng Quang Minh', school: 'Lớp 12CTin • THPT Gia Định', streak: 9, score: '9.35', gems: '+125 Ngọc' },
-        { rank: 6, name: 'Vũ Đức Phúc', school: 'Lớp 11T2 • THPT Kim Liên', streak: 9, score: '9.25', gems: '+110 Ngọc' },
-        { rank: 7, name: 'Hoàng Thùy Dương', school: 'Lớp 12A • THPT Chuyên Sư Phạm', streak: 8, score: '9.15', gems: '+95 Ngọc' },
-        { rank: 8, name: 'Bùi Tuấn Kiệt', school: 'Lớp 12Tin • THPT Chuyên Lương Thế Vinh', streak: 8, score: '9.05', gems: '+85 Ngọc' },
-        { rank: 9, name: 'Nguyễn Phương Thảo', school: 'Lớp 11A1 • THPT Việt Đức', streak: 7, score: '8.95', gems: '+70 Ngọc' },
-        { rank: 10, name: 'Trần Quốc Đạt', school: 'Lớp 12A3 • THPT Thăng Long', streak: 7, score: '8.85', gems: '+60 Ngọc' }
-      ],
-      math: [
-        { rank: 4, name: 'Nguyễn Ngọc Anh', school: 'Lớp 12A • THPT Chuyên Hà Nội - Amsterdam', streak: 8, score: '9.30', gems: '+115 Ngọc' },
-        { rank: 5, name: 'Lê Gia Huy', school: 'Lớp 12T1 • THPT Chuyên Lê Hồng Phong', streak: 7, score: '9.20', gems: '+100 Ngọc' },
-        { rank: 6, name: 'Trần Tuấn Dũng', school: 'Lớp 12A1 • THPT Yên Hòa', streak: 7, score: '9.10', gems: '+90 Ngọc' },
-        { rank: 7, name: 'Hoàng Minh Châu', school: 'Lớp 11A1 • THPT Chuyên Lam Sơn', streak: 6, score: '9.00', gems: '+80 Ngọc' },
-        { rank: 8, name: 'Đỗ Tiến Đạt', school: 'Lớp 12A4 • THPT Cầu Giấy', streak: 6, score: '8.90', gems: '+70 Ngọc' },
-        { rank: 9, name: 'Vũ Thảo Vy', school: 'Lớp 12T2 • THPT Chuyên Bắc Ninh', streak: 6, score: '8.80', gems: '+60 Ngọc' },
-        { rank: 10, name: 'Phan Nhật Minh', school: 'Lớp 11A2 • THPT Chuyên Phan Bội Châu', streak: 5, score: '8.75', gems: '+50 Ngọc' }
-      ],
-      cs: [
-        { rank: 4, name: 'Bùi Tuấn Kiệt', school: 'Lớp 12Tin • THPT Chuyên LTV', streak: 8, score: '9.25', gems: '+110 Ngọc' },
-        { rank: 5, name: 'Nguyễn Quốc Việt', school: 'Lớp 11Tin • THPT Chuyên Thái Bình', streak: 8, score: '9.15', gems: '+95 Ngọc' },
-        { rank: 6, name: 'Lâm Hải Đăng', school: 'Lớp 12Tin • THPT Chuyên Nguyễn Du', streak: 7, score: '9.05', gems: '+85 Ngọc' },
-        { rank: 7, name: 'Trần Văn Hưng', school: 'Lớp 12A • THPT Chuyên KHTN', streak: 7, score: '8.95', gems: '+75 Ngọc' },
-        { rank: 8, name: 'Đinh Hồng Phúc', school: 'Lớp 11Tin • THPT Chuyên Hạ Long', streak: 6, score: '8.85', gems: '+65 Ngọc' },
-        { rank: 9, name: 'Lý Gia Bảo', school: 'Lớp 12Tin • THPT Năng Khiếu ĐHQG', streak: 6, score: '8.75', gems: '+55 Ngọc' },
-        { rank: 10, name: 'Vũ Đức Trọng', school: 'Lớp 11A • THPT Nguyễn Huệ', streak: 5, score: '8.70', gems: '+50 Ngọc' }
-      ]
-    };
+    const magicCircleMarkup = `
+      <div class="cyl-magic-track-outer"></div>
+      <div class="cyl-magic-track-inner"></div>
+      <div class="cyl-magic-ticks"></div>
+      <div class="cyl-magic-rotator">${slotsHtml}</div>
+    `;
 
-    let timer = null;
-    let currentActiveKey = 'all';
-    const LIVE_DATA_CACHE = {};
+    document.querySelectorAll('#bang-vang .cyl-magic-floor').forEach((floorEl) => {
+      floorEl.innerHTML = magicCircleMarkup;
+    });
 
     const getInitials = (fullname) => {
       if (!fullname) return 'HV';
@@ -3020,268 +2994,121 @@
       return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
     };
 
-    const renderPodiumStage = (rows) => {
-      [1, 2, 3].forEach((rankIdx) => {
-        const d = rows[rankIdx - 1];
-        if (!d) return;
-        const av = document.getElementById('chAvatar' + rankIdx);
-        const nm = document.getElementById('chName' + rankIdx);
-        const sc = document.getElementById('chSchool' + rankIdx);
-        const st = document.getElementById('chStreak' + rankIdx);
-        const val = document.getElementById('chScore' + rankIdx);
-        const bar = document.getElementById('chBar' + rankIdx);
-        const gm = document.getElementById('chGems' + rankIdx);
-
-        if (av) av.textContent = d.avatar;
-        if (nm) nm.textContent = d.name;
-        if (sc) sc.textContent = d.school;
-        if (st) st.textContent = d.streak;
-        if (val) val.textContent = d.score;
-        if (gm) gm.textContent = d.gems;
-        if (bar) {
-          bar.style.setProperty('--p-scale', '0.25');
-          requestAnimationFrame(() => {
-            requestAnimationFrame(() => {
-              bar.style.setProperty('--p-scale', String(d.scale));
-            });
-          });
-        }
-      });
+    const formatGems = (val) => {
+      const n = Number(val);
+      if (!Number.isFinite(n) || n < 0) return '0';
+      return Number.isInteger(n) ? String(n) : n.toFixed(1);
     };
 
-    const renderInPageTable = (key) => {
-      if (!tableBody) return;
-      const rows = IN_PAGE_TABLE_DATA[key] || IN_PAGE_TABLE_DATA.all;
-      tableBody.innerHTML = '';
+    const FALLBACK_TOP3 = [
+      { fullname: 'Nguyễn Minh Khôi', gradeLevel: '12', totalExams: 14, avgScore: 9.85, points: 240, avatarUrl: null },
+      { fullname: 'Trần Khánh Linh', gradeLevel: '12', totalExams: 12, avgScore: 9.60, points: 195, avatarUrl: null },
+      { fullname: 'Lê Hoàng Nam', gradeLevel: '11', totalExams: 11, avgScore: 9.50, points: 170, avatarUrl: null }
+    ];
 
-      rows.forEach(item => {
-        const tr = document.createElement('tr');
-        const initials = getInitials(item.name);
+    let currentTop3 = FALLBACK_TOP3.slice();
+    let hasAnimatedCountUp = false;
 
-        tr.innerHTML = `
-          <td>
-            <span class="champ-rank-badge">#${item.rank < 10 ? '0' + item.rank : item.rank}</span>
-          </td>
-          <td>
-            <div class="champ-user-cell">
-              <div class="champ-user-mini-av">${initials}</div>
-              <div>
-                <strong class="champ-user-name">${item.name}</strong>
-                <span class="champ-user-school">${item.school}</span>
-              </div>
-            </div>
-          </td>
-          <td style="text-align: center; color: var(--muted); font-weight: 600;">${item.streak} đề</td>
-          <td style="text-align: right;">
-            <strong class="champ-score-val">${item.score}</strong> <span style="font-size: 11px; color: var(--muted);">/ 10đ</span>
-          </td>
-          <td style="text-align: right;">
-            <span class="champ-gems-pill">
-              <svg class="ic-inline" style="width: 12px; height: 12px;"><use href="#iconGem" /></svg>
-              <span>${item.gems}</span>
-            </span>
-          </td>
-        `;
-        tableBody.appendChild(tr);
-      });
-    };
-
-    // Cập nhật Banner vị trí cá nhân theo trạng thái đăng nhập thực tế
-    const updatePersonalBanner = (liveList) => {
-      try {
-        const authDataStr = localStorage.getItem('schoolify-auth-storage');
-        let authUser = null;
-        if (authDataStr) {
-          const parsed = JSON.parse(authDataStr);
-          if (parsed?.state?.isAuthenticated && parsed?.state?.user) {
-            authUser = parsed.state.user;
-          }
-        }
-
-        const bannerAvatar = document.querySelector('.champ-user-avatar');
-        const bannerRankTag = document.querySelector('.champ-user-rank-tag');
-        const bannerSub = document.querySelector('.champ-user-sub');
-        const bannerTarget = document.querySelector('.champ-user-target');
-        const bannerCta = document.querySelector('.champ-user-cta');
-
-        if (authUser) {
-          const initials = getInitials(authUser.fullname || authUser.name || 'Học Viên');
-          if (bannerAvatar) bannerAvatar.textContent = initials;
-
-          let myRank = null;
-          if (Array.isArray(liveList)) {
-            const idx = liveList.findIndex(
-              (u) => u.userId === authUser.id || (authUser.email && u.email === authUser.email)
-            );
-            if (idx !== -1) myRank = idx + 1;
-          }
-
-          if (bannerRankTag) {
-            bannerRankTag.textContent = myRank
-              ? `HẠNG #${myRank < 10 ? '0' + myRank : myRank} TOÀN QUỐC`
-              : 'ĐÃ THAM GIA BẢNG VÀNG';
-          }
-
-          if (bannerSub) {
-            const exams = authUser.quizzesCompleted || authUser.totalExams || 6;
-            const points = authUser.exam_points ?? authUser.points ?? 135;
-            bannerSub.innerHTML = `Hoàn thành <strong>${exams} đề tuần này</strong> • Điểm tích lũy: <strong>${points} Tia Sáng</strong>`;
-          }
-
-          if (bannerTarget) {
-            bannerTarget.innerHTML = `Mục tiêu: <strong>Lọt Top 20 tuần</strong> bứt phá điểm số`;
-          }
-
-          if (bannerCta) {
-            bannerCta.textContent = 'Vào phòng thi ngay →';
-            bannerCta.setAttribute('href', '/exam-room');
-            bannerCta.removeAttribute('data-open-login');
-          }
-        } else {
-          // Chưa đăng nhập (hiển thị chế độ khách)
-          if (bannerAvatar) bannerAvatar.textContent = 'HV';
-          if (bannerRankTag) bannerRankTag.textContent = 'HẠNG #42 TOÀN QUỐC (MẪU)';
-          if (bannerSub) {
-            bannerSub.innerHTML = 'Đăng nhập để ghi danh vào <strong>Bảng Vàng Toàn Quốc</strong>';
-          }
-          if (bannerTarget) {
-            bannerTarget.innerHTML = 'Nhận ngay <strong>9 Tia Sáng / ngày</strong> trải nghiệm';
-          }
-          if (bannerCta) {
-            bannerCta.textContent = 'Đăng nhập ghi danh →';
-            bannerCta.setAttribute('href', '#');
-            bannerCta.setAttribute('data-open-login', 'true');
-          }
-        }
-      } catch (err) {
-        // Safe fallback
-      }
-    };
-
-    // Gọi API Backend thật để nạp dữ liệu Bảng Xếp Hạng
-    const fetchLiveLeaderboard = async (key) => {
-      if (LIVE_DATA_CACHE[key]) {
-        applyLiveData(key, LIVE_DATA_CACHE[key]);
+    const animateGemCounter = (el, targetVal, delayMs) => {
+      if (!el) return;
+      const target = Math.max(0, Number(targetVal) || 0);
+      if (prefersReducedMotion) {
+        el.textContent = `${formatGems(target)} Ngọc Tri Thức`;
         return;
       }
-
-      try {
-        const subjectParam = key === 'math' ? 'math' : key === 'cs' ? 'cs' : '';
-        const url = `/api/v1/catalog/leaderboard${subjectParam ? '?subject=' + subjectParam : ''}`;
-        const res = await fetch(url);
-        if (!res.ok) return;
-
-        const json = await res.json();
-        if (json?.success && Array.isArray(json?.data) && json.data.length >= 3) {
-          LIVE_DATA_CACHE[key] = json.data;
-          applyLiveData(key, json.data);
-        }
-      } catch (err) {
-        // Nếu fetch lỗi, dữ liệu mặc định đã sẵn sàng
-      }
+      setTimeout(() => {
+        const dur = 760;
+        const startT = performance.now();
+        const isDecimal = !Number.isInteger(target);
+        const step = (now) => {
+          const p = Math.min(1, (now - startT) / dur);
+          const eased = 1 - Math.pow(1 - p, 3);
+          const cur = target * eased;
+          el.textContent = `${isDecimal ? cur.toFixed(1) : Math.round(cur)} Ngọc Tri Thức`;
+          if (p < 1) requestAnimationFrame(step);
+          else el.textContent = `${formatGems(target)} Ngọc Tri Thức`;
+        };
+        requestAnimationFrame(step);
+      }, delayMs);
     };
 
-    const applyLiveData = (key, list) => {
-      if (!Array.isArray(list) || list.length < 3) return;
+    const renderTop3 = (rows, runCountAnim = false) => {
+      [1, 2, 3].forEach((rankIdx) => {
+        const d = rows[rankIdx - 1] || FALLBACK_TOP3[rankIdx - 1];
+        const av = document.getElementById('chAvatar' + rankIdx);
+        const nm = document.getElementById('chName' + rankIdx);
+        const meta = document.getElementById('chSchool' + rankIdx);
+        const gm = document.getElementById('chGems' + rankIdx);
+        const initials = getInitials(d.fullname);
 
-      // Map 3 quán quân hàng đầu
-      BOARDS[key] = [
-        {
-          avatar: getInitials(list[0].fullname),
-          name: list[0].fullname,
-          school: list[0].schoolName || 'THPT Chuyên',
-          streak: `${list[0].totalExams || 14} đề tuần này`,
-          score: `${Number(list[0].avgScore || 9.85).toFixed(2)}đ`,
-          scale: Number(list[0].scale || 0.985),
-          gems: `+${list[0].gems || 240} Ngọc`
-        },
-        {
-          avatar: getInitials(list[1].fullname),
-          name: list[1].fullname,
-          school: list[1].schoolName || 'THPT Chuyên',
-          streak: `${list[1].totalExams || 12} đề tuần này`,
-          score: `${Number(list[1].avgScore || 9.60).toFixed(2)}đ`,
-          scale: Number(list[1].scale || 0.96),
-          gems: `+${list[1].gems || 195} Ngọc`
-        },
-        {
-          avatar: getInitials(list[2].fullname),
-          name: list[2].fullname,
-          school: list[2].schoolName || 'THPT Chuyên',
-          streak: `${list[2].totalExams || 11} đề tuần này`,
-          score: `${Number(list[2].avgScore || 9.50).toFixed(2)}đ`,
-          scale: Number(list[2].scale || 0.95),
-          gems: `+${list[2].gems || 170} Ngọc`
+        if (av) {
+          av.innerHTML = '';
+          const url = typeof d.avatarUrl === 'string' ? d.avatarUrl.trim() : '';
+          if (url && (/^https?:\/\//i.test(url) || url.startsWith('/'))) {
+            const img = document.createElement('img');
+            img.src = url;
+            img.alt = d.fullname || '';
+            img.onerror = () => { av.textContent = initials; };
+            av.appendChild(img);
+          } else {
+            av.textContent = initials;
+          }
         }
-      ];
-
-      // Map top 4 đến top 10
-      if (list.length >= 4) {
-        IN_PAGE_TABLE_DATA[key] = list.slice(3, 10).map((u, i) => ({
-          rank: i + 4,
-          name: u.fullname,
-          school: u.schoolName || 'THPT Chuẩn Bộ',
-          streak: u.totalExams || 8,
-          score: Number(u.avgScore || 9.0).toFixed(2),
-          gems: `+${u.gems || 100} Ngọc`
-        }));
-      }
-
-      // Nếu tab hiện tại khớp với key vừa tải xong, cập nhật giao diện ngay
-      if (currentActiveKey === key) {
-        renderPodiumStage(BOARDS[key]);
-        renderInPageTable(key);
-      }
-
-      updatePersonalBanner(list);
+        if (nm) nm.textContent = d.fullname || 'Học viên Schoolify';
+        if (meta) {
+          const gradeStr = d.gradeLevel ? `Lớp ${d.gradeLevel}` : 'THPT';
+          const examsCount = Number.isFinite(Number(d.totalExams)) ? Number(d.totalExams) : 0;
+          const avg = Number(d.avgScore || 0).toFixed(2);
+          meta.textContent = `${gradeStr} • ${examsCount} đề • TB ${avg}đ`;
+        }
+        if (gm) {
+          const pts = d.points != null ? Number(d.points) : 0;
+          if (runCountAnim) {
+            const delay = rankIdx === 3 ? 220 : rankIdx === 2 ? 380 : 540;
+            animateGemCounter(gm, pts, delay);
+          } else {
+            gm.textContent = `${formatGems(pts)} Ngọc Tri Thức`;
+          }
+        }
+      });
     };
 
-    tabs.forEach((tab) => {
-      tab.addEventListener('click', () => {
-        const key = tab.getAttribute('data-board');
-        if (!key || tab.classList.contains('is-active')) return;
+    renderTop3(currentTop3, false);
 
-        currentActiveKey = key;
-        tabs.forEach((t) => t.classList.toggle('is-active', t === tab));
-
-        if (!prefersReducedMotion) {
-          podium.classList.remove('is-switching');
-          void podium.offsetWidth;
-          podium.classList.add('is-switching');
-          clearTimeout(timer);
-          timer = setTimeout(() => podium.classList.remove('is-switching'), 520);
-        }
-
-        const rows = BOARDS[key];
-        if (rows) {
-          renderPodiumStage(rows);
-          renderInPageTable(key);
-        }
-
-        // Tải dữ liệu thật cho tab vừa chọn
-        fetchLiveLeaderboard(key);
-      });
-    });
-
-    // Toggle In-Page Table Collapse/Expand
-    if (toggleBtn && boardExpand) {
-      toggleBtn.addEventListener('click', () => {
-        const isCollapsed = boardExpand.classList.toggle('is-collapsed');
-        if (toggleLabel) {
-          toggleLabel.textContent = isCollapsed
-            ? 'Xem đầy đủ Top 10 Cao Thủ Tuần ▼'
-            : 'Thu gọn Bảng xếp hạng ▲';
-        }
-      });
+    // Trigger staggered pop-up + gem count-up when entering viewport
+    if ('IntersectionObserver' in window) {
+      const obs = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting && !hasAnimatedCountUp) {
+              hasAnimatedCountUp = true;
+              arena.classList.add('is-visible');
+              renderTop3(currentTop3, true);
+              obs.unobserve(arena);
+            }
+          });
+        },
+        { threshold: 0.22 }
+      );
+      obs.observe(arena);
+      addCleanup(() => obs.disconnect());
+    } else {
+      arena.classList.add('is-visible');
     }
 
-    // Khởi tạo ban đầu
-    renderPodiumStage(BOARDS.all);
-    renderInPageTable('all');
-    updatePersonalBanner();
-
-    // Tự động nạp dữ liệu thật từ Backend API
-    fetchLiveLeaderboard('all');
+    // Load live Top 3 VIPs from Backend API
+    fetch('/api/v1/catalog/leaderboard')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!isHomepageActive || !json?.success || !Array.isArray(json?.data) || !json.data.length) return;
+        const liveTop = json.data.slice(0, 3);
+        while (liveTop.length < 3) {
+          liveTop.push(FALLBACK_TOP3[liveTop.length]);
+        }
+        currentTop3 = liveTop;
+        renderTop3(currentTop3, hasAnimatedCountUp);
+      })
+      .catch(() => {});
   }
 
   function initSubpageRoutePreview() {
