@@ -2094,7 +2094,7 @@ html.no-gsap .flight-journey-pin {
   --ori-pin-h: calc(100vh - var(--ori-bar));
   --ori-pin-h: calc(100dvh - var(--ori-bar));
   --ori-fold: 300px;
-  --ori-gap: 170px;
+  --ori-gap: 100px;
   --ori-serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif;
   --ori-sans: var(--font, 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif);
   --ori-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
@@ -2128,7 +2128,7 @@ html.no-gsap .flight-journey-pin {
 }
 
 #cong-nghe .ori-pillar.ori-intro {
-  height: calc(var(--ori-pin-h) * 2 + 420px);
+  height: calc(var(--ori-pin-h) * 2 + 240px);
 }
 
 #cong-nghe .ori-pillar + .ori-pillar {

@@ -4155,17 +4155,16 @@
       const oriSection = document.getElementById('cong-nghe');
       const oriBarPx = oriSection ? parseFloat(getComputedStyle(oriSection).getPropertyValue('--ori-bar')) || 80 : 80;
       const oriFoldPx = oriSection ? parseFloat(getComputedStyle(oriSection).getPropertyValue('--ori-fold')) || 300 : 300;
-      let oriIntroY = 0;
       const oriIntroEl = document.querySelector('#cong-nghe .ori-pillar.ori-intro');
       if (oriIntroEl) {
         const ir = oriIntroEl.getBoundingClientRect();
         const introStopY = Math.round(ir.top + y - oriBarPx + 50);
         if (introStopY > cdEnd + 20 && introStopY < ctaTargetY - 180) {
-          oriIntroY = introStopY;
           dwellStops.push({
             targetY: introStopY,
             dwellMs: 2450,
             brakeDist: 280,
+            fastApproach: true,
             visited: false,
             onArrive: () => {
               if (typeof window.__triggerOriIntroDwell === 'function') {
@@ -4183,6 +4182,8 @@
           dwellStops.push({
             targetY: stopY,
             dwellMs: isMobile ? 1600 : 2100,
+            brakeDist: 280,
+            fastApproach: true,
             visited: false
           });
         }
@@ -4250,7 +4251,7 @@
         }
       });
 
-      return { cdTop, pinDist, cdEnd, oriIntroY, ctaTargetY, dwellStops, focalPoints, isMobile };
+      return { cdTop, pinDist, cdEnd, ctaTargetY, dwellStops, focalPoints, isMobile };
     };
 
     const setAutoUi = (on) => {
@@ -4371,9 +4372,9 @@
             return;
           }
           // Giảm tốc êm ái khi tiến vào điểm dừng
-          const isOriIntroStop = Boolean(tour.oriIntroY && Math.abs(nextDwell.targetY - tour.oriIntroY) < 4);
-          if (isOriIntroStop) speedBlend = 15.0;
-          targetSpeed = Math.max(50, distToStop * (isOriIntroStop ? 2.4 : 2.1));
+          const isFastSlide = Boolean(nextDwell.fastApproach);
+          if (isFastSlide) speedBlend = 15.0;
+          targetSpeed = Math.max(50, distToStop * (isFastSlide ? 2.4 : 2.1));
         } else if (rem < 420) {
           targetSpeed = Math.max(42, rem * 1.28);
         } else if (curY >= tour.cdTop - 30 && curY <= tour.cdEnd) {
@@ -4398,8 +4399,8 @@
               speedBlend = 14.0;
             }
           }
-        } else if (tour.oriIntroY && curY > tour.cdEnd && curY < tour.oriIntroY - stopBrakeDist) {
-          targetSpeed = tour.isMobile ? 1350 : 1950;
+        } else if (nextDwell && nextDwell.fastApproach && curY > tour.cdEnd) {
+          targetSpeed = tour.isMobile ? 1280 : 1850;
           speedBlend = 15.5;
         } else {
           for (let i = 0; i < tour.focalPoints.length; i++) {
