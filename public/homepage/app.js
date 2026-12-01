@@ -3696,6 +3696,86 @@
       heroPlane.addEventListener('keydown', onHeroPlaneKey);
     }
 
+    // Custom "click!" pointer cursor when hovering #heroShipRig on desktop
+    const heroCursor = document.getElementById('heroPlaneCursor');
+    const finePointerMq = window.matchMedia('(hover: hover) and (pointer: fine)');
+    let cursorVisible = false;
+    let cursorPressed = false;
+    let lastCursorX = -999;
+    let lastCursorY = -999;
+
+    const syncCursorTransform = () => {
+      if (!heroCursor) return;
+      const sc = !cursorVisible ? 0.76 : cursorPressed ? 0.88 : 1;
+      heroCursor.style.transform = `translate3d(${lastCursorX}px, ${lastCursorY}px, 0) translate(-50%, -50%) scale(${sc})`;
+    };
+
+    const hideHeroCursor = () => {
+      if (!heroCursor || !cursorVisible) return;
+      cursorVisible = false;
+      cursorPressed = false;
+      heroCursor.classList.remove('is-visible');
+      syncCursorTransform();
+    };
+
+    const onPlanePointerEnter = (e) => {
+      if (!heroCursor || e.pointerType === 'touch' || !finePointerMq.matches) return;
+      lastCursorX = e.clientX;
+      lastCursorY = e.clientY;
+      cursorVisible = true;
+      heroCursor.classList.toggle('is-active-tour', autoActive);
+      heroCursor.classList.add('is-visible');
+      syncCursorTransform();
+    };
+
+    const onPlanePointerMove = (e) => {
+      if (!heroCursor || e.pointerType === 'touch' || !finePointerMq.matches) return;
+      lastCursorX = e.clientX;
+      lastCursorY = e.clientY;
+      if (!cursorVisible) {
+        cursorVisible = true;
+        heroCursor.classList.add('is-visible');
+      }
+      heroCursor.classList.toggle('is-active-tour', autoActive);
+      syncCursorTransform();
+    };
+
+    const onPlanePointerDown = (e) => {
+      if (!cursorVisible || e.pointerType === 'touch') return;
+      cursorPressed = true;
+      syncCursorTransform();
+    };
+
+    const onPlanePointerUp = () => {
+      if (!cursorVisible) return;
+      cursorPressed = false;
+      if (heroCursor) heroCursor.classList.toggle('is-active-tour', autoActive);
+      syncCursorTransform();
+    };
+
+    const onWindowScrollHideCursor = () => {
+      if (!cursorVisible || !heroPlane) return;
+      const r = heroPlane.getBoundingClientRect();
+      if (
+        lastCursorX < r.left ||
+        lastCursorX > r.right ||
+        lastCursorY < r.top ||
+        lastCursorY > r.bottom
+      ) {
+        hideHeroCursor();
+      }
+    };
+
+    if (heroPlane && heroCursor) {
+      heroPlane.addEventListener('pointerenter', onPlanePointerEnter, { passive: true });
+      heroPlane.addEventListener('pointermove', onPlanePointerMove, { passive: true });
+      heroPlane.addEventListener('pointerleave', hideHeroCursor, { passive: true });
+      heroPlane.addEventListener('pointerdown', onPlanePointerDown, { passive: true });
+      window.addEventListener('pointerup', onPlanePointerUp, { passive: true });
+      window.addEventListener('scroll', onWindowScrollHideCursor, { passive: true });
+      window.addEventListener('blur', hideHeroCursor);
+    }
+
     autoBtn.addEventListener('click', () => {
       if (autoActive) stopAuto(false);
       else startAuto();
@@ -3743,7 +3823,14 @@
       if (heroPlane) {
         heroPlane.removeEventListener('click', onHeroPlaneClick);
         heroPlane.removeEventListener('keydown', onHeroPlaneKey);
+        heroPlane.removeEventListener('pointerenter', onPlanePointerEnter);
+        heroPlane.removeEventListener('pointermove', onPlanePointerMove);
+        heroPlane.removeEventListener('pointerleave', hideHeroCursor);
+        heroPlane.removeEventListener('pointerdown', onPlanePointerDown);
       }
+      window.removeEventListener('pointerup', onPlanePointerUp);
+      window.removeEventListener('scroll', onWindowScrollHideCursor);
+      window.removeEventListener('blur', hideHeroCursor);
       window.removeEventListener('wheel', onUserInput);
       window.removeEventListener('touchstart', onUserInput);
       window.removeEventListener('pointerdown', onUserInput);
