@@ -254,7 +254,7 @@ export default function AdminAchievementsPage() {
       description: 'Hoàn thành 1 trong các điều kiện...',
       icon: '🏆',
       category: 'LEARNING',
-      ruleType: 'CUSTOM',
+      ruleType: 'EXAM_COUNT',
       threshold: 1,
       rewardType: 'GEM',
       rewardValue: 2,
@@ -1274,9 +1274,30 @@ export default function AdminAchievementsPage() {
                 </label>
                 <select
                   value={editingItem.category || 'LEARNING'}
-                  onChange={(e) =>
-                    setEditingItem((prev) => (prev ? { ...prev, category: e.target.value } : prev))
-                  }
+                  onChange={(e) => {
+                    const nextCat = e.target.value;
+                    const defaultRuleByCategory: Record<string, string> = {
+                      LEARNING: 'EXAM_COUNT',
+                      EXAM: 'EXAM_COUNT',
+                      SCORE: 'HIGH_SCORE_8_COUNT',
+                      STREAK: 'STREAK_DAYS',
+                      FORUM: 'FORUM_POST_COUNT',
+                      LEADERBOARD: 'TOP1_LEADERBOARD',
+                    };
+                    setEditingItem((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            category: nextCat,
+                            ...(prev.category !== 'TIER' &&
+                            (!prev.ruleType || prev.ruleType === 'CUSTOM') &&
+                            defaultRuleByCategory[nextCat]
+                              ? { ruleType: defaultRuleByCategory[nextCat] }
+                              : {}),
+                          }
+                        : prev
+                    );
+                  }}
                   className="w-full h-9 px-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#00B8DD]"
                 >
                   <option value="TIER">5 Cấp Bậc (TIER)</option>
@@ -1306,6 +1327,34 @@ export default function AdminAchievementsPage() {
                 />
               </div>
             </div>
+
+            {editingItem.category !== 'TIER' && (
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Loại Điều Kiện (Tự Động Mở Khóa):
+                </label>
+                <select
+                  value={editingItem.ruleType || 'EXAM_COUNT'}
+                  onChange={(e) =>
+                    setEditingItem((prev) =>
+                      prev ? { ...prev, ruleType: e.target.value } : prev
+                    )
+                  }
+                  className="w-full h-9 px-2.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#00B8DD]"
+                >
+                  <option value="EXAM_COUNT">Hoàn thành bài luyện thi (Toán / Tin)</option>
+                  <option value="HIGH_SCORE_8_COUNT">Đạt điểm ≥ 8.0 bài luyện thi</option>
+                  <option value="HIGH_SCORE_COUNT">Đạt điểm ≥ 8.5 bài luyện thi</option>
+                  <option value="PERFECT_SCORE">Đạt điểm 10/10 bài luyện thi</option>
+                  <option value="FORUM_POST_COUNT">Đăng bài viết trên Diễn đàn</option>
+                  <option value="FORUM_COMMENT_COUNT">Bình luận / trả lời trên Diễn đàn</option>
+                  <option value="STREAK_DAYS">Số ngày học liên tục / điểm danh</option>
+                  <option value="LOGIN_COUNT">Đăng nhập hệ thống</option>
+                  <option value="TOP1_LEADERBOARD">Đạt Top 1 Bảng Xếp Hạng</option>
+                  <option value="CUSTOM">Tự động nhận diện theo mô tả / Admin trao thủ công</option>
+                </select>
+              </div>
+            )}
 
             <div className="space-y-1">
               <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">

@@ -31,6 +31,7 @@ const CATEGORIES = [
   { id: 'SCORE', label: 'Điểm Số' },
   { id: 'STREAK', label: 'Chuyên Cần' },
   { id: 'FORUM', label: 'Diễn Đàn' },
+  { id: 'SPECIAL', label: 'Đặc Biệt & BXH' },
 ];
 
 export default function StudentAchievementsPage() {
@@ -104,7 +105,17 @@ export default function StudentAchievementsPage() {
   }, []);
 
   const filtered =
-    category === 'ALL' ? items : items.filter((it) => it.category === category);
+    category === 'ALL'
+      ? items
+      : items.filter((it) => {
+          if (category === 'EXAM') {
+            return it.category === 'EXAM' || it.category === 'LEARNING';
+          }
+          if (category === 'SPECIAL') {
+            return it.category === 'SPECIAL' || it.category === 'LEADERBOARD';
+          }
+          return it.category === category;
+        });
 
   return (
     <div className="space-y-6">
