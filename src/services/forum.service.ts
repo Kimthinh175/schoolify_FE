@@ -1301,6 +1301,7 @@ export const forumService = {
       const res = await fetch('/api/v1/forum/posts', {
         method: 'POST',
         headers: getAuthHeaders(true),
+        credentials: 'include',
         body: JSON.stringify({
           title: payload.title.trim(),
           content: payload.content.trim(),
@@ -1330,6 +1331,12 @@ export const forumService = {
             viewsCount: 0,
           };
           saveCustomPost(post);
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(
+              new CustomEvent('tokens-updated', { detail: { refreshFromBackend: true } })
+            );
+            useNotificationsStore.getState().syncFromBackend().catch(() => {});
+          }
           return {
             ok: true,
             post,

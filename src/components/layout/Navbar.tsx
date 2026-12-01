@@ -31,6 +31,8 @@ import { TiaSangIcon, NgocIcon } from '@/components/ui/point-icons';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/auth.store';
 import { examPointsService } from '@/services/exam-points.service';
+import { achievementsService } from '@/services/achievements.service';
+import { useNotificationsStore } from '@/store/notifications.store';
 import { AdminPointsEditModal } from '@/components/features/admin/AdminPointsEditModal';
 import { toast } from 'sonner';
 
@@ -165,6 +167,12 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
     }
     setIsPointsLoading(true);
     try {
+      const normalizedRole = String(user.role || '').toUpperCase();
+      if (normalizedRole !== 'SUPER_ADMIN' && normalizedRole !== 'ADMIN') {
+        await achievementsService.getMyAchievements().catch(() => null);
+        useNotificationsStore.getState().syncFromBackend().catch(() => {});
+      }
+
       const balanceData = await examPointsService.getBalance(user.id);
       if (balanceData) {
         if (typeof balanceData.currentPoints === 'number') {
@@ -187,7 +195,7 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
     } finally {
       setIsPointsLoading(false);
     }
-  }, [isAuthenticated, user?.id]);
+  }, [isAuthenticated, user?.id, user?.role]);
 
   React.useEffect(() => {
     if (!isAuthenticated || !user?.id) {
