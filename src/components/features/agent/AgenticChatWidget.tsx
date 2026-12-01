@@ -393,6 +393,8 @@ export function AgenticChatWidget() {
     [getAuthSession]
   );
 
+const INITIAL_CHAT_TURNS = 5;
+
   // Chat & Session state (Chuẩn Gemini Workspace)
   const [sessionId, setSessionId] = React.useState<string>('');
   const [currentSessionTitle, setCurrentSessionTitle] = React.useState<string>('Cuộc trò chuyện mới');
@@ -419,6 +421,23 @@ export function AgenticChatWidget() {
   const [executingActionIdx, setExecutingActionIdx] = React.useState<string | null>(null);
   const [suggestions, setSuggestions] = React.useState<string[]>(DEFAULT_SUGGESTIONS);
   const [messages, setMessages] = React.useState<ChatMessage[]>([]);
+  const [hasMoreMessages, setHasMoreMessages] = React.useState(false);
+  const [nextBeforeIndex, setNextBeforeIndex] = React.useState<number | null>(null);
+  const [isLoadingOlder, setIsLoadingOlder] = React.useState(false);
+  const [isLoadingSession, setIsLoadingSession] = React.useState(false);
+
+  const messagesContainerRef = React.useRef<HTMLDivElement>(null);
+  const pendingScrollActionRef = React.useRef<
+    | 'bottom-instant'
+    | 'bottom-smooth'
+    | { type: 'preserve'; prevScrollHeight: number; prevScrollTop: number }
+    | null
+  >(null);
+  const isSendingRef = React.useRef(false);
+  const activeSessionRef = React.useRef('');
+  const wasOpenRef = React.useRef(false);
+  isSendingRef.current = isSending;
+  activeSessionRef.current = sessionId;
 
   // Tải danh sách phiên trò chuyện từ PostgreSQL (chỉ khi đã đăng nhập)
   const fetchSessionList = React.useCallback(
@@ -457,23 +476,33 @@ export function AgenticChatWidget() {
     [buildAuthHeaders, getAuthSession]
   );
 
-  // Tải nội dung của 1 session cụ thể
+  // Tải 5 câu hỏi cuối cùng của 1 session (lướt lên sẽ tải thêm nhóm cũ hơn)
   const loadSessionMessages = React.useCallback(
-    async (targetKey: string) => {
+    async (targetKey: string, options?: { preserveIfSending?: boolean }) => {
       if (!targetKey) return;
       const { isAuthenticated } = getAuthSession();
       if (!isAuthenticated) {
         setMessages([]);
+        setHasMoreMessages(false);
+        setNextBeforeIndex(null);
         setSuggestions(DEFAULT_SUGGESTIONS);
         return;
       }
       try {
-        const res = await fetch(`/api/v1/agent/chat/session/${encodeURIComponent(targetKey)}`, {
-          headers: buildAuthHeaders(false),
-        });
+        setIsLoadingSession(true);
+        const res = await fetch(
+          `/api/v1/agent/chat/session/${encodeURIComponent(targetKey)}?turns=${INITIAL_CHAT_TURNS}`,
+          {
+            headers: buildAuthHeaders(false),
+          }
+        );
         const json = await res.json();
+        if (options?.preserveIfSending && isSendingRef.current) return;
+        if (activeSessionRef.current && activeSessionRef.current !== targetKey) return;
+
         const history = json?.data?.messages;
         const sessMeta = json?.data?.session;
+        const pagination = json?.data?.pagination;
 
         if (sessMeta?.title) {
           setCurrentSessionTitle(sessMeta.title);
@@ -489,7 +518,12 @@ export function AgenticChatWidget() {
               id: m.id ? String(m.id) : `hist-${idx}-${Date.now()}`,
               timestamp: m.timestamp || 'Trước đây',
             }));
+          pendingScrollActionRef.current = 'bottom-instant';
           setMessages(realMsgs);
+          setHasMoreMessages(Boolean(pagination?.hasMore));
+          setNextBeforeIndex(
+            typeof pagination?.nextBefore === 'number' ? pagination.nextBefore : null
+          );
           const lastMsg = realMsgs[realMsgs.length - 1];
           if (Array.isArray((lastMsg as any)?.suggestions) && (lastMsg as any).suggestions.length > 0) {
             setSuggestions((lastMsg as any).suggestions);
@@ -497,14 +531,123 @@ export function AgenticChatWidget() {
             setSuggestions(DEFAULT_SUGGESTIONS);
           }
         } else {
+          pendingScrollActionRef.current = 'bottom-instant';
           setMessages([]);
+          setHasMoreMessages(false);
+          setNextBeforeIndex(null);
           setSuggestions(DEFAULT_SUGGESTIONS);
         }
       } catch {
-        setMessages([]);
+        if (!(options?.preserveIfSending && isSendingRef.current)) {
+          setMessages([]);
+          setHasMoreMessages(false);
+          setNextBeforeIndex(null);
+        }
+      } finally {
+        setIsLoadingSession(false);
       }
     },
     [buildAuthHeaders, getAuthSession]
+  );
+
+  // Tải thêm 5 câu hỏi cũ hơn khi người dùng lướt lên đầu khung chat
+  const loadOlderMessages = React.useCallback(async () => {
+    if (
+      !sessionId ||
+      !hasMoreMessages ||
+      isLoadingOlder ||
+      isLoadingSession ||
+      nextBeforeIndex === null ||
+      nextBeforeIndex <= 0
+    ) {
+      return;
+    }
+
+    const { isAuthenticated } = getAuthSession();
+    if (!isAuthenticated) return;
+
+    const targetKey = sessionId;
+    const cursor = nextBeforeIndex;
+    const container = messagesContainerRef.current;
+
+    try {
+      setIsLoadingOlder(true);
+      const res = await fetch(
+        `/api/v1/agent/chat/session/${encodeURIComponent(targetKey)}?turns=${INITIAL_CHAT_TURNS}&before=${cursor}`,
+        {
+          headers: buildAuthHeaders(false),
+        }
+      );
+      const json = await res.json();
+      if (activeSessionRef.current !== targetKey) return;
+
+      const history = json?.data?.messages;
+      const pagination = json?.data?.pagination;
+
+      if (Array.isArray(history) && history.length > 0) {
+        const olderMsgs: ChatMessage[] = history
+          .filter((m: any) => m.id !== 'welcome-msg')
+          .map((m: any, idx: number) => ({
+            ...m,
+            id: m.id ? String(m.id) : `hist-old-${cursor}-${idx}`,
+            timestamp: m.timestamp || 'Trước đây',
+          }));
+
+        pendingScrollActionRef.current = {
+          type: 'preserve',
+          prevScrollHeight: container?.scrollHeight ?? 0,
+          prevScrollTop: container?.scrollTop ?? 0,
+        };
+
+        setMessages((prev) => {
+          const seenIds = new Set(prev.map((p) => p.id));
+          const uniqueOlder = olderMsgs.filter((m) => !seenIds.has(m.id));
+          return [...uniqueOlder, ...prev];
+        });
+      }
+
+      setHasMoreMessages(Boolean(pagination?.hasMore));
+      setNextBeforeIndex(
+        typeof pagination?.nextBefore === 'number' ? pagination.nextBefore : null
+      );
+    } catch {
+      // Giữ nguyên danh sách hiện tại nếu lỗi mạng tạm thời
+    } finally {
+      setIsLoadingOlder(false);
+    }
+  }, [
+    sessionId,
+    hasMoreMessages,
+    isLoadingOlder,
+    isLoadingSession,
+    nextBeforeIndex,
+    getAuthSession,
+    buildAuthHeaders,
+  ]);
+
+  const handleMessagesScroll = React.useCallback(() => {
+    const el = messagesContainerRef.current;
+    if (!el) return;
+    if (el.scrollTop <= 60 && hasMoreMessages && !isLoadingOlder && !isLoadingSession) {
+      void loadOlderMessages();
+    }
+  }, [hasMoreMessages, isLoadingOlder, isLoadingSession, loadOlderMessages]);
+
+  const handleMessagesWheel = React.useCallback(
+    (e: React.WheelEvent<HTMLDivElement>) => {
+      const el = messagesContainerRef.current;
+      if (!el) return;
+      if (
+        e.deltaY < 0 &&
+        el.scrollTop <= 8 &&
+        hasMoreMessages &&
+        !isLoadingOlder &&
+        !isLoadingSession
+      ) {
+        void loadOlderMessages();
+      }
+    },
+    [hasMoreMessages, isLoadingOlder, isLoadingSession, loadOlderMessages]
   );
 
   // Khởi tạo session khi mở ứng dụng
@@ -515,11 +658,23 @@ export function AgenticChatWidget() {
         curSession = `sess-scl-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
         localStorage.setItem(SESSION_KEY, curSession);
       }
+      activeSessionRef.current = curSession;
       setSessionId(curSession);
       loadSessionMessages(curSession);
       fetchSessionList();
     } catch {}
   }, [fetchSessionList, loadSessionMessages]);
+
+  // Mỗi khi mở khung chat -> tải lại gọn 5 câu hỏi cuối của session hiện tại
+  React.useEffect(() => {
+    const justOpened = isOpen && !wasOpenRef.current;
+    wasOpenRef.current = isOpen;
+    if (!justOpened || !sessionId) return;
+    pendingScrollActionRef.current = 'bottom-instant';
+    if (!isSendingRef.current) {
+      void loadSessionMessages(sessionId, { preserveIfSending: true });
+    }
+  }, [isOpen, sessionId, loadSessionMessages]);
 
   // Tìm kiếm session có debounce nhẹ
   React.useEffect(() => {
@@ -536,9 +691,12 @@ export function AgenticChatWidget() {
     try {
       localStorage.setItem(SESSION_KEY, newSessKey);
     } catch {}
+    activeSessionRef.current = newSessKey;
     setSessionId(newSessKey);
     setCurrentSessionTitle('Cuộc trò chuyện mới');
     setMessages([]);
+    setHasMoreMessages(false);
+    setNextBeforeIndex(null);
     setSuggestions(DEFAULT_SUGGESTIONS);
     setEmotion('happy');
 
@@ -553,6 +711,7 @@ export function AgenticChatWidget() {
     try {
       localStorage.setItem(SESSION_KEY, sess.sessionKey);
     } catch {}
+    activeSessionRef.current = sess.sessionKey;
     setSessionId(sess.sessionKey);
     setCurrentSessionTitle(sess.title || 'Cuộc trò chuyện');
     await loadSessionMessages(sess.sessionKey);
@@ -660,9 +819,35 @@ export function AgenticChatWidget() {
     return () => window.removeEventListener('tokens-updated', syncDiamonds);
   }, []);
 
-  React.useEffect(() => {
-    if (isOpen) {
+  React.useLayoutEffect(() => {
+    const action = pendingScrollActionRef.current;
+    if (!action) return;
+    const container = messagesContainerRef.current;
+
+    if (typeof action === 'object' && action.type === 'preserve') {
+      if (container) {
+        const diff = container.scrollHeight - action.prevScrollHeight;
+        container.scrollTop = Math.max(0, action.prevScrollTop + diff);
+      }
+      pendingScrollActionRef.current = null;
+      return;
+    }
+
+    if (!isOpen) return;
+
+    if (action === 'bottom-instant') {
+      if (container) {
+        container.scrollTop = container.scrollHeight;
+      } else {
+        messagesEndRef.current?.scrollIntoView({ behavior: 'auto' });
+      }
+      pendingScrollActionRef.current = null;
+      return;
+    }
+
+    if (action === 'bottom-smooth') {
       messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+      pendingScrollActionRef.current = null;
     }
   }, [messages, isOpen, isSending]);
 
@@ -707,6 +892,7 @@ export function AgenticChatWidget() {
         }),
       };
 
+      pendingScrollActionRef.current = 'bottom-smooth';
       setMessages((prev) => [...prev, userMsg]);
       if (!textToSend) setInput('');
       sendStartTimeRef.current = Date.now();
@@ -767,6 +953,7 @@ export function AgenticChatWidget() {
               },
             ],
           };
+          pendingScrollActionRef.current = 'bottom-smooth';
           setMessages((prev) => [...prev, errAiMsg]);
           triggerTemporaryEmotion('sad', 4000);
           return;
@@ -823,6 +1010,7 @@ export function AgenticChatWidget() {
           vectorStats: payload?.vectorMemoryStats,
         };
 
+        pendingScrollActionRef.current = 'bottom-smooth';
         setMessages((prev) => [...prev, aiMsg]);
 
         // Cập nhật tiêu đề session tự động từ Backend (giống Gemini)
@@ -851,6 +1039,7 @@ export function AgenticChatWidget() {
           0.6,
           Number(((Date.now() - sendStartTimeRef.current) / 1000).toFixed(1))
         );
+        pendingScrollActionRef.current = 'bottom-smooth';
         setMessages((prev) => [
           ...prev,
           {
@@ -1246,16 +1435,19 @@ export function AgenticChatWidget() {
 
   const widgetLayerZ = isOpen
     ? outOfPointsModal.isOpen
-      ? 'z-40'
-      : 'z-[70]'
+      ? 'z-[995]'
+      : 'z-[999]'
     : dockAnimating || isDragging
-      ? 'z-[60]'
-      : 'z-40';
+      ? 'z-[995]'
+      : 'z-[990]';
 
   return (
     <>
       <div
         data-chat-root
+        data-lenis-prevent=""
+        data-lenis-prevent-wheel=""
+        data-lenis-prevent-touch=""
         onPointerDownCapture={touchActivity}
         onKeyDownCapture={touchActivity}
         onWheelCapture={touchActivity}
@@ -1378,6 +1570,9 @@ export function AgenticChatWidget() {
       {isOpen && (
         <div
           data-chat-open
+          data-lenis-prevent=""
+          data-lenis-prevent-wheel=""
+          data-lenis-prevent-touch=""
           className={`relative z-10 flex flex-col bg-white dark:bg-[#0B111E] border-2 border-[#00B8DD]/45 dark:border-[#00B8DD]/45 shadow-[0_24px_75px_-12px_rgba(0,184,221,0.32),0_20px_50px_-10px_rgba(2,6,23,0.52)] ring-1 ring-slate-900/5 dark:ring-white/10 overflow-hidden transition-all duration-200 animate-in fade-in slide-in-from-bottom-4 sm:zoom-in-95 ${
             isExpanded
               ? 'w-full h-[100dvh] rounded-none border-0 sm:border-2 sm:rounded-3xl sm:w-[min(94vw,760px)] lg:w-[min(90vw,920px)] xl:w-[min(88vw,1060px)] 2xl:w-[min(84vw,1160px)] sm:h-[min(86dvh,740px)] lg:h-[min(86dvh,780px)] xl:h-[min(88dvh,820px)]'
@@ -1524,7 +1719,12 @@ export function AgenticChatWidget() {
                 </div>
 
                 {/* Danh sách phiên trò chuyện phân nhóm */}
-                <div className="flex-1 overflow-y-auto p-2 space-y-2">
+                <div
+                  data-lenis-prevent=""
+                  data-lenis-prevent-wheel=""
+                  data-lenis-prevent-touch=""
+                  className="flex-1 overflow-y-auto overscroll-contain p-2 space-y-2"
+                >
                   {isLoadingSessions && sessions.length === 0 ? (
                     <div className="py-8 flex flex-col items-center justify-center gap-2 text-slate-400 text-xs">
                       <Loader2 className="w-4 h-4 animate-spin text-[#00B8DD]" />
@@ -1555,7 +1755,15 @@ export function AgenticChatWidget() {
             {/* Main Chat Canvas chuẩn Gemini */}
             <div className="flex-1 flex flex-col min-w-0 bg-white dark:bg-[#0B111E]">
               {/* Khu vực hiển thị hội thoại hoặc Màn hình chào mừng Gemini */}
-              <div className="flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-3.5 sm:px-5 py-3.5 sm:py-4 space-y-4">
+              <div
+                ref={messagesContainerRef}
+                onScroll={handleMessagesScroll}
+                onWheel={handleMessagesWheel}
+                data-lenis-prevent=""
+                data-lenis-prevent-wheel=""
+                data-lenis-prevent-touch=""
+                className="flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-3.5 sm:px-5 py-3.5 sm:py-4 space-y-4"
+              >
                 {messages.length === 0 ? (
                   /* Màn hình Chào mừng kiểu Gemini khi mở Phiên mới */
                   <div className="min-h-full flex flex-col items-center justify-start sm:justify-center max-w-xl mx-auto py-2 sm:py-4 text-center">
@@ -1594,6 +1802,25 @@ export function AgenticChatWidget() {
                 ) : (
                   /* Danh sách tin nhắn trong phiên đang mở */
                   <>
+                    {(hasMoreMessages || isLoadingOlder) && (
+                      <div className="flex justify-center pb-1">
+                        <button
+                          type="button"
+                          onClick={() => void loadOlderMessages()}
+                          disabled={isLoadingOlder}
+                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100/90 hover:bg-[#00B8DD]/15 dark:bg-slate-900 dark:hover:bg-[#00B8DD]/20 border border-slate-200/80 dark:border-slate-800 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:text-[#007D99] dark:hover:text-[#5CE1FF] transition-colors cursor-pointer disabled:opacity-60"
+                        >
+                          {isLoadingOlder ? (
+                            <>
+                              <Loader2 className="w-3 h-3 animate-spin text-[#00B8DD]" />
+                              <span>Đang tải tin nhắn cũ...</span>
+                            </>
+                          ) : (
+                            <span>↑ Lướt lên hoặc bấm để xem các câu hỏi trước</span>
+                          )}
+                        </button>
+                      </div>
+                    )}
                     {messages.map((msg, idx) => (
                       <div
                         key={msg.id ? `${msg.id}-${idx}` : `chat-msg-${idx}`}

@@ -513,7 +513,7 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
       {/* ── MAIN NAVBAR HEADER ── */}
       <header
         ref={headerRef}
-        className="fixed top-0 left-0 right-0 z-50 w-full transition-colors duration-200 border-b dark:border-slate-800 bg-white dark:bg-slate-950 border-slate-200/80 shadow-xs"
+        className="fixed top-0 left-0 right-0 z-[990] w-full transition-colors duration-200 border-b dark:border-slate-800 bg-white dark:bg-slate-950 border-slate-200/80 shadow-xs"
       >
         {/* Hidden measurer to compute exact desktop nav widths without layout flicker */}
         <div
@@ -1259,7 +1259,12 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
       {/* ── LOGIN ROLE DRAWER (RIGHT SIDEBAR) ── */}
       <AnimatePresence>
         {loginDrawerOpen && (
-          <div className="fixed inset-0 z-[100] overflow-hidden">
+          <div
+            data-lenis-prevent=""
+            data-lenis-prevent-wheel=""
+            data-lenis-prevent-touch=""
+            className="fixed inset-0 z-[999] overflow-hidden"
+          >
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -1303,7 +1308,7 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
                 </div>
 
                 {/* Drawer Body - Role Login Cards */}
-                <div className="flex-1 overflow-y-auto px-5 py-5 space-y-3">
+                <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-5 space-y-3" data-lenis-prevent="">
                   <div className="flex items-center justify-between mb-1.5 px-0.5">
                     <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
                       Chọn cổng đăng nhập
