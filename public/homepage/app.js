@@ -4181,7 +4181,7 @@
         if (stopY > cdEnd + 20 && stopY < ctaTargetY - 180) {
           dwellStops.push({
             targetY: stopY,
-            dwellMs: isMobile ? 1600 : 2100,
+            dwellMs: 3500,
             brakeDist: 280,
             fastApproach: true,
             visited: false
