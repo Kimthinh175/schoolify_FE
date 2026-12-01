@@ -2367,10 +2367,19 @@ html.dark #cong-nghe .ori-mini-card:focus-visible {
 
 #cong-nghe .ori-text p {
   margin: clamp(8px, 1.8vh, 16px) 0 0;
-  font-size: clamp(14px, min(1.5vw, 2.5vh), 18px);
+  font-size: clamp(14px, min(1.42vw, 2.35vh), 17.5px);
   color: var(--ori-ink-soft);
-  max-width: 25em;
-  line-height: 1.5;
+  max-width: 29em;
+  line-height: 1.54;
+}
+
+#cong-nghe .ori-text p + p {
+  margin-top: clamp(8px, 1.2vh, 12px);
+}
+
+#cong-nghe .ori-text p strong {
+  color: var(--ori-ink);
+  font-weight: 600;
 }
 
 #cong-nghe .ori-text .ori-geo {
@@ -2421,7 +2430,7 @@ html.dark #cong-nghe .ori-mini-card:focus-visible {
   }
 
   #cong-nghe .ori-stage canvas {
-    max-width: min(calc(var(--ori-pin-h) * 0.48), 520px);
+    max-width: min(calc(var(--ori-pin-h) * 0.40), 460px);
   }
 
   #cong-nghe .ori-text {
@@ -2432,11 +2441,12 @@ html.dark #cong-nghe .ori-mini-card:focus-visible {
   #cong-nghe .ori-text .ori-geo {
     margin-left: auto;
     margin-right: auto;
-    max-width: min(25em, calc(100% - 112px));
+    max-width: min(30em, calc(100% - 92px));
   }
 
   #cong-nghe .ori-text p {
-    font-size: clamp(14px, 2.2vh, 17px);
+    font-size: clamp(13px, 1.85vh, 15.5px);
+    line-height: 1.48;
   }
 
   #cong-nghe .ori-text h3 {
