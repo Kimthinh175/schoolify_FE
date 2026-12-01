@@ -15,17 +15,13 @@ export async function POST(req: NextRequest) {
 
     const cloudName =
       process.env.CLOUDINARY_CLOUD_NAME ||
-      process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME ||
-      'ls1wfhzn';
+      process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
 
     const apiKey =
-      process.env.CLOUDINARY_API_KEY ||
-      '378947224199198';
+      process.env.CLOUDINARY_API_KEY
 
     const apiSecret =
-      process.env.CLOUDINARY_API_SECRET ||
-      '0hb5K64KLRB8iSZkJrDZJUNfK4w';
-
+      process.env.CLOUDINARY_API_SECRET;
     const uploadPreset =
       process.env.CLOUDINARY_UPLOAD_PRESET ||
       process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET;
