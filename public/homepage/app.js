@@ -1495,7 +1495,7 @@
             trigger: flightSection,
             pin: flightPin,
             start: 'top top',
-            end: '+=285%',
+            end: '+=325%',
             scrub: 0.18,
             invalidateOnRefresh: true
           }
@@ -1543,7 +1543,7 @@
           0.50
         );
 
-        // Phase 3B: Gentle drift while lines animate fast word-by-word + 0.8s inter-line delay (0.58 to 0.98)
+        // Phase 3B: Gentle drift while lines animate fast word-by-word (0.58 to 0.78)
         tlFlight.to(
           swarmConvoy,
           {
@@ -1554,10 +1554,24 @@
               }
               return -(totalW - window.innerWidth * 0.92);
             },
-            duration: 0.40,
+            duration: 0.20,
             ease: 'none'
           },
           0.58
+        );
+
+        // Phase 3C: Outro sweep — 9 origami gliders tow the content straight off-screen left (0.78 to 1.00)
+        tlFlight.to(
+          swarmConvoy,
+          {
+            x: () => {
+              const totalW = swarmConvoy ? swarmConvoy.offsetWidth : 1200;
+              return -(totalW + Math.max(160, Math.round(window.innerWidth * 0.16)));
+            },
+            duration: 0.22,
+            ease: 'power2.in'
+          },
+          0.78
         );
 
         // Escort Deployment: 1 lead glider unfolds into 9 delta-formation gliders (0.50 to 0.60)
@@ -1668,8 +1682,21 @@
           );
         }
 
-        // Hold final state cleanly until scroll progress reaches 1.00
-        tlMobileFlight.to({}, { duration: 0.26 }, 0.74);
+        // Hold final reading state briefly (0.74 to 0.80), then sweep off-screen left as an outro (0.80 to 1.00)
+        tlMobileFlight.to({}, { duration: 0.06 }, 0.74);
+        if (swarmConvoy) {
+          tlMobileFlight.to(
+            swarmConvoy,
+            {
+              x: () => -((swarmConvoy ? swarmConvoy.offsetWidth : window.innerWidth) + 96),
+              duration: 0.20,
+              ease: 'power2.in'
+            },
+            0.80
+          );
+        } else {
+          tlMobileFlight.to({}, { duration: 0.20 }, 0.80);
+        }
 
         return () => {
           if (beforeLayer) beforeLayer.style.clipPath = '';
@@ -2418,17 +2445,20 @@
   const LIGHT = [-0.35, -0.55, -0.76], LL = Math.hypot(...LIGHT);
 
   class Sheet {
-    constructor(section) {
+    constructor(section, opts = {}) {
+      const sheetKey = section.dataset.sheet || section.dataset.miniSheet || 'truncOcta';
+      this.isMini = Boolean(opts && opts.isMini);
+      this._hover = false;
       this.section = section;
       this.canvas = section.querySelector('canvas');
       this.ctx = this.canvas.getContext('2d');
-      this.net = makeNet(section.dataset.sheet);
+      this.net = makeNet(sheetKey);
       this.accent = getComputedStyle(section).getPropertyValue('--accent').trim() || '#0097b8';
       const acc = hexRgb(this.accent), white = [255, 255, 255];
       this.palette = [[255, 255, 255], mixRgb(acc, white, 0.78), mixRgb(acc, white, 0.52), mixRgb(acc, white, 0.28), [34, 48, 64]];
       this.innerRgb = mixRgb(acc, white, 0.66);
       // kim cương: đặt bàn hướng lên, xoay quanh trục của nó; các khối khác xoay quanh trục đứng
-      this.cfg = section.dataset.sheet === 'gem'
+      this.cfg = sheetKey === 'gem'
         ? { yaw: 0, pitch: -1.22, spinZ: true }
         : { yaw: 1.05, pitch: 0.55, spinZ: false };
 
@@ -2451,9 +2481,9 @@
         return { area: Math.abs(a) / 2, r };
       });
       const cnt = {};
-      this.labels = faces.map((f) => makeLabel(section.dataset.sheet, f, cnt));
+      this.labels = this.isMini ? [] : faces.map((f) => makeLabel(sheetKey, f, cnt));
 
-      this.cur = reduce ? 1 : 0; this.spin = 0; this.last = NaN;
+      this.cur = this.isMini || reduce ? 1 : 0; this.spin = 0; this.last = NaN;
       this.poseKey = NaN; this.M = null; this.V3 = null; this.angles = null; this.c3 = [0, 0, 0];
       this.q = 1; this.ema = 0; this.drawn = 0; this.vis = false;
       this.top = 0; this.height = 0;
@@ -2515,7 +2545,7 @@
         zs[i] = zsum / vs.length;
         return out;
       });
-      const fit = 0.40 - 0.05 * ez;
+      const fit = (this.isMini ? 0.43 : 0.40) - 0.05 * ez;
       const scale = (Math.min(w, h) * fit) / R, camD = R * 7;
       const prj = (q) => { const k = camD / (camD + q[2]); return [w / 2 + q[0] * scale * k, h / 2 + q[1] * scale * k]; };
       const ptOf = (i, x, y) => prj(cam(apply(M[i], x, y)));
@@ -2562,7 +2592,7 @@
         ctx.fillStyle = rgb(front ? this.palette[f.tone] : this.innerRgb, k);
         ctx.fill();
         const isDarkTheme = document.documentElement.classList.contains('dark') || document.documentElement.getAttribute('data-theme') === 'dark';
-        ctx.lineWidth = 1.2;
+        ctx.lineWidth = this.isMini ? 0.9 : 1.2;
         ctx.strokeStyle = isDarkTheme && front && f.tone === 4 ? 'rgba(148,210,255,0.58)' : (isDarkTheme ? 'rgba(12,34,56,0.85)' : 'rgba(28,43,58,0.9)');
         ctx.stroke();
 
@@ -2574,12 +2604,12 @@
             q ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]);
           }
           ctx.closePath();
-          ctx.globalAlpha = 0.4; ctx.strokeStyle = acc; ctx.lineWidth = 1; ctx.stroke(); ctx.globalAlpha = 1;
+          ctx.globalAlpha = 0.4; ctx.strokeStyle = acc; ctx.lineWidth = this.isMini ? 0.75 : 1; ctx.stroke(); ctx.globalAlpha = 1;
         }
 
         // nội dung in trên mặt ngoài: LUÔN NẰM NGANG theo màn hình, co vừa khít trong mặt đang hiển thị
         const L = this.labels[i];
-        if (front && L) {
+        if (!this.isMini && front && L) {
           const rr = this.info[i].r;
           const pc = ptOf(i, f.c[0], f.c[1]);
           const inside = (x, y, m) => {
@@ -2628,7 +2658,46 @@
 
   const sheets = Array.from(root.querySelectorAll('.ori-pillar[data-sheet]')).map((s) => new Sheet(s));
   if (!sheets.length) return;
-  const measureAll = () => sheets.forEach((s) => s.measure());
+  const miniSheets = Array.from(root.querySelectorAll('.ori-mini-card[data-mini-sheet]')).map(
+    (card) => new Sheet(card, { isMini: true })
+  );
+  const allSheets = [...sheets, ...miniSheets];
+  const oriIntroEl = root.querySelector('.ori-pillar.ori-intro');
+  const oriIntroGlider = document.getElementById('oriIntroGlider');
+  const introBox = { top: 0, height: 0, gliderW: 96 };
+  const sheetByKey = new Map(sheets.map((s) => [s.section.dataset.sheet, s]));
+  const miniListeners = [];
+
+  miniSheets.forEach((m, i) => {
+    m.spin = i * 0.85;
+    const card = m.section;
+    const onEnter = () => { m._hover = true; };
+    const onLeave = () => { m._hover = false; };
+    const onClick = () => {
+      const targetKey = card.dataset.targetPillar || card.dataset.miniSheet;
+      const targetSheet = sheetByKey.get(targetKey);
+      if (!targetSheet) return;
+      const offset = Math.min(Math.round(targetSheet.height * 0.42), Math.round(FOLD_PX * 0.78));
+      const targetY = Math.max(0, targetSheet.top - BAR + offset);
+      window.scrollTo({ top: targetY, behavior: reduce ? 'auto' : 'smooth' });
+    };
+    card.addEventListener('mouseenter', onEnter);
+    card.addEventListener('mouseleave', onLeave);
+    card.addEventListener('click', onClick);
+    miniListeners.push({ card, onEnter, onLeave, onClick });
+  });
+
+  const measureAll = () => {
+    allSheets.forEach((s) => s.measure());
+    if (oriIntroEl) {
+      const r = oriIntroEl.getBoundingClientRect();
+      introBox.top = r.top + window.scrollY;
+      introBox.height = r.height;
+    }
+    if (oriIntroGlider) {
+      introBox.gliderW = oriIntroGlider.offsetWidth || 96;
+    }
+  };
   measureAll();
   // làm nóng trước: lần vẽ đầu tiên tốn thêm (đo phông, JIT) nên làm ngay lúc tải để lúc cuộn không bị khựng
   sheets.forEach((s) => {
@@ -2636,8 +2705,12 @@
     s.cur = 0.55; s.draw(); s.cur = 1; s.draw();
     s.cur = c0; s.poseKey = NaN; s.draw();
   });
-  const onResize = () => { readVars(); measureAll(); sheets.forEach((s) => { s.last = NaN; }); };
-  const onLoad = () => { measureAll(); sheets.forEach((s) => { s.last = NaN; }); };
+  miniSheets.forEach((m) => {
+    m.cur = 1; m.poseKey = NaN; m.draw();
+    m.last = m.spin;
+  });
+  const onResize = () => { readVars(); measureAll(); allSheets.forEach((s) => { s.last = NaN; }); };
+  const onLoad = () => { measureAll(); allSheets.forEach((s) => { s.last = NaN; }); };
   window.addEventListener('resize', onResize, { passive: true });
   window.addEventListener('load', onLoad, { passive: true });
   if (typeof window.ScrollTrigger !== 'undefined') {
@@ -2646,20 +2719,21 @@
   const bodyRo = new ResizeObserver(() => measureAll());
   bodyRo.observe(document.body);
   const themeObs = new MutationObserver(() => {
-    sheets.forEach((s) => { s.resize(); s.last = NaN; });
+    allSheets.forEach((s) => { s.resize(); s.last = NaN; });
   });
   themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme'] });
   if (document.fonts && document.fonts.ready) {
     document.fonts.ready.then(() => {
       if (!isHomepageActive) return;
       measureAll();
-      sheets.forEach((s) => { s.last = NaN; });
+      allSheets.forEach((s) => { s.last = NaN; });
     }).catch(() => {});
   }
 
   let lastT = performance.now(), animFrames = 0, slowFrames = 0;
   let oriRaf = 0;
   let oriDisposed = false;
+  let gliderCur = -1, gliderLast = NaN;
   function frame(now) {
     if (oriDisposed || document.hidden) {
       if (!oriDisposed) oriRaf = requestAnimationFrame(frame);
@@ -2667,9 +2741,47 @@
     }
     const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
     let drewSheet = null;
-    const sy = window.scrollY, vh = window.innerHeight || 800;
+    const sy = window.scrollY, vh = window.innerHeight || 800, vw = window.innerWidth || 1280;
     // hệ số làm mượt theo THỜI GIAN (không theo số khung) => mượt đều ở mọi tốc độ khung hình
     const kS = 1 - Math.exp(-dt * 24), decay = Math.exp(-dt * 9);
+
+    if (oriIntroEl) {
+      const introTop = introBox.top - sy;
+      const introBottom = introTop + introBox.height;
+      const firstNextTop = sheets[0] ? sheets[0].top - sy : Infinity;
+      const introVisible = introBottom > BAR && introTop < vh && firstNextTop > BAR + 2;
+
+      if (introVisible) {
+        for (let mi = 0; mi < miniSheets.length; mi++) {
+          const m = miniSheets[mi];
+          m.cur = 1;
+          if (!reduce) m.spin += dt * (m._hover ? 1.45 : 0.42);
+          if (m.spin !== m.last) { m.draw(); m.last = m.spin; }
+        }
+      }
+
+      if (oriIntroGlider) {
+        const startScroll = introBox.top - vh * 0.92;
+        const exitTop = sheets[0] ? sheets[0].top - (BAR + vh * 0.14) : (introBox.top + introBox.height - BAR);
+        const rawProg = clamp((sy - startScroll) / Math.max(vh * 0.85, exitTop - startScroll));
+        const tgtProg = reduce ? 0.34 : rawProg;
+        if (gliderCur < 0) gliderCur = tgtProg;
+        else gliderCur += (tgtProg - gliderCur) * kS;
+        if (Math.abs(tgtProg - gliderCur) < 0.0005) gliderCur = tgtProg;
+
+        if (gliderCur !== gliderLast) {
+          gliderLast = gliderCur;
+          const startX = vw + 28;
+          const endX = -(introBox.gliderW + 44);
+          const gx = startX + (endX - startX) * gliderCur;
+          const gy = Math.sin(gliderCur * Math.PI * 2) * 3.5;
+          const gRot = Math.cos(gliderCur * Math.PI * 2) * -1.4;
+          const gAlpha = gliderCur <= 0.01 || gliderCur >= 0.99 ? 0 : 1;
+          oriIntroGlider.style.transform = `translate3d(${gx.toFixed(1)}px, ${gy.toFixed(1)}px, 0) rotate(${gRot.toFixed(2)}deg)`;
+          oriIntroGlider.style.opacity = String(gAlpha);
+        }
+      }
+    }
 
     for (let idx = 0; idx < sheets.length; idx++) {
       const s = sheets[idx], nxt = sheets[idx + 1];
@@ -2710,7 +2822,12 @@
     }
     bodyRo.disconnect();
     themeObs.disconnect();
-    sheets.forEach((s) => { if (s._ro) s._ro.disconnect(); });
+    miniListeners.forEach(({ card, onEnter, onLeave, onClick }) => {
+      card.removeEventListener('mouseenter', onEnter);
+      card.removeEventListener('mouseleave', onLeave);
+      card.removeEventListener('click', onClick);
+    });
+    allSheets.forEach((s) => { if (s._ro) s._ro.disconnect(); });
   });
 
   }
