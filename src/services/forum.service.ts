@@ -1,3 +1,4 @@
+import { toast } from 'sonner';
 import { ForumCommentItem } from '@/components/features/forum/ForumCommentSection';
 import { type AuthorAchievementBadge } from '@/components/achievements/AchievementBadgeIcon';
 import { ALL_FORUM_SEED_POSTS } from '@/data/forum-seed-posts';
@@ -426,15 +427,19 @@ function getAuthHeaders(includeJsonContentType = false): Record<string, string> 
     const raw = window.localStorage.getItem('schoolify-auth-storage');
     if (!raw) return headers;
     const parsed = JSON.parse(raw) as {
-      state?: { token?: string; user?: { id?: string } };
+      state?: { token?: string; user?: { id?: string; fullname?: string; name?: string } };
     };
     const token = parsed?.state?.token;
     const userId = parsed?.state?.user?.id;
+    const userName = parsed?.state?.user?.fullname || parsed?.state?.user?.name;
     if (token) {
       headers['Authorization'] = `Bearer ${token}`;
     }
     if (userId) {
       headers['x-user-id'] = String(userId);
+    }
+    if (userName) {
+      headers['x-user-name'] = encodeURIComponent(String(userName));
     }
   } catch {
     // ignore storage read error
@@ -1341,6 +1346,24 @@ export const forumService = {
               new CustomEvent('tokens-updated', { detail: { refreshFromBackend: true } })
             );
             useNotificationsStore.getState().syncFromBackend().catch(() => {});
+            const unlocked = Array.isArray(dataObj?.unlockedAchievements)
+              ? (dataObj.unlockedAchievements as Array<{
+                  title?: string;
+                  rewardLightning?: number;
+                  rewardGem?: number;
+                }>)
+              : [];
+            for (const ach of unlocked) {
+              const parts: string[] = [];
+              if ((ach.rewardLightning || 0) > 0) parts.push(`+${ach.rewardLightning} Sét ⚡`);
+              if ((ach.rewardGem || 0) > 0) parts.push(`+${ach.rewardGem} Ngọc 💎`);
+              toast.success(`🏆 Mở khóa thành tựu: ${ach.title || 'Thành tựu mới'}!`, {
+                description:
+                  parts.length > 0
+                    ? `Bạn đã nhận thưởng ${parts.join(' & ')} và gắn huy hiệu lên Diễn đàn!`
+                    : 'Chúc mừng bạn đã hoàn thành đủ 3/3 điều kiện!',
+              });
+            }
           }
           return {
             ok: true,

@@ -1,3 +1,6 @@
+import { toast } from 'sonner';
+import { useNotificationsStore } from '@/store/notifications.store';
+
 export interface ExamPointsQuotaItem {
   code: 'BASIC' | 'MEDIUM' | 'ADVANCED';
   label: string;
@@ -362,6 +365,27 @@ export const examPointsService = {
     const json = await res.json();
     if (res.ok && (json?.data?.currentPoints !== undefined || json?.data?.diamonds !== undefined)) {
       notifyExamPointsUpdated(json.data.currentPoints, json.data.diamonds);
+    }
+    if (res.ok && typeof window !== 'undefined') {
+      useNotificationsStore.getState().syncFromBackend().catch(() => {});
+      const unlocked = Array.isArray(json?.data?.unlockedAchievements)
+        ? (json.data.unlockedAchievements as Array<{
+            title?: string;
+            rewardLightning?: number;
+            rewardGem?: number;
+          }>)
+        : [];
+      for (const ach of unlocked) {
+        const parts: string[] = [];
+        if ((ach.rewardLightning || 0) > 0) parts.push(`+${ach.rewardLightning} Sét ⚡`);
+        if ((ach.rewardGem || 0) > 0) parts.push(`+${ach.rewardGem} Ngọc 💎`);
+        toast.success(`🏆 Mở khóa thành tựu: ${ach.title || 'Thành tựu mới'}!`, {
+          description:
+            parts.length > 0
+              ? `Bạn đã nhận thưởng ${parts.join(' & ')} và gắn huy hiệu lên Diễn đàn!`
+              : 'Chúc mừng bạn đã hoàn thành đủ 3/3 điều kiện!',
+        });
+      }
     }
     return { ok: res.ok, status: res.status, ...json };
   },
