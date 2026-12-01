@@ -22,6 +22,7 @@ import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { AchievementBadgeIcon } from '@/components/achievements/AchievementBadgeIcon';
 
 const CATEGORIES = [
   { id: 'ALL', label: 'Tất Cả' },
@@ -259,7 +260,7 @@ export default function StudentAchievementsPage() {
                           : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700'
                       )}
                     >
-                      {ach.icon}
+                      <AchievementBadgeIcon code={ach.code} icon={ach.icon} size={30} />
                     </div>
                     <div>
                       <h3 className="font-extrabold text-base text-slate-900 dark:text-white">

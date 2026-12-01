@@ -37,6 +37,7 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Dialog } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
+import { AchievementBadgeIcon } from '@/components/achievements/AchievementBadgeIcon';
 
 const CATEGORY_LABELS: Record<string, { label: string; isPrimary?: boolean }> = {
   TIER: { label: '5 Cấp Bậc Danh Hiệu', isPrimary: true },
@@ -710,7 +711,11 @@ export default function AdminAchievementsPage() {
                           {/* Badge / Icon */}
                           <td className="px-5 py-4 text-center">
                             <div className="w-11 h-11 mx-auto rounded-xl flex items-center justify-center text-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-                              {item.icon || '🏆'}
+                              <AchievementBadgeIcon
+                                code={item.code}
+                                icon={item.icon}
+                                size={28}
+                              />
                             </div>
                           </td>
 
@@ -902,7 +907,11 @@ export default function AdminAchievementsPage() {
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3">
                       <div className="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shrink-0">
-                        {tier.icon || '🏆'}
+                        <AchievementBadgeIcon
+                          code={tier.code}
+                          icon={tier.icon}
+                          size={30}
+                        />
                       </div>
                       <div>
                         <div className="flex items-center gap-2">
@@ -1037,7 +1046,13 @@ export default function AdminAchievementsPage() {
 
                       <td className="px-5 py-4">
                         <div className="flex items-center gap-2">
-                          <span className="text-xl">{log.achievementIcon || '🏆'}</span>
+                          <span className="text-xl inline-flex items-center justify-center">
+                            <AchievementBadgeIcon
+                              code={log.achievementCode}
+                              icon={log.achievementIcon}
+                              size={22}
+                            />
+                          </span>
                           <span className="font-semibold text-slate-800 dark:text-slate-200">
                             {log.achievementTitle}
                           </span>
