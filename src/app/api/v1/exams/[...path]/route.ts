@@ -1018,10 +1018,36 @@ export async function POST(
         },
       });
     }
-    if (subPath === 'sync-guest-onboarding' || subPath === 'chapter-roadmap/jump') {
+    if (subPath === 'sync-guest-onboarding') {
       return NextResponse.json({
         success: true,
         message: 'Đã đồng bộ dữ liệu lộ trình (Local Demo)',
+      });
+    }
+    if (subPath === 'chapter-roadmap/jump') {
+      const targetLevel = String(body?.level || 'BASIC').toUpperCase();
+      if (targetLevel === 'ADVANCED') {
+        return NextResponse.json(
+          {
+            success: false,
+            message:
+              'Mức Nâng cao bắt buộc làm lần lượt từng chương, không hỗ trợ nhảy chương.',
+          },
+          { status: 403 },
+        );
+      }
+      if (targetLevel !== 'BASIC' && targetLevel !== 'MEDIUM') {
+        return NextResponse.json(
+          {
+            success: false,
+            message: 'Chỉ hỗ trợ nhảy chương ở cấp độ Cơ bản và Trung bình.',
+          },
+          { status: 403 },
+        );
+      }
+      return NextResponse.json({
+        success: true,
+        message: 'Đã mở khóa chương thành công (Local Demo)',
       });
     }
     return NextResponse.json(

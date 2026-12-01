@@ -108,7 +108,7 @@ export default function HomePage() {
 
   return (
     <>
-      <link rel="stylesheet" href="/homepage/styles.css?v=20261127_live_data_v6" />
+      <link rel="stylesheet" href="/homepage/styles.css?v=20261201_cyl_fix_v11" />
       <StaticHomepageRoot />
       {skeletonPhase !== 'gone' && (
         <HomePageSkeletonOverlay leaving={skeletonPhase === 'leaving'} />
@@ -127,7 +127,7 @@ export default function HomePage() {
         strategy="afterInteractive"
       />
       <Script
-        src="/homepage/app.js?v=20261127_live_data_v6"
+        src="/homepage/app.js?v=20261201_cyl_podium_v10"
         strategy="afterInteractive"
         onLoad={() => {
           if (typeof window !== 'undefined' && (window as any).__initSchoolifyHomepage) {
