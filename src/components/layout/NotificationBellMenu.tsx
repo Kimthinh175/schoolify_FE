@@ -22,6 +22,7 @@ import {
 import { useSonner } from 'sonner';
 import {
   useNotificationsStore,
+  isAdminOnlyNotification,
   type AppNotificationItem,
   type AppNotificationType,
   type NotificationCategory,
@@ -235,8 +236,17 @@ export function NotificationBellMenu() {
   const [activeTab, setActiveTab] = React.useState<FilterTabId>('ALL');
   const containerRef = React.useRef<HTMLDivElement>(null);
 
-  const { isAuthenticated } = useAuthStore();
-  const items = useNotificationsStore((s) => s.items);
+  const { isAuthenticated, user, currentRole } = useAuthStore();
+  const normalizedRole = String(user?.role || currentRole || '').toUpperCase();
+  const isAdminUser =
+    isAuthenticated && (normalizedRole === 'SUPER_ADMIN' || normalizedRole === 'ADMIN');
+
+  const rawItems = useNotificationsStore((s) => s.items);
+  const items = React.useMemo(() => {
+    if (!isAuthenticated) return [];
+    return rawItems.filter((it) => isAdminUser || !isAdminOnlyNotification(it));
+  }, [rawItems, isAuthenticated, isAdminUser]);
+
   const isSyncing = useNotificationsStore((s) => s.isSyncing);
   const hydrate = useNotificationsStore((s) => s.hydrate);
   const rehydrateFromStorage = useNotificationsStore((s) => s.rehydrateFromStorage);
@@ -290,25 +300,30 @@ export function NotificationBellMenu() {
     hydrate();
   }, [hydrate]);
 
-  // Đồng bộ từ Backend khi đăng nhập, tự động cập nhật khi có báo cáo/thông báo mới từ tab khác & poll mỗi 30s
+  // Đồng bộ từ Backend khi đăng nhập / đổi tài khoản, tự động cập nhật thông báo Admin khi có báo cáo mới & poll mỗi 30s
   React.useEffect(() => {
     if (!isMounted) return;
     if (!isAuthenticated) {
       useNotificationsStore.setState({ items: [] });
       return;
     }
+    rehydrateFromStorage();
     syncFromBackend();
 
     const handleStorage = (e: StorageEvent) => {
       if (e.key === 'schoolify_notifications_v1') {
         rehydrateFromStorage();
-      } else if (e.key === 'schoolify_forum_reports_v1') {
+      } else if (
+        isAdminUser &&
+        (e.key === 'schoolify_admin_notifications_v1' || e.key === 'schoolify_forum_reports_v1')
+      ) {
         rehydrateFromStorage();
         syncFromBackend();
       }
     };
 
-    const handleReportsUpdated = () => {
+    const handleAdminReportsUpdated = () => {
+      if (!isAdminUser) return;
       rehydrateFromStorage();
       syncFromBackend();
     };
@@ -321,7 +336,10 @@ export function NotificationBellMenu() {
     };
 
     window.addEventListener('storage', handleStorage);
-    window.addEventListener('schoolify:forum-reports-updated', handleReportsUpdated);
+    if (isAdminUser) {
+      window.addEventListener('schoolify:admin-notifications-updated', handleAdminReportsUpdated);
+      window.addEventListener('schoolify:forum-reports-updated', handleAdminReportsUpdated);
+    }
     document.addEventListener('visibilitychange', handleVisibility);
 
     const interval = window.setInterval(() => {
@@ -333,10 +351,16 @@ export function NotificationBellMenu() {
     return () => {
       window.clearInterval(interval);
       window.removeEventListener('storage', handleStorage);
-      window.removeEventListener('schoolify:forum-reports-updated', handleReportsUpdated);
+      if (isAdminUser) {
+        window.removeEventListener(
+          'schoolify:admin-notifications-updated',
+          handleAdminReportsUpdated
+        );
+        window.removeEventListener('schoolify:forum-reports-updated', handleAdminReportsUpdated);
+      }
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [isMounted, isAuthenticated, syncFromBackend, rehydrateFromStorage]);
+  }, [isMounted, isAuthenticated, user?.id, isAdminUser, syncFromBackend, rehydrateFromStorage]);
 
   React.useEffect(() => {
     if (!isOpen || !isAuthenticated) return;

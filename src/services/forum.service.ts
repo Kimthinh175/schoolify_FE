@@ -220,9 +220,22 @@ function writeLocalReports(items: AdminForumReportItem[]): void {
   }
 }
 
-function pushReportNotificationToBell(report: AdminForumReportItem): void {
+function pushReportNotificationToBell(
+  report: AdminForumReportItem,
+  rawReporterRole?: string
+): void {
   if (typeof window === 'undefined') return;
   try {
+    const normalizedRole = String(rawReporterRole || report.reporterRole || '').toUpperCase();
+    // Chỉ gửi thông báo sang chuông Admin khi tài khoản học sinh / người dùng báo cáo
+    if (
+      normalizedRole === 'SUPER_ADMIN' ||
+      normalizedRole === 'ADMIN' ||
+      normalizedRole.includes('QUẢN TRỊ')
+    ) {
+      return;
+    }
+
     const targetKind = report.targetType === 'POST' ? 'bài viết' : 'bình luận';
     const shortTitle =
       report.targetTitleOrSnippet.length > 70
@@ -230,8 +243,7 @@ function pushReportNotificationToBell(report: AdminForumReportItem): void {
         : report.targetTitleOrSnippet;
 
     const store = useNotificationsStore.getState();
-    store.hydrate();
-    store.addNotification({
+    store.addAdminNotification({
       id: `forum-report-${report.id}`,
       type: 'warning',
       category: 'COMMUNITY',
@@ -1527,7 +1539,7 @@ export const forumService = {
 
         const existing = readLocalReports().filter((r) => r.id !== mappedReport.id);
         writeLocalReports([mappedReport, ...existing]);
-        pushReportNotificationToBell(mappedReport);
+        pushReportNotificationToBell(mappedReport, payload.reporterRole);
 
         return {
           ok: true,
@@ -1556,7 +1568,7 @@ export const forumService = {
     });
     const existing = readLocalReports();
     writeLocalReports([localReport, ...existing]);
-    pushReportNotificationToBell(localReport);
+    pushReportNotificationToBell(localReport, payload.reporterRole);
 
     return {
       ok: true,
