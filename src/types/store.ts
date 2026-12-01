@@ -3,25 +3,29 @@ export type ItemStatus = 'ACTIVE' | 'SOLDOUT';
 
 export interface StoreItem {
   id: string;
-  creator_id?: string | null;
+  user_id?: string | null;
+  type: StoreItemType;
   name: string;
   description: string;
-  points_required: number;
-  type: StoreItemType;
+  points: number;
+  stock: number;
   image_url?: string;
-  quantity_available: number;
   status: ItemStatus;
+  expired?: string | null;
   discount_value_pct?: number;
   created_at: string;
+  updated_at: string;
 }
 
 export interface StudentInventory {
   id: string;
   student_id: string;
   item_id: string;
+  type: StoreItemType;
+  points: number;
+  buy_at: string;
+  active: boolean;
   item: StoreItem;
   code?: string;
-  is_used: boolean;
-  acquired_at: string;
   used_at?: string | null;
 }

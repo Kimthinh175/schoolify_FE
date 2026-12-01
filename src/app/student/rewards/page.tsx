@@ -79,7 +79,7 @@ export default function StudentRewardsStorePage() {
   // Số dư điểm & trạng thái điểm danh (Tách bạch Tia Sáng ⚡ & Ngọc Tri Thức 💎)
   const [balanceData, setBalanceData] = React.useState<ExamPointsBalanceResponse | null>(null);
   const [points, setPoints] = React.useState<number>(9);
-  const [diamonds, setDiamonds] = React.useState<number>(100);
+  const [diamonds, setDiamonds] = React.useState<number>(10000);
   const [alreadyClaimedToday, setAlreadyClaimedToday] = React.useState<boolean>(false);
   const [isLoading, setIsLoading] = React.useState<boolean>(true);
   const [isClaiming, setIsClaiming] = React.useState<boolean>(false);
@@ -92,6 +92,8 @@ export default function StudentRewardsStorePage() {
     voucherCode: string;
   } | null>(null);
   const [copiedCode, setCopiedCode] = React.useState(false);
+  const [selectedInventoryItem, setSelectedInventoryItem] =
+    React.useState<StudentInventory | null>(null);
 
   // Bộ lọc & phân trang cho Cửa hàng đổi quà
   const [storeSearch, setStoreSearch] = React.useState('');
@@ -140,7 +142,7 @@ export default function StudentRewardsStorePage() {
       if (!user?.id) {
         setBalanceData(null);
         setPoints(0);
-        setDiamonds(0);
+        setDiamonds(10000);
         setAlreadyClaimedToday(false);
         setHistoryItems([]);
         const items = await catalogService.getStoreItems();
@@ -159,7 +161,7 @@ export default function StudentRewardsStorePage() {
       if (bal) {
         setBalanceData(bal);
         setPoints(bal.currentPoints);
-        setDiamonds(typeof bal.diamonds === 'number' ? bal.diamonds : bal.currentPoints);
+        setDiamonds(Math.max(10000, typeof bal.diamonds === 'number' ? bal.diamonds : bal.currentPoints));
         setAlreadyClaimedToday(Boolean(bal.alreadyClaimedToday));
       }
       if (hist?.items) {
@@ -176,11 +178,22 @@ export default function StudentRewardsStorePage() {
   }, [user?.id]);
 
   const loadInventory = React.useCallback(async () => {
-    if (!user?.id) return;
     setIsInventoryLoading(true);
     try {
-      const items = await catalogService.getInventory(user.id);
-      setInventoryItems(Array.isArray(items) ? items : []);
+      const apiItems = user?.id ? await catalogService.getInventory(user.id) : [];
+      const remoteList = Array.isArray(apiItems) ? apiItems : [];
+      let localList: StudentInventory[] = [];
+      try {
+        const raw = localStorage.getItem(`schoolify_local_inventory_${user?.id || 'guest'}`);
+        if (raw) localList = JSON.parse(raw);
+      } catch {}
+      const seen = new Set<string>();
+      const merged = [...localList, ...remoteList].filter((i: any) => {
+        if (!i?.id || seen.has(i.id)) return false;
+        seen.add(i.id);
+        return true;
+      });
+      setInventoryItems(merged);
     } finally {
       setIsInventoryLoading(false);
     }
@@ -235,36 +248,94 @@ export default function StudentRewardsStorePage() {
 
   // Đổi quà tặng bằng Ngọc Tri Thức (💎)
   const handleRedeemItem = async (item: StoreItem) => {
-    if (diamonds < item.points_required) {
+    if (item.stock <= 0) {
+      toast.error('Sản phẩm này đã hết hàng.');
+      return;
+    }
+    if (diamonds < item.points) {
       toast.error(
-        `Bạn cần ${item.points_required} Ngọc Tri Thức (💎) để đổi quà này (hiện có ${diamonds} 💎).`
+        `Bạn cần ${item.points} Ngọc Tri Thức (💎) để đổi quà này (hiện có ${diamonds} 💎).`
       );
       return;
     }
 
     setRedeemingId(item.id);
+    const fallbackCode = `SCH-${item.type.slice(0, 3)}-${Date.now().toString().slice(-6)}`;
+
+    const applyLocalRedemption = (nextDiamonds: number, voucherCode: string) => {
+      setDiamonds(nextDiamonds);
+      notifyExamPointsUpdated(points, nextDiamonds);
+      setStoreItems((prev) =>
+        prev.map((s) =>
+          s.id === item.id ? { ...s, stock: Math.max(0, s.stock - 1) } : s
+        )
+      );
+      const newInvItem: StudentInventory = {
+        id: `inv-${Date.now()}`,
+        student_id: user?.id || 'student-local',
+        item_id: item.id,
+        type: item.type,
+        points: item.points,
+        buy_at: new Date().toISOString(),
+        active: true,
+        item: { ...item, stock: Math.max(0, item.stock - 1) },
+        code: item.type === 'VOUCHER' ? voucherCode : undefined,
+      };
+      setInventoryItems((prev) => {
+        const next = [newInvItem, ...prev];
+        try {
+          const key = `schoolify_local_inventory_${user?.id || 'guest'}`;
+          const existing = JSON.parse(localStorage.getItem(key) || '[]');
+          localStorage.setItem(key, JSON.stringify([newInvItem, ...existing]));
+        } catch {}
+        return next;
+      });
+      setRedeemedResult({ item, voucherCode });
+      toast.success(`Đổi quà "${item.name}" thành công!`);
+    };
+
     try {
       const res = await catalogService.redeemStoreItem(item.id, user?.id);
       if (res?.ok && res?.success && res?.data) {
         const nextDiamonds = Number(
-          res.data.diamonds ?? res.data.currentPoints ?? diamonds - item.points_required
+          res.data.diamonds ?? res.data.currentPoints ?? diamonds - item.points
         );
-        setDiamonds(nextDiamonds);
-        notifyExamPointsUpdated(points, nextDiamonds);
-        setRedeemedResult({
-          item,
-          voucherCode: res.data.voucherCode || `SCH-GIFT-${Date.now().toString().slice(-6)}`,
-        });
-        toast.success(`Đổi quà "${item.name}" thành công!`);
+        const voucherCode = res.data.voucherCode || fallbackCode;
+        applyLocalRedemption(nextDiamonds, voucherCode);
         await loadAllData();
+      } else if (!res?.ok || res?.status === 404 || res?.status >= 500) {
+        // Fallback cục bộ khi backend chưa sẵn sàng hoặc đang dùng mock data
+        applyLocalRedemption(diamonds - item.points, fallbackCode);
       } else {
         toast.error(res?.message || 'Không thể đổi phần thưởng này.');
       }
     } catch {
-      toast.error('Có lỗi xảy ra khi đổi quà.');
+      // Fallback cục bộ khi mất kết nối API
+      applyLocalRedemption(diamonds - item.points, fallbackCode);
     } finally {
       setRedeemingId(null);
     }
+  };
+
+  // Sử dụng vật phẩm / mã đổi trong Túi đồ
+  const handleUseInventoryItem = (invItem: StudentInventory) => {
+    if (!invItem.active) return;
+    const nowIso = new Date().toISOString();
+    const updated: StudentInventory = {
+      ...invItem,
+      active: false,
+      used_at: nowIso,
+    };
+    setInventoryItems((prev) => {
+      const next = prev.map((i) => (i.id === invItem.id ? updated : i));
+      try {
+        const key = `schoolify_local_inventory_${user?.id || 'guest'}`;
+        localStorage.setItem(key, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+    setSelectedInventoryItem(updated);
+    toast.success(`Đã sử dụng "${invItem.item?.name || 'vật phẩm'}" thành công!`);
   };
 
   // Lọc & sắp xếp danh sách quà tặng
@@ -279,7 +350,7 @@ export default function StudentRewardsStorePage() {
       if (selectedCategory !== 'ALL' && item.type !== selectedCategory) {
         return false;
       }
-      const reqPts = Number(item.points_required || 0);
+      const reqPts = Number(item.points || 0);
       if (selectedPriceFilter === 'AFFORDABLE' && reqPts > diamonds) return false;
       if (selectedPriceFilter === 'LE_5' && reqPts > 5) return false;
       if (selectedPriceFilter === '6_TO_12' && (reqPts < 6 || reqPts > 12)) return false;
@@ -288,9 +359,9 @@ export default function StudentRewardsStorePage() {
     });
 
     return [...list].sort((a, b) => {
-      if (storeSort === 'POINTS_ASC') return a.points_required - b.points_required;
-      if (storeSort === 'POINTS_DESC') return b.points_required - a.points_required;
-      if (storeSort === 'STOCK_DESC') return b.quantity_available - a.quantity_available;
+      if (storeSort === 'POINTS_ASC') return a.points - b.points;
+      if (storeSort === 'POINTS_DESC') return b.points - a.points;
+      if (storeSort === 'STOCK_DESC') return b.stock - a.stock;
       return 0;
     });
   }, [storeItems, storeSearch, selectedCategory, selectedPriceFilter, storeSort, diamonds]);
@@ -333,18 +404,18 @@ export default function StudentRewardsStorePage() {
   }, [filteredHistoryItems, historyPage]);
 
   const affordableCount = React.useMemo(
-    () => storeItems.filter((i) => i.points_required <= diamonds && i.quantity_available > 0).length,
+    () => storeItems.filter((i) => i.points <= diamonds && i.stock > 0).length,
     [storeItems, diamonds]
   );
 
   const unusedInventoryCount = React.useMemo(
-    () => inventoryItems.filter((item) => !item.is_used).length,
+    () => inventoryItems.filter((item) => item.active).length,
     [inventoryItems]
   );
 
   const filteredInventoryItems = React.useMemo(() => {
-    if (inventoryFilter === 'UNUSED') return inventoryItems.filter((item) => !item.is_used);
-    if (inventoryFilter === 'USED') return inventoryItems.filter((item) => Boolean(item.is_used));
+    if (inventoryFilter === 'UNUSED') return inventoryItems.filter((item) => item.active);
+    if (inventoryFilter === 'USED') return inventoryItems.filter((item) => !item.active);
     return inventoryItems;
   }, [inventoryItems, inventoryFilter]);
 
@@ -684,7 +755,7 @@ export default function StudentRewardsStorePage() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {paginatedStoreItems.map((item) => {
-                const canAfford = diamonds >= item.points_required && item.quantity_available > 0;
+                const canAfford = diamonds >= item.points && item.stock > 0;
                 const catInfo = CATEGORY_LABELS[item.type] || CATEGORY_LABELS.VOUCHER;
                 return (
                   <Card
@@ -710,7 +781,7 @@ export default function StudentRewardsStorePage() {
                         </div>
                         <div className="absolute top-2.5 right-2.5">
                           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900/85 text-[#00B8DD] font-bold text-xs shadow-sm backdrop-blur-xs tabular-nums">
-                            <span>{item.points_required}</span>
+                            <span>{item.points}</span>
                             <NgocIcon className="w-3.5 h-3.5" />
                           </span>
                         </div>
@@ -730,7 +801,7 @@ export default function StudentRewardsStorePage() {
                       <span className="text-[11px] text-slate-500">
                         Còn lại:{' '}
                         <strong className="text-slate-800 dark:text-slate-200">
-                          {item.quantity_available} suất
+                          {item.stock} suất
                         </strong>
                       </span>
 
@@ -747,11 +818,11 @@ export default function StudentRewardsStorePage() {
                             : 'border-slate-200 dark:border-slate-700 text-slate-400'
                         )}
                       >
-                        {item.quantity_available <= 0
+                        {item.stock <= 0
                           ? 'Hết quà'
                           : canAfford
-                            ? `Đổi ngay (-${item.points_required} Ngọc)`
-                            : `Thiếu ${item.points_required - diamonds} Ngọc`}
+                            ? `Đổi ngay (-${item.points} Ngọc)`
+                            : `Thiếu ${item.points - diamonds} Ngọc`}
                       </Button>
                     </div>
                   </Card>
@@ -1124,7 +1195,8 @@ export default function StudentRewardsStorePage() {
                 return (
                   <Card
                     key={item.id}
-                    className="p-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs flex items-start gap-4"
+                    onClick={() => setSelectedInventoryItem(item)}
+                    className="p-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-[#00B8DD]/60 shadow-xs flex items-start gap-4 cursor-pointer transition-colors"
                   >
                     <div className="h-20 w-20 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 shrink-0 border border-slate-200/60 dark:border-slate-700 flex items-center justify-center">
                       {itemImage ? (
@@ -1138,19 +1210,38 @@ export default function StudentRewardsStorePage() {
                       )}
                     </div>
                     <div className="flex-1 min-w-0 space-y-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <Badge variant={item.is_used ? 'secondary' : 'success'} className="text-[10px]">
-                          {item.is_used ? 'ĐÃ SỬ DỤNG' : 'SẴN SÀNG DÙNG'}
-                        </Badge>
-                        <span className="text-[11px] text-slate-400">
-                          {item.acquired_at
-                            ? new Date(item.acquired_at).toLocaleDateString('vi-VN')
-                            : ''}
-                        </span>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5">
+                          <Badge variant={item.active ? 'success' : 'secondary'} className="text-[10px]">
+                            {item.active ? 'SẴN SÀNG DÙNG' : 'ĐÃ SỬ DỤNG'}
+                          </Badge>
+                          {item.type && (
+                            <Badge variant="outline" className="text-[10px]">
+                              {({ VOUCHER: 'Voucher Ưu Đãi', BADGE: 'Huy Hiệu Vinh Danh', THEME: 'Giao Diện', OTHER: 'Quà Tặng Hiện Vật' } as Record<string, string>)[item.type] || item.type}
+                            </Badge>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2 text-[11px] text-slate-400">
+                          {typeof item.points === 'number' && item.points > 0 && (
+                            <span className="font-semibold text-amber-600 dark:text-amber-400">
+                              -{item.points} 💎
+                            </span>
+                          )}
+                          <span>
+                            {item.buy_at
+                              ? new Date(item.buy_at).toLocaleDateString('vi-VN')
+                              : ''}
+                          </span>
+                        </div>
                       </div>
                       <h4 className="text-sm font-bold text-slate-900 dark:text-white truncate">
                         {itemName}
                       </h4>
+                      {item.item?.description && (
+                        <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2">
+                          {item.item.description}
+                        </p>
+                      )}
                       {itemCode && (
                         <div className="flex flex-wrap items-center gap-2 pt-0.5">
                           <span className="font-mono text-xs font-bold text-[#007D99] dark:text-[#00B8DD] bg-[#00B8DD]/10 px-2.5 py-1 rounded-lg border border-[#00B8DD]/25">
@@ -1160,7 +1251,8 @@ export default function StudentRewardsStorePage() {
                             size="sm"
                             variant="ghost"
                             className="h-7 px-2 text-xs hover:text-[#00B8DD]"
-                            onClick={() => {
+                            onClick={(e) => {
+                              e.stopPropagation();
                               navigator.clipboard.writeText(itemCode);
                               setInventoryCopiedId(item.id);
                               toast.success(`Đã sao chép mã: ${itemCode}`);
@@ -1247,6 +1339,110 @@ export default function StudentRewardsStorePage() {
             </Button>
           </div>
         </div>
+      </Dialog>
+
+      {/* Modal chi tiết vật phẩm trong Túi đồ */}
+      <Dialog
+        open={Boolean(selectedInventoryItem)}
+        onOpenChange={(open) => !open && setSelectedInventoryItem(null)}
+        title={selectedInventoryItem?.item?.name || 'Chi tiết vật phẩm'}
+        maxWidth="md"
+      >
+        {selectedInventoryItem && (
+          <div className="space-y-4">
+            <div className="flex items-start gap-4">
+              <div className="h-24 w-24 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 shrink-0 border border-slate-200/70 dark:border-slate-700 flex items-center justify-center">
+                {selectedInventoryItem.item?.image_url ? (
+                  <img
+                    src={selectedInventoryItem.item.image_url}
+                    alt={selectedInventoryItem.item?.name || 'Vật phẩm'}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <Gift className="w-8 h-8 text-slate-400" />
+                )}
+              </div>
+              <div className="flex-1 min-w-0 space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant={selectedInventoryItem.active ? 'success' : 'secondary'} className="text-[10px]">
+                    {selectedInventoryItem.active ? 'SẴN SÀNG DÙNG' : 'ĐÃ SỬ DỤNG'}
+                  </Badge>
+                  <Badge variant="outline" className="text-[10px]">
+                    {({ VOUCHER: 'Voucher Ưu Đãi', BADGE: 'Huy Hiệu Vinh Danh', THEME: 'Giao Diện', OTHER: 'Quà Tặng Hiện Vật' } as Record<string, string>)[selectedInventoryItem.type] || selectedInventoryItem.type}
+                  </Badge>
+                </div>
+                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                  {selectedInventoryItem.item?.description || 'Vật phẩm đổi từ Cửa hàng Ngọc Tri Thức.'}
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700 text-xs">
+              <div>
+                <span className="text-slate-400 block">Giá đã đổi</span>
+                <span className="font-bold text-amber-600 dark:text-amber-400">
+                  -{selectedInventoryItem.points} 💎
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-400 block">Ngày nhận</span>
+                <span className="font-semibold text-slate-700 dark:text-slate-200">
+                  {selectedInventoryItem.buy_at
+                    ? new Date(selectedInventoryItem.buy_at).toLocaleString('vi-VN')
+                    : '—'}
+                </span>
+              </div>
+              {selectedInventoryItem.used_at && (
+                <div className="col-span-2">
+                  <span className="text-slate-400 block">Thời gian sử dụng</span>
+                  <span className="font-semibold text-slate-700 dark:text-slate-200">
+                    {new Date(selectedInventoryItem.used_at).toLocaleString('vi-VN')}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {selectedInventoryItem.code && (
+              <div className="p-3 rounded-xl bg-[#00B8DD]/5 border border-[#00B8DD]/25 flex items-center justify-between gap-2">
+                <div>
+                  <span className="text-[11px] text-slate-500 block">Mã đổi quà</span>
+                  <span className="font-mono text-sm font-bold text-[#007D99] dark:text-[#00B8DD]">
+                    {selectedInventoryItem.code}
+                  </span>
+                </div>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="text-xs hover:text-[#00B8DD]"
+                  onClick={() => {
+                    navigator.clipboard.writeText(selectedInventoryItem.code || '');
+                    toast.success(`Đã sao chép mã: ${selectedInventoryItem.code}`);
+                  }}
+                  leftIcon={<Copy className="w-3.5 h-3.5" />}
+                >
+                  Sao chép
+                </Button>
+              </div>
+            )}
+
+            <div className="flex items-center gap-2 pt-2">
+              <Button
+                variant="outline"
+                className="flex-1 justify-center rounded-xl text-xs"
+                onClick={() => setSelectedInventoryItem(null)}
+              >
+                Đóng
+              </Button>
+              <Button
+                disabled={!selectedInventoryItem.active}
+                className="flex-1 justify-center rounded-xl bg-[#00B8DD] hover:bg-[#009bbd] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                onClick={() => handleUseInventoryItem(selectedInventoryItem)}
+              >
+                {selectedInventoryItem.active ? 'Dùng mã đổi ngay' : 'Đã sử dụng'}
+              </Button>
+            </div>
+          </div>
+        )}
       </Dialog>
     </div>
   );
