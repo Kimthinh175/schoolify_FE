@@ -74,7 +74,7 @@ export function PodiumTopThree({ topThree, onSelectUser }: PodiumTopThreeProps) 
     if (isFlyingToPractice) return;
     setIsFlyingToPractice(true);
     setTimeout(() => {
-      router.push('/student/practice');
+      router.push('/student/practice/exam-room');
     }, 700);
   };
 
