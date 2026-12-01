@@ -3945,39 +3945,175 @@
   }
 
   function initNewsFiltersAndSpotlight() {
-    // CargoKite Cursor Spotlight Glow Tracking on Cards
-    document.querySelectorAll('.news-card.ck-spotlight').forEach(card => {
-      card.addEventListener('mousemove', (e) => {
-        const rect = card.getBoundingClientRect();
-        const x = e.clientX - rect.left;
-        const y = e.clientY - rect.top;
-        card.style.setProperty('--mouse-x', `${x}px`);
-        card.style.setProperty('--mouse-y', `${y}px`);
+    const newsSection = document.getElementById('tin-tuc');
+    if (!newsSection) return;
+
+    const newsGrid = newsSection.querySelector('.news-grid');
+    const filterBtns = newsSection.querySelectorAll('.news-filter-btn[data-filter]');
+
+    function bindSpotlightAndFilters() {
+      // CargoKite Cursor Spotlight Glow Tracking on Cards
+      newsSection.querySelectorAll('.news-card.ck-spotlight').forEach((card) => {
+        card.onmousemove = (e) => {
+          const rect = card.getBoundingClientRect();
+          const x = e.clientX - rect.left;
+          const y = e.clientY - rect.top;
+          card.style.setProperty('--mouse-x', `${x}px`);
+          card.style.setProperty('--mouse-y', `${y}px`);
+        };
       });
-    });
 
-    // CargoKite News Category Filter Pills
-    const filterBtns = document.querySelectorAll('.news-filter-btn[data-filter]');
-    const newsCards = document.querySelectorAll('.news-card[data-cat]');
+      // CargoKite News Category Filter Pills
+      filterBtns.forEach((btn) => {
+        btn.onclick = () => {
+          filterBtns.forEach((b) => b.classList.remove('is-active'));
+          btn.classList.add('is-active');
+          const f = btn.getAttribute('data-filter');
 
-    filterBtns.forEach(btn => {
-      btn.addEventListener('click', () => {
-        filterBtns.forEach(b => b.classList.remove('is-active'));
-        btn.classList.add('is-active');
-        const f = btn.getAttribute('data-filter');
+          const cards = newsSection.querySelectorAll('.news-card[data-cat]');
+          cards.forEach((card) => {
+            const cat = card.getAttribute('data-cat');
+            if (f === 'all' || cat === f) {
+              card.style.display = 'flex';
+              card.style.opacity = '1';
+              card.style.transform = 'translateY(0) scale(1)';
+            } else {
+              card.style.display = 'none';
+            }
+          });
+        };
+      });
+    }
 
-        newsCards.forEach(card => {
-          const cat = card.getAttribute('data-cat');
-          if (f === 'all' || cat === f) {
-            card.style.display = 'flex';
-            card.style.opacity = '1';
-            card.style.transform = 'translateY(0) scale(1)';
-          } else {
-            card.style.display = 'none';
+    // Bind events to initial pre-rendered HTML cards
+    bindSpotlightAndFilters();
+
+    // Async fetch live news articles from BFF / Backend API
+    async function fetchLiveNewsArticles() {
+      if (!newsGrid) return;
+      try {
+        const res = await fetch('/api/v1/news/articles?onlyPublic=true');
+        if (!res.ok) return;
+
+        const json = await res.json();
+        const articles = Array.isArray(json?.data) ? json.data : null;
+        if (!articles || articles.length === 0) return;
+
+        const formatDate = (isoStr) => {
+          if (!isoStr) return 'Mới cập nhật';
+          try {
+            const d = new Date(isoStr);
+            const day = String(d.getDate()).padStart(2, '0');
+            const month = String(d.getMonth() + 1).padStart(2, '0');
+            const year = d.getFullYear();
+            return `${day}.${month}.${year}`;
+          } catch {
+            return 'Mới cập nhật';
           }
-        });
-      });
-    });
+        };
+
+        const escapeHtml = (str) => {
+          if (!str) return '';
+          return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+        };
+
+        const getCategoryKey = (article) => {
+          const slug = (article.category?.slug || article.category_id || '').toLowerCase();
+          const title = (article.title || '').toLowerCase();
+          const tags = Array.isArray(article.tags) ? article.tags.map((t) => String(t).toLowerCase()) : [];
+
+          if (slug.includes('casio') || tags.some((t) => t.includes('casio')) || title.includes('casio')) {
+            return 'casio';
+          }
+          if (
+            slug.includes('tin') ||
+            tags.some((t) => t.includes('tin') || t.includes('sql') || t.includes('python')) ||
+            title.includes('tin') ||
+            title.includes('sql')
+          ) {
+            return 'tin';
+          }
+          return 'matran';
+        };
+
+        const getVisualHtml = (catKey) => {
+          if (catKey === 'casio') {
+            return `
+              <div class="news-visual news-visual--casio">
+                <div class="news-casio-screen">
+                  <span class="news-casio-fn">f(x) = x³ − 3x + 1</span>
+                  <span class="news-casio-step">Table [Menu 8] • Step: 0.25 quét nghiệm nhanh</span>
+                </div>
+                <div class="news-visual-caption">Tiết kiệm 60% thời gian xử lý câu Đúng / Sai</div>
+              </div>`;
+          }
+          if (catKey === 'tin') {
+            return `
+              <div class="news-visual news-visual--code">
+                <div class="news-code-snippet">
+                  <code>SELECT hs_id, MAX(diem) FROM ket_qua GROUP BY hs_id;</code>
+                </div>
+                <div class="news-visual-caption">CSDL Quan hệ SQL &amp; Tối ưu thuật toán O(n)</div>
+              </div>`;
+          }
+          return `
+            <div class="news-visual news-visual--matran">
+              <div class="news-visual-bar">
+                <span class="bar-seg bar-seg--1" style="width: 35%;">12 TN (3đ)</span>
+                <span class="bar-seg bar-seg--2" style="width: 40%;">4 Đ/S (4đ)</span>
+                <span class="bar-seg bar-seg--3" style="width: 25%;">6 Điền (3đ)</span>
+              </div>
+              <div class="news-visual-caption">3 dạng thức mới 2025 • Tối ưu phân bổ 90 phút</div>
+            </div>`;
+        };
+
+        const cardsHtml = articles.map((article, idx) => {
+          const catKey = getCategoryKey(article);
+          const isFeatured = idx === 0 || article.is_featured;
+          const tagLabel = article.category?.name || (article.tags && article.tags[0]) || 'Chuyên Đề';
+          const authorBadge = article.author_name || 'Schoolify';
+          const readTime = article.reading_time_minutes ? `${article.reading_time_minutes} phút đọc` : '3 phút đọc';
+          const pubDate = formatDate(article.published_at || article.created_at);
+          const visual = getVisualHtml(catKey);
+          const href = article.slug ? `/news/${encodeURIComponent(article.slug)}` : '#';
+
+          return `
+            <article class="news-card ${isFeatured ? 'news-card--featured' : ''} ck-spotlight" data-cat="${catKey}" data-article-id="${escapeHtml(article.id)}">
+              <div class="news-card__top">
+                <span class="news-tag ${isFeatured ? 'news-tag--cyan' : ''}">${escapeHtml(tagLabel)}</span>
+                <span class="news-badge">${escapeHtml(authorBadge)}</span>
+              </div>
+
+              ${visual}
+
+              <div class="news-card__body">
+                <h3 class="news-card__title">
+                  <a href="${href}" style="color: inherit; text-decoration: none;" data-route-preview="${escapeHtml(article.title)}">${escapeHtml(article.title)}</a>
+                </h3>
+                <p class="news-card__desc">${escapeHtml(article.excerpt || '')}</p>
+              </div>
+
+              <div class="news-card__foot">
+                <span class="news-meta-item">${pubDate}</span>
+                <span class="news-meta-sep">•</span>
+                <span class="news-meta-item">${readTime}</span>
+              </div>
+            </article>
+          `;
+        }).join('');
+
+        newsGrid.innerHTML = cardsHtml;
+        bindSpotlightAndFilters();
+      } catch (err) {
+        console.warn('[News CMS] Gracefully fallback to baseline pre-rendered news cards:', err);
+      }
+    }
+
+    fetchLiveNewsArticles();
   }
 
   // =========================================================================
