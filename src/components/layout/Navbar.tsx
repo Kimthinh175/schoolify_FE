@@ -85,8 +85,79 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
   const [visibleNavCount, setVisibleNavCount] = React.useState<number>(NAV_LINKS.length);
   const [canCenterXlNav, setCanCenterXlNav] = React.useState<boolean>(true);
   const [moreMenuOpen, setMoreMenuOpen] = React.useState<boolean>(false);
+  const [mobileHeaderHidden, setMobileHeaderHidden] = React.useState<boolean>(false);
+  const lastMobileScrollYRef = React.useRef<number>(0);
 
   const pathname = usePathname();
+
+  React.useEffect(() => {
+    setMobileHeaderHidden(false);
+    if (typeof window !== 'undefined') {
+      lastMobileScrollYRef.current = Math.max(0, window.scrollY || 0);
+    }
+  }, [pathname]);
+
+  React.useEffect(() => {
+    if (mobileMenuOpen || loginDrawerOpen || userMenuOpen || pointsMenuOpen) {
+      setMobileHeaderHidden(false);
+    }
+  }, [mobileMenuOpen, loginDrawerOpen, userMenuOpen, pointsMenuOpen]);
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    lastMobileScrollYRef.current = Math.max(0, window.scrollY || document.documentElement.scrollTop || 0);
+    let rafPending = false;
+
+    const updateHeaderOnScroll = () => {
+      rafPending = false;
+      if (window.innerWidth >= 768) {
+        setMobileHeaderHidden(false);
+        return;
+      }
+
+      const maxScroll = Math.max(
+        0,
+        (document.documentElement?.scrollHeight || document.body?.scrollHeight || 0) - window.innerHeight
+      );
+      const rawY = window.scrollY || document.documentElement.scrollTop || 0;
+      const curY = Math.max(0, Math.min(rawY, maxScroll > 0 ? maxScroll : rawY));
+
+      if (curY <= 48) {
+        setMobileHeaderHidden(false);
+        lastMobileScrollYRef.current = curY;
+        return;
+      }
+
+      const delta = curY - lastMobileScrollYRef.current;
+      if (delta > 7 && curY > 76) {
+        setMobileHeaderHidden(true);
+        lastMobileScrollYRef.current = curY;
+      } else if (delta < -7) {
+        setMobileHeaderHidden(false);
+        lastMobileScrollYRef.current = curY;
+      }
+    };
+
+    const onScroll = () => {
+      if (!rafPending) {
+        rafPending = true;
+        window.requestAnimationFrame(updateHeaderOnScroll);
+      }
+    };
+
+    const onResize = () => {
+      if (window.innerWidth >= 768) {
+        setMobileHeaderHidden(false);
+      }
+    };
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onResize, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onResize);
+    };
+  }, []);
 
   const handleMoreMenuEnter = () => {
     if (moreMenuTimeoutRef.current) clearTimeout(moreMenuTimeoutRef.current);
@@ -513,7 +584,15 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
       {/* ── MAIN NAVBAR HEADER ── */}
       <header
         ref={headerRef}
-        className="fixed top-0 left-0 right-0 z-[990] w-full transition-colors duration-200 border-b dark:border-slate-800 bg-white dark:bg-slate-950 border-slate-200/80 shadow-xs"
+        className={cn(
+          'fixed top-0 left-0 right-0 z-[990] w-full transition-[background-color,border-color,transform] duration-300 ease-out border-b dark:border-slate-800 bg-white dark:bg-slate-950 border-slate-200/80 shadow-xs',
+          mobileHeaderHidden &&
+            !mobileMenuOpen &&
+            !loginDrawerOpen &&
+            !userMenuOpen &&
+            !pointsMenuOpen &&
+            'max-md:-translate-y-full max-md:pointer-events-none'
+        )}
       >
         {/* Hidden measurer to compute exact desktop nav widths without layout flicker */}
         <div
