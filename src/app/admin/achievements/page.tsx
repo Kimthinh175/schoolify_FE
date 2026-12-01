@@ -1310,10 +1310,10 @@ export default function AdminAchievementsPage() {
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                  <Zap className="w-3.5 h-3.5 text-[#00B8DD]" />
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 whitespace-nowrap">
+                  <Zap className="w-3.5 h-3.5 text-[#00B8DD] shrink-0" />
                   <span>Thưởng Sét:</span>
                 </label>
                 <div className="relative">
@@ -1348,9 +1348,9 @@ export default function AdminAchievementsPage() {
                 </div>
               </div>
 
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-[#00B8DD]" />
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 whitespace-nowrap">
+                  <Sparkles className="w-3.5 h-3.5 text-[#00B8DD] shrink-0" />
                   <span>Thưởng Ngọc:</span>
                 </label>
                 <div className="relative">
@@ -1385,9 +1385,9 @@ export default function AdminAchievementsPage() {
                 </div>
               </div>
 
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  Ngưỡng Tiêu Chí (Threshold):
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 whitespace-nowrap">
+                  <span>Ngưỡng Tiêu Chí:</span>
                 </label>
                 <Input
                   type="number"
