@@ -2734,6 +2734,14 @@
   let oriRaf = 0;
   let oriDisposed = false;
   let gliderCur = -1, gliderLast = NaN;
+  let introDwellStart = 0, introDwellMs = 0, introDwellBase = 0, introDwellFloor = 0, introDwellSy = 0;
+  window.__triggerOriIntroDwell = (ms = 2000) => {
+    introDwellStart = performance.now();
+    introDwellMs = Math.max(400, Number(ms) || 2000);
+    introDwellBase = gliderCur >= 0 ? Math.min(gliderCur, 0.72) : 0.34;
+    introDwellFloor = introDwellBase;
+    introDwellSy = window.scrollY || 0;
+  };
   function frame(now) {
     if (oriDisposed || document.hidden) {
       if (!oriDisposed) oriRaf = requestAnimationFrame(frame);
@@ -2764,7 +2772,18 @@
         const startScroll = introBox.top - vh * 0.92;
         const exitTop = sheets[0] ? sheets[0].top - (BAR + vh * 0.14) : (introBox.top + introBox.height - BAR);
         const rawProg = clamp((sy - startScroll) / Math.max(vh * 0.85, exitTop - startScroll));
-        const tgtProg = reduce ? 0.34 : rawProg;
+        if (introDwellMs > 0) {
+          if (sy < introDwellSy - 40 || rawProg <= 0.02) {
+            introDwellMs = 0;
+            introDwellFloor = 0;
+          } else {
+            const elapsed = now - introDwellStart;
+            const dwellRatio = clamp(elapsed / (introDwellMs * 0.9));
+            const eased = dwellRatio * dwellRatio * (3 - 2 * dwellRatio);
+            introDwellFloor = Math.max(introDwellFloor, introDwellBase + (0.94 - introDwellBase) * eased);
+          }
+        }
+        const tgtProg = reduce ? 0.34 : Math.max(rawProg, introDwellFloor);
         if (gliderCur < 0) gliderCur = tgtProg;
         else gliderCur += (tgtProg - gliderCur) * kS;
         if (Math.abs(tgtProg - gliderCur) < 0.0005) gliderCur = tgtProg;
@@ -2814,6 +2833,7 @@
 
   addCleanup(() => {
     oriDisposed = true;
+    delete window.__triggerOriIntroDwell;
     if (oriRaf) cancelAnimationFrame(oriRaf);
     window.removeEventListener('resize', onResize);
     window.removeEventListener('load', onLoad);
@@ -4086,11 +4106,28 @@
         );
       }
 
-      // 3. Các điểm dừng tạm (Dwell Stops): 4 trụ cột công nghệ, #tac-dong 3 đĩa tròn & Phòng thí nghiệm Gia Sư AI
+      // 3. Các điểm dừng tạm (Dwell Stops): Mở đầu 4 trụ cột, 4 trụ cột công nghệ, #tac-dong 3 đĩa tròn & Phòng thí nghiệm Gia Sư AI
       const dwellStops = [];
       const oriSection = document.getElementById('cong-nghe');
       const oriBarPx = oriSection ? parseFloat(getComputedStyle(oriSection).getPropertyValue('--ori-bar')) || 80 : 80;
       const oriFoldPx = oriSection ? parseFloat(getComputedStyle(oriSection).getPropertyValue('--ori-fold')) || 300 : 300;
+      const oriIntroEl = document.querySelector('#cong-nghe .ori-pillar.ori-intro');
+      if (oriIntroEl) {
+        const ir = oriIntroEl.getBoundingClientRect();
+        const introStopY = Math.round(ir.top + y - oriBarPx + 120);
+        if (introStopY > cdEnd + 20 && introStopY < ctaTargetY - 180) {
+          dwellStops.push({
+            targetY: introStopY,
+            dwellMs: 2000,
+            visited: false,
+            onArrive: () => {
+              if (typeof window.__triggerOriIntroDwell === 'function') {
+                window.__triggerOriIntroDwell(2000);
+              }
+            }
+          });
+        }
+      }
       const pillarEls = document.querySelectorAll('#cong-nghe .ori-pillar[data-sheet]');
       pillarEls.forEach((el) => {
         const r = el.getBoundingClientRect();
@@ -4303,10 +4340,10 @@
               targetSpeed = Math.max(180, Math.round((0.34 * tour.pinDist) / 2.85));
             } else if (pCD < 0.57) {
               targetSpeed = 380;
-            } else if (pCD < 0.97) {
-              targetSpeed = Math.max(150, Math.round((0.40 * tour.pinDist) / 3.35));
+            } else if (pCD < 0.78) {
+              targetSpeed = Math.max(150, Math.round((0.21 * tour.pinDist) / 2.65));
             } else {
-              targetSpeed = 360;
+              targetSpeed = 460;
             }
           }
         } else {
