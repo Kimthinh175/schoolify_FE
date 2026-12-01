@@ -5,9 +5,9 @@ import { HOMEPAGE_FINAL_HTML } from '@/components/features/home/homepage-final-h
 import { HomePageSkeletonOverlay } from '@/components/skeletons/home-skeleton';
 
 const DESKTOP_CSS_HREF = '/homepage/styles.css?v=20261201_desktop_v14';
-const MOBILE_CSS_HREF = '/homepage/mobile.css?v=20261201_mobile_v2';
+const MOBILE_CSS_HREF = '/homepage/mobile.css?v=20261201_mobile_v3';
 const DESKTOP_APP_JS = '/homepage/app.js?v=20261201_desktop_v14';
-const MOBILE_APP_JS = '/homepage/mobile.js?v=20261201_mobile_v2';
+const MOBILE_APP_JS = '/homepage/mobile.js?v=20261201_mobile_v3';
 
 const scriptPromises = new Map<string, Promise<void>>();
 
