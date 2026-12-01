@@ -31,7 +31,11 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { ALL_FORUM_SEED_POSTS } from '@/data/forum-seed-posts';
-import { forumService, applyModerationOverrides } from '@/services/forum.service';
+import {
+  forumService,
+  applyModerationOverrides,
+  type AdminForumReportItem,
+} from '@/services/forum.service';
 
 interface AdminForumPost {
   id: string;
@@ -152,49 +156,91 @@ export default function AdminForumPage() {
     })
   );
 
-  // Đồng bộ tải dữ liệu bài viết mới nhất từ API / Seed Service
-  React.useEffect(() => {
-    let isMounted = true;
-    async function loadAdminPosts() {
-      try {
-        const res = await forumService.getPosts({ page: 1, limit: 100 });
-        if (isMounted && res.items && res.items.length > 0) {
-          setPosts(
-            res.items.map((p) => ({
-              id: p.id,
-              title: p.title,
-              slug: p.slug,
-              subject: p.subject,
-              grade: p.grade,
-              content: p.content || '',
-              author: p.author,
-              repliesCount: p.repliesCount,
-              likesCount: p.likesCount,
-              viewsCount: p.viewsCount,
-              isSolved: Boolean(p.isSolved),
-              isPinned: Boolean(p.isPinned),
-              isLocked: Boolean(p.isLocked),
-              isHidden: false,
-              timeAgo: p.timeAgo,
-            }))
-          );
-        }
-      } catch {
-        // Fallback giữ nguyên 20 câu seed
-      }
-    }
-    void loadAdminPosts();
-    return () => {
-      isMounted = false;
-    };
-  }, []);
-
-  // Dữ liệu quản trị báo cáo
-  const [reports, setReports] = React.useState<AdminForumReport[]>(DEFAULT_REPORTS);
+  // Dữ liệu quản trị báo cáo (tải trực tiếp từ Backend / đồng bộ từ Diễn đàn)
+  const [reports, setReports] = React.useState<AdminForumReport[]>([]);
   const [selectedReport, setSelectedReport] = React.useState<AdminForumReport | null>(null);
   const [adminNoteInput, setAdminNoteInput] = React.useState('');
   const [actionSuccessMsg, setActionSuccessMsg] = React.useState<string | null>(null);
   const [isLoading, setIsLoading] = React.useState(false);
+
+  const loadAdminPosts = React.useCallback(async () => {
+    try {
+      const res = await forumService.getPosts({ page: 1, limit: 100 });
+      if (res.items && res.items.length > 0) {
+        setPosts(
+          res.items.map((p) => {
+            const merged = applyModerationOverrides(p);
+            return {
+              id: merged.id,
+              title: merged.title,
+              slug: merged.slug,
+              subject: merged.subject,
+              grade: merged.grade,
+              content: merged.content || '',
+              author: merged.author,
+              repliesCount: merged.repliesCount,
+              likesCount: merged.likesCount,
+              viewsCount: merged.viewsCount,
+              isSolved: Boolean(merged.isSolved),
+              isPinned: Boolean(merged.isPinned),
+              isLocked: Boolean(merged.isLocked),
+              isHidden: Boolean((merged as any).isHidden),
+              timeAgo: merged.timeAgo,
+            };
+          })
+        );
+      }
+    } catch {
+      // Fallback giữ nguyên 20 câu seed
+    }
+  }, []);
+
+  const loadAdminReports = React.useCallback(async () => {
+    try {
+      const fetched: AdminForumReportItem[] = await forumService.getAdminReports();
+      setReports(fetched.length > 0 ? fetched : DEFAULT_REPORTS);
+    } catch {
+      setReports(DEFAULT_REPORTS);
+    }
+  }, []);
+
+  const handleRefreshAll = React.useCallback(async () => {
+    setIsLoading(true);
+    try {
+      await Promise.all([loadAdminPosts(), loadAdminReports()]);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [loadAdminPosts, loadAdminReports]);
+
+  // Đồng bộ tải dữ liệu bài viết & báo cáo mới nhất từ API + tự động lắng nghe báo cáo mới từ Diễn đàn
+  React.useEffect(() => {
+    void handleRefreshAll();
+
+    const handleReportsUpdated = () => {
+      void loadAdminReports();
+    };
+
+    const handleStorageChange = (e: StorageEvent) => {
+      if (e.key === 'schoolify_forum_reports_v1') {
+        void loadAdminReports();
+      }
+    };
+
+    window.addEventListener('schoolify:forum-reports-updated', handleReportsUpdated);
+    window.addEventListener('storage', handleStorageChange);
+    return () => {
+      window.removeEventListener('schoolify:forum-reports-updated', handleReportsUpdated);
+      window.removeEventListener('storage', handleStorageChange);
+    };
+  }, [handleRefreshAll, loadAdminReports]);
+
+  // Tải lại danh sách báo cáo mỗi khi Admin chuyển sang tab Báo cáo vi phạm
+  React.useEffect(() => {
+    if (activeTab === 'REPORTS') {
+      void loadAdminReports();
+    }
+  }, [activeTab, loadAdminReports]);
 
   const showToast = (msg: string) => {
     setActionSuccessMsg(msg);
@@ -298,6 +344,17 @@ export default function AdminForumPage() {
     action: string = 'NONE',
     note?: string
   ) => {
+    const targetRep = reports.find((r) => r.id === reportId);
+    const resolvedNote =
+      note ||
+      (status === 'RESOLVED'
+        ? action === 'HIDE_CONTENT'
+          ? 'Đã duyệt & ẩn nội dung vi phạm'
+          : action === 'DELETE_CONTENT'
+            ? 'Đã duyệt & xóa nội dung vi phạm'
+            : 'Đã duyệt báo cáo vi phạm'
+        : 'Bác bỏ báo cáo không có cơ sở');
+
     setReports((prev) =>
       prev.map((r) =>
         r.id === reportId
@@ -305,38 +362,34 @@ export default function AdminForumPage() {
               ...r,
               status,
               moderationAction: action,
-              adminNote: note || r.adminNote,
+              adminNote: resolvedNote,
             }
           : r
       )
     );
 
-    // Nếu hành động là ẩn nội dung thì cập nhật bảng bài viết
-    if (action === 'HIDE_CONTENT') {
-      const targetRep = reports.find((r) => r.id === reportId);
-      if (targetRep && targetRep.targetType === 'POST') {
-        setPosts((prev) =>
-          prev.map((p) => (p.id === targetRep.targetId ? { ...p, isHidden: true } : p))
-        );
-      }
+    // Nếu hành động là ẩn/xóa nội dung thì cập nhật bảng bài viết
+    if (
+      (action === 'HIDE_CONTENT' || action === 'DELETE_CONTENT') &&
+      targetRep &&
+      targetRep.targetType === 'POST'
+    ) {
+      setPosts((prev) =>
+        prev.map((p) =>
+          p.id === targetRep.targetId || p.slug === targetRep.targetId
+            ? { ...p, isHidden: true }
+            : p
+        )
+      );
     }
 
-    try {
-      await fetch(
-        `http://localhost:3005/api/v1/forum/moderation/reports/${reportId}/resolve`,
-        {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            status,
-            moderationAction: action,
-            adminNote: note,
-          }),
-        }
-      );
-    } catch {
-      // offline fallback
-    }
+    await forumService.resolveAdminReport(reportId, {
+      status,
+      moderationAction: action,
+      adminNote: resolvedNote,
+      targetType: targetRep?.targetType,
+      targetId: targetRep?.targetId,
+    });
 
     setSelectedReport(null);
     showToast(
@@ -363,6 +416,15 @@ export default function AdminForumPage() {
         </div>
 
         <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
+          <button
+            type="button"
+            onClick={() => void handleRefreshAll()}
+            disabled={isLoading}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:border-[#00B8DD] hover:text-[#00B8DD] transition-all shadow-xs cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw className={cn('w-3.5 h-3.5', isLoading && 'animate-spin')} />
+            <span>Làm mới</span>
+          </button>
           <Link
             href="/forum"
             target="_blank"
@@ -890,6 +952,23 @@ export default function AdminForumPage() {
                       </p>
                     )}
 
+                    {rep.evidenceUrls && rep.evidenceUrls.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {rep.evidenceUrls.map((url, i) => (
+                          <a
+                            key={i}
+                            href={url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#00B8DD] hover:underline"
+                          >
+                            <ExternalLink className="w-3 h-3" />
+                            <span>Bằng chứng #{i + 1}</span>
+                          </a>
+                        ))}
+                      </div>
+                    )}
+
                     <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1 border-t border-slate-100 dark:border-slate-800">
                       <span>Báo cáo bởi: <b>{rep.reporterName}</b> ({rep.reporterRole})</span>
                       <span>{rep.createdAt}</span>
@@ -983,9 +1062,25 @@ export default function AdminForumPage() {
                             &ldquo;{rep.targetTitleOrSnippet}&rdquo;
                           </p>
                           {rep.description && (
-                            <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-1">
+                            <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-2">
                               Mô tả: {rep.description}
                             </p>
+                          )}
+                          {rep.evidenceUrls && rep.evidenceUrls.length > 0 && (
+                            <div className="flex flex-wrap gap-2 mt-1">
+                              {rep.evidenceUrls.map((url, i) => (
+                                <a
+                                  key={i}
+                                  href={url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#00B8DD] hover:underline"
+                                >
+                                  <ExternalLink className="w-3 h-3" />
+                                  <span>Xem bằng chứng #{i + 1}</span>
+                                </a>
+                              ))}
+                            </div>
                           )}
                         </td>
 

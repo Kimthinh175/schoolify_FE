@@ -12,6 +12,8 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useAuthStore } from '@/store/auth.store';
+import { forumService } from '@/services/forum.service';
 
 export interface ReportModalProps {
   isOpen: boolean;
@@ -58,6 +60,7 @@ export function ReportModal({
   targetTitle,
   onSuccess,
 }: ReportModalProps) {
+  const { user: authUser } = useAuthStore();
   const [selectedReason, setSelectedReason] = React.useState<string>('SPAM');
   const [description, setDescription] = React.useState('');
   const [evidenceUrl, setEvidenceUrl] = React.useState('');
@@ -86,36 +89,25 @@ export function ReportModal({
     setErrorMsg(null);
 
     try {
-      const payload = {
+      const result = await forumService.createReport({
         targetType,
         targetId,
+        targetTitle: targetTitle?.trim() || undefined,
         reason: selectedReason,
         description: description.trim() || undefined,
         evidenceUrls: evidenceUrl.trim() ? [evidenceUrl.trim()] : [],
-        userId: 'seed-student-01',
-      };
+        userId: authUser?.id || 'seed-student-01',
+        reporterName: authUser?.fullname || 'Học sinh Schoolify',
+        reporterRole: authUser?.role || 'STUDENT',
+      });
 
-      let res = await fetch('http://localhost:3005/api/v1/forum/reports', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      }).catch(() => null);
-
-      if (!res || !res.ok) {
-        res = await fetch('/api/v1/forum/reports', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        }).catch(() => null);
+      if (!result.ok) {
+        setErrorMsg(result.message || 'Không thể gửi báo cáo. Vui lòng thử lại.');
+        return;
       }
 
-      const defaultMsg =
-        'Cảm ơn bạn đã gửi báo cáo vi phạm. Quản trị viên sẽ sớm kiểm duyệt nội dung này để giữ gìn môi trường học tập lành mạnh.';
-      const resJson = res ? await res.json().catch(() => null) : null;
-      const message = resJson?.message || defaultMsg;
-
-      setSuccessMsg(message);
-      if (onSuccess) onSuccess(message);
+      setSuccessMsg(result.message);
+      if (onSuccess) onSuccess(result.message);
 
       setTimeout(() => {
         onClose();
