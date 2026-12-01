@@ -108,7 +108,7 @@ export default function HomePage() {
 
   return (
     <>
-      <link rel="stylesheet" href="/homepage/styles.css?v=20261201_ori_intro_v2" />
+      <link rel="stylesheet" href="/homepage/styles.css?v=20261201_ori_copy_v3" />
       <StaticHomepageRoot />
       {skeletonPhase !== 'gone' && (
         <HomePageSkeletonOverlay leaving={skeletonPhase === 'leaving'} />
