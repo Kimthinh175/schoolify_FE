@@ -2950,93 +2950,6 @@
     }
   }
 
-  function initGradeCatalogTabs() {
-    const tabs = document.querySelectorAll('.grade-tab[data-grade]');
-    const grid = document.getElementById('catalogCardsGrid');
-    const exTitle1 = document.getElementById('exTitle1');
-    const exMeta1 = document.getElementById('exMeta1');
-    const exTitle2 = document.getElementById('exTitle2');
-    const exMeta2 = document.getElementById('exMeta2');
-    const exTitle3 = document.getElementById('exTitle3');
-    const exMeta3 = document.getElementById('exMeta3');
-
-    if (!tabs.length) return;
-
-    const catalogData = {
-      lop12: [
-        {
-          title: 'Toán 12: Khảo sát hàm số',
-          meta: '30 câu • 45 phút • Nắm chắc nền tảng'
-        },
-        {
-          title: 'Tin học 12: Thuật toán & CSDL',
-          meta: '40 câu • 50 phút • Thực chiến Python & SQL'
-        },
-        {
-          title: 'Toán & Tin 12: Vận dụng cao',
-          meta: '45 câu • 90 phút • Phân loại ĐGNL & HSG'
-        }
-      ],
-      lop11: [
-        {
-          title: 'Toán 11: Lượng giác & Dãy số',
-          meta: '30 câu • 45 phút • Trọng tâm học kỳ'
-        },
-        {
-          title: 'Tin học 11: Mảng & CSDL quan hệ',
-          meta: '36 câu • 50 phút • Cú pháp & Thiết kế bảng'
-        },
-        {
-          title: 'Toán 11: Đạo hàm & Không gian',
-          meta: '40 câu • 75 phút • Tư duy & Casio nhanh'
-        }
-      ],
-      lop10: [
-        {
-          title: 'Toán 10: Mệnh đề & Hàm số',
-          meta: '30 câu • 45 phút • Nền tảng lớp 10'
-        },
-        {
-          title: 'Tin học 10: Lập trình Python',
-          meta: '35 câu • 45 phút • Đọc luồng mã lệnh'
-        },
-        {
-          title: 'Toán & Tin 10: Oxy & Thuật toán',
-          meta: '40 câu • 60 phút • Bồi dưỡng HSG'
-        }
-      ]
-    };
-
-    let animTimer = null;
-
-    tabs.forEach((tab) => {
-      tab.addEventListener('click', () => {
-        const key = tab.getAttribute('data-grade');
-        const list = catalogData[key];
-        if (!list || tab.classList.contains('is-active')) return;
-
-        tabs.forEach((t) => t.classList.toggle('is-active', t === tab));
-
-        if (grid && !prefersReducedMotion) {
-          grid.classList.remove('is-switching');
-          void grid.offsetWidth;
-          grid.classList.add('is-switching');
-          clearTimeout(animTimer);
-          animTimer = setTimeout(() => grid.classList.remove('is-switching'), 580);
-        }
-
-        if (exTitle1) exTitle1.textContent = list[0].title;
-        if (exMeta1) exMeta1.textContent = list[0].meta;
-
-        if (exTitle2) exTitle2.textContent = list[1].title;
-        if (exMeta2) exMeta2.textContent = list[1].meta;
-
-        if (exTitle3) exTitle3.textContent = list[2].title;
-        if (exMeta3) exMeta3.textContent = list[2].meta;
-      });
-    });
-  }
-
   function initChampionshipPodium() {
     const tabs = document.querySelectorAll('#champTabs .champ-tab[data-board]');
     const podium = document.getElementById('champPodium');
@@ -3736,7 +3649,6 @@
 
       // 4. Các điểm tiêu cự nội dung còn lại để tự động giảm tốc nhẹ
       const focalSelectors = [
-        '#kho-de #catalogCardsGrid',
         '#bang-vang',
         '#goi-dang-ky',
         '#hoi-dap #faqAccordion',
@@ -4549,7 +4461,6 @@
     initOrigamiChoreography();
     initOrigamiPolyhedra();
     initRevealsAndCounters();
-    initGradeCatalogTabs();
     initChampionshipPodium();
     initNewsFiltersAndSpotlight();
     initFaqAccordion();
