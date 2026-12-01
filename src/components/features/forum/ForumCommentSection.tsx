@@ -122,7 +122,7 @@ export function ForumCommentSection({
   currentUser,
   isGlobalTopPostOfMonth = false,
 }: ForumCommentSectionProps) {
-  const { user: authUser, currentRole } = useAuthStore();
+  const { user: authUser, currentRole, isAuthenticated } = useAuthStore();
   const currentUserId = currentUser?.id || authUser?.id || 'seed-student-01';
   const currentUserName = currentUser?.name || authUser?.fullname || 'Bạn (Học Sinh)';
 
@@ -398,6 +398,7 @@ export function ForumCommentSection({
               parentId: item.parent_id ? String(item.parent_id) : null,
               depth: (item.depth === 2 ? 2 : 1) as 1 | 2,
               author: {
+                id: rawAuthor.id ? String(rawAuthor.id) : undefined,
                 name: String(rawAuthor.fullname || rawAuthor.name || 'Thành viên Schoolify'),
                 avatar: (rawAuthor.avatar_url || rawAuthor.avatar) as string | undefined,
                 role:
@@ -441,6 +442,7 @@ export function ForumCommentSection({
                     | string
                     | undefined,
                   author: {
+                    id: rAuthor.id ? String(rAuthor.id) : undefined,
                     name: String(rAuthor.fullname || rAuthor.name || 'Học sinh'),
                     avatar: (rAuthor.avatar_url || rAuthor.avatar) as string | undefined,
                     role:
@@ -1533,10 +1535,15 @@ export function ForumCommentSection({
                         <span className="hidden sm:inline">Báo cáo</span>
                       </button>
 
-                      {/* Nút Xóa bình luận cấp 1 */}
-                      {(rootCmt.author.id === 'seed-student-01' ||
-                        rootCmt.author.id === 'me' ||
-                        rootCmt.id.startsWith('user-cmt')) && (
+                      {/* Nút Xóa bình luận cấp 1 (chỉ hiện khi đã đăng nhập và đúng chủ bình luận hoặc Admin) */}
+                      {Boolean(
+                        isAuthenticated &&
+                          authUser?.id &&
+                          (authUser.role === 'SUPER_ADMIN' ||
+                            (authUser.role as string) === 'ADMIN' ||
+                            (rootCmt.author.id &&
+                              String(rootCmt.author.id) === String(authUser.id)))
+                      ) && (
                         <button
                           type="button"
                           onClick={() => handleDeleteComment(rootCmt.id)}
@@ -1776,9 +1783,14 @@ export function ForumCommentSection({
                           </div>
 
                           <div className="flex items-center gap-2.5">
-                            {(reply.author.id === 'seed-student-01' ||
-                              reply.author.id === 'me' ||
-                              reply.id.startsWith('reply-')) && (
+                            {Boolean(
+                              isAuthenticated &&
+                                authUser?.id &&
+                                (authUser.role === 'SUPER_ADMIN' ||
+                                  (authUser.role as string) === 'ADMIN' ||
+                                  (reply.author.id &&
+                                    String(reply.author.id) === String(authUser.id)))
+                            ) && (
                               <button
                                 type="button"
                                 onClick={() => handleDeleteComment(reply.id, rootCmt.id)}

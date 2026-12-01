@@ -59,6 +59,8 @@ import {
   forumService,
   applyViewOverrides,
   isUserPostAuthor,
+  getSavedPostsForUser,
+  setSavedPostsForUser,
 } from '@/services/forum.service';
 
 const fadeUp = (delay = 0) => ({
@@ -126,24 +128,8 @@ function normalizeForumSubject(raw?: string | null): string {
 }
 
 const POSTS_PER_PAGE = 6;
-const SAVED_POSTS_STORAGE_KEY = 'schoolify-forum-saved-post-ids';
 
 export type { ForumPost };
-
-function readInitialSavedPosts(): Record<string, boolean> {
-  if (typeof window === 'undefined') return {};
-  try {
-    const raw = window.localStorage.getItem(SAVED_POSTS_STORAGE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as unknown;
-    if (parsed && typeof parsed === 'object') {
-      return parsed as Record<string, boolean>;
-    }
-  } catch {
-    // ignore storage read error
-  }
-  return {};
-}
 
 export default function ForumPage() {
   // ── BỘ LỌC & PHÂN TRANG (Task #13) ──
@@ -152,7 +138,9 @@ export default function ForumPage() {
   const [activeTab, setActiveTab] = React.useState<ForumTabStatus>('ALL');
   const [searchQuery, setSearchQuery] = React.useState('');
   const [currentPage, setCurrentPage] = React.useState(1);
-  const { user: authUser } = useAuthStore();
+  const { user: authUser, isAuthenticated } = useAuthStore();
+  const loggedInUser = isAuthenticated && authUser?.id ? authUser : null;
+  const loggedInUserId = loggedInUser?.id ? String(loggedInUser.id) : null;
 
   // ── DỮ LIỆU TỪ FORUM.SERVICE.TS (Task #14) ──
   const [posts, setPosts] = React.useState<ForumPost[]>([]);
@@ -165,9 +153,17 @@ export default function ForumPage() {
   // ── TƯƠNG TÁC TRÊN THẺ BÀI VIẾT ──
   const [highlightedPostId, setHighlightedPostId] = React.useState<string | null>(null);
   const [likedPosts, setLikedPosts] = React.useState<Record<string, boolean>>({});
-  const [savedPostIds, setSavedPostIds] = React.useState<Record<string, boolean>>(
-    readInitialSavedPosts
-  );
+  const [savedPostIds, setSavedPostIds] = React.useState<Record<string, boolean>>({});
+
+  // Đồng bộ danh sách bài Đã lưu riêng biệt theo từng tài khoản (chưa đăng nhập -> rỗng)
+  React.useEffect(() => {
+    if (!loggedInUserId) {
+      setSavedPostIds({});
+      setActiveTab((prev) => (prev === 'SAVED' ? 'ALL' : prev));
+      return;
+    }
+    setSavedPostIds(getSavedPostsForUser(loggedInUserId));
+  }, [loggedInUserId]);
 
   const handleDeletePost = async (postId: string, postTitle?: string) => {
     if (
@@ -235,15 +231,17 @@ export default function ForumPage() {
         });
         if (!isMounted) return;
         setPosts(res.items);
-        setSavedPostIds((prev) => {
-          const next = { ...prev };
-          for (const item of res.items) {
-            if (item.isBookmarked) {
-              next[item.id] = true;
+        if (useAuthStore.getState().isAuthenticated && useAuthStore.getState().user?.id) {
+          setSavedPostIds((prev) => {
+            const next = { ...prev };
+            for (const item of res.items) {
+              if (item.isBookmarked) {
+                next[item.id] = true;
+              }
             }
-          }
-          return next;
-        });
+            return next;
+          });
+        }
       } finally {
         if (isMounted) setIsLoading(false);
       }
@@ -297,15 +295,17 @@ export default function ForumPage() {
         limit: 100,
       });
       setPosts(res.items);
-      setSavedPostIds((prev) => {
-        const next = { ...prev };
-        for (const item of res.items) {
-          if (item.isBookmarked) {
-            next[item.id] = true;
+      if (loggedInUserId) {
+        setSavedPostIds((prev) => {
+          const next = { ...prev };
+          for (const item of res.items) {
+            if (item.isBookmarked) {
+              next[item.id] = true;
+            }
           }
-        }
-        return next;
-      });
+          return next;
+        });
+      }
     } finally {
       setIsRefreshing(false);
     }
@@ -528,17 +528,14 @@ export default function ForumPage() {
 
   const toggleSavePost = async (postId: string, e: React.MouseEvent) => {
     e.stopPropagation();
+    if (!loggedInUserId) return;
     const nextSaved = !savedPostIds[postId];
     setSavedPostIds((prev) => {
       const updated = { ...prev, [postId]: nextSaved };
       if (!nextSaved) {
         delete updated[postId];
       }
-      try {
-        window.localStorage.setItem(SAVED_POSTS_STORAGE_KEY, JSON.stringify(updated));
-      } catch {
-        // ignore
-      }
+      setSavedPostsForUser(loggedInUserId, updated);
       return updated;
     });
 
@@ -575,14 +572,18 @@ export default function ForumPage() {
   const tabCounts = React.useMemo(() => {
     return {
       ALL: baseMatchedPosts.length,
-      SAVED: baseMatchedPosts.filter((p) => Boolean(savedPostIds[p.id] || p.isBookmarked)).length,
+      SAVED: loggedInUserId
+        ? baseMatchedPosts.filter((p) => Boolean(savedPostIds[p.id] || p.isBookmarked)).length
+        : 0,
     };
-  }, [baseMatchedPosts, savedPostIds]);
+  }, [baseMatchedPosts, savedPostIds, loggedInUserId]);
 
   // Lọc theo Tab trạng thái đang chọn và ưu tiên đưa bài Ghim (isPinned) lên trên đầu
   const filteredPosts = React.useMemo(() => {
     const list = baseMatchedPosts.filter((post) => {
-      if (activeTab === 'SAVED') return Boolean(savedPostIds[post.id] || post.isBookmarked);
+      if (activeTab === 'SAVED') {
+        return Boolean(loggedInUserId && (savedPostIds[post.id] || post.isBookmarked));
+      }
       return true;
     });
 
@@ -592,7 +593,7 @@ export default function ForumPage() {
       }
       return 0;
     });
-  }, [baseMatchedPosts, activeTab, savedPostIds]);
+  }, [baseMatchedPosts, activeTab, savedPostIds, loggedInUserId]);
 
   // Tính toán phân trang (Task #13)
   const totalFilteredCount = filteredPosts.length;
@@ -641,7 +642,9 @@ export default function ForumPage() {
           icon: React.ComponentType<{ className?: string }>;
         }> = [
           { id: 'ALL', label: 'Tất cả', count: tabCounts.ALL, icon: SlidersHorizontal },
-          { id: 'SAVED', label: 'Đã lưu', count: tabCounts.SAVED, icon: Bookmark },
+          ...(loggedInUserId
+            ? [{ id: 'SAVED' as ForumTabStatus, label: 'Đã lưu', count: tabCounts.SAVED, icon: Bookmark }]
+            : []),
         ];
 
         return (
@@ -1093,21 +1096,23 @@ export default function ForumPage() {
                             <span>{post.likesCount}</span>
                           </button>
 
-                          {/* Nút Lưu câu hỏi (phục vụ Tab Đã lưu ở Task #13) */}
-                          <button
-                            type="button"
-                            onClick={(e) => toggleSavePost(post.id, e)}
-                            title={isSaved ? 'Bỏ lưu câu hỏi' : 'Lưu câu hỏi này'}
-                            className={cn(
-                              'flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer',
-                              isSaved
-                                ? 'bg-amber-500 text-white shadow-xs'
-                                : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-amber-500/15 hover:text-amber-600 dark:hover:text-amber-400'
-                            )}
-                          >
-                            <Bookmark className="w-3.5 h-3.5" />
-                            <span className="hidden sm:inline">{isSaved ? 'Đã lưu' : 'Lưu'}</span>
-                          </button>
+                          {/* Nút Lưu câu hỏi (chỉ hiện khi đã đăng nhập, tách riêng theo từng tài khoản) */}
+                          {loggedInUserId && (
+                            <button
+                              type="button"
+                              onClick={(e) => toggleSavePost(post.id, e)}
+                              title={isSaved ? 'Bỏ lưu câu hỏi' : 'Lưu câu hỏi này'}
+                              className={cn(
+                                'flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer',
+                                isSaved
+                                  ? 'bg-amber-500 text-white shadow-xs'
+                                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-amber-500/15 hover:text-amber-600 dark:hover:text-amber-400'
+                              )}
+                            >
+                              <Bookmark className="w-3.5 h-3.5" />
+                              <span className="hidden sm:inline">{isSaved ? 'Đã lưu' : 'Lưu'}</span>
+                            </button>
+                          )}
 
                           {/* BẤM COI LỜI GIẢI / BÌNH LUẬN -> MỞ TRANG BÀI ĐĂNG */}
                           <Link
@@ -1139,8 +1144,8 @@ export default function ForumPage() {
                             <span className="hidden md:inline">Báo cáo</span>
                           </button>
 
-                          {/* Nút Xóa bài viết (Chỉ hiện khi là tác giả bài viết hoặc Admin) */}
-                          {isUserPostAuthor(post, authUser) && (
+                          {/* Nút Xóa bài viết (Chỉ hiện khi đã đăng nhập và đúng là tác giả bài viết hoặc Admin) */}
+                          {isUserPostAuthor(post, loggedInUser) && (
                             <button
                               type="button"
                               onClick={(e) => {

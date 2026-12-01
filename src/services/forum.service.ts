@@ -843,24 +843,56 @@ export function applyCommentCountOverrides<
   return post;
 }
 
+const SAVED_POSTS_STORAGE_PREFIX = 'schoolify-forum-saved-post-ids:';
+
+export function getSavedPostsForUser(userId?: string | null): Record<string, boolean> {
+  if (typeof window === 'undefined' || !userId) return {};
+  try {
+    const raw = window.localStorage.getItem(`${SAVED_POSTS_STORAGE_PREFIX}${userId}`);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    if (parsed && typeof parsed === 'object') {
+      return parsed as Record<string, boolean>;
+    }
+  } catch {
+    // ignore storage read error
+  }
+  return {};
+}
+
+export function setSavedPostsForUser(
+  userId: string | null | undefined,
+  savedMap: Record<string, boolean>
+): void {
+  if (typeof window === 'undefined' || !userId) return;
+  try {
+    window.localStorage.setItem(
+      `${SAVED_POSTS_STORAGE_PREFIX}${userId}`,
+      JSON.stringify(savedMap)
+    );
+  } catch {
+    // ignore storage write error
+  }
+}
+
 export function isUserPostAuthor(post: ForumPost, authUser?: any): boolean {
-  if (!post) return false;
-  if (authUser?.role === 'SUPER_ADMIN' || authUser?.role === 'ADMIN') return true;
-  if (post.id && post.id.startsWith('custom-post-')) return true;
-  if (authUser?.id && (post.author as any)?.id && (post.author as any).id === authUser.id) return true;
-  const currentName = authUser?.fullname || authUser?.name;
-  if (currentName && post.author?.name) {
-    const a = post.author.name.toLowerCase();
-    const b = currentName.toLowerCase();
-    if (a === b || a.includes(b) || b.includes(a)) return true;
+  if (!post || !authUser || !authUser.id) return false;
+  const userRole = String(authUser.role || '').toUpperCase();
+  if (userRole === 'SUPER_ADMIN' || userRole === 'ADMIN') return true;
+
+  const postAuthorId = (post.author as { id?: string } | undefined)?.id;
+  if (postAuthorId) {
+    return String(postAuthorId) === String(authUser.id);
   }
-  if (typeof window !== 'undefined') {
-    try {
-      const customPosts = getCustomStoredPosts();
-      if (customPosts.some((p) => p.id === post.id || p.slug === post.slug)) return true;
-    } catch {}
-  }
-  return false;
+
+  // Fallback chỉ áp dụng cho bài cũ không có author.id: phải khớp chính xác tuyệt đối tên đầy đủ
+  const currentName = String(authUser.fullname || authUser.name || '')
+    .trim()
+    .toLowerCase();
+  const postAuthorName = String(post.author?.name || '')
+    .trim()
+    .toLowerCase();
+  return Boolean(currentName && postAuthorName && currentName === postAuthorName);
 }
 
 export function slugifyVietnamese(str: string): string {
@@ -876,7 +908,8 @@ export function slugifyVietnamese(str: string): string {
 }
 
 export function createLocalForumPost(payload: CreateForumPostPayload): ForumPost {
-  let authorName = 'Nguyễn Hoàng Minh (Học Sinh 12A1)';
+  let authorId: string | undefined = undefined;
+  let authorName = 'Thành viên Schoolify';
   let authorAvatar = DEFAULT_AVATAR;
   let authorRole = 'Học Sinh';
   let authorGrade = `${payload.grade}`;
@@ -888,6 +921,7 @@ export function createLocalForumPost(payload: CreateForumPostPayload): ForumPost
         const parsed = JSON.parse(authRaw);
         const u = parsed?.state?.user;
         if (u) {
+          authorId = u.id ? String(u.id) : undefined;
           authorName = u.fullname || u.name || authorName;
           authorAvatar = u.avatar || u.avatar_url || authorAvatar;
           if (u.role === 'TEACHER') authorRole = 'Giáo Viên';
@@ -918,6 +952,7 @@ export function createLocalForumPost(payload: CreateForumPostPayload): ForumPost
     tags: payload.tags && payload.tags.length > 0 ? payload.tags : [payload.subject, `Lớp ${payload.grade}`],
     attachments: payload.attachments || [],
     author: {
+      id: authorId,
       name: authorName,
       avatar: authorAvatar,
       role: authorRole,

@@ -41,13 +41,17 @@ import {
   applyViewOverrides,
   getSeedPostBySlugOrIdFallback,
   isUserPostAuthor,
+  getSavedPostsForUser,
+  setSavedPostsForUser,
 } from '@/services/forum.service';
 import { ALL_FORUM_SEED_POSTS } from '@/data/forum-seed-posts';
 
 export default function ForumDetailPage() {
   const router = useRouter();
   const params = useParams();
-  const { user: authUser } = useAuthStore();
+  const { user: authUser, isAuthenticated } = useAuthStore();
+  const loggedInUser = isAuthenticated && authUser?.id ? authUser : null;
+  const loggedInUserId = loggedInUser?.id ? String(loggedInUser.id) : null;
   const rawSlug = (params?.slug as string) || '';
   const decodedSlug = decodeURIComponent(rawSlug);
 
@@ -214,10 +218,26 @@ export default function ForumDetailPage() {
     } catch {}
   };
 
+  React.useEffect(() => {
+    if (!post?.id || !loggedInUserId) {
+      setIsBookmarked(false);
+      return;
+    }
+    const savedMap = getSavedPostsForUser(loggedInUserId);
+    setIsBookmarked(Boolean(savedMap[post.id] || post.isBookmarked));
+  }, [post?.id, post?.isBookmarked, loggedInUserId]);
+
   const toggleBookmark = async () => {
-    if (!post) return;
+    if (!post || !loggedInUserId) return;
     const next = !isBookmarked;
     setIsBookmarked(next);
+    const savedMap = getSavedPostsForUser(loggedInUserId);
+    if (next) {
+      savedMap[post.id] = true;
+    } else {
+      delete savedMap[post.id];
+    }
+    setSavedPostsForUser(loggedInUserId, savedMap);
     await forumService.toggleBookmarkPost(post.id);
   };
 
@@ -446,22 +466,24 @@ export default function ForumDetailPage() {
                   Thích ({postLikes})
                 </Button>
 
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={toggleBookmark}
-                  leftIcon={<Bookmark className="w-3.5 h-3.5" />}
-                  className={cn(
-                    'rounded-xl text-xs font-bold transition-all',
-                    isBookmarked &&
-                      'bg-amber-500 text-white border-amber-500 hover:bg-amber-600'
-                  )}
-                >
-                  {isBookmarked ? 'Đã lưu bài' : 'Lưu bài'}
-                </Button>
+                {loggedInUserId && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={toggleBookmark}
+                    leftIcon={<Bookmark className="w-3.5 h-3.5" />}
+                    className={cn(
+                      'rounded-xl text-xs font-bold transition-all',
+                      isBookmarked &&
+                        'bg-amber-500 text-white border-amber-500 hover:bg-amber-600'
+                    )}
+                  >
+                    {isBookmarked ? 'Đã lưu bài' : 'Lưu bài'}
+                  </Button>
+                )}
 
-                {isUserPostAuthor(post, authUser) && (
+                {isUserPostAuthor(post, loggedInUser) && (
                   <Button
                     type="button"
                     size="sm"
