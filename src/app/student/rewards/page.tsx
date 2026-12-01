@@ -164,11 +164,19 @@ export default function StudentRewardsStorePage() {
         setDiamonds(Math.max(10000, typeof bal.diamonds === 'number' ? bal.diamonds : bal.currentPoints));
         setAlreadyClaimedToday(Boolean(bal.alreadyClaimedToday));
       }
-      if (hist?.items) {
-        setHistoryItems(hist.items);
-      } else if (bal?.recentLogs) {
-        setHistoryItems(bal.recentLogs);
-      }
+      let localHist: ExamPointLogItem[] = [];
+      try {
+        const raw = localStorage.getItem(`schoolify_local_history_${user?.id || 'guest'}`);
+        if (raw) localHist = JSON.parse(raw);
+      } catch {}
+      const remoteHist: ExamPointLogItem[] = hist?.items || bal?.recentLogs || [];
+      const seenHist = new Set<string>();
+      const mergedHist = [...localHist, ...remoteHist].filter((h) => {
+        if (!h?.id || seenHist.has(h.id)) return false;
+        seenHist.add(h.id);
+        return true;
+      });
+      setHistoryItems(mergedHist);
       if (Array.isArray(items) && items.length > 0) {
         setStoreItems(items);
       }
@@ -290,6 +298,22 @@ export default function StudentRewardsStorePage() {
         } catch {}
         return next;
       });
+      const newLog: ExamPointLogItem = {
+        id: `log-redeem-${Date.now()}`,
+        actionType: 'STORE_REDEEM',
+        pointsDelta: -item.points,
+        description: `Đổi quà: ${item.name} (-${item.points} 💎)`,
+        createdAt: new Date().toISOString(),
+      };
+      setHistoryItems((prev) => {
+        const next = [newLog, ...prev];
+        try {
+          const key = `schoolify_local_history_${user?.id || 'guest'}`;
+          const existing = JSON.parse(localStorage.getItem(key) || '[]');
+          localStorage.setItem(key, JSON.stringify([newLog, ...existing]));
+        } catch {}
+        return next;
+      });
       setRedeemedResult({ item, voucherCode });
       toast.success(`Đổi quà "${item.name}" thành công!`);
     };
@@ -317,14 +341,27 @@ export default function StudentRewardsStorePage() {
     }
   };
 
+  // Kiểm tra vật phẩm trong Túi đồ đã hết hạn chưa (khi chưa sử dụng)
+  const isInventoryExpired = (invItem: StudentInventory) => {
+    if (!invItem.active || !invItem.item?.expired) return false;
+    return new Date(invItem.item.expired).getTime() < Date.now();
+  };
+
   // Sử dụng vật phẩm / mã đổi trong Túi đồ
   const handleUseInventoryItem = (invItem: StudentInventory) => {
-    if (!invItem.active) return;
+    if (!invItem.active || isInventoryExpired(invItem)) {
+      toast.error('Mã đổi quà này đã hết hạn sử dụng.');
+      return;
+    }
     const nowIso = new Date().toISOString();
+    const generatedCode =
+      invItem.code ||
+      `SCH-${invItem.type === 'OTHER' ? 'TT' : invItem.type.slice(0, 3)}-${Date.now().toString().slice(-6)}`;
     const updated: StudentInventory = {
       ...invItem,
       active: false,
       used_at: nowIso,
+      code: generatedCode,
     };
     setInventoryItems((prev) => {
       const next = prev.map((i) => (i.id === invItem.id ? updated : i));
@@ -335,7 +372,7 @@ export default function StudentRewardsStorePage() {
       return next;
     });
     setSelectedInventoryItem(updated);
-    toast.success(`Đã sử dụng "${invItem.item?.name || 'vật phẩm'}" thành công!`);
+    toast.success(`Đã kích hoạt mã "${generatedCode}" cho "${invItem.item?.name || 'vật phẩm'}"!`);
   };
 
   // Lọc & sắp xếp danh sách quà tặng
@@ -1212,8 +1249,21 @@ export default function StudentRewardsStorePage() {
                     <div className="flex-1 min-w-0 space-y-2">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-1.5">
-                          <Badge variant={item.active ? 'success' : 'secondary'} className="text-[10px]">
-                            {item.active ? 'SẴN SÀNG DÙNG' : 'ĐÃ SỬ DỤNG'}
+                          <Badge
+                            variant={
+                              isInventoryExpired(item)
+                                ? 'destructive'
+                                : item.active
+                                ? 'success'
+                                : 'secondary'
+                            }
+                            className="text-[10px]"
+                          >
+                            {isInventoryExpired(item)
+                              ? 'ĐÃ HẾT HẠN'
+                              : item.active
+                              ? 'SẴN SÀNG DÙNG'
+                              : 'ĐÃ SỬ DỤNG'}
                           </Badge>
                           {item.type && (
                             <Badge variant="outline" className="text-[10px]">
@@ -1364,8 +1414,21 @@ export default function StudentRewardsStorePage() {
               </div>
               <div className="flex-1 min-w-0 space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant={selectedInventoryItem.active ? 'success' : 'secondary'} className="text-[10px]">
-                    {selectedInventoryItem.active ? 'SẴN SÀNG DÙNG' : 'ĐÃ SỬ DỤNG'}
+                  <Badge
+                    variant={
+                      isInventoryExpired(selectedInventoryItem)
+                        ? 'destructive'
+                        : selectedInventoryItem.active
+                        ? 'success'
+                        : 'secondary'
+                    }
+                    className="text-[10px]"
+                  >
+                    {isInventoryExpired(selectedInventoryItem)
+                      ? 'ĐÃ HẾT HẠN'
+                      : selectedInventoryItem.active
+                      ? 'SẴN SÀNG DÙNG'
+                      : 'ĐÃ SỬ DỤNG'}
                   </Badge>
                   <Badge variant="outline" className="text-[10px]">
                     {({ VOUCHER: 'Voucher Ưu Đãi', BADGE: 'Huy Hiệu Vinh Danh', THEME: 'Giao Diện', OTHER: 'Quà Tặng Hiện Vật' } as Record<string, string>)[selectedInventoryItem.type] || selectedInventoryItem.type}
@@ -1405,7 +1468,11 @@ export default function StudentRewardsStorePage() {
             {selectedInventoryItem.code && (
               <div className="p-3 rounded-xl bg-[#00B8DD]/5 border border-[#00B8DD]/25 flex items-center justify-between gap-2">
                 <div>
-                  <span className="text-[11px] text-slate-500 block">Mã đổi quà</span>
+                  <span className="text-[11px] text-slate-500 block">
+                    {selectedInventoryItem.type === 'OTHER'
+                      ? 'Mã nhận quà tại trung tâm (đưa cho giáo vụ)'
+                      : 'Mã code sử dụng'}
+                  </span>
                   <span className="font-mono text-sm font-bold text-[#007D99] dark:text-[#00B8DD]">
                     {selectedInventoryItem.code}
                   </span>
@@ -1434,11 +1501,15 @@ export default function StudentRewardsStorePage() {
                 Đóng
               </Button>
               <Button
-                disabled={!selectedInventoryItem.active}
+                disabled={!selectedInventoryItem.active || isInventoryExpired(selectedInventoryItem)}
                 className="flex-1 justify-center rounded-xl bg-[#00B8DD] hover:bg-[#009bbd] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
                 onClick={() => handleUseInventoryItem(selectedInventoryItem)}
               >
-                {selectedInventoryItem.active ? 'Dùng mã đổi ngay' : 'Đã sử dụng'}
+                {isInventoryExpired(selectedInventoryItem)
+                  ? 'Mã đã hết hạn'
+                  : selectedInventoryItem.active
+                  ? 'Dùng mã đổi ngay'
+                  : 'Đã sử dụng'}
               </Button>
             </div>
           </div>

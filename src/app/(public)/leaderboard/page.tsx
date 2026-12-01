@@ -107,6 +107,15 @@ export default function LeaderboardPage() {
   );
 
   const [selectedUser, setSelectedUser] = React.useState<LeaderboardUser | null>(null);
+  const [flyingPlaneUser, setFlyingPlaneUser] = React.useState<LeaderboardUser | null>(null);
+
+  const handleSelectUserWithPlane = React.useCallback((targetUser: LeaderboardUser) => {
+    setFlyingPlaneUser(targetUser);
+    setTimeout(() => {
+      setFlyingPlaneUser(null);
+      setSelectedUser(targetUser);
+    }, 1300);
+  }, []);
   const [isRewardsModalOpen, setIsRewardsModalOpen] = React.useState(false);
   const [highlightUserId, setHighlightUserId] = React.useState<string | undefined>(undefined);
 
@@ -315,7 +324,7 @@ export default function LeaderboardPage() {
 
           <PodiumTopThree
             topThree={topThree}
-            onSelectUser={(user) => setSelectedUser(user)}
+            onSelectUser={handleSelectUserWithPlane}
           />
         </section>
 
@@ -382,6 +391,66 @@ export default function LeaderboardPage() {
         isOpen={!!selectedUser}
         onClose={() => setSelectedUser(null)}
       />
+
+      {flyingPlaneUser && (() => {
+        const rank = flyingPlaneUser.rank || 99;
+        const theme =
+          rank === 1
+            ? { accent: '#F59E0B', fold: '#FEF3C7', badge: 'TOP 1 • QUÁN QUÂN' }
+            : rank === 2
+              ? { accent: '#00B8DD', fold: '#E0F7FA', badge: 'TOP 2 • Á QUÂN' }
+              : rank === 3
+                ? { accent: '#64748B', fold: '#F1F5F9', badge: 'TOP 3 • HẠNG 3' }
+                : { accent: '#6366F1', fold: '#EEF2FF', badge: `HẠNG #${rank}` };
+
+        return (
+          <div className="fixed inset-0 pointer-events-none z-50 overflow-hidden flex items-center justify-center">
+            <style>{`
+              @keyframes leaderboardPlaneFly {
+                0% { transform: translateX(80vw) translateY(20px) scale(0.85); opacity: 0; }
+                45% { transform: translateX(0) translateY(0) scale(1); opacity: 1; }
+                75% { transform: translateX(0) translateY(0) scale(1.03); opacity: 1; }
+                100% { transform: translateX(0) scaleX(1.25) scaleY(1.4); opacity: 0; }
+              }
+            `}</style>
+            <div
+              className="flex items-center"
+              style={{ animation: 'leaderboardPlaneFly 1.4s cubic-bezier(0.22, 1, 0.36, 1) forwards' }}
+            >
+              <svg
+                width="680"
+                height="240"
+                viewBox="0 0 680 240"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+                className="drop-shadow-xl"
+              >
+                {/* Main wings (notebook paper) */}
+                <polygon points="10,120 650,20 590,115" fill="#FFFFFF" stroke="#0F172A" strokeWidth="2.5" />
+                <polygon points="10,120 650,220 590,125" fill="#FFFFFF" stroke="#0F172A" strokeWidth="2.5" />
+                {/* Notebook ruled lines */}
+                <line x1="140" y1="98" x2="610" y2="42" stroke="#E2E8F0" strokeWidth="1.2" />
+                <line x1="180" y1="106" x2="600" y2="68" stroke="#E2E8F0" strokeWidth="1.2" />
+                <line x1="140" y1="142" x2="610" y2="198" stroke="#E2E8F0" strokeWidth="1.2" />
+                <line x1="180" y1="134" x2="600" y2="172" stroke="#E2E8F0" strokeWidth="1.2" />
+                {/* Center fold */}
+                <polygon points="10,120 590,115 570,120 590,125" fill={theme.fold} stroke="#0F172A" strokeWidth="2" />
+                {/* Colored nose tip */}
+                <polygon points="10,120 75,110 68,120 75,130" fill={theme.accent} />
+                {/* Dashed trail */}
+                <line x1="590" y1="120" x2="680" y2="120" stroke={theme.accent} strokeWidth="3" strokeDasharray="8 6" />
+                {/* Rank & Student Name */}
+                <text x="380" y="92" fill={theme.accent} fontSize="13" fontWeight="800" fontFamily="sans-serif">
+                  {theme.badge}
+                </text>
+                <text x="360" y="156" fill="#334155" fontSize="13" fontWeight="700" fontFamily="sans-serif">
+                  {flyingPlaneUser.fullName || (flyingPlaneUser as any).name || 'Học sinh'} • +{flyingPlaneUser.points.toLocaleString('vi-VN')} Ngọc
+                </text>
+              </svg>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
