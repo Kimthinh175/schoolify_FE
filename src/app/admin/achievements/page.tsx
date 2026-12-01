@@ -191,7 +191,7 @@ export default function AdminAchievementsPage() {
   const handleSeedDefaults = async () => {
     if (
       !confirm(
-        'Khôi phục hoặc đồng bộ 5 cấp bậc thành tựu chuẩn (Đồng, Bạc, Vàng, Bạch Kim, Huyền Thoại) với quy tắc 1-trong-3 điều kiện?'
+        'Khôi phục hoặc đồng bộ 5 cấp bậc thành tựu chuẩn (Đồng, Bạc, Vàng, Bạch Kim, Huyền Thoại) với quy tắc hoàn thành đủ 3/3 điều kiện?'
       )
     ) {
       return;
@@ -376,9 +376,9 @@ export default function AdminAchievementsPage() {
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-2xl">
             Cấu hình danh mục 5 Cấp Bậc (Đồng, Bạc, Vàng, Bạch Kim, Huyền Thoại), quy tắc{' '}
             <strong className="text-slate-700 dark:text-slate-200 font-semibold">
-              1 trong 3 điều kiện
+              hoàn thành đủ 3/3 điều kiện
             </strong>{' '}
-            mở khóa, phần thưởng Sét/Ngọc và nhật ký trao tặng trực tiếp từ API.
+            mở khóa, phần thưởng Sét/Ngọc và huy hiệu hiển thị trên Diễn đàn.
           </p>
         </div>
 
@@ -537,15 +537,15 @@ export default function AdminAchievementsPage() {
           </div>
           <div className="mt-2.5">
             <Badge className="bg-[#00B8DD] text-white font-semibold text-[11px] px-2.5 py-0.5">
-              1 TRONG 3 ĐIỀU KIỆN
+              ĐỦ 3/3 ĐIỀU KIỆN
             </Badge>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-2 line-clamp-2">
-            Học sinh chỉ cần thỏa mãn{' '}
+            Học sinh cần hoàn thành{' '}
             <strong className="text-slate-700 dark:text-slate-200">
-              bất kỳ 1 trong 3 nhiệm vụ
+              đủ cả 3 nhiệm vụ
             </strong>{' '}
-            của từng cấp là mở khóa thành công.
+            của từng cấp mới nhận thưởng và mở khóa huy hiệu.
           </p>
         </Card>
       </div>
@@ -762,7 +762,7 @@ export default function AdminAchievementsPage() {
                             {item.category === 'TIER' && (
                               <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0089A7] dark:text-[#5CE1FF] mt-1">
                                 <Zap className="w-3 h-3 text-[#00B8DD]" />
-                                Đạt 1 trong 3 điều kiện trên là nhận thưởng
+                                Hoàn thành đủ cả 3 điều kiện trên mới nhận thưởng &amp; huy hiệu
                               </span>
                             )}
                           </td>
@@ -869,14 +869,13 @@ export default function AdminAchievementsPage() {
             <Info className="w-5 h-5 text-[#00B8DD] mt-0.5 shrink-0" />
             <div className="text-xs text-slate-600 dark:text-slate-300 space-y-1">
               <p className="font-bold text-sm text-slate-900 dark:text-white">
-                Quy Tắc Đạt Chuẩn 5 Cấp Bậc (1 Trong 3 Điều Kiện)
+                Quy Tắc Đạt Chuẩn 5 Cấp Bậc (Hoàn Thành Đủ 3/3 Điều Kiện)
               </p>
               <p className="leading-relaxed">
-                Học sinh không cần hoàn thành toàn bộ 3 nhiệm vụ cùng lúc. Hệ thống tự động kiểm tra
-                mỗi khi học sinh đăng nhập, giải đề, đăng bài diễn đàn hoặc duy trì chuỗi học tập.
-                Chỉ cần thỏa mãn{' '}
-                <strong className="text-slate-900 dark:text-white">ít nhất 1 điều kiện</strong> là
-                cấp bậc tương ứng sẽ được mở khóa và trả thưởng ngay.
+                Hệ thống tự động kiểm tra mỗi khi học sinh đăng nhập, hoàn thành bài luyện thi, đăng
+                bài diễn đàn hoặc duy trì chuỗi học tập. Học sinh phải hoàn thành{' '}
+                <strong className="text-slate-900 dark:text-white">đủ cả 3 điều kiện</strong> của
+                từng cấp mới được mở khóa thưởng và hiển thị huy hiệu trên Diễn đàn.
               </p>
             </div>
           </div>
@@ -941,7 +940,7 @@ export default function AdminAchievementsPage() {
 
                   <div className="space-y-2">
                     <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-                      Điều kiện mở khóa (chỉ cần 1 trong 3):
+                      Điều kiện mở khóa (hoàn thành đủ 3/3):
                     </p>
                     {tier.tasks && tier.tasks.length > 0 ? (
                       <div

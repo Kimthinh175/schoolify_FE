@@ -2,6 +2,14 @@
 
 import * as React from 'react';
 
+export interface AuthorAchievementBadge {
+  code: string;
+  title: string;
+  icon: string;
+  badgeTitle?: string | null;
+  category?: string;
+}
+
 interface AchievementBadgeIconProps {
   code?: string | null;
   icon?: string | null;
@@ -104,5 +112,43 @@ export function AchievementBadgeIcon({
     <span className={className} aria-hidden="true">
       {normalizedIcon || '🏆'}
     </span>
+  );
+}
+
+interface ForumCornerAchievementBadgeProps {
+  badge?: AuthorAchievementBadge | null;
+  compact?: boolean;
+}
+
+/**
+ * Huy hiệu thành tựu gắn cố định ở góc trên cùng bên trái của bài đăng hoặc bình luận Diễn đàn
+ * khi tác giả sở hữu huy hiệu.
+ */
+export function ForumCornerAchievementBadge({
+  badge,
+  compact = false,
+}: ForumCornerAchievementBadgeProps) {
+  if (!badge) return null;
+
+  const tooltip = badge.badgeTitle
+    ? `Huy hiệu: ${badge.title} — ${badge.badgeTitle}`
+    : `Huy hiệu: ${badge.title}`;
+
+  return (
+    <div
+      className={
+        compact
+          ? 'absolute -top-2.5 -left-2.5 z-20 w-7 h-7 rounded-xl bg-white dark:bg-slate-900 border border-[#00B8DD]/40 shadow-md shadow-slate-900/10 ring-2 ring-white dark:ring-slate-950 flex items-center justify-center text-sm select-none'
+          : 'absolute -top-3 -left-3 z-20 w-9 h-9 rounded-2xl bg-white dark:bg-slate-900 border border-[#00B8DD]/45 shadow-md shadow-slate-900/12 ring-2 ring-white dark:ring-slate-950 flex items-center justify-center text-lg select-none'
+      }
+      title={tooltip}
+      aria-label={tooltip}
+    >
+      <AchievementBadgeIcon
+        code={badge.code}
+        icon={badge.icon}
+        size={compact ? 18 : 24}
+      />
+    </div>
   );
 }

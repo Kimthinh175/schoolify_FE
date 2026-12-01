@@ -128,9 +128,9 @@ export default function StudentAchievementsPage() {
           <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-3xl">
             Chinh phục 5 cấp bậc danh hiệu: <strong>Đồng</strong> (+2 Sét), <strong>Bạc</strong>{' '}
             (+5 Sét), <strong>Vàng</strong> (+2 Ngọc), <strong>Bạch Kim</strong> (+2 Ngọc),{' '}
-            <strong>Huyền Thoại</strong> (+3 Ngọc). Chỉ cần hoàn thành{' '}
-            <strong>1 trong 3 điều kiện</strong> ở mỗi cấp là bạn mở khóa ngay danh hiệu và phần
-            thưởng.
+            <strong>Huyền Thoại</strong> (+3 Ngọc). Hoàn thành{' '}
+            <strong>đủ cả 3 điều kiện</strong> ở mỗi cấp để nhận thưởng và gắn huy hiệu lên bài
+            đăng, bình luận Diễn đàn.
           </p>
         </div>
 
@@ -307,7 +307,7 @@ export default function StudentAchievementsPage() {
                         Nhiệm vụ mở khóa:
                       </p>
                       <span className="text-[10px] font-bold text-[#0089A7] dark:text-[#5CE1FF] bg-[#00B8DD]/10 px-2 py-0.5 rounded-full border border-[#00B8DD]/20">
-                        Đạt 1 trong 3 điều kiện
+                        Đủ {ach.completedTasksCount ?? 0}/{ach.tasks.length} điều kiện
                       </span>
                     </div>
                     {ach.tasks.map((task) => (

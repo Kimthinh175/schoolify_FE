@@ -1,4 +1,5 @@
 import { ForumCommentItem } from '@/components/features/forum/ForumCommentSection';
+import { type AuthorAchievementBadge } from '@/components/achievements/AchievementBadgeIcon';
 import { ALL_FORUM_SEED_POSTS } from '@/data/forum-seed-posts';
 import { useNotificationsStore } from '@/store/notifications.store';
 
@@ -19,6 +20,7 @@ export interface ForumAuthor {
   role: string;
   grade: string;
   badgeTitle?: string | null;
+  achievementBadge?: AuthorAchievementBadge | null;
 }
 
 export function isPostInTimeRange(
@@ -522,6 +524,10 @@ export function mapBackendPostToForumPost(item: Record<string, unknown>): ForumP
         (rawAuthor as any).badgeTitle ||
         (rawAuthor as any).student_profile?.equipped_frame ||
         null,
+      achievementBadge:
+        ((rawAuthor as any).achievement_badge ||
+          (rawAuthor as any).achievementBadge ||
+          null) as AuthorAchievementBadge | null,
     },
     subject: resolvedSubject,
     grade: [10, 11, 12].includes(gradeNumber) ? gradeNumber : 12,
