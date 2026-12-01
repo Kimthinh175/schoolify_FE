@@ -124,7 +124,6 @@ export function ReportModal({
   const { user: authUser } = useAuthStore();
   const [selectedReason, setSelectedReason] = React.useState<string>('SPAM');
   const [description, setDescription] = React.useState('');
-  const [evidenceUrl, setEvidenceUrl] = React.useState('');
   const [evidenceImages, setEvidenceImages] = React.useState<EvidenceImageItem[]>([]);
   const [isDraggingOver, setIsDraggingOver] = React.useState(false);
   const [uploadErrorMsg, setUploadErrorMsg] = React.useState<string | null>(null);
@@ -140,7 +139,6 @@ export function ReportModal({
     if (isOpen) {
       setSelectedReason('SPAM');
       setDescription('');
-      setEvidenceUrl('');
       setEvidenceImages([]);
       setIsDraggingOver(false);
       setUploadErrorMsg(null);
@@ -230,10 +228,7 @@ export function ReportModal({
       const uploadedUrls = await Promise.all(
         evidenceImages.map((img) => uploadEvidenceImage(img))
       );
-      const manualUrl = evidenceUrl.trim();
-      const allEvidenceUrls = Array.from(
-        new Set([...uploadedUrls.filter(Boolean), ...(manualUrl ? [manualUrl] : [])])
-      );
+      const allEvidenceUrls = Array.from(new Set(uploadedUrls.filter(Boolean)));
 
       const result = await forumService.createReport({
         targetType,
@@ -471,19 +466,6 @@ export function ReportModal({
                   ))}
                 </div>
               )}
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                Hoặc dán URL ảnh chụp bằng chứng (nếu có):
-              </label>
-              <input
-                type="url"
-                value={evidenceUrl}
-                onChange={(e) => setEvidenceUrl(e.target.value)}
-                placeholder="https://imgur.com/evidence.png"
-                className="w-full text-xs sm:text-sm px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500"
-              />
             </div>
 
             <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-[11px] flex items-start gap-2">
