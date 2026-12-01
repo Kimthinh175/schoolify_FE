@@ -1,5 +1,6 @@
 import { ForumCommentItem } from '@/components/features/forum/ForumCommentSection';
 import { ALL_FORUM_SEED_POSTS } from '@/data/forum-seed-posts';
+import { useNotificationsStore } from '@/store/notifications.store';
 
 export type ForumTabStatus =
   | 'ALL'
@@ -209,6 +210,31 @@ function writeLocalReports(items: AdminForumReportItem[]): void {
     window.dispatchEvent(new CustomEvent('schoolify:forum-reports-updated', { detail: items }));
   } catch {
     // ignore storage quota errors
+  }
+}
+
+function pushReportNotificationToBell(report: AdminForumReportItem): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const targetKind = report.targetType === 'POST' ? 'bài viết' : 'bình luận';
+    const shortTitle =
+      report.targetTitleOrSnippet.length > 70
+        ? `${report.targetTitleOrSnippet.slice(0, 70)}...`
+        : report.targetTitleOrSnippet;
+
+    const store = useNotificationsStore.getState();
+    store.hydrate();
+    store.addNotification({
+      id: `forum-report-${report.id}`,
+      type: 'warning',
+      category: 'COMMUNITY',
+      title: 'Báo cáo vi phạm mới trên Diễn đàn',
+      message: `${report.reporterName} vừa báo cáo ${targetKind} "${shortTitle}" (Lý do: ${report.reasonLabel}).`,
+      description: `${report.reporterName} vừa báo cáo ${targetKind} "${shortTitle}" (Lý do: ${report.reasonLabel}).`,
+      link: '/admin/forum?tab=REPORTS',
+    });
+  } catch {
+    // ignore notification sync error
   }
 }
 
@@ -1406,6 +1432,7 @@ export const forumService = {
 
         const existing = readLocalReports().filter((r) => r.id !== mappedReport.id);
         writeLocalReports([mappedReport, ...existing]);
+        pushReportNotificationToBell(mappedReport);
 
         return {
           ok: true,
@@ -1434,6 +1461,7 @@ export const forumService = {
     });
     const existing = readLocalReports();
     writeLocalReports([localReport, ...existing]);
+    pushReportNotificationToBell(localReport);
 
     return {
       ok: true,

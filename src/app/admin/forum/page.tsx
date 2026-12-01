@@ -215,6 +215,13 @@ export default function AdminForumPage() {
 
   // Đồng bộ tải dữ liệu bài viết & báo cáo mới nhất từ API + tự động lắng nghe báo cáo mới từ Diễn đàn
   React.useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const tabParam = new URLSearchParams(window.location.search).get('tab');
+      if (tabParam === 'REPORTS' || tabParam === 'POSTS') {
+        setActiveTab(tabParam);
+      }
+    }
+
     void handleRefreshAll();
 
     const handleReportsUpdated = () => {
@@ -227,11 +234,23 @@ export default function AdminForumPage() {
       }
     };
 
+    const handleOpenTab = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (detail?.tab === 'REPORTS' || detail?.tab === 'POSTS') {
+        setActiveTab(detail.tab);
+        if (detail.tab === 'REPORTS') {
+          void loadAdminReports();
+        }
+      }
+    };
+
     window.addEventListener('schoolify:forum-reports-updated', handleReportsUpdated);
     window.addEventListener('storage', handleStorageChange);
+    window.addEventListener('schoolify:admin-forum-open-tab', handleOpenTab);
     return () => {
       window.removeEventListener('schoolify:forum-reports-updated', handleReportsUpdated);
       window.removeEventListener('storage', handleStorageChange);
+      window.removeEventListener('schoolify:admin-forum-open-tab', handleOpenTab);
     };
   }, [handleRefreshAll, loadAdminReports]);
 

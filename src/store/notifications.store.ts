@@ -202,6 +202,7 @@ interface NotificationsState {
   hydrated: boolean;
   isSyncing: boolean;
   hydrate: () => void;
+  rehydrateFromStorage: () => void;
   syncFromBackend: () => Promise<void>;
   addNotification: (payload: {
     id: string;
@@ -237,6 +238,11 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
       const initial = readInitialNotifications();
       set({ items: initial, hydrated: true });
     }
+  },
+
+  rehydrateFromStorage: () => {
+    const latest = readInitialNotifications();
+    set({ items: latest, hydrated: true });
   },
 
   syncFromBackend: async () => {
