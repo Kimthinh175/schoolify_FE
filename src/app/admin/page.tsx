@@ -9,7 +9,7 @@ import { toast } from 'sonner';
 
 export default function AdminEntryPage() {
   const router = useRouter();
-  const { user, currentRole, isAuthenticated, login } = useAuthStore();
+  const { user, currentRole, isAuthenticated, login, token } = useAuthStore();
   const [authHydrated, setAuthHydrated] = React.useState(false);
 
   const [account, setAccount] = React.useState('');
@@ -44,12 +44,15 @@ export default function AdminEntryPage() {
     if (!authHydrated) return;
     if (isAuthenticated && user) {
       if (isAdminRole) {
+        if (typeof document !== 'undefined' && token && !document.cookie.includes('access_token=')) {
+          document.cookie = `access_token=${token}; path=/; max-age=2592000; SameSite=Lax`;
+        }
         router.replace('/admin/dashboard');
       } else {
         router.replace('/403');
       }
     }
-  }, [authHydrated, isAuthenticated, user, isAdminRole, router]);
+  }, [authHydrated, isAuthenticated, user, isAdminRole, token, router]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -75,7 +78,7 @@ export default function AdminEntryPage() {
         }),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
       if (!res.ok || !data?.user) {
         const msg = Array.isArray(data?.message)
           ? data.message.join(', ')
@@ -91,7 +94,12 @@ export default function AdminEntryPage() {
         return;
       }
 
-      login(data.user, data.accessToken || '', 'SUPER_ADMIN');
+      const tokenToSave = data.accessToken || '';
+      if (typeof document !== 'undefined' && tokenToSave) {
+        document.cookie = `access_token=${tokenToSave}; path=/; max-age=2592000; SameSite=Lax`;
+      }
+
+      login(data.user, tokenToSave, 'SUPER_ADMIN');
       toast.success('Đăng nhập Quản trị viên thành công!');
       router.replace('/admin/dashboard');
     } catch (err: any) {
