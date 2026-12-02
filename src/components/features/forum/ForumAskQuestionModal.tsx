@@ -961,7 +961,7 @@ export function ForumAskQuestionModal({
         </div>
       }
     >
-      <form onSubmit={handleSubmit} className="space-y-4 py-1 text-xs">
+      <form onSubmit={handleSubmit} className="space-y-4 py-1 px-0.5 text-xs">
         {/* Thông báo lỗi nếu có */}
         {errorMsg && (
           <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 flex items-start gap-2.5 font-semibold animate-in fade-in">
@@ -980,7 +980,7 @@ export function ForumAskQuestionModal({
             <select
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[#00B8DD] cursor-pointer"
+              className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white text-xs font-bold focus:outline-none focus:border-[#00B8DD] focus:ring-2 focus:ring-[#00B8DD]/40 cursor-pointer transition-colors"
             >
               {SUBJECT_OPTIONS.map((s) => (
                 <option key={s} value={s}>
@@ -998,7 +998,7 @@ export function ForumAskQuestionModal({
             <select
               value={grade}
               onChange={(e) => setGrade(Number(e.target.value))}
-              className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[#00B8DD] cursor-pointer"
+              className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white text-xs font-bold focus:outline-none focus:border-[#00B8DD] focus:ring-2 focus:ring-[#00B8DD]/40 cursor-pointer transition-colors"
             >
               <option value={12}>Khối 12 (Ôn thi Tốt nghiệp THPT)</option>
               <option value={11}>Khối 11 (Chương trình GDPT 2018)</option>
@@ -1016,7 +1016,7 @@ export function ForumAskQuestionModal({
               value={tagsInput}
               onChange={(e) => setTagsInput(e.target.value)}
               placeholder="VD: Cực trị hàm số, Tích phân, Oxyz..."
-              className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[#00B8DD]"
+              className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white text-xs font-medium focus:outline-none focus:border-[#00B8DD] focus:ring-2 focus:ring-[#00B8DD]/40 transition-colors"
             />
           </div>
         </div>
@@ -1038,7 +1038,7 @@ export function ForumAskQuestionModal({
             onFocus={() => setActiveField('title')}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Ví dụ: Tìm m để hàm số $y = x^3 - 3mx^2 + 1$ đồng biến trên khoảng $(0; +\infty)$"
-            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#00B8DD]"
+            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white text-xs sm:text-sm font-semibold focus:outline-none focus:border-[#00B8DD] focus:ring-2 focus:ring-[#00B8DD]/40 transition-colors"
           />
         </div>
 
