@@ -57,7 +57,6 @@ export default function AdminEntryPage() {
   React.useEffect(() => {
     if (!authHydrated) return;
 
-    // Nếu đang có phiên mock cũ (không phải JWT 3 phần) thì xóa sạch để đăng nhập lấy JWT thật
     if (isAuthenticated && user && isAdminRole && !hasRealJwt) {
       if (typeof document !== 'undefined') {
         document.cookie = 'access_token=; path=/; max-age=0; SameSite=Lax';
@@ -66,11 +65,15 @@ export default function AdminEntryPage() {
       return;
     }
 
-    if (isAuthenticated && user && isAdminRole && hasRealJwt) {
-      if (typeof document !== 'undefined') {
-        document.cookie = `access_token=${token}; path=/; max-age=2592000; SameSite=Lax`;
+    if (isAuthenticated && user) {
+      if (isAdminRole && hasRealJwt) {
+        if (typeof document !== 'undefined') {
+          document.cookie = `access_token=${token}; path=/; max-age=2592000; SameSite=Lax`;
+        }
+        router.replace(getRedirectTarget());
+      } else if (!isAdminRole) {
+        router.replace('/403');
       }
-      router.replace(getRedirectTarget());
     }
   }, [authHydrated, isAuthenticated, user, isAdminRole, hasRealJwt, token, logout, router, getRedirectTarget]);
 
@@ -140,7 +143,6 @@ export default function AdminEntryPage() {
     }
   };
 
-  // Chỉ hiển thị spinner khi đang hydrate hoặc đã có phiên Admin JWT thật đang chuyển hướng
   if (!authHydrated || (isAuthenticated && user && isAdminRole && hasRealJwt)) {
     return (
       <div className="min-h-screen w-full bg-slate-950 flex items-center justify-center">
@@ -206,6 +208,7 @@ export default function AdminEntryPage() {
                 onClick={() => setShowPassword(!showPassword)}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 p-1 cursor-pointer"
                 tabIndex={-1}
+                aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
               >
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
@@ -215,12 +218,12 @@ export default function AdminEntryPage() {
           <Button
             type="submit"
             disabled={isLoading}
-            className="w-full bg-[#00B8DD] hover:bg-[#009ec0] text-white font-bold py-2.5 rounded-xl h-11 text-sm cursor-pointer"
+            className="w-full h-11 rounded-xl bg-[#00B8DD] hover:bg-[#00A2C4] text-slate-950 font-extrabold text-sm shadow-lg shadow-[#00B8DD]/20 cursor-pointer"
           >
             {isLoading ? (
               <span className="inline-flex items-center gap-2">
                 <RefreshCw className="w-4 h-4 animate-spin" />
-                Đang đăng nhập...
+                Đang xác thực...
               </span>
             ) : (
               'Đăng Nhập'

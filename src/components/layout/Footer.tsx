@@ -73,7 +73,7 @@ export function Footer() {
                 <Mail className="w-3.5 h-3.5 text-[#00B8DD] shrink-0" />
                 <span>
                   Email học thuật:{' '}
-                  <strong className="text-slate-200 font-semibold">hotro@schoolify.vn</strong>
+                  <strong className="text-slate-200 font-semibold">schoolify.edu.vn@gmail.com</strong>
                 </span>
               </div>
               <div className="flex items-center gap-2.5">

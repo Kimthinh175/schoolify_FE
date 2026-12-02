@@ -88,7 +88,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     return <>{children}</>;
   }
 
-  const isAuthorized = Boolean(isAuthenticated && user && isAdminRole && hasRealJwt);
+  const isAuthorized = Boolean(authHydrated && isAuthenticated && user && isAdminRole && hasRealJwt);
 
   if (!isAuthorized) {
     return (

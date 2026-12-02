@@ -1651,7 +1651,88 @@ html.preloader-cached body.is-loading .sky-hero__bottom {
 
 #heroShipRig:hover .hero-glider-svg,
 #heroShipRig:focus-visible .hero-glider-svg {
-  filter: drop-shadow(0 0 24px rgba(0, 212, 255, 0.5));
+  filter: drop-shadow(0 0 26px rgba(0, 212, 255, 0.56));
+}
+
+@media (hover: hover) and (pointer: fine) {
+  #heroShipRig,
+  #heroShipRig * {
+    cursor: none !important;
+  }
+}
+
+.hero-plane-cursor {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 950;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(9, 13, 22, 0.92);
+  border: 1.5px solid #00D4FF;
+  color: #FFFFFF;
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+  box-shadow:
+    0 10px 26px rgba(0, 212, 255, 0.42),
+    0 2px 8px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  opacity: 0;
+  visibility: hidden;
+  transform: translate3d(-999px, -999px, 0) translate(-50%, -50%) scale(0.76);
+  transition:
+    opacity 0.16s ease,
+    visibility 0.16s ease,
+    background-color 0.16s ease,
+    border-color 0.16s ease;
+  will-change: transform, opacity;
+}
+
+.hero-plane-cursor.is-visible {
+  opacity: 1;
+  visibility: visible;
+}
+
+.hero-plane-cursor.is-active-tour {
+  border-color: #F59E0B;
+  box-shadow:
+    0 10px 26px rgba(245, 158, 11, 0.42),
+    0 2px 8px rgba(0, 0, 0, 0.5);
+}
+
+.hero-plane-cursor__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #00D4FF;
+  box-shadow: 0 0 10px #00D4FF;
+  animation: heroCursorPulse 1.3s ease-in-out infinite;
+}
+
+.hero-plane-cursor.is-active-tour .hero-plane-cursor__dot {
+  background: #F59E0B;
+  box-shadow: 0 0 10px #F59E0B;
+}
+
+@keyframes heroCursorPulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.35); opacity: 0.72; }
+}
+
+@media (hover: none), (pointer: coarse), (max-width: 767.98px) {
+  .hero-plane-cursor {
+    display: none !important;
+  }
 }
 
 @media (max-width: 767px) {

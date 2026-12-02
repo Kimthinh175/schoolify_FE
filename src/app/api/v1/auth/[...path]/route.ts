@@ -141,18 +141,11 @@ export async function POST(
         email: body?.email,
         profileType: 'SUPER_ADMIN',
       });
-      const token = `mock-super-admin-token-${user.id}`;
-      const res = NextResponse.json({
+      return NextResponse.json({
         success: true,
-        accessToken: token,
+        accessToken: `local-demo-token-${user.id}`,
         user,
       });
-      res.cookies.set('access_token', token, {
-        path: '/',
-        maxAge: 86400 * 30,
-        sameSite: 'lax',
-      });
-      return res;
     }
 
     if (subPath === 'google') {

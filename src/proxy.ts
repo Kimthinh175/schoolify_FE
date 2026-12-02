@@ -15,15 +15,6 @@ interface JwtPayload {
  */
 function parseJwtPayload(token: string): JwtPayload | null {
   try {
-    if (token.startsWith('mock-super-admin-token') || token === 'admin' || token.includes('admin-token')) {
-      return {
-        sub: 'seed-admin-01',
-        email: 'admin@schoolify.top',
-        role: 'SUPER_ADMIN',
-        exp: Math.floor(Date.now() / 1000) + 86400 * 365,
-      };
-    }
-
     const parts = token.split('.');
     if (parts.length !== 3) return null;
 
@@ -64,13 +55,14 @@ export function proxy(req: NextRequest) {
     payload?.exp && payload.exp * 1000 <= Date.now()
   );
   const isSuperAdmin = Boolean(
-    payload &&
-      (payload.role === 'SUPER_ADMIN' || payload.role === 'ADMIN') &&
-      !isTokenExpired
+    payload && payload.role === 'SUPER_ADMIN' && !isTokenExpired
   );
 
   // 1. Trang đăng nhập Admin (/admin hoặc /admin/login)
   if (isLoginPage) {
+    if (isSuperAdmin) {
+      return NextResponse.redirect(new URL('/admin/dashboard', req.url));
+    }
     return NextResponse.next();
   }
 

@@ -97,6 +97,7 @@ async function uploadEvidenceImage(item: EvidenceImageItem): Promise<string> {
   // 2. Dự phòng đẩy trực tiếp qua API Cloudinary của FE (.env.local)
   const fd = new FormData();
   fd.append('file', item.file);
+  fd.append('folder', 'schoolify_forum/reports');
   const res = await fetch('/api/v1/upload/cloudinary', {
     method: 'POST',
     body: fd,
