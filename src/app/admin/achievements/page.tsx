@@ -1368,7 +1368,7 @@ export default function AdminAchievementsPage() {
             {editingItem.category !== 'TIER' && (
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  Loại Điều Kiện (Tự Động Mở Khóa qua API):
+                  Loại Điều Kiện:
                 </label>
                 <select
                   value={editingItem.ruleType || 'EXAM_COUNT'}
@@ -1413,20 +1413,6 @@ export default function AdminAchievementsPage() {
                     </>
                   )}
                 </select>
-                {(() => {
-                  const activeRule = ruleCatalog.find(
-                    (r) => r.code === (editingItem.ruleType || 'EXAM_COUNT')
-                  );
-                  if (!activeRule) return null;
-                  return (
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Kích hoạt tự động qua API:{' '}
-                      <span className="font-mono text-[#0089A7] dark:text-[#5CE1FF]">
-                        {activeRule.triggerEndpoint}
-                      </span>
-                    </p>
-                  );
-                })()}
               </div>
             )}
 
