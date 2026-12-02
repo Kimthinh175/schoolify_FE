@@ -1,10 +1,49 @@
+import { toast } from 'sonner';
+import { useAuthStore } from '@/store/auth.store';
+import { useNotificationsStore } from '@/store/notifications.store';
+
 export interface AchievementTask {
   id: string;
   label: string;
-  current: number;
+  current?: number;
   target: number;
-  completed: boolean;
+  completed?: boolean;
 }
+
+export interface AchievementRuleDefinition {
+  code: string;
+  label: string;
+  descriptionTemplate: string;
+  unit: string;
+  defaultCategory: string;
+  triggerEvent: string;
+  triggerEndpoint: string;
+  isManualOnly?: boolean;
+}
+
+export interface AchievementCategoryDefinition {
+  code: string;
+  label: string;
+  isPrimary?: boolean;
+}
+
+export interface AchievementRuleCatalogResponse {
+  rules: AchievementRuleDefinition[];
+  categories: AchievementCategoryDefinition[];
+  rewardTypes: Array<{ code: string; label: string }>;
+}
+
+export interface UnlockedAchievementPayload {
+  id?: string;
+  code?: string;
+  title?: string;
+  icon?: string;
+  badgeTitle?: string | null;
+  rewardLightning?: number;
+  rewardGem?: number;
+}
+
+export type AchievementRewardType = 'LIGHTNING' | 'GEM' | 'BOTH';
 
 export interface AchievementItem {
   id: string;
@@ -14,11 +53,16 @@ export interface AchievementItem {
   icon: string;
   category: string;
   ruleType: string;
+  effectiveRuleType?: string;
+  ruleLabel?: string;
   threshold: number;
+  currentProgress?: number;
   badgeTitle?: string | null;
-  rewardType: 'LIGHTNING' | 'GEM';
+  rewardType: AchievementRewardType;
+  rewardValue: number;
   rewardAmount: number;
-  rewardDiamonds: number;
+  rewardLightning?: number;
+  rewardGem?: number;
   progress: number;
   completedTasksCount?: number;
   totalTasksCount?: number;
@@ -41,129 +85,6 @@ export interface AchievementsResponse {
   summary: AchievementSummary;
 }
 
-export const FALLBACK_FIVE_TIERS: AchievementItem[] = [
-  {
-    id: 'tier-bronze',
-    code: 'TIER_BRONZE',
-    title: 'Thành Tựu Đồng',
-    description: 'Hoàn thành 1 trong các điều kiện: Đăng nhập lần đầu, hoặc Hoàn thành bài học đầu tiên, hoặc Đăng bài viết diễn đàn đầu tiên.',
-    icon: '🥉',
-    category: 'TIER',
-    ruleType: 'TIER_BRONZE',
-    threshold: 1,
-    badgeTitle: 'Tân Binh Học Đường',
-    rewardType: 'LIGHTNING',
-    rewardAmount: 2,
-    rewardDiamonds: 0,
-    progress: 100,
-    completedTasksCount: 1,
-    totalTasksCount: 1,
-    unlocked: true,
-    unlockedAt: new Date().toISOString(),
-    tasks: [
-      { id: 'LOGIN', label: 'Đăng nhập lần đầu', current: 1, target: 1, completed: true },
-      { id: 'LESSON', label: 'Hoàn thành bài học đầu tiên', current: 1, target: 1, completed: true },
-      { id: 'FORUM_POST', label: 'Đăng bài trên diễn đàn đầu tiên', current: 1, target: 1, completed: true },
-    ],
-  },
-  {
-    id: 'tier-silver',
-    code: 'TIER_SILVER',
-    title: 'Thành Tựu Bạc',
-    description: 'Hoàn thành 1 trong các điều kiện: Hoàn thành 7 bài giải, hoặc Đăng 2 bài viết diễn đàn, hoặc Học liên tục 3 ngày.',
-    icon: '🥈',
-    category: 'TIER',
-    ruleType: 'TIER_SILVER',
-    threshold: 1,
-    badgeTitle: 'Học Sinh Chuyên Cần',
-    rewardType: 'LIGHTNING',
-    rewardAmount: 5,
-    rewardDiamonds: 0,
-    progress: 100,
-    completedTasksCount: 2,
-    totalTasksCount: 1,
-    unlocked: true,
-    unlockedAt: new Date().toISOString(),
-    tasks: [
-      { id: 'SOLUTIONS', label: 'Hoàn thành 7 bài giải', current: 7, target: 7, completed: true },
-      { id: 'FORUM_POSTS', label: 'Đăng 2 bài viết diễn đàn', current: 2, target: 2, completed: true },
-      { id: 'STREAK', label: 'Học liên tục 3 ngày', current: 2, target: 3, completed: false },
-    ],
-  },
-  {
-    id: 'tier-gold',
-    code: 'TIER_GOLD',
-    title: 'Thành Tựu Vàng',
-    description: 'Hoàn thành 1 trong các điều kiện: Hoàn thành 15 bài giải, hoặc Đạt điểm ≥ 8 bài kiểm tra, hoặc Học liên tục 7 ngày.',
-    icon: '🥇',
-    category: 'TIER',
-    ruleType: 'TIER_GOLD',
-    threshold: 1,
-    badgeTitle: 'Chiến Binh Xuất Sắc',
-    rewardType: 'GEM',
-    rewardAmount: 2,
-    rewardDiamonds: 2,
-    progress: 100,
-    completedTasksCount: 1,
-    totalTasksCount: 1,
-    unlocked: true,
-    unlockedAt: new Date().toISOString(),
-    tasks: [
-      { id: 'SOLUTIONS', label: 'Hoàn thành 15 bài giải', current: 8, target: 15, completed: false },
-      { id: 'HIGH_SCORE_8', label: 'Đạt điểm ≥ 8 bài kiểm tra', current: 1, target: 1, completed: true },
-      { id: 'STREAK', label: 'Học liên tục 7 ngày', current: 2, target: 7, completed: false },
-    ],
-  },
-  {
-    id: 'tier-platinum',
-    code: 'TIER_PLATINUM',
-    title: 'Thành Tựu Bạch Kim',
-    description: 'Hoàn thành 1 trong các điều kiện: Hoàn thành 20 bài giải, hoặc Đăng 7 bài viết diễn đàn, hoặc Học liên tục 20 ngày.',
-    icon: '💠',
-    category: 'TIER',
-    ruleType: 'TIER_PLATINUM',
-    threshold: 1,
-    badgeTitle: 'Bậc Thầy Tri Thức',
-    rewardType: 'GEM',
-    rewardAmount: 2,
-    rewardDiamonds: 2,
-    progress: 40,
-    completedTasksCount: 0,
-    totalTasksCount: 1,
-    unlocked: false,
-    unlockedAt: null,
-    tasks: [
-      { id: 'SOLUTIONS', label: 'Hoàn thành 20 bài giải', current: 8, target: 20, completed: false },
-      { id: 'FORUM_POSTS', label: 'Đăng 7 bài viết diễn đàn', current: 2, target: 7, completed: false },
-      { id: 'STREAK', label: 'Học liên tục 20 ngày', current: 2, target: 20, completed: false },
-    ],
-  },
-  {
-    id: 'tier-legendary',
-    code: 'TIER_LEGENDARY',
-    title: 'Thành Tựu Huyền Thoại',
-    description: 'Hoàn thành 1 trong các điều kiện: Hoàn thành 30 bài giải, hoặc Học liên tục 30 ngày, hoặc Đạt Top 1 bảng xếp hạng đầu tiên.',
-    icon: '👑',
-    category: 'TIER',
-    ruleType: 'TIER_LEGENDARY',
-    threshold: 1,
-    badgeTitle: 'Huyền Thoại Schoolify',
-    rewardType: 'GEM',
-    rewardAmount: 3,
-    rewardDiamonds: 3,
-    progress: 27,
-    completedTasksCount: 0,
-    totalTasksCount: 1,
-    unlocked: false,
-    unlockedAt: null,
-    tasks: [
-      { id: 'SOLUTIONS', label: 'Hoàn thành 30 bài giải', current: 8, target: 30, completed: false },
-      { id: 'STREAK', label: 'Học liên tục 30 ngày', current: 2, target: 30, completed: false },
-      { id: 'TOP1_LEADERBOARD', label: 'Đạt Top 1 bảng xếp hạng đầu tiên', current: 0, target: 1, completed: false },
-    ],
-  },
-];
-
 export interface AdminAchievementItem {
   id: string;
   code: string;
@@ -172,11 +93,16 @@ export interface AdminAchievementItem {
   icon: string;
   category: string;
   ruleType: string;
+  effectiveRuleType?: string;
+  ruleLabel?: string;
   threshold: number;
-  rewardDiamonds: number;
-  rewardType: 'LIGHTNING' | 'GEM';
+  rewardType: AchievementRewardType;
+  rewardValue: number;
   rewardAmount: number;
+  rewardLightning?: number;
+  rewardGem?: number;
   badgeTitle?: string | null;
+  tasks?: AchievementTask[];
   isActive: boolean;
   unlocksCount: number;
   createdAt: string;
@@ -204,191 +130,428 @@ export interface AdminAchievementsStatsResponse {
   recentUnlocks: AdminRecentUnlock[];
 }
 
-export const achievementsService = {
-  async getMyAchievements(): Promise<AchievementsResponse> {
+export interface SaveAchievementPayload {
+  code?: string;
+  title?: string;
+  description?: string;
+  icon?: string;
+  category?: string;
+  ruleType?: string;
+  threshold?: number;
+  rewardType?: AchievementRewardType;
+  rewardValue?: number;
+  rewardAmount?: number;
+  rewardLightning?: number;
+  rewardGem?: number;
+  badgeTitle?: string | null;
+  isActive?: boolean;
+}
+
+export function getAchievementRewards(item: {
+  rewardType?: string;
+  rewardValue?: number;
+  rewardAmount?: number;
+  rewardLightning?: number;
+  rewardGem?: number;
+}): { lightning: number; gem: number } {
+  if (typeof item.rewardLightning === 'number' || typeof item.rewardGem === 'number') {
+    return {
+      lightning: Math.max(0, Number(item.rewardLightning) || 0),
+      gem: Math.max(0, Number(item.rewardGem) || 0),
+    };
+  }
+  const type = String(item.rewardType || 'GEM').toUpperCase();
+  const bothMatch = /^BOTH:L(\d+):G(\d+)$/.exec(type);
+  if (bothMatch) {
+    return {
+      lightning: Math.max(0, Number(bothMatch[1]) || 0),
+      gem: Math.max(0, Number(bothMatch[2]) || 0),
+    };
+  }
+  const val = Math.max(0, Number(item.rewardValue ?? item.rewardAmount ?? 0) || 0);
+  if (type === 'LIGHTNING') {
+    return { lightning: val, gem: 0 };
+  }
+  return { lightning: 0, gem: val };
+}
+
+export function formatAchievementRewardText(item: {
+  rewardType?: string;
+  rewardValue?: number;
+  rewardAmount?: number;
+  rewardLightning?: number;
+  rewardGem?: number;
+}): string {
+  const { lightning, gem } = getAchievementRewards(item);
+  const parts: string[] = [];
+  if (lightning > 0) parts.push(`+${lightning} Sét`);
+  if (gem > 0) parts.push(`+${gem} Ngọc`);
+  return parts.length > 0 ? parts.join(' & ') : '0 thưởng';
+}
+
+function getAuthHeaders(includeJson = false): Record<string, string> {
+  const headers: Record<string, string> = {};
+  if (includeJson) {
+    headers['Content-Type'] = 'application/json';
+  }
+
+  let token = '';
+  let userId = '';
+
+  try {
+    const authState = useAuthStore.getState();
+    token = authState?.token || '';
+    userId = authState?.user?.id || '';
+  } catch {
+    // fallback to localStorage below
+  }
+
+  if ((!token || !userId) && typeof window !== 'undefined') {
     try {
-      const res = await fetch('/api/v1/achievements/me', {
+      const raw = window.localStorage.getItem('schoolify-auth-storage');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const state = parsed?.state || {};
+        if (!token && state.token) token = String(state.token);
+        if (!userId && state.user?.id) userId = String(state.user.id);
+      }
+    } catch {
+      // ignore storage error
+    }
+  }
+
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  if (userId) {
+    headers['x-user-id'] = userId;
+  }
+
+  return headers;
+}
+
+async function parseErrorMessage(res: Response, fallback: string): Promise<string> {
+  try {
+    const json = await res.json();
+    if (typeof json?.message === 'string' && json.message.trim()) {
+      return json.message;
+    }
+    if (Array.isArray(json?.message) && json.message.length > 0) {
+      return String(json.message[0]);
+    }
+  } catch {
+    // ignore json parse error
+  }
+  return fallback;
+}
+
+export function notifyUnlockedAchievements(
+  unlocked?: UnlockedAchievementPayload[] | null
+) {
+  if (typeof window === 'undefined' || !Array.isArray(unlocked) || unlocked.length === 0) {
+    return;
+  }
+  window.dispatchEvent(
+    new CustomEvent('tokens-updated', { detail: { refreshFromBackend: true } })
+  );
+  useNotificationsStore.getState().syncFromBackend().catch(() => {});
+
+  for (const ach of unlocked) {
+    const parts: string[] = [];
+    if ((ach.rewardLightning || 0) > 0) parts.push(`+${ach.rewardLightning} Sét ⚡`);
+    if ((ach.rewardGem || 0) > 0) parts.push(`+${ach.rewardGem} Ngọc 💎`);
+    const rewardText = parts.length > 0 ? `Nhận thưởng ${parts.join(' & ')}` : 'Đã mở khóa thành tựu';
+    const titleSuffix = ach.badgeTitle ? ` • Danh hiệu: "${ach.badgeTitle}"` : '';
+    toast.success(`${ach.icon || '🏆'} Mở khóa thành tựu: ${ach.title || 'Thành tựu mới'}!`, {
+      description: `${rewardText}${titleSuffix}`,
+    });
+  }
+}
+
+export interface UserAchievementBadgePayload {
+  code: string;
+  title: string;
+  icon: string;
+  badgeTitle?: string | null;
+  category?: string;
+}
+
+export const achievementsService = {
+  async getBadgesForUsers(
+    userIds: string[]
+  ): Promise<Record<string, UserAchievementBadgePayload>> {
+    const unique = Array.from(new Set(userIds.map((id) => String(id || '').trim()).filter(Boolean)));
+    if (unique.length === 0) return {};
+    try {
+      const res = await fetch(
+        `/api/v1/achievements/badges?userIds=${encodeURIComponent(unique.join(','))}`,
+        {
+          method: 'GET',
+          headers: getAuthHeaders(false),
+          credentials: 'include',
+          cache: 'no-store',
+        }
+      );
+      if (!res.ok) return {};
+      const json = await res.json();
+      return (json?.data as Record<string, UserAchievementBadgePayload>) || {};
+    } catch {
+      return {};
+    }
+  },
+
+  async getRuleCatalog(): Promise<AchievementRuleCatalogResponse> {
+    const res = await fetch('/api/v1/achievements/rules', {
+      method: 'GET',
+      headers: getAuthHeaders(false),
+      credentials: 'include',
+      cache: 'no-store',
+    });
+    if (!res.ok) {
+      throw new Error(await parseErrorMessage(res, 'Không thể tải danh mục quy tắc thành tựu'));
+    }
+    const json = await res.json();
+    return (
+      (json?.data as AchievementRuleCatalogResponse) || {
+        rules: [],
+        categories: [],
+        rewardTypes: [],
+      }
+    );
+  },
+
+  async evaluateMyAchievements(): Promise<{
+    newlyUnlocked: UnlockedAchievementPayload[];
+    summary: AchievementSummary;
+  }> {
+    const res = await fetch('/api/v1/achievements/evaluate', {
+      method: 'POST',
+      headers: getAuthHeaders(true),
+      credentials: 'include',
+    });
+    if (!res.ok) {
+      throw new Error(await parseErrorMessage(res, 'Không thể đánh giá tiến độ thành tựu'));
+    }
+    const json = await res.json();
+    const data = json?.data as {
+      newlyUnlocked: UnlockedAchievementPayload[];
+      summary: AchievementSummary;
+    };
+    if (data?.newlyUnlocked?.length) {
+      notifyUnlockedAchievements(data.newlyUnlocked);
+    }
+    return data;
+  },
+
+  async getMyAchievements(
+    overrideUserId?: string | null,
+    overrideToken?: string | null
+  ): Promise<AchievementsResponse> {
+    const headers = getAuthHeaders(false);
+    if (overrideToken) {
+      headers.Authorization = `Bearer ${overrideToken}`;
+    } else if (overrideToken === null) {
+      delete headers.Authorization;
+    }
+    if (overrideUserId) {
+      headers['x-user-id'] = String(overrideUserId);
+    } else if (overrideUserId === null) {
+      delete headers['x-user-id'];
+    }
+
+    // Ưu tiên gọi /me khi người dùng có phiên đăng nhập
+    if (headers.Authorization || headers['x-user-id']) {
+      const meRes = await fetch('/api/v1/achievements/me', {
         method: 'GET',
+        headers,
         credentials: 'include',
         cache: 'no-store',
       });
-      if (res.ok) {
-        const json = await res.json();
-        if (json?.data?.items?.length) return json.data;
+      if (meRes.ok) {
+        const json = await meRes.json();
+        if (json?.data) return json.data as AchievementsResponse;
       }
-    } catch {
-      // fallback to public catalog
     }
 
-    try {
-      const res = await fetch('/api/v1/achievements', {
-        method: 'GET',
-        cache: 'no-store',
-      });
-      if (res.ok) {
-        const json = await res.json();
-        if (json?.data?.items?.length) return json.data;
-      }
-    } catch {
-      // ignore
+    // Gọi danh mục công khai (BE vẫn tự tính tiến độ nếu nhận diện được cookie/x-user-id)
+    const res = await fetch('/api/v1/achievements', {
+      method: 'GET',
+      headers,
+      credentials: 'include',
+      cache: 'no-store',
+    });
+
+    if (!res.ok) {
+      const msg = await parseErrorMessage(res, 'Không thể tải danh sách thành tựu từ máy chủ');
+      throw new Error(msg);
     }
 
-    return {
-      items: FALLBACK_FIVE_TIERS,
-      summary: {
-        total: FALLBACK_FIVE_TIERS.length,
-        unlockedCount: FALLBACK_FIVE_TIERS.filter((i) => i.unlocked).length,
-        totalRewardDiamonds: 0,
-        totalRewardLightning: 2,
-        highestTitle: 'Tân Binh Học Đường',
-      },
-    };
+    const json = await res.json();
+    return (
+      (json?.data as AchievementsResponse) || {
+        items: [],
+        summary: {
+          total: 0,
+          unlockedCount: 0,
+          totalRewardDiamonds: 0,
+          totalRewardLightning: 0,
+          highestTitle: null,
+        },
+      }
+    );
   },
 
   async getAdminStats(): Promise<AdminAchievementsStatsResponse> {
-    try {
-      const res = await fetch('/api/v1/achievements/admin/stats', {
-        method: 'GET',
-        credentials: 'include',
-        cache: 'no-store',
-      });
-      if (res.ok) {
-        const json = await res.json();
-        if (json?.data) return json.data;
-      }
-    } catch {
-      // ignore
+    const res = await fetch('/api/v1/achievements/admin/stats', {
+      method: 'GET',
+      headers: getAuthHeaders(false),
+      credentials: 'include',
+      cache: 'no-store',
+    });
+
+    if (!res.ok) {
+      const msg = await parseErrorMessage(
+        res,
+        res.status === 401 || res.status === 403
+          ? 'Phiên đăng nhập quản trị đã hết hạn hoặc không đủ quyền.'
+          : 'Không thể tải thống kê thành tựu từ API.'
+      );
+      throw new Error(msg);
     }
 
-    // Fallback data
-    const mappedFallback: AdminAchievementItem[] = FALLBACK_FIVE_TIERS.map((t, idx) => ({
-      id: t.id,
-      code: t.code,
-      title: t.title,
-      description: t.description,
-      icon: t.icon,
-      category: t.category,
-      ruleType: t.ruleType,
-      threshold: 1,
-      rewardDiamonds: t.rewardDiamonds,
-      rewardType: t.rewardType,
-      rewardAmount: t.rewardAmount,
-      badgeTitle: t.badgeTitle,
-      isActive: true,
-      unlocksCount: [42, 28, 15, 6, 2][idx] || 0,
-      createdAt: new Date().toISOString(),
-      order: idx + 1,
-    }));
+    const json = await res.json();
+    if (!json?.data) {
+      throw new Error('Dữ liệu phản hồi từ API thành tựu không hợp lệ.');
+    }
 
-    return {
-      achievements: mappedFallback,
-      totalAchievements: mappedFallback.length,
-      activeAchievements: mappedFallback.length,
-      totalUnlocks: 93,
-      recentUnlocks: [
-        {
-          id: 'u-1',
-          userId: 'usr-1',
-          userName: 'Nguyễn Hoàng Minh',
-          userEmail: 'minh.nguyen@schoolify.vn',
-          userAvatar: null,
-          achievementId: 'tier-bronze',
-          achievementTitle: 'Thành Tựu Đồng',
-          achievementIcon: '🥉',
-          achievementCode: 'TIER_BRONZE',
-          unlockedAt: new Date().toISOString(),
-        },
-        {
-          id: 'u-2',
-          userId: 'usr-2',
-          userName: 'Trần Gia Bảo',
-          userEmail: 'bao.tran@schoolify.vn',
-          userAvatar: null,
-          achievementId: 'tier-silver',
-          achievementTitle: 'Thành Tựu Bạc',
-          achievementIcon: '🥈',
-          achievementCode: 'TIER_SILVER',
-          unlockedAt: new Date(Date.now() - 3600000).toISOString(),
-        },
-      ],
-    };
+    return json.data as AdminAchievementsStatsResponse;
   },
 
-  async updateAchievement(id: string, body: any): Promise<boolean> {
-    try {
-      const res = await fetch(`/api/v1/achievements/${id}`, {
-        method: 'PUT',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      return res.ok;
-    } catch {
-      return false;
+  async updateAchievement(id: string, body: SaveAchievementPayload): Promise<boolean> {
+    const { lightning, gem } = getAchievementRewards(body);
+    const derivedType: AchievementRewardType =
+      lightning > 0 && gem > 0 ? 'BOTH' : lightning > 0 ? 'LIGHTNING' : 'GEM';
+    const derivedValue = lightning + gem;
+
+    const res = await fetch(`/api/v1/achievements/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      headers: getAuthHeaders(true),
+      credentials: 'include',
+      body: JSON.stringify({
+        title: body.title,
+        description: body.description,
+        icon: body.icon,
+        category: body.category,
+        rule_type: body.ruleType,
+        ruleType: body.ruleType,
+        threshold: body.threshold,
+        reward_type: derivedType,
+        rewardType: derivedType,
+        reward_value: derivedValue,
+        rewardValue: derivedValue,
+        rewardAmount: derivedValue,
+        rewardLightning: lightning,
+        reward_lightning: lightning,
+        rewardGem: gem,
+        reward_gem: gem,
+        badgeTitle: body.badgeTitle,
+        is_active: body.isActive,
+        isActive: body.isActive,
+      }),
+    });
+    if (!res.ok) {
+      throw new Error(await parseErrorMessage(res, 'Không thể cập nhật thành tựu'));
     }
+    return true;
   },
 
   async toggleAchievement(id: string): Promise<boolean> {
-    try {
-      const res = await fetch(`/api/v1/achievements/${id}/toggle`, {
-        method: 'PATCH',
-        credentials: 'include',
-      });
-      return res.ok;
-    } catch {
-      return false;
+    const res = await fetch(`/api/v1/achievements/${encodeURIComponent(id)}/toggle`, {
+      method: 'PATCH',
+      headers: getAuthHeaders(false),
+      credentials: 'include',
+    });
+    if (!res.ok) {
+      throw new Error(await parseErrorMessage(res, 'Không thể đổi trạng thái kích hoạt'));
     }
+    return true;
   },
 
-  async createAchievement(body: any): Promise<boolean> {
-    try {
-      const res = await fetch('/api/v1/achievements', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      return res.ok;
-    } catch {
-      return false;
+  async createAchievement(body: SaveAchievementPayload): Promise<boolean> {
+    const { lightning, gem } = getAchievementRewards(body);
+    const derivedType: AchievementRewardType =
+      lightning > 0 && gem > 0 ? 'BOTH' : lightning > 0 ? 'LIGHTNING' : 'GEM';
+    const derivedValue = lightning + gem;
+
+    const res = await fetch('/api/v1/achievements', {
+      method: 'POST',
+      headers: getAuthHeaders(true),
+      credentials: 'include',
+      body: JSON.stringify({
+        code: body.code,
+        title: body.title,
+        description: body.description,
+        icon: body.icon,
+        category: body.category,
+        rule_type: body.ruleType,
+        ruleType: body.ruleType,
+        threshold: body.threshold,
+        reward_type: derivedType,
+        rewardType: derivedType,
+        reward_value: derivedValue,
+        rewardValue: derivedValue,
+        rewardAmount: derivedValue,
+        rewardLightning: lightning,
+        reward_lightning: lightning,
+        rewardGem: gem,
+        reward_gem: gem,
+        badgeTitle: body.badgeTitle,
+        is_active: body.isActive,
+        isActive: body.isActive,
+      }),
+    });
+    if (!res.ok) {
+      throw new Error(await parseErrorMessage(res, 'Không thể tạo thành tựu mới'));
     }
+    return true;
   },
 
   async deleteAchievement(id: string): Promise<boolean> {
-    try {
-      const res = await fetch(`/api/v1/achievements/${id}`, {
-        method: 'DELETE',
-        credentials: 'include',
-      });
-      return res.ok;
-    } catch {
-      return false;
+    const res = await fetch(`/api/v1/achievements/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers: getAuthHeaders(false),
+      credentials: 'include',
+    });
+    if (!res.ok) {
+      throw new Error(await parseErrorMessage(res, 'Không thể xóa thành tựu'));
     }
+    return true;
   },
 
   async awardAchievement(userId: string, achievementId: string): Promise<boolean> {
-    try {
-      const res = await fetch('/api/v1/achievements/admin/award', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId, achievementId }),
-      });
-      return res.ok;
-    } catch {
-      return false;
+    const res = await fetch('/api/v1/achievements/admin/award', {
+      method: 'POST',
+      headers: getAuthHeaders(true),
+      credentials: 'include',
+      body: JSON.stringify({ userId, achievementId }),
+    });
+    if (!res.ok) {
+      throw new Error(
+        await parseErrorMessage(res, 'Không thể trao thành tựu cho học sinh này')
+      );
     }
+    return true;
   },
 
   async seedDefaultAchievements(): Promise<boolean> {
-    try {
-      const res = await fetch('/api/v1/achievements/admin/seed-defaults', {
-        method: 'POST',
-        credentials: 'include',
-      });
-      return res.ok;
-    } catch {
-      return false;
+    const res = await fetch('/api/v1/achievements/admin/seed-defaults', {
+      method: 'POST',
+      headers: getAuthHeaders(false),
+      credentials: 'include',
+    });
+    if (!res.ok) {
+      throw new Error(await parseErrorMessage(res, 'Không thể khôi phục 5 cấp danh hiệu chuẩn'));
     }
+    return true;
   },
 };

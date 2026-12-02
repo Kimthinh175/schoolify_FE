@@ -18,6 +18,7 @@ import {
   LayoutDashboard,
   User,
   Award,
+  Trophy,
   CreditCard,
   ChevronDown,
 } from 'lucide-react';
@@ -31,6 +32,8 @@ import { TiaSangIcon, NgocIcon } from '@/components/ui/point-icons';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/auth.store';
 import { examPointsService } from '@/services/exam-points.service';
+import { achievementsService } from '@/services/achievements.service';
+import { useNotificationsStore } from '@/store/notifications.store';
 import { AdminPointsEditModal } from '@/components/features/admin/AdminPointsEditModal';
 import { toast } from 'sonner';
 
@@ -236,6 +239,12 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
     }
     setIsPointsLoading(true);
     try {
+      const normalizedRole = String(user.role || '').toUpperCase();
+      if (normalizedRole !== 'SUPER_ADMIN' && normalizedRole !== 'ADMIN') {
+        await achievementsService.getMyAchievements().catch(() => null);
+        useNotificationsStore.getState().syncFromBackend().catch(() => {});
+      }
+
       const balanceData = await examPointsService.getBalance(user.id);
       if (balanceData) {
         if (typeof balanceData.currentPoints === 'number') {
@@ -258,7 +267,7 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
     } finally {
       setIsPointsLoading(false);
     }
-  }, [isAuthenticated, user?.id]);
+  }, [isAuthenticated, user?.id, user?.role]);
 
   React.useEffect(() => {
     if (!isAuthenticated || !user?.id) {
@@ -1126,6 +1135,14 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
                               >
                                 <Award className="w-4 h-4 text-amber-500" />
                                 <span>Lịch Sử Luyện Thi &amp; Điểm Số</span>
+                              </Link>
+                              <Link
+                                href="/student/achievements"
+                                onClick={() => setUserMenuOpen(false)}
+                                className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-primary transition-colors font-medium"
+                              >
+                                <Trophy className="w-4 h-4 text-[#00B8DD]" />
+                                <span>Thành Tựu &amp; Huy Hiệu</span>
                               </Link>
                             </>
                           )}

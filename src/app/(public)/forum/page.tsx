@@ -39,6 +39,10 @@ import {
   Trash2,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import {
+  AchievementBadgeIcon,
+  ForumCornerAchievementBadge,
+} from '@/components/achievements/AchievementBadgeIcon';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -55,6 +59,9 @@ import {
   forumService,
   applyViewOverrides,
   isUserPostAuthor,
+  getSavedPostsForUser,
+  setSavedPostsForUser,
+  formatForumPostTimestamp,
 } from '@/services/forum.service';
 
 const fadeUp = (delay = 0) => ({
@@ -122,24 +129,8 @@ function normalizeForumSubject(raw?: string | null): string {
 }
 
 const POSTS_PER_PAGE = 6;
-const SAVED_POSTS_STORAGE_KEY = 'schoolify-forum-saved-post-ids';
 
 export type { ForumPost };
-
-function readInitialSavedPosts(): Record<string, boolean> {
-  if (typeof window === 'undefined') return {};
-  try {
-    const raw = window.localStorage.getItem(SAVED_POSTS_STORAGE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as unknown;
-    if (parsed && typeof parsed === 'object') {
-      return parsed as Record<string, boolean>;
-    }
-  } catch {
-    // ignore storage read error
-  }
-  return {};
-}
 
 export default function ForumPage() {
   // ── BỘ LỌC & PHÂN TRANG (Task #13) ──
@@ -148,7 +139,9 @@ export default function ForumPage() {
   const [activeTab, setActiveTab] = React.useState<ForumTabStatus>('ALL');
   const [searchQuery, setSearchQuery] = React.useState('');
   const [currentPage, setCurrentPage] = React.useState(1);
-  const { user: authUser } = useAuthStore();
+  const { user: authUser, isAuthenticated } = useAuthStore();
+  const loggedInUser = isAuthenticated && authUser?.id ? authUser : null;
+  const loggedInUserId = loggedInUser?.id ? String(loggedInUser.id) : null;
 
   // ── DỮ LIỆU TỪ FORUM.SERVICE.TS (Task #14) ──
   const [posts, setPosts] = React.useState<ForumPost[]>([]);
@@ -161,9 +154,23 @@ export default function ForumPage() {
   // ── TƯƠNG TÁC TRÊN THẺ BÀI VIẾT ──
   const [highlightedPostId, setHighlightedPostId] = React.useState<string | null>(null);
   const [likedPosts, setLikedPosts] = React.useState<Record<string, boolean>>({});
-  const [savedPostIds, setSavedPostIds] = React.useState<Record<string, boolean>>(
-    readInitialSavedPosts
-  );
+  const [savedPostIds, setSavedPostIds] = React.useState<Record<string, boolean>>({});
+  const [clockNow, setClockNow] = React.useState<number>(() => Date.now());
+
+  React.useEffect(() => {
+    const timer = window.setInterval(() => setClockNow(Date.now()), 30000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  // Đồng bộ danh sách bài Đã lưu riêng biệt theo từng tài khoản (chưa đăng nhập -> rỗng)
+  React.useEffect(() => {
+    if (!loggedInUserId) {
+      setSavedPostIds({});
+      setActiveTab((prev) => (prev === 'SAVED' ? 'ALL' : prev));
+      return;
+    }
+    setSavedPostIds(getSavedPostsForUser(loggedInUserId));
+  }, [loggedInUserId]);
 
   const handleDeletePost = async (postId: string, postTitle?: string) => {
     if (
@@ -231,15 +238,17 @@ export default function ForumPage() {
         });
         if (!isMounted) return;
         setPosts(res.items);
-        setSavedPostIds((prev) => {
-          const next = { ...prev };
-          for (const item of res.items) {
-            if (item.isBookmarked) {
-              next[item.id] = true;
+        if (useAuthStore.getState().isAuthenticated && useAuthStore.getState().user?.id) {
+          setSavedPostIds((prev) => {
+            const next = { ...prev };
+            for (const item of res.items) {
+              if (item.isBookmarked) {
+                next[item.id] = true;
+              }
             }
-          }
-          return next;
-        });
+            return next;
+          });
+        }
       } finally {
         if (isMounted) setIsLoading(false);
       }
@@ -293,15 +302,17 @@ export default function ForumPage() {
         limit: 100,
       });
       setPosts(res.items);
-      setSavedPostIds((prev) => {
-        const next = { ...prev };
-        for (const item of res.items) {
-          if (item.isBookmarked) {
-            next[item.id] = true;
+      if (loggedInUserId) {
+        setSavedPostIds((prev) => {
+          const next = { ...prev };
+          for (const item of res.items) {
+            if (item.isBookmarked) {
+              next[item.id] = true;
+            }
           }
-        }
-        return next;
-      });
+          return next;
+        });
+      }
     } finally {
       setIsRefreshing(false);
     }
@@ -469,19 +480,6 @@ export default function ForumPage() {
     };
   }, [focusAndExpandPost]);
 
-  const handleViewPost = React.useCallback((postId: string, postSlug?: string) => {
-    const target = postSlug || postId;
-    void forumService.incrementPostView(target);
-    setPosts((prev) =>
-      prev.map((p) => {
-        if (p.id === postId || (postSlug && p.slug === postSlug)) {
-          return { ...p, viewsCount: (p.viewsCount || 0) + 1 };
-        }
-        return p;
-      })
-    );
-  }, []);
-
   // Modal Báo cáo & Yêu cầu đăng nhập
   const [isReportModalOpen, setIsReportModalOpen] = React.useState(false);
   const [reportTarget, setReportTarget] = React.useState<{
@@ -524,17 +522,14 @@ export default function ForumPage() {
 
   const toggleSavePost = async (postId: string, e: React.MouseEvent) => {
     e.stopPropagation();
+    if (!loggedInUserId) return;
     const nextSaved = !savedPostIds[postId];
     setSavedPostIds((prev) => {
       const updated = { ...prev, [postId]: nextSaved };
       if (!nextSaved) {
         delete updated[postId];
       }
-      try {
-        window.localStorage.setItem(SAVED_POSTS_STORAGE_KEY, JSON.stringify(updated));
-      } catch {
-        // ignore
-      }
+      setSavedPostsForUser(loggedInUserId, updated);
       return updated;
     });
 
@@ -571,14 +566,18 @@ export default function ForumPage() {
   const tabCounts = React.useMemo(() => {
     return {
       ALL: baseMatchedPosts.length,
-      SAVED: baseMatchedPosts.filter((p) => Boolean(savedPostIds[p.id] || p.isBookmarked)).length,
+      SAVED: loggedInUserId
+        ? baseMatchedPosts.filter((p) => Boolean(savedPostIds[p.id] || p.isBookmarked)).length
+        : 0,
     };
-  }, [baseMatchedPosts, savedPostIds]);
+  }, [baseMatchedPosts, savedPostIds, loggedInUserId]);
 
   // Lọc theo Tab trạng thái đang chọn và ưu tiên đưa bài Ghim (isPinned) lên trên đầu
   const filteredPosts = React.useMemo(() => {
     const list = baseMatchedPosts.filter((post) => {
-      if (activeTab === 'SAVED') return Boolean(savedPostIds[post.id] || post.isBookmarked);
+      if (activeTab === 'SAVED') {
+        return Boolean(loggedInUserId && (savedPostIds[post.id] || post.isBookmarked));
+      }
       return true;
     });
 
@@ -588,7 +587,7 @@ export default function ForumPage() {
       }
       return 0;
     });
-  }, [baseMatchedPosts, activeTab, savedPostIds]);
+  }, [baseMatchedPosts, activeTab, savedPostIds, loggedInUserId]);
 
   // Tính toán phân trang (Task #13)
   const totalFilteredCount = filteredPosts.length;
@@ -637,7 +636,9 @@ export default function ForumPage() {
           icon: React.ComponentType<{ className?: string }>;
         }> = [
           { id: 'ALL', label: 'Tất cả', count: tabCounts.ALL, icon: SlidersHorizontal },
-          { id: 'SAVED', label: 'Đã lưu', count: tabCounts.SAVED, icon: Bookmark },
+          ...(loggedInUserId
+            ? [{ id: 'SAVED' as ForumTabStatus, label: 'Đã lưu', count: tabCounts.SAVED, icon: Bookmark }]
+            : []),
         ];
 
         return (
@@ -952,10 +953,16 @@ export default function ForumPage() {
                         'ring-4 ring-[#00B8DD] border-[#00B8DD] shadow-xl animate-pulse'
                     )}
                   >
-                    {/* Huy hiệu Top 1 ở góc trái trên (màu xanh) */}
+                    {/* Huy hiệu thành tựu người đăng bài sở hữu ở góc trên cùng bên trái */}
+                    <ForumCornerAchievementBadge badge={post.author.achievementBadge} />
+
+                    {/* Huy hiệu Top 1 ở góc trái trên (dịch sang phải nếu tác giả đang gắn huy hiệu thành tựu) */}
                     {isGlobalTopPost && (
                       <div
-                        className="absolute -top-2.5 -left-2.5 z-10 w-8 h-8 rounded-2xl bg-gradient-to-br from-[#00B8DD] to-[#007D99] text-white flex items-center justify-center font-bold shadow-md shadow-[#00B8DD]/35 ring-2 ring-white dark:ring-slate-900"
+                        className={cn(
+                          'absolute -top-2.5 z-10 w-8 h-8 rounded-2xl bg-gradient-to-br from-[#00B8DD] to-[#007D99] text-white flex items-center justify-center font-bold shadow-md shadow-[#00B8DD]/35 ring-2 ring-white dark:ring-slate-900',
+                          post.author.achievementBadge ? 'left-7' : '-left-2.5'
+                        )}
                         title="Bài viết Top 1 dẫn đầu (+5 Ngọc Tri Thức)"
                       >
                         <Award className="w-4 h-4 fill-white" />
@@ -972,16 +979,37 @@ export default function ForumPage() {
                               <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
                                 {post.author.name}
                               </h4>
-                              {post.author.badgeTitle && (
-                                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-gradient-to-r from-amber-500/15 to-purple-500/15 text-amber-700 dark:text-amber-300 border border-amber-400/40 shadow-xs">
-                                  👑 {post.author.badgeTitle}
+                              {(post.author.achievementBadge || post.author.badgeTitle) && (
+                                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#00B8DD]/10 text-[#007D99] dark:text-[#5CE1FF] border border-[#00B8DD]/30 shadow-xs">
+                                  {post.author.achievementBadge ? (
+                                    <AchievementBadgeIcon
+                                      code={post.author.achievementBadge.code}
+                                      icon={post.author.achievementBadge.icon}
+                                      size={14}
+                                    />
+                                  ) : (
+                                    '👑'
+                                  )}
+                                  <span>
+                                    {post.author.achievementBadge?.badgeTitle ||
+                                      post.author.badgeTitle ||
+                                      post.author.achievementBadge?.title}
+                                  </span>
                                 </span>
                               )}
                             </div>
-                            <span className="text-[10px] text-slate-400 flex items-center gap-1">
-                              <Clock className="w-3 h-3" />
-                              {post.timeAgo}
-                            </span>
+                            {(() => {
+                              const ts = formatForumPostTimestamp(post, clockNow);
+                              return (
+                                <span
+                                  className="text-[10px] text-slate-400 flex items-center gap-1"
+                                  title={ts.exactTooltip}
+                                >
+                                  <Clock className="w-3 h-3" />
+                                  {ts.label}
+                                </span>
+                              );
+                            })()}
                           </div>
                         </div>
 
@@ -997,7 +1025,6 @@ export default function ForumPage() {
                       {/* Title & Body with KaTeX Preview -> Bấm vào để mở trang chi tiết bài đăng */}
                       <Link
                         href={`/forum/${encodeURIComponent(post.slug || post.id)}`}
-                        onClick={() => handleViewPost(post.id, post.slug)}
                         className="block space-y-2 cursor-pointer group"
                       >
                         <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white group-hover:text-[#007D99] dark:group-hover:text-[#00B8DD] transition-colors leading-snug">
@@ -1070,26 +1097,27 @@ export default function ForumPage() {
                             <span>{post.likesCount}</span>
                           </button>
 
-                          {/* Nút Lưu câu hỏi (phục vụ Tab Đã lưu ở Task #13) */}
-                          <button
-                            type="button"
-                            onClick={(e) => toggleSavePost(post.id, e)}
-                            title={isSaved ? 'Bỏ lưu câu hỏi' : 'Lưu câu hỏi này'}
-                            className={cn(
-                              'flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer',
-                              isSaved
-                                ? 'bg-amber-500 text-white shadow-xs'
-                                : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-amber-500/15 hover:text-amber-600 dark:hover:text-amber-400'
-                            )}
-                          >
-                            <Bookmark className="w-3.5 h-3.5" />
-                            <span className="hidden sm:inline">{isSaved ? 'Đã lưu' : 'Lưu'}</span>
-                          </button>
+                          {/* Nút Lưu câu hỏi (chỉ hiện khi đã đăng nhập, tách riêng theo từng tài khoản) */}
+                          {loggedInUserId && (
+                            <button
+                              type="button"
+                              onClick={(e) => toggleSavePost(post.id, e)}
+                              title={isSaved ? 'Bỏ lưu câu hỏi' : 'Lưu câu hỏi này'}
+                              className={cn(
+                                'flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer',
+                                isSaved
+                                  ? 'bg-amber-500 text-white shadow-xs'
+                                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-amber-500/15 hover:text-amber-600 dark:hover:text-amber-400'
+                              )}
+                            >
+                              <Bookmark className="w-3.5 h-3.5" />
+                              <span className="hidden sm:inline">{isSaved ? 'Đã lưu' : 'Lưu'}</span>
+                            </button>
+                          )}
 
                           {/* BẤM COI LỜI GIẢI / BÌNH LUẬN -> MỞ TRANG BÀI ĐĂNG */}
                           <Link
                             href={`/forum/${encodeURIComponent(post.slug || post.id)}#forum-comments-section`}
-                            onClick={() => handleViewPost(post.id, post.slug)}
                             className="flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-[#00B8DD]/15 hover:text-[#007D99] dark:hover:text-[#00B8DD]"
                           >
                             <MessageSquare className="w-3.5 h-3.5" />
@@ -1116,8 +1144,8 @@ export default function ForumPage() {
                             <span className="hidden md:inline">Báo cáo</span>
                           </button>
 
-                          {/* Nút Xóa bài viết (Chỉ hiện khi là tác giả bài viết hoặc Admin) */}
-                          {isUserPostAuthor(post, authUser) && (
+                          {/* Nút Xóa bài viết (Chỉ hiện khi đã đăng nhập và đúng là tác giả bài viết hoặc Admin) */}
+                          {isUserPostAuthor(post, loggedInUser) && (
                             <button
                               type="button"
                               onClick={(e) => {

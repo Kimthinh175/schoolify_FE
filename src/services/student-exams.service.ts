@@ -1,4 +1,6 @@
+import { toast } from 'sonner';
 import { demoDb } from '@/lib/demo-db';
+import { useNotificationsStore } from '@/store/notifications.store';
 import {
   PracticeExamPackage,
   ExamQuestion,
@@ -529,10 +531,36 @@ export const studentExamsService = {
           'Content-Type': 'application/json',
           ...headers,
         },
+        credentials: 'include',
         body: JSON.stringify(payload),
       });
       if (res.ok) {
-        return await res.json().catch(() => null);
+        const json = await res.json().catch(() => null);
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(
+            new CustomEvent('tokens-updated', { detail: { refreshFromBackend: true } })
+          );
+          useNotificationsStore.getState().syncFromBackend().catch(() => {});
+          const unlocked = Array.isArray(json?.data?.unlockedAchievements)
+            ? (json.data.unlockedAchievements as Array<{
+                title?: string;
+                rewardLightning?: number;
+                rewardGem?: number;
+              }>)
+            : [];
+          for (const ach of unlocked) {
+            const parts: string[] = [];
+            if ((ach.rewardLightning || 0) > 0) parts.push(`+${ach.rewardLightning} Sét ⚡`);
+            if ((ach.rewardGem || 0) > 0) parts.push(`+${ach.rewardGem} Ngọc 💎`);
+            toast.success(`🏆 Mở khóa thành tựu: ${ach.title || 'Thành tựu mới'}!`, {
+              description:
+                parts.length > 0
+                  ? `Bạn đã nhận thưởng ${parts.join(' & ')} và gắn huy hiệu lên Diễn đàn!`
+                  : 'Chúc mừng bạn đã hoàn thành đủ 3/3 điều kiện!',
+            });
+          }
+        }
+        return json;
       }
     } catch (err) {
       console.warn('[studentExamsService.submitExamResult] Error submitting to BE:', err);

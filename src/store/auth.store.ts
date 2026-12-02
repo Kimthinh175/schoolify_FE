@@ -38,11 +38,18 @@ export const useAuthStore = create<AuthStoreState>()(
       login: (user, token, role) => {
         const resolvedRole = resolveUserRole(user, role);
         const prevUserId = get().user?.id;
-        if (typeof window !== 'undefined' && prevUserId && prevUserId !== user.id) {
+        if (typeof window !== 'undefined') {
           try {
-            window.localStorage.removeItem('schoolify_notifications_v1');
-            window.localStorage.removeItem('schoolify_user_tokens');
-            window.localStorage.removeItem('schoolify_user_diamonds');
+            // Luôn đồng bộ hoặc xóa cookie access_token cũ (tránh cookie Admin cũ đè lên phiên Học sinh)
+            document.cookie = 'access_token=; path=/; max-age=0; SameSite=Lax';
+            if (typeof token === 'string' && token.trim().split('.').length === 3) {
+              document.cookie = `access_token=${token.trim()}; path=/; max-age=604800; SameSite=Lax`;
+            }
+            if (prevUserId && prevUserId !== user.id) {
+              window.localStorage.removeItem('schoolify_notifications_v1');
+              window.localStorage.removeItem('schoolify_user_tokens');
+              window.localStorage.removeItem('schoolify_user_diamonds');
+            }
           } catch {}
         }
 
@@ -58,6 +65,7 @@ export const useAuthStore = create<AuthStoreState>()(
         if (typeof window !== 'undefined') {
           fetch('/api/v1/auth/logout', { method: 'POST', credentials: 'include' }).catch(() => {});
           try {
+            document.cookie = 'access_token=; path=/; max-age=0; SameSite=Lax';
             window.localStorage.removeItem('schoolify_user_tokens');
             window.localStorage.removeItem('schoolify_user_diamonds');
             window.localStorage.removeItem('schoolify_notifications_v1');
@@ -76,7 +84,7 @@ export const useAuthStore = create<AuthStoreState>()(
       },
 
       fetchMe: async () => {
-        const { token, isAuthenticated, currentRole } = get();
+        const { token, isAuthenticated, currentRole, user: currentBefore } = get();
         try {
           const res = await fetch('/api/v1/auth/me', {
             method: 'GET',
@@ -95,7 +103,11 @@ export const useAuthStore = create<AuthStoreState>()(
           if (!res.ok) return null;
           const data = await res.json();
           if (data?.user) {
-            const current = get().user;
+            const current = get().user || currentBefore;
+            // Chống ghi đè sai phiên khi cookie cũ của tài khoản khác (VD: Admin) còn sót trên trình duyệt
+            if (current?.id && data.user.id && String(current.id) !== String(data.user.id)) {
+              return current;
+            }
             const merged = { ...current, ...data.user } as User;
             const resolvedRole =
               merged.role === 'SUPER_ADMIN' || (merged.role as string) === 'ADMIN'

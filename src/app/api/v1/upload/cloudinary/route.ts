@@ -10,11 +10,25 @@ const ALLOWED_MIME_TYPES = new Set([
   'image/webp',
   'image/gif',
 ]);
+const ALLOWED_FOLDERS = new Set([
+  'schoolify/forum_comments',
+  'schoolify_forum/reports',
+  'schoolify_forum',
+]);
+
+function resolveSafeFolder(raw: unknown): string {
+  const s = typeof raw === 'string' ? raw.trim() : '';
+  if (ALLOWED_FOLDERS.has(s)) return s;
+  return 'schoolify/forum_comments';
+}
 
 export async function POST(req: NextRequest) {
   try {
     const formData = await req.formData();
     const file = formData.get('file');
+    const folder = resolveSafeFolder(
+      formData.get('folder') || req.nextUrl.searchParams.get('folder')
+    );
 
     if (!(file instanceof File)) {
       return NextResponse.json(
@@ -53,7 +67,6 @@ export async function POST(req: NextRequest) {
 
     // Nếu FE có cấu hình Cloudinary đầy đủ qua biến môi trường -> upload trực tiếp
     if (cloudName && ((apiKey && apiSecret) || uploadPreset)) {
-      const folder = 'schoolify/forum_comments';
       const timestamp = Math.floor(Date.now() / 1000);
 
       const cloudinaryFormData = new FormData();
@@ -105,12 +118,15 @@ export async function POST(req: NextRequest) {
     if (authHeader) forwardHeaders.authorization = authHeader;
     if (cookieHeader) forwardHeaders.cookie = cookieHeader;
 
-    const beRes = await fetch(`${BE_BASE_URL}/api/v1/forum/upload`, {
-      method: 'POST',
-      headers: forwardHeaders,
-      body: beFormData,
-      cache: 'no-store',
-    });
+    const beRes = await fetch(
+      `${BE_BASE_URL}/api/v1/forum/upload?folder=${encodeURIComponent(folder)}`,
+      {
+        method: 'POST',
+        headers: forwardHeaders,
+        body: beFormData,
+        cache: 'no-store',
+      }
+    );
 
     const beJson = await beRes.json().catch(() => null);
     const uploadedUrl =
