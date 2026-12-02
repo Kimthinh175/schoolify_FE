@@ -812,36 +812,42 @@ export default function AdminAchievementsPage() {
                           </td>
 
                           {/* Requirements */}
-                          <td className="px-5 py-4 max-w-md">
-                            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                          <td className="px-5 py-4 min-w-[260px] max-w-md align-top">
+                            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-2">
                               {item.description}
                             </p>
                             {item.category === 'TIER' ? (
-                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0089A7] dark:text-[#5CE1FF] mt-1">
-                                <Zap className="w-3 h-3 text-[#00B8DD]" />
-                                Hoàn thành đủ cả 3 điều kiện trên mới nhận thưởng &amp; huy hiệu
+                              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#0089A7] dark:text-[#5CE1FF] mt-1.5">
+                                <CheckCircle2 className="w-3.5 h-3.5 text-[#00B8DD] shrink-0" />
+                                <span>Đủ 3/3 điều kiện mở khóa &amp; huy hiệu</span>
                               </span>
                             ) : item.conditions && item.conditions.length > 1 ? (
-                              <div className="mt-1.5 space-y-1">
-                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0089A7] dark:text-[#5CE1FF]">
-                                  <Zap className="w-3 h-3 text-[#00B8DD]" />
-                                  Hoàn thành đủ {item.conditions.length}/{item.conditions.length} điều kiện:
+                              <div className="mt-2 space-y-1">
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#00B8DD]/10 text-[#0089A7] dark:text-[#5CE1FF] border border-[#00B8DD]/20 whitespace-nowrap">
+                                  <CheckCircle2 className="w-3 h-3 text-[#00B8DD] shrink-0" />
+                                  Đủ {item.conditions.length}/{item.conditions.length} điều kiện
                                 </span>
-                                <div className="flex flex-wrap gap-1">
+                                <ul className="space-y-0.5 pl-0.5">
                                   {item.conditions.map((cond, idx) => (
-                                    <span
+                                    <li
                                       key={`${cond.ruleType}-${idx}`}
-                                      className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-slate-700"
+                                      className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 leading-snug"
                                     >
-                                      {cond.label || `${cond.ruleType} (${cond.threshold})`}
-                                    </span>
+                                      <span className="w-1.5 h-1.5 rounded-full bg-[#00B8DD]/70 shrink-0" />
+                                      <span className="truncate">
+                                        {cond.label || `${cond.ruleType} (${cond.threshold})`}
+                                      </span>
+                                    </li>
                                   ))}
-                                </div>
+                                </ul>
                               </div>
                             ) : (
-                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0089A7] dark:text-[#5CE1FF] mt-1">
-                                <Zap className="w-3 h-3 text-[#00B8DD]" />
-                                {item.ruleLabel || item.effectiveRuleType || item.ruleType} • Mốc: {item.threshold}
+                              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#0089A7] dark:text-[#5CE1FF] mt-1.5">
+                                <CheckCircle2 className="w-3.5 h-3.5 text-[#00B8DD] shrink-0" />
+                                <span>
+                                  {item.conditions?.[0]?.label ||
+                                    `${item.ruleLabel || item.effectiveRuleType || item.ruleType} • Mốc: ${item.threshold}`}
+                                </span>
                               </span>
                             )}
                           </td>
