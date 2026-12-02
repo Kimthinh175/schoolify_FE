@@ -40,6 +40,7 @@ import { Input } from '@/components/ui/input';
 import { Dialog } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 import { AchievementBadgeIcon } from '@/components/achievements/AchievementBadgeIcon';
+import { TiaSangIcon, NgocIcon } from '@/components/ui/point-icons';
 
 const CATEGORY_LABELS: Record<string, { label: string; isPrimary?: boolean }> = {
   TIER: { label: '5 Cấp Bậc Danh Hiệu', isPrimary: true },
@@ -387,7 +388,7 @@ export default function AdminAchievementsPage() {
             <strong className="text-slate-700 dark:text-slate-200 font-semibold">
               hoàn thành đủ 3/3 điều kiện
             </strong>{' '}
-            mở khóa, phần thưởng Sét/Ngọc và huy hiệu hiển thị trên Diễn đàn.
+            mở khóa, phần thưởng Tia Sáng / Ngọc và huy hiệu hiển thị trên Diễn đàn.
           </p>
         </div>
 
@@ -788,14 +789,14 @@ export default function AdminAchievementsPage() {
                               return (
                                 <div className="flex flex-wrap items-center justify-center gap-1.5">
                                   {lightning > 0 && (
-                                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 whitespace-nowrap">
-                                      <Zap className="w-3 h-3 text-[#00B8DD]" />
-                                      +{lightning} Sét
+                                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 whitespace-nowrap">
+                                      <TiaSangIcon className="w-3.5 h-3.5" flat />
+                                      +{lightning} Tia Sáng
                                     </span>
                                   )}
                                   {(gem > 0 || lightning === 0) && (
                                     <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-[#00B8DD]/10 text-[#0089A7] dark:text-[#5CE1FF] border border-[#00B8DD]/25 whitespace-nowrap">
-                                      <Sparkles className="w-3 h-3 text-[#00B8DD]" />
+                                      <NgocIcon className="w-3.5 h-3.5" flat />
                                       +{gem} Ngọc
                                     </span>
                                   )}
@@ -947,9 +948,28 @@ export default function AdminAchievementsPage() {
                       </div>
                     </div>
 
-                    <Badge className="bg-[#00B8DD]/10 text-[#0089A7] dark:text-[#5CE1FF] border border-[#00B8DD]/25 font-bold text-xs shrink-0">
-                      {formatAchievementRewardText(tier)}
-                    </Badge>
+                    {(() => {
+                      const { lightning, gem } = getAchievementRewards(tier);
+                      return (
+                        <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
+                          {lightning > 0 && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 whitespace-nowrap">
+                              <TiaSangIcon className="w-3.5 h-3.5" flat />
+                              +{lightning} Tia Sáng
+                            </span>
+                          )}
+                          {gem > 0 && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-[#00B8DD]/10 text-[#0089A7] dark:text-[#5CE1FF] border border-[#00B8DD]/25 whitespace-nowrap">
+                              <NgocIcon className="w-3.5 h-3.5" flat />
+                              +{gem} Ngọc
+                            </span>
+                          )}
+                          {lightning === 0 && gem === 0 && (
+                            <span className="text-xs text-slate-400">Huy hiệu</span>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </div>
 
                   <div className="space-y-2">
@@ -1100,7 +1120,7 @@ export default function AdminAchievementsPage() {
             <span>Trao Tặng Danh Hiệu Cho Học Sinh</span>
           </div>
         }
-        description="Chọn học sinh và danh hiệu muốn cấp trực tiếp kèm theo phần thưởng Sét/Ngọc tương ứng."
+        description="Chọn học sinh và danh hiệu muốn cấp trực tiếp kèm theo phần thưởng Tia Sáng / Ngọc tương ứng."
         maxWidth="lg"
         footer={
           <div className="flex items-center justify-end gap-2.5">
@@ -1430,8 +1450,8 @@ export default function AdminAchievementsPage() {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 whitespace-nowrap">
-                  <Zap className="w-3.5 h-3.5 text-[#00B8DD] shrink-0" />
-                  <span>Thưởng Sét:</span>
+                  <TiaSangIcon className="w-3.5 h-3.5 shrink-0" flat />
+                  <span>Thưởng Tia Sáng:</span>
                 </label>
                 <div className="relative">
                   <Input
@@ -1457,17 +1477,17 @@ export default function AdminAchievementsPage() {
                         };
                       });
                     }}
-                    className="h-9 text-xs pr-10"
+                    className="h-9 text-xs pr-16"
                   />
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-slate-400 pointer-events-none">
-                    Sét
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-amber-600/80 dark:text-amber-400/80 pointer-events-none">
+                    Tia Sáng
                   </span>
                 </div>
               </div>
 
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 whitespace-nowrap">
-                  <Sparkles className="w-3.5 h-3.5 text-[#00B8DD] shrink-0" />
+                  <NgocIcon className="w-3.5 h-3.5 shrink-0" flat />
                   <span>Thưởng Ngọc:</span>
                 </label>
                 <div className="relative">
@@ -1496,7 +1516,7 @@ export default function AdminAchievementsPage() {
                     }}
                     className="h-9 text-xs pr-12"
                   />
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-slate-400 pointer-events-none">
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-[#0089A7]/80 dark:text-[#5CE1FF]/80 pointer-events-none">
                     Ngọc
                   </span>
                 </div>

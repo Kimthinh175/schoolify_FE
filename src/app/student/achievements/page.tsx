@@ -8,10 +8,9 @@ import {
   Lock,
   Medal,
   RefreshCw,
-  Sparkles,
   Trophy,
-  Zap,
 } from 'lucide-react';
+import { TiaSangIcon, NgocIcon } from '@/components/ui/point-icons';
 import {
   achievementsService,
   AchievementItem,
@@ -162,8 +161,8 @@ export default function StudentAchievementsPage() {
             <span>Thành Tựu &amp; Danh Hiệu</span>
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-3xl">
-            Chinh phục 5 cấp bậc danh hiệu: <strong>Đồng</strong> (+2 Sét), <strong>Bạc</strong>{' '}
-            (+5 Sét), <strong>Vàng</strong> (+2 Ngọc), <strong>Bạch Kim</strong> (+2 Ngọc),{' '}
+            Chinh phục 5 cấp bậc danh hiệu: <strong>Đồng</strong> (+2 Tia Sáng), <strong>Bạc</strong>{' '}
+            (+5 Tia Sáng), <strong>Vàng</strong> (+2 Ngọc), <strong>Bạch Kim</strong> (+2 Ngọc),{' '}
             <strong>Huyền Thoại</strong> (+3 Ngọc). Hoàn thành{' '}
             <strong>đủ cả 3 điều kiện</strong> ở mỗi cấp để nhận thưởng và gắn huy hiệu lên bài
             đăng, bình luận Diễn đàn.
@@ -209,20 +208,20 @@ export default function StudentAchievementsPage() {
         </Card>
 
         <Card className="p-4 flex items-center gap-3 rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
-          <div className="w-11 h-11 rounded-2xl bg-[#00B8DD]/10 text-[#009BBD] dark:text-[#5CE1FF] flex items-center justify-center shrink-0">
-            <Zap className="w-5 h-5" />
+          <div className="w-11 h-11 rounded-2xl bg-amber-500/10 flex items-center justify-center shrink-0">
+            <TiaSangIcon className="w-5 h-5" />
           </div>
           <div>
-            <p className="text-xs text-slate-500 font-medium">Sét thưởng (Tia Sáng)</p>
-            <p className="text-xl font-black text-slate-900 dark:text-white tabular-nums">
-              +{summary.totalRewardLightning || 0} Sét
+            <p className="text-xs text-slate-500 font-medium">Tia Sáng thưởng</p>
+            <p className="text-xl font-black text-amber-600 dark:text-amber-400 tabular-nums">
+              +{summary.totalRewardLightning || 0} Tia Sáng
             </p>
           </div>
         </Card>
 
         <Card className="p-4 flex items-center gap-3 rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
-          <div className="w-11 h-11 rounded-2xl bg-[#00B8DD]/10 text-[#009BBD] dark:text-[#5CE1FF] flex items-center justify-center shrink-0">
-            <Sparkles className="w-5 h-5" />
+          <div className="w-11 h-11 rounded-2xl bg-[#00B8DD]/10 flex items-center justify-center shrink-0">
+            <NgocIcon className="w-5 h-5" />
           </div>
           <div>
             <p className="text-xs text-slate-500 font-medium">Ngọc Tri Thức</p>
@@ -316,14 +315,14 @@ export default function StudentAchievementsPage() {
                     return (
                       <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
                         {lightning > 0 && (
-                          <div className="px-2.5 py-1 rounded-full text-xs font-bold border flex items-center gap-1 bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700">
-                            <Zap className="w-3.5 h-3.5 text-[#00B8DD]" />
-                            <span>+{lightning} Sét</span>
+                          <div className="px-2.5 py-1 rounded-full text-xs font-bold border flex items-center gap-1 bg-amber-50 text-amber-700 border-amber-200/80 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/60">
+                            <TiaSangIcon className="w-3.5 h-3.5" flat />
+                            <span>+{lightning} Tia Sáng</span>
                           </div>
                         )}
                         {(gem > 0 || lightning === 0) && (
                           <div className="px-2.5 py-1 rounded-full text-xs font-bold border flex items-center gap-1 bg-[#00B8DD]/10 text-[#0089A7] border-[#00B8DD]/25 dark:text-[#5CE1FF]">
-                            <Sparkles className="w-3.5 h-3.5 text-[#00B8DD]" />
+                            <NgocIcon className="w-3.5 h-3.5" flat />
                             <span>+{gem} Ngọc</span>
                           </div>
                         )}

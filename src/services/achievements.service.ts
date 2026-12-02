@@ -184,7 +184,7 @@ export function formatAchievementRewardText(item: {
 }): string {
   const { lightning, gem } = getAchievementRewards(item);
   const parts: string[] = [];
-  if (lightning > 0) parts.push(`+${lightning} Sét`);
+  if (lightning > 0) parts.push(`+${lightning} Tia Sáng`);
   if (gem > 0) parts.push(`+${gem} Ngọc`);
   return parts.length > 0 ? parts.join(' & ') : '0 thưởng';
 }
@@ -258,7 +258,7 @@ export function notifyUnlockedAchievements(
 
   for (const ach of unlocked) {
     const parts: string[] = [];
-    if ((ach.rewardLightning || 0) > 0) parts.push(`+${ach.rewardLightning} Sét ⚡`);
+    if ((ach.rewardLightning || 0) > 0) parts.push(`+${ach.rewardLightning} Tia Sáng ✨`);
     if ((ach.rewardGem || 0) > 0) parts.push(`+${ach.rewardGem} Ngọc 💎`);
     const rewardText = parts.length > 0 ? `Nhận thưởng ${parts.join(' & ')}` : 'Đã mở khóa thành tựu';
     const titleSuffix = ach.badgeTitle ? ` • Danh hiệu: "${ach.badgeTitle}"` : '';
