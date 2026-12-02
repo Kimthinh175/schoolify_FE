@@ -32,8 +32,18 @@ import { MathRenderer } from '@/components/ui/math-renderer';
 import { cn } from '@/lib/utils';
 import { useNotificationsStore } from '@/store/notifications.store';
 import { useAuthStore } from '@/store/auth.store';
+import {
+  notifyUnlockedAchievements,
+  UnlockedAchievementPayload,
+} from '@/services/achievements.service';
+import { formatForumPostTimestamp } from '@/services/forum.service';
 import { ReportModal } from './ReportModal';
 import { savePostCommentCountOverride } from '@/services/forum.service';
+import {
+  AchievementBadgeIcon,
+  ForumCornerAchievementBadge,
+  type AuthorAchievementBadge,
+} from '@/components/achievements/AchievementBadgeIcon';
 
 export type ForumReactionType = 'LIKE' | 'HELPFUL' | 'LOVE' | 'HAHA';
 
@@ -44,6 +54,7 @@ export interface ForumCommentAuthor {
   role: string;
   grade?: string;
   badgeTitle?: string | null;
+  achievementBadge?: AuthorAchievementBadge | null;
 }
 
 export interface ForumReplyItem {
@@ -116,12 +127,29 @@ export function ForumCommentSection({
   currentUser,
   isGlobalTopPostOfMonth = false,
 }: ForumCommentSectionProps) {
-  const { user: authUser, currentRole } = useAuthStore();
+  const { user: authUser, token: authToken, currentRole, isAuthenticated } = useAuthStore();
   const currentUserId = currentUser?.id || authUser?.id || 'seed-student-01';
   const currentUserName = currentUser?.name || authUser?.fullname || 'Bạn (Học Sinh)';
 
+  const buildAuthHeaders = (): Record<string, string> => {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (authToken) {
+      headers.Authorization = `Bearer ${authToken}`;
+    }
+    if (isAuthenticated && authUser?.id) {
+      headers['x-user-id'] = authUser.id;
+    }
+    return headers;
+  };
+
   const [postAuthorIdState, setPostAuthorIdState] = React.useState<string | undefined>(postAuthorId);
   const [commentError, setCommentError] = React.useState<string | null>(null);
+  const [clockNow, setClockNow] = React.useState<number>(() => Date.now());
+
+  React.useEffect(() => {
+    const timer = window.setInterval(() => setClockNow(Date.now()), 30000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   React.useEffect(() => {
     if (postAuthorId) {
@@ -392,6 +420,7 @@ export function ForumCommentSection({
               parentId: item.parent_id ? String(item.parent_id) : null,
               depth: (item.depth === 2 ? 2 : 1) as 1 | 2,
               author: {
+                id: rawAuthor.id ? String(rawAuthor.id) : undefined,
                 name: String(rawAuthor.fullname || rawAuthor.name || 'Thành viên Schoolify'),
                 avatar: (rawAuthor.avatar_url || rawAuthor.avatar) as string | undefined,
                 role:
@@ -406,11 +435,16 @@ export function ForumCommentSection({
                   ((rawAuthor.student_profile as Record<string, unknown>)?.equipped_frame as string | undefined) ||
                   ((rawAuthor.badge_title || rawAuthor.badgeTitle) as string | undefined) ||
                   null,
+                achievementBadge:
+                  ((rawAuthor.achievement_badge ||
+                    rawAuthor.achievementBadge ||
+                    null) as AuthorAchievementBadge | null),
               },
               content: String(item.content || ''),
               attachments: Array.isArray(item.attachments)
                 ? (item.attachments as string[])
                 : null,
+              createdAt: (item.created_at || item.createdAt) as string | undefined,
               timeAgo: String(item.timeAgo || 'Gần đây'),
               likesCount: Number(
                 item.likes_count ?? item.likesCount ?? rawReaction.total ?? 0
@@ -431,6 +465,7 @@ export function ForumCommentSection({
                     | string
                     | undefined,
                   author: {
+                    id: rAuthor.id ? String(rAuthor.id) : undefined,
                     name: String(rAuthor.fullname || rAuthor.name || 'Học sinh'),
                     avatar: (rAuthor.avatar_url || rAuthor.avatar) as string | undefined,
                     role:
@@ -442,11 +477,16 @@ export function ForumCommentSection({
                       ((rAuthor.student_profile as Record<string, unknown>)?.equipped_frame as string | undefined) ||
                       ((rAuthor.badge_title || rAuthor.badgeTitle) as string | undefined) ||
                       null,
+                    achievementBadge:
+                      ((rAuthor.achievement_badge ||
+                        rAuthor.achievementBadge ||
+                        null) as AuthorAchievementBadge | null),
                   },
                   content: String(r.content || ''),
                   attachments: Array.isArray(r.attachments)
                     ? (r.attachments as string[])
                     : null,
+                  createdAt: (r.created_at || r.createdAt) as string | undefined,
                   timeAgo: String(r.timeAgo || 'Gần đây'),
                   likesCount: Number(r.likes_count ?? r.likesCount ?? 0),
                   isLiked: Boolean(r.isLiked),
@@ -756,7 +796,8 @@ export function ForumCommentSection({
         `/api/v1/forum/posts/${idOrSlug}/comments`,
         {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: buildAuthHeaders(),
+          credentials: 'include',
           body: JSON.stringify({
             content: trimmed,
             attachments: attachedImages.length > 0 ? attachedImages : undefined,
@@ -765,6 +806,9 @@ export function ForumCommentSection({
       );
 
       const json = await res.json().catch(() => null);
+
+      let createdAuthorBadge: AuthorAchievementBadge | null = null;
+      let createdAuthorBadgeTitle: string | null = null;
 
       if (!res.ok) {
         if (res.status === 403) {
@@ -782,40 +826,74 @@ export function ForumCommentSection({
         }
       } else if (json?.data?.comment?.id) {
         createdCommentId = json.data.comment.id;
+        createdAuthorBadge =
+          (json.data.comment.author?.achievement_badge as AuthorAchievementBadge | null) ||
+          null;
+        createdAuthorBadgeTitle =
+          (json.data.comment.author?.badge_title as string | null) ||
+          createdAuthorBadge?.badgeTitle ||
+          null;
         setApiSuccessMessage(
           'Đã thêm lời giải thành công & tự động cập nhật số lượng thảo luận!'
         );
         setTimeout(() => setApiSuccessMessage(null), 4000);
+        if (Array.isArray(json?.data?.unlockedAchievements) && json.data.unlockedAchievements.length > 0) {
+          notifyUnlockedAchievements(json.data.unlockedAchievements as UnlockedAchievementPayload[]);
+        }
       }
+
+      const newComment: ForumCommentItem = {
+        id: createdCommentId,
+        postId,
+        parentId: null,
+        depth: 1,
+        author: {
+          id: currentUserId,
+          name: currentUserName,
+          avatar:
+            authUser?.avatar_url ||
+            'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120&auto=format&fit=crop&q=80',
+          role: (currentRole as string) === 'TEACHER' ? 'Giáo viên' : 'Học sinh',
+          grade: 'Lớp 12',
+          badgeTitle: createdAuthorBadgeTitle,
+          achievementBadge: createdAuthorBadge,
+        },
+        content: trimmed,
+        attachments: attachedImages.length > 0 ? [...attachedImages] : null,
+        timeAgo: 'Vừa xong',
+        createdAt: new Date().toISOString(),
+        likesCount: 1,
+        isLiked: true,
+        isAccepted: false,
+        replies: [],
+      };
+      updateAndPersistComments((prev) => [newComment, ...prev]);
     } catch {
-      // Offline fallback
+      const newComment: ForumCommentItem = {
+        id: createdCommentId,
+        postId,
+        parentId: null,
+        depth: 1,
+        author: {
+          id: currentUserId,
+          name: currentUserName,
+          avatar:
+            authUser?.avatar_url ||
+            'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120&auto=format&fit=crop&q=80',
+          role: (currentRole as string) === 'TEACHER' ? 'Giáo viên' : 'Học sinh',
+          grade: 'Lớp 12',
+        },
+        content: trimmed,
+        attachments: attachedImages.length > 0 ? [...attachedImages] : null,
+        timeAgo: 'Vừa xong',
+        createdAt: new Date().toISOString(),
+        likesCount: 1,
+        isLiked: true,
+        isAccepted: false,
+        replies: [],
+      };
+      updateAndPersistComments((prev) => [newComment, ...prev]);
     }
-
-    const newComment: ForumCommentItem = {
-      id: createdCommentId,
-      postId,
-      parentId: null,
-      depth: 1,
-      author: {
-        id: currentUserId,
-        name: currentUserName,
-        avatar:
-          authUser?.avatar_url ||
-          'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120&auto=format&fit=crop&q=80',
-        role: (currentRole as string) === 'TEACHER' ? 'Giáo viên' : 'Học sinh',
-        grade: 'Lớp 12',
-      },
-      content: trimmed,
-      attachments: attachedImages.length > 0 ? [...attachedImages] : null,
-      timeAgo: 'Vừa xong',
-      createdAt: new Date().toISOString(),
-      likesCount: 1,
-      isLiked: true,
-      isAccepted: false,
-      replies: [],
-    };
-
-    updateAndPersistComments((prev) => [newComment, ...prev]);
     setContent('');
     setAttachedImages([]);
     setActiveTab('write');
@@ -884,7 +962,8 @@ export function ForumCommentSection({
         `/api/v1/forum/posts/${idOrSlug}/comments`,
         {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: buildAuthHeaders(),
+          credentials: 'include',
           body: JSON.stringify({
             content: trimmedReply,
             parentId: rootCommentId,
@@ -894,6 +973,9 @@ export function ForumCommentSection({
       );
 
       const json = await res.json().catch(() => null);
+
+      let replyAuthorBadge: AuthorAchievementBadge | null = null;
+      let replyAuthorBadgeTitle: string | null = null;
 
       if (!res.ok) {
         if (res.status === 403) {
@@ -909,49 +991,80 @@ export function ForumCommentSection({
         }
       } else if (json?.data?.comment?.id) {
         createdReplyId = json.data.comment.id;
+        replyAuthorBadge =
+          (json.data.comment.author?.achievement_badge as AuthorAchievementBadge | null) ||
+          null;
+        replyAuthorBadgeTitle =
+          (json.data.comment.author?.badge_title as string | null) ||
+          replyAuthorBadge?.badgeTitle ||
+          null;
         setApiSuccessMessage(
           'Đã gửi phản hồi cấp 2 & bắn Notification tới người nhận!'
         );
         setTimeout(() => setApiSuccessMessage(null), 4000);
-      }
-    } catch {
-      // Offline fallback
-    }
-
-    const newReply: ForumReplyItem = {
-      id: createdReplyId,
-      postId,
-      parentId: rootCommentId,
-      depth: 2,
-      replyToUserName: replyToName,
-      author: {
-        id: currentUserId,
-        name: currentUserName,
-        avatar:
-          authUser?.avatar_url ||
-          'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120&auto=format&fit=crop&q=80',
-        role: (currentRole as string) === 'TEACHER' ? 'Giáo viên' : 'Học sinh',
-        grade: 'Lớp 12',
-      },
-      content: replyContent.trim(),
-      attachments: replyImages.length > 0 ? [...replyImages] : null,
-      timeAgo: 'Vừa xong',
-      createdAt: new Date().toISOString(),
-      likesCount: 0,
-      isLiked: false,
-    };
-
-    updateAndPersistComments((prev) =>
-      prev.map((c) => {
-        if (c.id === rootCommentId) {
-          return {
-            ...c,
-            replies: [...(c.replies || []), newReply],
-          };
+        if (Array.isArray(json?.data?.unlockedAchievements) && json.data.unlockedAchievements.length > 0) {
+          notifyUnlockedAchievements(json.data.unlockedAchievements as UnlockedAchievementPayload[]);
         }
-        return c;
-      })
-    );
+      }
+
+      const newReply: ForumReplyItem = {
+        id: createdReplyId,
+        postId,
+        parentId: rootCommentId,
+        depth: 2,
+        replyToUserName: replyToName,
+        author: {
+          id: currentUserId,
+          name: currentUserName,
+          avatar:
+            authUser?.avatar_url ||
+            'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120&auto=format&fit=crop&q=80',
+          role: (currentRole as string) === 'TEACHER' ? 'Giáo viên' : 'Học sinh',
+          grade: 'Lớp 12',
+          badgeTitle: replyAuthorBadgeTitle,
+          achievementBadge: replyAuthorBadge,
+        },
+        content: replyContent.trim(),
+        attachments: replyImages.length > 0 ? [...replyImages] : null,
+        timeAgo: 'Vừa xong',
+        createdAt: new Date().toISOString(),
+        likesCount: 0,
+        isLiked: false,
+      };
+      updateAndPersistComments((prev) =>
+        prev.map((c) =>
+          c.id === rootCommentId ? { ...c, replies: [...(c.replies || []), newReply] } : c
+        )
+      );
+    } catch {
+      const newReply: ForumReplyItem = {
+        id: createdReplyId,
+        postId,
+        parentId: rootCommentId,
+        depth: 2,
+        replyToUserName: replyToName,
+        author: {
+          id: currentUserId,
+          name: currentUserName,
+          avatar:
+            authUser?.avatar_url ||
+            'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120&auto=format&fit=crop&q=80',
+          role: (currentRole as string) === 'TEACHER' ? 'Giáo viên' : 'Học sinh',
+          grade: 'Lớp 12',
+        },
+        content: replyContent.trim(),
+        attachments: replyImages.length > 0 ? [...replyImages] : null,
+        timeAgo: 'Vừa xong',
+        createdAt: new Date().toISOString(),
+        likesCount: 0,
+        isLiked: false,
+      };
+      updateAndPersistComments((prev) =>
+        prev.map((c) =>
+          c.id === rootCommentId ? { ...c, replies: [...(c.replies || []), newReply] } : c
+        )
+      );
+    }
 
     setReplyingToId(null);
     setReplyContent('');
@@ -1319,10 +1432,16 @@ export function ForumCommentSection({
                       'ring-4 ring-[#00B8DD] border-[#00B8DD] shadow-xl animate-pulse scale-[1.005]'
                   )}
                 >
+                  {/* Huy hiệu thành tựu người bình luận sở hữu ở góc trên cùng bên trái */}
+                  <ForumCornerAchievementBadge badge={rootCmt.author.achievementBadge} />
+
                   {/* Huy hiệu xác thực Bình luận Top 1 ở góc trái trên (màu xanh) - CHỈ hiển thị trong bài viết Top 1 */}
                   {isGlobalTopPostOfMonth && isTopComment && (
                     <div
-                      className="absolute -top-2.5 -left-2.5 z-10 w-8 h-8 rounded-2xl bg-gradient-to-br from-[#00B8DD] to-[#007D99] text-white flex items-center justify-center font-bold shadow-md shadow-[#00B8DD]/35 ring-2 ring-white dark:ring-slate-900"
+                      className={cn(
+                        'absolute -top-2.5 z-10 w-8 h-8 rounded-2xl bg-gradient-to-br from-[#00B8DD] to-[#007D99] text-white flex items-center justify-center font-bold shadow-md shadow-[#00B8DD]/35 ring-2 ring-white dark:ring-slate-900',
+                        rootCmt.author.achievementBadge ? 'left-7' : '-left-2.5'
+                      )}
                       title="Bình luận Top 1 nhiều Like & Bình luận nhất của bài viết (+2 Ngọc Tri Thức)"
                     >
                       <Award className="w-4 h-4 fill-white" />
@@ -1342,16 +1461,37 @@ export function ForumCommentSection({
                           <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
                             {rootCmt.author.name}
                           </h4>
-                          {rootCmt.author.badgeTitle && (
-                            <span className="inline-flex items-center gap-1 text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-gradient-to-r from-amber-500/15 to-purple-500/15 text-amber-700 dark:text-amber-300 border border-amber-400/40 shadow-xs">
-                              👑 {rootCmt.author.badgeTitle}
+                          {(rootCmt.author.achievementBadge || rootCmt.author.badgeTitle) && (
+                            <span className="inline-flex items-center gap-1 text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-[#00B8DD]/10 text-[#007D99] dark:text-[#5CE1FF] border border-[#00B8DD]/30 shadow-xs">
+                              {rootCmt.author.achievementBadge ? (
+                                <AchievementBadgeIcon
+                                  code={rootCmt.author.achievementBadge.code}
+                                  icon={rootCmt.author.achievementBadge.icon}
+                                  size={13}
+                                />
+                              ) : (
+                                '👑'
+                              )}
+                              <span>
+                                {rootCmt.author.achievementBadge?.badgeTitle ||
+                                  rootCmt.author.badgeTitle ||
+                                  rootCmt.author.achievementBadge?.title}
+                              </span>
                             </span>
                           )}
                         </div>
-                        <span className="text-[10px] text-slate-400 flex items-center gap-1 mt-0.5">
-                          <Clock className="w-3 h-3" />
-                          {rootCmt.timeAgo}
-                        </span>
+                        {(() => {
+                          const ts = formatForumPostTimestamp(rootCmt, clockNow);
+                          return (
+                            <span
+                              className="text-[10px] text-slate-400 flex items-center gap-1 mt-0.5"
+                              title={ts.exactTooltip}
+                            >
+                              <Clock className="w-3 h-3" />
+                              {ts.label}
+                            </span>
+                          );
+                        })()}
                       </div>
                     </div>
                   </div>
@@ -1435,10 +1575,15 @@ export function ForumCommentSection({
                         <span className="hidden sm:inline">Báo cáo</span>
                       </button>
 
-                      {/* Nút Xóa bình luận cấp 1 */}
-                      {(rootCmt.author.id === 'seed-student-01' ||
-                        rootCmt.author.id === 'me' ||
-                        rootCmt.id.startsWith('user-cmt')) && (
+                      {/* Nút Xóa bình luận cấp 1 (chỉ hiện khi đã đăng nhập và đúng chủ bình luận hoặc Admin) */}
+                      {Boolean(
+                        isAuthenticated &&
+                          authUser?.id &&
+                          (authUser.role === 'SUPER_ADMIN' ||
+                            (authUser.role as string) === 'ADMIN' ||
+                            (rootCmt.author.id &&
+                              String(rootCmt.author.id) === String(authUser.id)))
+                      ) && (
                         <button
                           type="button"
                           onClick={() => handleDeleteComment(rootCmt.id)}
@@ -1577,11 +1722,16 @@ export function ForumCommentSection({
                           id={replyDomId}
                           key={reply.id}
                           className={cn(
-                            'p-3.5 sm:p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/70 space-y-2 hover:border-slate-300 dark:hover:border-slate-700 transition-all',
+                            'p-3.5 sm:p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/70 space-y-2 hover:border-slate-300 dark:hover:border-slate-700 transition-all relative',
                             isReplyHighlighted &&
                               'ring-4 ring-[#00B8DD] border-[#00B8DD] shadow-xl animate-pulse scale-[1.005]'
                           )}
                         >
+                        {/* Huy hiệu thành tựu người trả lời sở hữu ở góc trên cùng bên trái */}
+                        <ForumCornerAchievementBadge
+                          badge={reply.author.achievementBadge}
+                          compact
+                        />
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2.5">
                             <Avatar
@@ -1594,16 +1744,37 @@ export function ForumCommentSection({
                                 <h5 className="text-xs font-bold text-slate-900 dark:text-white">
                                   {reply.author.name}
                                 </h5>
-                                {reply.author.badgeTitle && (
-                                  <span className="inline-flex items-center gap-1 text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-gradient-to-r from-amber-500/15 to-purple-500/15 text-amber-700 dark:text-amber-300 border border-amber-400/40 shadow-xs">
-                                    👑 {reply.author.badgeTitle}
+                                {(reply.author.achievementBadge || reply.author.badgeTitle) && (
+                                  <span className="inline-flex items-center gap-1 text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-[#00B8DD]/10 text-[#007D99] dark:text-[#5CE1FF] border border-[#00B8DD]/30 shadow-xs">
+                                    {reply.author.achievementBadge ? (
+                                      <AchievementBadgeIcon
+                                        code={reply.author.achievementBadge.code}
+                                        icon={reply.author.achievementBadge.icon}
+                                        size={12}
+                                      />
+                                    ) : (
+                                      '👑'
+                                    )}
+                                    <span>
+                                      {reply.author.achievementBadge?.badgeTitle ||
+                                        reply.author.badgeTitle ||
+                                        reply.author.achievementBadge?.title}
+                                    </span>
                                   </span>
                                 )}
                               </div>
-                              <span className="text-[10px] text-slate-400 flex items-center gap-1">
-                                <Clock className="w-3 h-3" />
-                                {reply.timeAgo}
-                              </span>
+                              {(() => {
+                                const ts = formatForumPostTimestamp(reply, clockNow);
+                                return (
+                                  <span
+                                    className="text-[10px] text-slate-400 flex items-center gap-1"
+                                    title={ts.exactTooltip}
+                                  >
+                                    <Clock className="w-3 h-3" />
+                                    {ts.label}
+                                  </span>
+                                );
+                              })()}
                             </div>
                           </div>
                         </div>
@@ -1660,9 +1831,14 @@ export function ForumCommentSection({
                           </div>
 
                           <div className="flex items-center gap-2.5">
-                            {(reply.author.id === 'seed-student-01' ||
-                              reply.author.id === 'me' ||
-                              reply.id.startsWith('reply-')) && (
+                            {Boolean(
+                              isAuthenticated &&
+                                authUser?.id &&
+                                (authUser.role === 'SUPER_ADMIN' ||
+                                  (authUser.role as string) === 'ADMIN' ||
+                                  (reply.author.id &&
+                                    String(reply.author.id) === String(authUser.id)))
+                            ) && (
                               <button
                                 type="button"
                                 onClick={() => handleDeleteComment(reply.id, rootCmt.id)}

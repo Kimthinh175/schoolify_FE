@@ -28,6 +28,10 @@ import { Button } from '@/components/ui/button';
 import { Avatar } from '@/components/ui/avatar';
 import { MathRenderer } from '@/components/ui/math-renderer';
 import { ForumCommentSection } from '@/components/features/forum/ForumCommentSection';
+import {
+  AchievementBadgeIcon,
+  ForumCornerAchievementBadge,
+} from '@/components/achievements/AchievementBadgeIcon';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/auth.store';
 import {
@@ -37,13 +41,18 @@ import {
   applyViewOverrides,
   getSeedPostBySlugOrIdFallback,
   isUserPostAuthor,
+  getSavedPostsForUser,
+  setSavedPostsForUser,
+  formatForumPostTimestamp,
 } from '@/services/forum.service';
 import { ALL_FORUM_SEED_POSTS } from '@/data/forum-seed-posts';
 
 export default function ForumDetailPage() {
   const router = useRouter();
   const params = useParams();
-  const { user: authUser } = useAuthStore();
+  const { user: authUser, isAuthenticated } = useAuthStore();
+  const loggedInUser = isAuthenticated && authUser?.id ? authUser : null;
+  const loggedInUserId = loggedInUser?.id ? String(loggedInUser.id) : null;
   const rawSlug = (params?.slug as string) || '';
   const decodedSlug = decodeURIComponent(rawSlug);
 
@@ -56,6 +65,12 @@ export default function ForumDetailPage() {
   const [postLikes, setPostLikes] = React.useState(seedFallback?.likesCount || 0);
   const [hasLikedPost, setHasLikedPost] = React.useState(Boolean(seedFallback?.isLiked));
   const [isBookmarked, setIsBookmarked] = React.useState(false);
+  const [clockNow, setClockNow] = React.useState<number>(() => Date.now());
+
+  React.useEffect(() => {
+    const timer = window.setInterval(() => setClockNow(Date.now()), 30000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const [allPostsList, setAllPostsList] = React.useState<ForumPost[]>(
     (ALL_FORUM_SEED_POSTS as any[]) || []
@@ -210,10 +225,26 @@ export default function ForumDetailPage() {
     } catch {}
   };
 
+  React.useEffect(() => {
+    if (!post?.id || !loggedInUserId) {
+      setIsBookmarked(false);
+      return;
+    }
+    const savedMap = getSavedPostsForUser(loggedInUserId);
+    setIsBookmarked(Boolean(savedMap[post.id] || post.isBookmarked));
+  }, [post?.id, post?.isBookmarked, loggedInUserId]);
+
   const toggleBookmark = async () => {
-    if (!post) return;
+    if (!post || !loggedInUserId) return;
     const next = !isBookmarked;
     setIsBookmarked(next);
+    const savedMap = getSavedPostsForUser(loggedInUserId);
+    if (next) {
+      savedMap[post.id] = true;
+    } else {
+      delete savedMap[post.id];
+    }
+    setSavedPostsForUser(loggedInUserId, savedMap);
     await forumService.toggleBookmarkPost(post.id);
   };
 
@@ -290,10 +321,16 @@ export default function ForumDetailPage() {
         <div className="lg:col-span-8 space-y-8">
           {/* Card Đề Bài / Câu Hỏi */}
           <Card className="p-6 sm:p-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-5 shadow-sm relative">
-            {/* Huy hiệu Top 1 ở góc trái trên (màu xanh) */}
+            {/* Huy hiệu thành tựu người đăng bài sở hữu ở góc trên cùng bên trái */}
+            <ForumCornerAchievementBadge badge={post.author.achievementBadge} />
+
+            {/* Huy hiệu Top 1 ở góc trái trên */}
             {isTopPostOfMonth && (
               <div
-                className="absolute -top-2.5 -left-2.5 z-10 w-8 h-8 rounded-2xl bg-gradient-to-br from-[#00B8DD] to-[#007D99] text-white flex items-center justify-center font-bold shadow-md shadow-[#00B8DD]/35 ring-2 ring-white dark:ring-slate-900"
+                className={cn(
+                  'absolute -top-2.5 z-10 w-8 h-8 rounded-2xl bg-gradient-to-br from-[#00B8DD] to-[#007D99] text-white flex items-center justify-center font-bold shadow-md shadow-[#00B8DD]/35 ring-2 ring-white dark:ring-slate-900',
+                  post.author.achievementBadge ? 'left-7' : '-left-2.5'
+                )}
                 title="Bài viết Top 1 dẫn đầu (+5 Ngọc Tri Thức)"
               >
                 <Award className="w-4 h-4 fill-white" />
@@ -309,16 +346,34 @@ export default function ForumDetailPage() {
                     <h4 className="text-sm font-bold text-slate-900 dark:text-white">
                       {post.author.name}
                     </h4>
-                    {post.author.badgeTitle && (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-gradient-to-r from-amber-500/15 to-purple-500/15 text-amber-700 dark:text-amber-300 border border-amber-400/40 shadow-xs">
-                        👑 {post.author.badgeTitle}
+                    {(post.author.achievementBadge || post.author.badgeTitle) && (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#00B8DD]/10 text-[#007D99] dark:text-[#5CE1FF] border border-[#00B8DD]/30 shadow-xs">
+                        {post.author.achievementBadge ? (
+                          <AchievementBadgeIcon
+                            code={post.author.achievementBadge.code}
+                            icon={post.author.achievementBadge.icon}
+                            size={14}
+                          />
+                        ) : (
+                          '👑'
+                        )}
+                        <span>
+                          {post.author.achievementBadge?.badgeTitle ||
+                            post.author.badgeTitle ||
+                            post.author.achievementBadge?.title}
+                        </span>
                       </span>
                     )}
                   </div>
                   <span className="text-[10px] text-slate-400 flex items-center gap-2 mt-0.5">
-                    <span className="flex items-center gap-1">
-                      <Clock className="w-3 h-3" /> Đăng {post.timeAgo}
-                    </span>
+                    {(() => {
+                      const ts = formatForumPostTimestamp(post, clockNow);
+                      return (
+                        <span className="flex items-center gap-1" title={ts.exactTooltip}>
+                          <Clock className="w-3 h-3" /> Đăng {ts.label}
+                        </span>
+                      );
+                    })()}
                     <span>•</span>
                     <span className="flex items-center gap-1 text-slate-500 font-semibold">
                       <Eye className="w-3 h-3 text-slate-400" />
@@ -423,22 +478,24 @@ export default function ForumDetailPage() {
                   Thích ({postLikes})
                 </Button>
 
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={toggleBookmark}
-                  leftIcon={<Bookmark className="w-3.5 h-3.5" />}
-                  className={cn(
-                    'rounded-xl text-xs font-bold transition-all',
-                    isBookmarked &&
-                      'bg-amber-500 text-white border-amber-500 hover:bg-amber-600'
-                  )}
-                >
-                  {isBookmarked ? 'Đã lưu bài' : 'Lưu bài'}
-                </Button>
+                {loggedInUserId && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={toggleBookmark}
+                    leftIcon={<Bookmark className="w-3.5 h-3.5" />}
+                    className={cn(
+                      'rounded-xl text-xs font-bold transition-all',
+                      isBookmarked &&
+                        'bg-amber-500 text-white border-amber-500 hover:bg-amber-600'
+                    )}
+                  >
+                    {isBookmarked ? 'Đã lưu bài' : 'Lưu bài'}
+                  </Button>
+                )}
 
-                {isUserPostAuthor(post, authUser) && (
+                {isUserPostAuthor(post, loggedInUser) && (
                   <Button
                     type="button"
                     size="sm"

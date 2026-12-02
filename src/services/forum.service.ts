@@ -1,6 +1,10 @@
+import { toast } from 'sonner';
 import { ForumCommentItem } from '@/components/features/forum/ForumCommentSection';
+import { type AuthorAchievementBadge } from '@/components/achievements/AchievementBadgeIcon';
 import { ALL_FORUM_SEED_POSTS } from '@/data/forum-seed-posts';
 import { useNotificationsStore } from '@/store/notifications.store';
+import { useAuthStore } from '@/store/auth.store';
+import { achievementsService } from '@/services/achievements.service';
 
 export type ForumTabStatus =
   | 'ALL'
@@ -19,6 +23,7 @@ export interface ForumAuthor {
   role: string;
   grade: string;
   badgeTitle?: string | null;
+  achievementBadge?: AuthorAchievementBadge | null;
 }
 
 export function isPostInTimeRange(
@@ -220,7 +225,9 @@ function writeLocalReports(items: AdminForumReportItem[]): void {
   }
 }
 
-function pushReportNotificationToBell(report: AdminForumReportItem): void {
+function pushReportNotificationToBell(
+  report: AdminForumReportItem
+): void {
   if (typeof window === 'undefined') return;
   try {
     const targetKind = report.targetType === 'POST' ? 'bài viết' : 'bình luận';
@@ -229,9 +236,10 @@ function pushReportNotificationToBell(report: AdminForumReportItem): void {
         ? `${report.targetTitleOrSnippet.slice(0, 70)}...`
         : report.targetTitleOrSnippet;
 
+    // Lưu vào kho thông báo riêng của Admin (schoolify_admin_notifications_v1)
+    // nên chỉ hiện trên chuông tài khoản Admin, tuyệt đối không hiện trên chuông học sinh/người dùng thường.
     const store = useNotificationsStore.getState();
-    store.hydrate();
-    store.addNotification({
+    store.addAdminNotification({
       id: `forum-report-${report.id}`,
       type: 'warning',
       category: 'COMMUNITY',
@@ -412,46 +420,158 @@ function mapBackendReportToItem(raw: Record<string, unknown>): AdminForumReportI
 const DEFAULT_AVATAR =
   'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120&auto=format&fit=crop&q=80';
 
+function getCurrentAuthSnapshot(): {
+  token: string | null;
+  user: {
+    id?: string;
+    fullname?: string;
+    name?: string;
+    avatar?: string;
+    avatar_url?: string;
+    role?: string;
+  } | null;
+} {
+  if (typeof window === 'undefined') return { token: null, user: null };
+  try {
+    const storeState = useAuthStore.getState();
+    if (storeState?.isAuthenticated && storeState?.user?.id) {
+      return {
+        token: storeState.token || null,
+        user: storeState.user as {
+          id?: string;
+          fullname?: string;
+          name?: string;
+          avatar?: string;
+          avatar_url?: string;
+          role?: string;
+        },
+      };
+    }
+  } catch {
+    // fallback to localStorage below
+  }
+  try {
+    const raw = window.localStorage.getItem('schoolify-auth-storage');
+    if (!raw) return { token: null, user: null };
+    const parsed = JSON.parse(raw) as {
+      state?: {
+        isAuthenticated?: boolean;
+        token?: string;
+        user?: {
+          id?: string;
+          fullname?: string;
+          name?: string;
+          avatar?: string;
+          avatar_url?: string;
+          role?: string;
+        };
+      };
+    };
+    if (parsed?.state?.isAuthenticated === false) {
+      return { token: null, user: null };
+    }
+    return {
+      token: parsed?.state?.token || null,
+      user: parsed?.state?.user || null,
+    };
+  } catch {
+    return { token: null, user: null };
+  }
+}
+
 function getAuthHeaders(includeJsonContentType = false): Record<string, string> {
   const headers: Record<string, string> = includeJsonContentType
     ? { 'Content-Type': 'application/json' }
     : {};
   if (typeof window === 'undefined') return headers;
-  try {
-    const raw = window.localStorage.getItem('schoolify-auth-storage');
-    if (!raw) return headers;
-    const parsed = JSON.parse(raw) as {
-      state?: { token?: string; user?: { id?: string } };
-    };
-    const token = parsed?.state?.token;
-    const userId = parsed?.state?.user?.id;
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
-    }
-    if (userId) {
-      headers['x-user-id'] = String(userId);
-    }
-  } catch {
-    // ignore storage read error
+  const { token, user } = getCurrentAuthSnapshot();
+  const userId = user?.id;
+  const userName = user?.fullname || user?.name;
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+  if (userId) {
+    headers['x-user-id'] = String(userId);
+  }
+  if (userName) {
+    headers['x-user-name'] = encodeURIComponent(String(userName));
   }
   return headers;
 }
 
-export function formatRelativeTimeVi(isoOrText?: string | null, isPinned?: boolean): string {
+function pad2(n: number): string {
+  return n < 10 ? `0${n}` : `${n}`;
+}
+
+export function extractTimestampFromId(id?: string | null): string | undefined {
+  if (!id) return undefined;
+  const match = /(\d{13})/.exec(String(id));
+  if (!match) return undefined;
+  const ms = Number(match[1]);
+  if (!Number.isFinite(ms) || ms < 1577836800000) return undefined;
+  const d = new Date(ms);
+  return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
+}
+
+export function formatExactDateTimeVi(isoOrText?: string | null): string {
+  if (!isoOrText) return '';
+  const date = new Date(isoOrText);
+  if (Number.isNaN(date.getTime())) return '';
+  return `${pad2(date.getHours())}:${pad2(date.getMinutes())} • ${pad2(date.getDate())}/${pad2(date.getMonth() + 1)}/${date.getFullYear()}`;
+}
+
+export function formatRelativeTimeVi(
+  isoOrText?: string | null,
+  isPinned?: boolean,
+  nowMs?: number
+): string {
   if (isPinned && !isoOrText) return 'Đã ghim';
   if (!isoOrText) return 'Gần đây';
   const date = new Date(isoOrText);
   if (Number.isNaN(date.getTime())) return isoOrText;
 
-  const diffSeconds = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
-  if (diffSeconds < 60) return 'Vừa xong';
+  const hhmm = `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+  const ddmm = `${pad2(date.getDate())}/${pad2(date.getMonth() + 1)}`;
+  const ddmmyyyy = `${ddmm}/${date.getFullYear()}`;
+
+  const now = typeof nowMs === 'number' ? nowMs : Date.now();
+  const diffSeconds = Math.max(0, Math.floor((now - date.getTime()) / 1000));
+  if (diffSeconds < 60) return `Vừa xong • ${hhmm}`;
   const diffMinutes = Math.floor(diffSeconds / 60);
-  if (diffMinutes < 60) return `${diffMinutes} phút trước`;
+  if (diffMinutes < 60) return `${diffMinutes} phút trước • ${hhmm}`;
   const diffHours = Math.floor(diffMinutes / 60);
-  if (diffHours < 24) return `${diffHours} giờ trước`;
+  if (diffHours < 24) return `${diffHours} giờ trước • ${hhmm}`;
   const diffDays = Math.floor(diffHours / 24);
-  if (diffDays < 30) return `${diffDays} ngày trước`;
-  return date.toLocaleDateString('vi-VN');
+  if (diffDays < 30) return `${diffDays} ngày trước • ${hhmm} ${ddmm}`;
+  return `${hhmm} • ${ddmmyyyy}`;
+}
+
+export function formatForumPostTimestamp(
+  item: { id?: string; createdAt?: string; timeAgo?: string; isPinned?: boolean },
+  nowMs?: number
+): { label: string; exactTooltip: string } {
+  const resolvedIso = item.createdAt || extractTimestampFromId(item.id);
+  if (resolvedIso) {
+    const parsed = new Date(resolvedIso);
+    if (!Number.isNaN(parsed.getTime())) {
+      const exactTooltip = formatExactDateTimeVi(resolvedIso);
+      if (item.isPinned) {
+        return {
+          label: `Đã ghim • ${formatRelativeTimeVi(resolvedIso, false, nowMs)}`,
+          exactTooltip,
+        };
+      }
+      return {
+        label: formatRelativeTimeVi(resolvedIso, false, nowMs),
+        exactTooltip,
+      };
+    }
+  }
+  if (item.isPinned) {
+    return { label: 'Đã ghim', exactTooltip: 'Bài viết được ghim bởi Ban Quản Trị' };
+  }
+  const fallback = item.timeAgo || 'Gần đây';
+  return { label: fallback, exactTooltip: fallback };
 }
 
 export function mapBackendPostToForumPost(item: Record<string, unknown>): ForumPost {
@@ -519,6 +639,10 @@ export function mapBackendPostToForumPost(item: Record<string, unknown>): ForumP
         (rawAuthor as any).badgeTitle ||
         (rawAuthor as any).student_profile?.equipped_frame ||
         null,
+      achievementBadge:
+        ((rawAuthor as any).achievement_badge ||
+          (rawAuthor as any).achievementBadge ||
+          null) as AuthorAchievementBadge | null,
     },
     subject: resolvedSubject,
     grade: [10, 11, 12].includes(gradeNumber) ? gradeNumber : 12,
@@ -542,14 +666,18 @@ export function mapBackendPostToForumPost(item: Record<string, unknown>): ForumP
     isLocked: Boolean(item?.is_locked ?? item?.isLocked),
     isLiked: Boolean(item?.is_liked ?? item?.isLiked ?? item?.user_reaction),
     isBookmarked: Boolean(item?.is_bookmarked ?? item?.isBookmarked),
-    timeAgo: String(
-      item?.timeAgo ||
-        formatRelativeTimeVi(
-          (item?.created_at || item?.createdAt) as string | undefined,
-          isPinned
-        )
-    ),
-    createdAt: (item?.created_at || item?.createdAt) as string | undefined,
+    timeAgo: (() => {
+      const createdIso =
+        ((item?.created_at || item?.createdAt) as string | undefined) ||
+        extractTimestampFromId(item?.id ? String(item.id) : undefined);
+      if (createdIso) {
+        return formatRelativeTimeVi(createdIso, isPinned);
+      }
+      return String(item?.timeAgo || (isPinned ? 'Đã ghim' : 'Gần đây'));
+    })(),
+    createdAt:
+      ((item?.created_at || item?.createdAt) as string | undefined) ||
+      extractTimestampFromId(item?.id ? String(item.id) : undefined),
     tags: Array.isArray(item?.tags) ? item.tags.map(String) : [],
     initialComments: Array.isArray(item?.initialComments)
       ? (item.initialComments as ForumCommentItem[])
@@ -620,54 +748,94 @@ export function getForumViewsOverrides(): Record<string, number> {
 
 const lastViewedDebounceMap = new Map<string, number>();
 
+function resolveKnownPostForViews(postIdOrSlug: string): {
+  id?: string;
+  slug?: string;
+  baseCount: number;
+} {
+  const clean = postIdOrSlug.trim().toLowerCase();
+  const customPost = getCustomStoredPosts().find(
+    (p) => p.id?.toLowerCase() === clean || p.slug?.toLowerCase() === clean
+  );
+  if (customPost) {
+    return {
+      id: customPost.id,
+      slug: customPost.slug,
+      baseCount: Number(customPost.viewsCount || 0),
+    };
+  }
+  const seedPost = (ALL_FORUM_SEED_POSTS as any[]).find(
+    (p: any) =>
+      p.id?.toLowerCase() === clean ||
+      p.slug?.toLowerCase() === clean ||
+      (p.slug && p.slug.toLowerCase().includes(clean)) ||
+      (p.slug && clean.includes(p.slug.toLowerCase()))
+  );
+  return {
+    id: seedPost?.id,
+    slug: seedPost?.slug,
+    baseCount: Number(seedPost?.views_count || seedPost?.viewsCount || 0),
+  };
+}
+
 export function saveForumViewOverride(postIdOrSlug: string, count?: number): number {
   if (typeof window === 'undefined') return 0;
   try {
     const current = getForumViewsOverrides();
     const clean = postIdOrSlug.trim().toLowerCase();
-
-    // Tìm seedPost để lấy baseCount chuẩn
-    const seedPost = (ALL_FORUM_SEED_POSTS as any[]).find(
-      (p: any) =>
-        p.id?.toLowerCase() === clean ||
-        p.slug?.toLowerCase() === clean ||
-        (p.slug && p.slug.toLowerCase().includes(clean)) ||
-        (p.slug && clean.includes(p.slug.toLowerCase()))
-    );
-    const baseCount = Number(seedPost?.views_count || seedPost?.viewsCount || 0);
+    const knownPost = resolveKnownPostForViews(postIdOrSlug);
+    const baseCount = knownPost.baseCount;
 
     const now = Date.now();
-    const lastTime = lastViewedDebounceMap.get(clean) || 0;
-    if (count === undefined && now - lastTime < 1500) {
-      return current[postIdOrSlug] || baseCount;
+    const keysToCheck = [
+      clean,
+      knownPost.id?.toLowerCase(),
+      knownPost.slug?.toLowerCase(),
+    ].filter((k): k is string => Boolean(k));
+    const lastTime = Math.max(
+      0,
+      ...keysToCheck.map((k) => lastViewedDebounceMap.get(k) || 0)
+    );
+    if (count === undefined && now - lastTime < 5000) {
+      return (
+        current[postIdOrSlug] ??
+        (knownPost.id ? current[knownPost.id] : undefined) ??
+        (knownPost.slug ? current[knownPost.slug] : undefined) ??
+        baseCount
+      );
     }
     if (count === undefined) {
-      lastViewedDebounceMap.set(clean, now);
-      if (seedPost?.id) lastViewedDebounceMap.set(seedPost.id.toLowerCase(), now);
-      if (seedPost?.slug) lastViewedDebounceMap.set(seedPost.slug.toLowerCase(), now);
+      for (const k of keysToCheck) {
+        lastViewedDebounceMap.set(k, now);
+      }
     }
 
     let nextVal: number;
     if (count !== undefined && count > baseCount) {
       nextVal = count;
     } else {
-      const prevStored =
-        current[postIdOrSlug] ||
-        (seedPost?.id ? current[seedPost.id] : 0) ||
-        (seedPost?.slug ? current[seedPost.slug] : 0) ||
-        0;
+      const prevStored = Math.max(
+        Number(current[postIdOrSlug] || 0),
+        Number(knownPost.id ? current[knownPost.id] || 0 : 0),
+        Number(knownPost.slug ? current[knownPost.slug] || 0 : 0)
+      );
       const effectivePrev = prevStored > baseCount ? prevStored : baseCount;
       nextVal = effectivePrev + 1;
     }
 
     current[postIdOrSlug] = nextVal;
-    if (seedPost?.id) current[seedPost.id] = nextVal;
-    if (seedPost?.slug) current[seedPost.slug] = nextVal;
+    if (knownPost.id) current[knownPost.id] = nextVal;
+    if (knownPost.slug) current[knownPost.slug] = nextVal;
 
     window.localStorage.setItem(FORUM_VIEWS_STORAGE_KEY, JSON.stringify(current));
     window.dispatchEvent(
       new CustomEvent('schoolify:forum-view-updated', {
-        detail: { postId: postIdOrSlug, viewsCount: nextVal, all: current },
+        detail: {
+          postId: knownPost.id || postIdOrSlug,
+          postSlug: knownPost.slug || postIdOrSlug,
+          viewsCount: nextVal,
+          all: current,
+        },
       })
     );
     return nextVal;
@@ -696,7 +864,18 @@ export function getCustomStoredPosts(): ForumPost[] {
   if (typeof window === 'undefined') return [];
   try {
     const raw = window.localStorage.getItem(FORUM_CUSTOM_POSTS_STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as ForumPost[]) : [];
+    if (!raw) return [];
+    const list = JSON.parse(raw) as ForumPost[];
+    return list.map((p) => {
+      const createdAt = p.createdAt || extractTimestampFromId(p.id);
+      return {
+        ...p,
+        createdAt,
+        timeAgo: createdAt
+          ? formatRelativeTimeVi(createdAt, p.isPinned)
+          : p.timeAgo || 'Gần đây',
+      };
+    });
   } catch {
     return [];
   }
@@ -829,24 +1008,43 @@ export function applyCommentCountOverrides<
   return post;
 }
 
-export function isUserPostAuthor(post: ForumPost, authUser?: any): boolean {
-  if (!post) return false;
-  if (authUser?.role === 'SUPER_ADMIN' || authUser?.role === 'ADMIN') return true;
-  if (post.id && post.id.startsWith('custom-post-')) return true;
-  if (authUser?.id && (post.author as any)?.id && (post.author as any).id === authUser.id) return true;
-  const currentName = authUser?.fullname || authUser?.name;
-  if (currentName && post.author?.name) {
-    const a = post.author.name.toLowerCase();
-    const b = currentName.toLowerCase();
-    if (a === b || a.includes(b) || b.includes(a)) return true;
+const SAVED_POSTS_STORAGE_PREFIX = 'schoolify-forum-saved-post-ids:';
+
+export function getSavedPostsForUser(userId?: string | null): Record<string, boolean> {
+  if (typeof window === 'undefined' || !userId) return {};
+  try {
+    const raw = window.localStorage.getItem(`${SAVED_POSTS_STORAGE_PREFIX}${userId}`);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    if (parsed && typeof parsed === 'object') {
+      return parsed as Record<string, boolean>;
+    }
+  } catch {
+    // ignore storage read error
   }
-  if (typeof window !== 'undefined') {
-    try {
-      const customPosts = getCustomStoredPosts();
-      if (customPosts.some((p) => p.id === post.id || p.slug === post.slug)) return true;
-    } catch {}
+  return {};
+}
+
+export function setSavedPostsForUser(
+  userId: string | null | undefined,
+  savedMap: Record<string, boolean>
+): void {
+  if (typeof window === 'undefined' || !userId) return;
+  try {
+    window.localStorage.setItem(
+      `${SAVED_POSTS_STORAGE_PREFIX}${userId}`,
+      JSON.stringify(savedMap)
+    );
+  } catch {
+    // ignore storage write error
   }
-  return false;
+}
+
+export function isUserPostAuthor(post: ForumPost, authUser?: { id?: string } | null): boolean {
+  if (!post || !authUser || !authUser.id) return false;
+  const postAuthorId = (post.author as { id?: string } | undefined)?.id;
+  if (!postAuthorId) return false;
+  return String(postAuthorId).trim() === String(authUser.id).trim();
 }
 
 export function slugifyVietnamese(str: string): string {
@@ -862,25 +1060,21 @@ export function slugifyVietnamese(str: string): string {
 }
 
 export function createLocalForumPost(payload: CreateForumPostPayload): ForumPost {
-  let authorName = 'Nguyễn Hoàng Minh (Học Sinh 12A1)';
+  let authorId: string | undefined = undefined;
+  let authorName = 'Thành viên Schoolify';
   let authorAvatar = DEFAULT_AVATAR;
   let authorRole = 'Học Sinh';
   let authorGrade = `${payload.grade}`;
 
   if (typeof window !== 'undefined') {
-    try {
-      const authRaw = window.localStorage.getItem('schoolify-auth-storage');
-      if (authRaw) {
-        const parsed = JSON.parse(authRaw);
-        const u = parsed?.state?.user;
-        if (u) {
-          authorName = u.fullname || u.name || authorName;
-          authorAvatar = u.avatar || u.avatar_url || authorAvatar;
-          if (u.role === 'TEACHER') authorRole = 'Giáo Viên';
-          else if (u.role === 'SUPER_ADMIN' || u.role === 'ADMIN') authorRole = 'Ban Quản Trị';
-        }
-      }
-    } catch {}
+    const { user: u } = getCurrentAuthSnapshot();
+    if (u) {
+      authorId = u.id ? String(u.id) : undefined;
+      authorName = u.fullname || u.name || authorName;
+      authorAvatar = u.avatar || u.avatar_url || authorAvatar;
+      if (u.role === 'TEACHER') authorRole = 'Giáo Viên';
+      else if (u.role === 'SUPER_ADMIN' || u.role === 'ADMIN') authorRole = 'Ban Quản Trị';
+    }
   }
 
   const baseSlug = slugifyVietnamese(payload.title) || 'cau-hoi-thao-luan';
@@ -904,6 +1098,7 @@ export function createLocalForumPost(payload: CreateForumPostPayload): ForumPost
     tags: payload.tags && payload.tags.length > 0 ? payload.tags : [payload.subject, `Lớp ${payload.grade}`],
     attachments: payload.attachments || [],
     author: {
+      id: authorId,
       name: authorName,
       avatar: authorAvatar,
       role: authorRole,
@@ -1030,6 +1225,41 @@ export function getSeedPostBySlugOrIdFallback(idOrSlug: string): ForumPost | nul
   return found ? applyCommentCountOverrides(applyViewOverrides(applyModerationOverrides(found))) : null;
 }
 
+async function enrichPostsWithLiveBadges(posts: ForumPost[]): Promise<ForumPost[]> {
+  if (!posts || posts.length === 0) return posts;
+  const authorIds = Array.from(
+    new Set(
+      posts
+        .map((p) => (p.author?.id ? String(p.author.id).trim() : ''))
+        .filter(Boolean)
+    )
+  );
+  if (authorIds.length === 0) return posts;
+
+  const badgeMap = await achievementsService.getBadgesForUsers(authorIds);
+  if (!badgeMap || Object.keys(badgeMap).length === 0) return posts;
+
+  return posts.map((p) => {
+    const authorId = p.author?.id ? String(p.author.id).trim() : '';
+    const liveBadge = authorId ? badgeMap[authorId] : undefined;
+    if (!liveBadge) return p;
+    return {
+      ...p,
+      author: {
+        ...p.author,
+        badgeTitle: liveBadge.badgeTitle || liveBadge.title || p.author.badgeTitle || null,
+        achievementBadge: {
+          code: liveBadge.code,
+          title: liveBadge.title,
+          icon: liveBadge.icon,
+          badgeTitle: liveBadge.badgeTitle ?? null,
+          category: liveBadge.category,
+        },
+      },
+    };
+  });
+}
+
 export const forumService = {
   /**
    * Xóa câu hỏi thảo luận (cho phép tác giả của bài viết hoặc Admin xóa)
@@ -1040,6 +1270,7 @@ export const forumService = {
       await fetch(`/api/v1/forum/posts/${encodeURIComponent(idOrSlug)}`, {
         method: 'DELETE',
         headers: getAuthHeaders(false),
+        credentials: 'include',
       });
     } catch {}
     return true;
@@ -1089,7 +1320,8 @@ export const forumService = {
       });
 
       if (!res.ok) {
-        return getSeedPostsFallback(params);
+        const fb = getSeedPostsFallback(params);
+        return { ...fb, items: await enrichPostsWithLiveBadges(fb.items) };
       }
 
       const json = (await res.json()) as Record<string, unknown>;
@@ -1112,8 +1344,8 @@ export const forumService = {
       const seenSlugs = new Set<string>();
       const combinedAll: ForumPost[] = [];
 
-      // Ưu tiên: Custom posts (tự tạo) -> Backend posts -> Seed posts (20 bài mặc định)
-      for (const p of [...customPosts, ...backendMapped, ...seedList]) {
+      // Ưu tiên: Backend posts mới nhất -> Custom posts (local) -> Seed posts (20 bài mặc định)
+      for (const p of [...backendMapped, ...customPosts, ...seedList]) {
         const idLower = (p.id || '').toLowerCase();
         const slugLower = (p.slug || '').toLowerCase();
         if (deletedIds.has(idLower) || deletedIds.has(slugLower)) continue;
@@ -1167,7 +1399,8 @@ export const forumService = {
       const total = list.length;
       const totalPages = Math.max(1, Math.ceil(total / limit));
       const start = (page - 1) * limit;
-      const items = list.slice(start, start + limit);
+      const slicedItems = list.slice(start, start + limit);
+      const items = await enrichPostsWithLiveBadges(slicedItems);
 
       return {
         items,
@@ -1180,7 +1413,8 @@ export const forumService = {
       };
     } catch (err) {
       console.warn('[forumService.getPosts] Failed, using seed posts fallback:', err);
-      return getSeedPostsFallback(params);
+      const fb = getSeedPostsFallback(params);
+      return { ...fb, items: await enrichPostsWithLiveBadges(fb.items) };
     }
   },
 
@@ -1190,7 +1424,7 @@ export const forumService = {
   async getPostBySlugOrId(idOrSlug: string): Promise<ForumPost | null> {
     try {
       const res = await fetch(
-        `/api/v1/forum/posts/${encodeURIComponent(idOrSlug)}`,
+        `/api/v1/forum/posts/${encodeURIComponent(idOrSlug)}?trackView=false`,
         {
           method: 'GET',
           headers: getAuthHeaders(false),
@@ -1203,22 +1437,38 @@ export const forumService = {
         const raw = (dataObj?.post || dataObj || json?.post) as
           | Record<string, unknown>
           | undefined;
-        if (raw) return applyCommentCountOverrides(applyViewOverrides(applyModerationOverrides(mapBackendPostToForumPost(raw))));
+        if (raw) {
+          const mapped = applyCommentCountOverrides(
+            applyViewOverrides(applyModerationOverrides(mapBackendPostToForumPost(raw)))
+          );
+          const [enriched] = await enrichPostsWithLiveBadges([mapped]);
+          return enriched || mapped;
+        }
       }
-      return getSeedPostBySlugOrIdFallback(idOrSlug);
+      const fallback = getSeedPostBySlugOrIdFallback(idOrSlug);
+      if (!fallback) return null;
+      const [enrichedFallback] = await enrichPostsWithLiveBadges([fallback]);
+      return enrichedFallback || fallback;
     } catch (err) {
       console.warn('[forumService.getPostBySlugOrId] Failed, using seed fallback:', err);
-      return getSeedPostBySlugOrIdFallback(idOrSlug);
+      const fallback = getSeedPostBySlugOrIdFallback(idOrSlug);
+      if (!fallback) return null;
+      const [enrichedFallback] = await enrichPostsWithLiveBadges([fallback]);
+      return enrichedFallback || fallback;
     }
   },
 
   /**
    * Upload ảnh chụp đề bài / vở nháp (<= 5MB) qua Backend Cloudinary (`POST /api/v1/forum/upload`)
    */
-  async uploadImage(file: File): Promise<{
+  async uploadImage(
+    file: File,
+    folder?: string
+  ): Promise<{
     ok: boolean;
     url?: string;
     publicId?: string;
+    provider?: string;
     message?: string;
   }> {
     const MAX_BYTES = 5 * 1024 * 1024;
@@ -1233,7 +1483,11 @@ export const forumService = {
       const formData = new FormData();
       formData.append('file', file);
 
-      const res = await fetch('/api/v1/forum/upload', {
+      const uploadUrl = folder
+        ? `/api/v1/forum/upload?folder=${encodeURIComponent(folder)}`
+        : '/api/v1/forum/upload';
+
+      const res = await fetch(uploadUrl, {
         method: 'POST',
         headers: getAuthHeaders(false), // Không đặt Content-Type: application/json để trình duyệt tự gắn multipart boundary
         body: formData,
@@ -1285,10 +1539,12 @@ export const forumService = {
     post?: ForumPost;
     message?: string;
   }> {
+    const activeAuthUser = getCurrentAuthSnapshot().user;
     try {
       const res = await fetch('/api/v1/forum/posts', {
         method: 'POST',
         headers: getAuthHeaders(true),
+        credentials: 'include',
         body: JSON.stringify({
           title: payload.title.trim(),
           content: payload.content.trim(),
@@ -1298,6 +1554,7 @@ export const forumService = {
           chapter_name: payload.chapter_name,
           tags: payload.tags || [payload.subject, `Lớp ${payload.grade}`],
           attachments: payload.attachments || [],
+          ...(activeAuthUser?.id ? { authorId: String(activeAuthUser.id) } : {}),
           has_math: /\$.*\$|\\frac|\\sqrt|\\int|\\lim|\\vec|\\begin\{cases\}/.test(
             `${payload.title} ${payload.content}`
           ),
@@ -1311,13 +1568,52 @@ export const forumService = {
           | Record<string, unknown>
           | undefined;
         if (rawCreated) {
+          const mappedPost = mapBackendPostToForumPost(rawCreated);
+          const resolvedAuthor =
+            activeAuthUser?.id &&
+            (!mappedPost.author?.id || String(mappedPost.author.id) !== String(activeAuthUser.id))
+              ? {
+                  ...mappedPost.author,
+                  id: String(activeAuthUser.id),
+                  name: activeAuthUser.fullname || activeAuthUser.name || mappedPost.author.name,
+                }
+              : mappedPost.author;
           const post: ForumPost = {
             ...applyViewOverrides(
-              applyModerationOverrides(mapBackendPostToForumPost(rawCreated))
+              applyModerationOverrides({
+                ...mappedPost,
+                author: resolvedAuthor,
+              })
             ),
             viewsCount: 0,
           };
           saveCustomPost(post);
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(
+              new CustomEvent('tokens-updated', { detail: { refreshFromBackend: true } })
+            );
+            useNotificationsStore.getState().syncFromBackend().catch(() => {});
+            const unlocked = Array.isArray(dataObj?.unlockedAchievements)
+              ? (dataObj.unlockedAchievements as Array<{
+                  title?: string;
+                  icon?: string;
+                  badgeTitle?: string | null;
+                  rewardLightning?: number;
+                  rewardGem?: number;
+                }>)
+              : [];
+            for (const ach of unlocked) {
+              const parts: string[] = [];
+              if ((ach.rewardLightning || 0) > 0) parts.push(`+${ach.rewardLightning} Sét ⚡`);
+              if ((ach.rewardGem || 0) > 0) parts.push(`+${ach.rewardGem} Ngọc 💎`);
+              const rewardText =
+                parts.length > 0 ? `Nhận thưởng ${parts.join(' & ')}` : 'Đã mở khóa thành tựu';
+              const titleSuffix = ach.badgeTitle ? ` • Danh hiệu: "${ach.badgeTitle}"` : '';
+              toast.success(`${ach.icon || '🏆'} Mở khóa thành tựu: ${ach.title || 'Thành tựu mới'}!`, {
+                description: `${rewardText}${titleSuffix}`,
+              });
+            }
+          }
           return {
             ok: true,
             post,
@@ -1343,7 +1639,22 @@ export const forumService = {
    * Tăng 1 lượt xem khi người dùng bấm vào xem bài viết
    */
   async incrementPostView(postIdOrSlug: string): Promise<{ ok: boolean; viewsCount?: number }> {
-    saveForumViewOverride(postIdOrSlug);
+    const clean = postIdOrSlug.trim().toLowerCase();
+    const knownPost = resolveKnownPostForViews(postIdOrSlug);
+    const keysToCheck = [
+      clean,
+      knownPost.id?.toLowerCase(),
+      knownPost.slug?.toLowerCase(),
+    ].filter((k): k is string => Boolean(k));
+    const lastTime = Math.max(
+      0,
+      ...keysToCheck.map((k) => lastViewedDebounceMap.get(k) || 0)
+    );
+    if (Date.now() - lastTime < 5000) {
+      return { ok: true };
+    }
+
+    const nextCount = saveForumViewOverride(postIdOrSlug);
     try {
       const res = await fetch(
         `/api/v1/forum/posts/${encodeURIComponent(postIdOrSlug)}/view`,
@@ -1355,7 +1666,7 @@ export const forumService = {
       if (res.ok) {
         const json = (await res.json().catch(() => null)) as Record<string, unknown> | null;
         const dataObj = json?.data as Record<string, unknown> | undefined;
-        if (typeof dataObj?.views_count === 'number' && Number(dataObj.views_count) > 1) {
+        if (typeof dataObj?.views_count === 'number' && Number(dataObj.views_count) > nextCount) {
           saveForumViewOverride(postIdOrSlug, Number(dataObj.views_count));
           return { ok: true, viewsCount: Number(dataObj.views_count) };
         }
@@ -1363,7 +1674,7 @@ export const forumService = {
     } catch {
       // offline fallback
     }
-    return { ok: true };
+    return { ok: true, viewsCount: nextCount };
   },
 
   /**

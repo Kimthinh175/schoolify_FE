@@ -13,6 +13,7 @@ function buildHeaders(req: NextRequest, includeContentType = true): Record<strin
     'cookie',
     'authorization',
     'x-user-id',
+    'x-user-name',
     'user-agent',
     'accept-language',
     'x-real-ip',
