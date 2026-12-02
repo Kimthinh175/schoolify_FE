@@ -246,7 +246,7 @@ function pushReportNotificationToBell(
       title: 'Báo cáo vi phạm mới trên Diễn đàn',
       message: `${report.reporterName} vừa báo cáo ${targetKind} "${shortTitle}" (Lý do: ${report.reasonLabel}).`,
       description: `${report.reporterName} vừa báo cáo ${targetKind} "${shortTitle}" (Lý do: ${report.reasonLabel}).`,
-      link: '/admin/forum?tab=REPORTS',
+      link: `/admin/forum?tab=REPORTS&reportId=${encodeURIComponent(report.id)}`,
     });
   } catch {
     // ignore notification sync error

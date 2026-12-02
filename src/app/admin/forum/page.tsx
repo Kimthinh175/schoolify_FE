@@ -88,6 +88,7 @@ export default function AdminForumPage() {
   const [gradeFilter, setGradeFilter] = React.useState('ALL');
   const [statusFilter, setStatusFilter] = React.useState('ALL');
   const [reportStatusFilter, setReportStatusFilter] = React.useState<string>('PENDING');
+  const [highlightedReportId, setHighlightedReportId] = React.useState<string | null>(null);
   const [previewEvidenceUrl, setPreviewEvidenceUrl] = React.useState<string | null>(null);
 
   // Dữ liệu quản trị bài viết: Khởi tạo với 20 câu seed chuẩn mới nhất từ Huân kèm override Ghim/Khóa/Ẩn
@@ -157,10 +158,43 @@ export default function AdminForumPage() {
     try {
       const fetched: AdminForumReportItem[] = await forumService.getAdminReports();
       setReports(fetched);
+      return fetched;
     } catch {
       setReports([]);
+      return [] as AdminForumReportItem[];
     }
   }, []);
+
+  const focusReportById = React.useCallback(
+    async (reportId?: string) => {
+      const fetched = await loadAdminReports();
+      if (!reportId) {
+        setReportStatusFilter('PENDING');
+        return;
+      }
+      const matched = fetched.find(
+        (r) => r.id === reportId || (r.reportIds && r.reportIds.includes(reportId))
+      );
+      if (matched) {
+        setReportStatusFilter(matched.status);
+        setHighlightedReportId(matched.id);
+        setTimeout(() => {
+          const el =
+            document.querySelector(`[data-report-row="${CSS.escape(matched.id)}"]`) ||
+            document.getElementById(`admin-report-${matched.id}`);
+          if (el) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+        }, 180);
+        setTimeout(() => {
+          setHighlightedReportId((cur) => (cur === matched.id ? null : cur));
+        }, 4500);
+      } else {
+        setReportStatusFilter('PENDING');
+      }
+    },
+    [loadAdminReports]
+  );
 
   const handleRefreshAll = React.useCallback(async () => {
     setIsLoading(true);
@@ -171,16 +205,24 @@ export default function AdminForumPage() {
     }
   }, [loadAdminPosts, loadAdminReports]);
 
-  // Đồng bộ tải dữ liệu bài viết & báo cáo mới nhất từ API + tự động lắng nghe báo cáo mới từ Diễn đàn
+  // Đồng bộ tải dữ liệu bài viết & báo cáo mới nhất từ API + tự động cập nhật real-time không cần F5
   React.useEffect(() => {
     if (typeof window !== 'undefined') {
-      const tabParam = new URLSearchParams(window.location.search).get('tab');
+      const params = new URLSearchParams(window.location.search);
+      const tabParam = params.get('tab');
+      const reportIdParam = params.get('reportId') || undefined;
       if (tabParam === 'REPORTS' || tabParam === 'POSTS') {
         setActiveTab(tabParam);
       }
+      if (tabParam === 'REPORTS' && reportIdParam) {
+        void loadAdminPosts();
+        void focusReportById(reportIdParam);
+      } else {
+        void handleRefreshAll();
+      }
+    } else {
+      void handleRefreshAll();
     }
-
-    void handleRefreshAll();
 
     const handleReportsUpdated = () => {
       void loadAdminReports();
@@ -197,20 +239,39 @@ export default function AdminForumPage() {
       if (detail?.tab === 'REPORTS' || detail?.tab === 'POSTS') {
         setActiveTab(detail.tab);
         if (detail.tab === 'REPORTS') {
-          void loadAdminReports();
+          void focusReportById(detail.reportId);
         }
+      }
+    };
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        void loadAdminReports();
       }
     };
 
     window.addEventListener('schoolify:forum-reports-updated', handleReportsUpdated);
     window.addEventListener('storage', handleStorageChange);
     window.addEventListener('schoolify:admin-forum-open-tab', handleOpenTab);
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+
+    // Tự động đồng bộ báo cáo mới từ Backend mỗi 15 giây khi đang mở trang Admin
+    const pollTimer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void loadAdminReports();
+      }
+    }, 15000);
+
     return () => {
+      window.clearInterval(pollTimer);
       window.removeEventListener('schoolify:forum-reports-updated', handleReportsUpdated);
       window.removeEventListener('storage', handleStorageChange);
       window.removeEventListener('schoolify:admin-forum-open-tab', handleOpenTab);
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
     };
-  }, [handleRefreshAll, loadAdminReports]);
+  }, [handleRefreshAll, loadAdminPosts, loadAdminReports, focusReportById]);
 
   // Tải lại danh sách báo cáo mỗi khi Admin chuyển sang tab Báo cáo vi phạm
   React.useEffect(() => {
@@ -955,7 +1016,16 @@ export default function AdminForumPage() {
                 </div>
               ) : (
                 filteredReports.map((rep) => (
-                  <div key={rep.id} className="p-3.5 sm:p-4 space-y-3 w-full max-w-full">
+                  <div
+                    key={rep.id}
+                    id={`admin-report-${rep.id}`}
+                    data-report-row={rep.id}
+                    className={cn(
+                      'p-3.5 sm:p-4 space-y-3 w-full max-w-full transition-colors',
+                      highlightedReportId === rep.id &&
+                        'bg-[#00B8DD]/10 ring-2 ring-inset ring-[#00B8DD]'
+                    )}
+                  >
                     <div className="flex items-start justify-between gap-2">
                       <div className="space-y-1 min-w-0 flex-1">
                         <div className="flex items-center gap-1.5 flex-wrap">
@@ -1137,7 +1207,12 @@ export default function AdminForumPage() {
                     filteredReports.map((rep) => (
                       <tr
                         key={rep.id}
-                        className="hover:bg-slate-50/70 dark:hover:bg-slate-850/50 transition-colors"
+                        data-report-row={rep.id}
+                        className={cn(
+                          'hover:bg-slate-50/70 dark:hover:bg-slate-850/50 transition-colors',
+                          highlightedReportId === rep.id &&
+                            'bg-[#00B8DD]/10 ring-2 ring-inset ring-[#00B8DD]'
+                        )}
                       >
                         <td className="py-3.5 px-4 max-w-sm">
                           <div className="flex items-center gap-1.5 flex-wrap mb-1">
