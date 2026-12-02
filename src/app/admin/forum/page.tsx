@@ -134,7 +134,7 @@ export default function AdminForumPage() {
   const [subjectFilter, setSubjectFilter] = React.useState('ALL');
   const [gradeFilter, setGradeFilter] = React.useState('ALL');
   const [statusFilter, setStatusFilter] = React.useState('ALL');
-  const [reportStatusFilter, setReportStatusFilter] = React.useState<string>('ALL');
+  const [reportStatusFilter, setReportStatusFilter] = React.useState<string>('PENDING');
   const [previewEvidenceUrl, setPreviewEvidenceUrl] = React.useState<string | null>(null);
 
   // Dữ liệu quản trị bài viết: Khởi tạo với 20 câu seed chuẩn mới nhất từ Huân kèm override Ghim/Khóa/Ẩn
@@ -276,6 +276,9 @@ export default function AdminForumPage() {
   const totalNormal = posts.filter((p) => !p.isLocked && !p.isHidden).length;
   const totalLocked = posts.filter((p) => p.isLocked).length;
   const totalPendingReports = reports.filter((r) => r.status === 'PENDING').length;
+  const totalResolvedReports = reports.filter((r) => r.status === 'RESOLVED').length;
+  const totalRejectedReports = reports.filter((r) => r.status === 'REJECTED').length;
+  const totalHandledReports = totalResolvedReports + totalRejectedReports;
 
   // Lọc bài viết
   const filteredPosts = React.useMemo(() => {
@@ -443,6 +446,45 @@ export default function AdminForumPage() {
         ? `✅ Đã duyệt báo cáo & áp dụng chế tài: ${action === 'HIDE_CONTENT' ? 'Ẩn nội dung vi phạm' : action === 'DELETE_CONTENT' ? 'Xóa vĩnh viễn' : 'Cảnh báo'}`
         : '❌ Đã bác bỏ báo cáo vi phạm không có cơ sở.'
     );
+  };
+
+  // Xóa 1 lịch sử báo cáo đã xử lý (Đã giải quyết / Đã bác bỏ)
+  const handleDeleteResolvedReport = async (rep: AdminForumReport) => {
+    if (rep.status === 'PENDING') return;
+    const confirmed = window.confirm(
+      'Bạn có chắc muốn xóa lịch sử báo cáo đã xử lý này không?'
+    );
+    if (!confirmed) return;
+
+    const idSet = new Set([rep.id, ...(rep.reportIds || [])]);
+    setReports((prev) => prev.filter((item) => !idSet.has(item.id)));
+
+    const res = await forumService.deleteAdminReport(rep.id, rep.reportIds);
+    if (!res.ok) {
+      await loadAdminReports();
+      showToast(res.message || 'Không thể xóa lịch sử báo cáo này.');
+      return;
+    }
+    showToast('🗑️ Đã xóa lịch sử báo cáo khỏi danh sách.');
+  };
+
+  // Dọn sạch toàn bộ lịch sử báo cáo đã xử lý (giữ nguyên các báo cáo đang chờ duyệt)
+  const handleClearResolvedReports = async () => {
+    if (totalHandledReports === 0) return;
+    const confirmed = window.confirm(
+      `Bạn có chắc muốn dọn sạch toàn bộ ${totalHandledReports} báo cáo đã xử lý (Đã giải quyết & Đã bác bỏ) không? Các báo cáo đang Chờ duyệt sẽ được giữ nguyên.`
+    );
+    if (!confirmed) return;
+
+    setReports((prev) => prev.filter((item) => item.status === 'PENDING'));
+
+    const res = await forumService.clearResolvedAdminReports();
+    if (!res.ok) {
+      await loadAdminReports();
+      showToast(res.message || 'Không thể dọn lịch sử báo cáo.');
+      return;
+    }
+    showToast(`🧹 ${res.message || 'Đã dọn sạch toàn bộ lịch sử báo cáo đã xử lý.'}`);
   };
 
   return (
@@ -911,28 +953,43 @@ export default function AdminForumPage() {
       {/* ── TAB 2: XỬ LÝ BÁO CÁO VI PHẠM (DUYỆT 1 CHẠM) ── */}
       {activeTab === 'REPORTS' && (
         <div className="space-y-4">
-          {/* Bộ lọc báo cáo */}
-          <div className="flex items-center gap-1.5 p-1 bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 text-xs w-fit">
-            {[
-              { id: 'ALL', label: `Tất cả (${reports.length})` },
-              { id: 'PENDING', label: `Chờ duyệt (${totalPendingReports})` },
-              { id: 'RESOLVED', label: 'Đã giải quyết' },
-              { id: 'REJECTED', label: 'Đã bác bỏ' },
-            ].map((tab) => (
-              <button
-                key={tab.id}
+          {/* Bộ lọc báo cáo + Nút dọn lịch sử đã xử lý */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-1.5 p-1 bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 text-xs w-fit">
+              {[
+                { id: 'PENDING', label: `Chờ duyệt (${totalPendingReports})` },
+                { id: 'RESOLVED', label: `Đã giải quyết (${totalResolvedReports})` },
+                { id: 'REJECTED', label: `Đã bác bỏ (${totalRejectedReports})` },
+                { id: 'ALL', label: `Tất cả (${reports.length})` },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setReportStatusFilter(tab.id)}
+                  className={cn(
+                    'px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer',
+                    reportStatusFilter === tab.id
+                      ? 'bg-[#00B8DD] text-white shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  )}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {totalHandledReports > 0 && (
+              <Button
                 type="button"
-                onClick={() => setReportStatusFilter(tab.id)}
-                className={cn(
-                  'px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer',
-                  reportStatusFilter === tab.id
-                    ? 'bg-[#00B8DD] text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
-                )}
+                size="sm"
+                variant="outline"
+                onClick={handleClearResolvedReports}
+                className="rounded-xl text-xs font-bold text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-900/60 hover:bg-rose-50 dark:hover:bg-rose-950/40 gap-1.5"
               >
-                {tab.label}
-              </button>
-            ))}
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Dọn lịch sử đã xử lý ({totalHandledReports})</span>
+              </Button>
+            )}
           </div>
 
           {/* Danh sách báo cáo vi phạm */}
@@ -1082,8 +1139,21 @@ export default function AdminForumPage() {
                         </Button>
                       </div>
                     ) : (
-                      <div className="text-[11px] font-semibold text-slate-400 italic">
-                        Đã xử lý: {rep.adminNote || 'Không có ghi chú'}
+                      <div className="flex items-center justify-between gap-2 pt-1">
+                        <span className="text-[11px] font-semibold text-slate-400 italic">
+                          Đã xử lý: {rep.adminNote || 'Không có ghi chú'}
+                        </span>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleDeleteResolvedReport(rep)}
+                          title="Xóa lịch sử báo cáo này"
+                          className="text-[10px] font-bold text-rose-500 border-rose-200 dark:border-rose-900/60 hover:bg-rose-50 dark:hover:bg-rose-950/40 h-7 px-2 rounded-lg gap-1 shrink-0"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          <span>Xóa</span>
+                        </Button>
                       </div>
                     )}
                   </div>
@@ -1263,9 +1333,19 @@ export default function AdminForumPage() {
                               </Button>
                             </div>
                           ) : (
-                            <span className="text-xs text-slate-400 italic">
-                              {rep.adminNote || 'Đã xử lý xong'}
-                            </span>
+                            <div className="flex items-center justify-end gap-2">
+                              <span className="text-xs text-slate-400 italic">
+                                {rep.adminNote || 'Đã xử lý xong'}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteResolvedReport(rep)}
+                                title="Xóa lịch sử báo cáo này"
+                                className="w-7 h-7 rounded-lg inline-flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-transparent hover:border-rose-200 dark:hover:border-rose-800 transition-colors cursor-pointer shrink-0"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
                           )}
                         </td>
                       </tr>

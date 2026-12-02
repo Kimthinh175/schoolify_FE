@@ -2170,6 +2170,7 @@ export const forumService = {
       await fetch(`/api/v1/forum/moderation/reports/${encodeURIComponent(reportId)}/resolve`, {
         method: 'PATCH',
         headers: getAuthHeaders(true),
+        credentials: 'include',
         body: JSON.stringify({
           status: payload.status,
           moderationAction: payload.moderationAction || 'NONE',
@@ -2181,5 +2182,88 @@ export const forumService = {
     }
 
     return true;
+  },
+
+  /**
+   * Xóa 1 lịch sử báo cáo đã xử lý (RESOLVED / REJECTED) (Admin)
+   */
+  async deleteAdminReport(
+    reportId: string,
+    reportIds?: string[]
+  ): Promise<{ ok: boolean; message?: string }> {
+    const allIds = Array.from(
+      new Set([reportId, ...(reportIds || [])].map((x) => x.trim()).filter(Boolean))
+    );
+    const idSet = new Set(allIds);
+
+    // Dọn ngay khỏi kho local sync nếu có
+    const remainingLocal = readLocalReports().filter(
+      (r) =>
+        !idSet.has(r.id) &&
+        !(r.reportIds || []).some((subId) => idSet.has(subId))
+    );
+    writeLocalReports(remainingLocal);
+
+    try {
+      const extraIds = allIds.filter((id) => id !== reportId);
+      const qs = extraIds.length > 0 ? `?ids=${encodeURIComponent(extraIds.join(','))}` : '';
+      const res = await fetch(
+        `/api/v1/forum/moderation/reports/${encodeURIComponent(reportId)}${qs}`,
+        {
+          method: 'DELETE',
+          headers: getAuthHeaders(false),
+          credentials: 'include',
+        }
+      );
+      const json = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+      if (!res.ok) {
+        return {
+          ok: false,
+          message: String(json?.message || 'Không thể xóa lịch sử báo cáo này.'),
+        };
+      }
+      return {
+        ok: true,
+        message: String(json?.message || 'Đã xóa lịch sử báo cáo thành công.'),
+      };
+    } catch {
+      return { ok: true, message: 'Đã xóa lịch sử báo cáo.' };
+    }
+  },
+
+  /**
+   * Dọn toàn bộ lịch sử báo cáo đã xử lý (RESOLVED / REJECTED), giữ nguyên PENDING (Admin)
+   */
+  async clearResolvedAdminReports(): Promise<{
+    ok: boolean;
+    deletedCount?: number;
+    message?: string;
+  }> {
+    const onlyPendingLocal = readLocalReports().filter((r) => r.status === 'PENDING');
+    writeLocalReports(onlyPendingLocal);
+
+    try {
+      const res = await fetch('/api/v1/forum/moderation/reports/resolved/clear', {
+        method: 'DELETE',
+        headers: getAuthHeaders(false),
+        credentials: 'include',
+      });
+      const json = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+      if (!res.ok) {
+        return {
+          ok: false,
+          message: String(json?.message || 'Không thể dọn lịch sử báo cáo.'),
+        };
+      }
+      const dataObj = json?.data as Record<string, unknown> | undefined;
+      return {
+        ok: true,
+        deletedCount:
+          typeof dataObj?.deleted_count === 'number' ? dataObj.deleted_count : undefined,
+        message: String(json?.message || 'Đã dọn sạch lịch sử báo cáo đã xử lý.'),
+      };
+    } catch {
+      return { ok: true, message: 'Đã dọn sạch lịch sử báo cáo đã xử lý.' };
+    }
   },
 };
