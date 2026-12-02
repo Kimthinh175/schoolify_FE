@@ -3268,23 +3268,79 @@ html.preloader-cached #preloader {
   height: 19px;
 }
 
-.auto-scroll-btn {
+.scroll-nav-group {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
   width: 42px;
-  height: 42px;
-  border-radius: 12px;
+  border-radius: 13px;
   background: #0F172A;
-  color: var(--brand-bright);
   border: 1px solid rgba(148, 163, 184, 0.28);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   box-shadow: 0 10px 24px rgba(2, 6, 23, 0.35);
 }
 
+.scroll-nav-group.is-auto-active {
+  border-color: rgba(0, 184, 221, 0.72);
+  box-shadow: 0 0 0 3px rgba(0, 184, 221, 0.24), 0 10px 24px rgba(0, 184, 221, 0.32);
+}
+
+.scroll-step-btn,
+.auto-scroll-btn {
+  position: relative;
+  width: 100%;
+  background: transparent;
+  border: none;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.scroll-step-btn {
+  height: 34px;
+  color: rgba(226, 232, 240, 0.88);
+}
+
+.scroll-step-btn--up {
+  border-radius: 12px 12px 0 0;
+}
+
+.scroll-step-btn--down {
+  border-radius: 0 0 12px 12px;
+}
+
+.scroll-step-btn:active:not(:disabled) {
+  background: rgba(0, 184, 221, 0.18);
+  color: var(--brand-bright);
+}
+
+.scroll-step-btn:disabled {
+  opacity: 0.28;
+  cursor: default;
+}
+
+.scroll-step-btn svg {
+  width: 17px;
+  height: 17px;
+}
+
+.auto-scroll-btn {
+  height: 38px;
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+  color: var(--brand-bright);
+}
+
 .auto-scroll-btn__icon {
-  width: 19px;
-  height: 19px;
+  width: 17px;
+  height: 17px;
+}
+
+.auto-scroll-btn__icon--play {
+  transform: translateX(1px);
 }
 
 .auto-scroll-btn__icon--pause { display: none; }
@@ -3292,7 +3348,8 @@ html.preloader-cached #preloader {
 .auto-scroll-btn.is-active {
   background: var(--brand);
   color: #FFFFFF;
-  border-color: transparent;
+  border-top-color: transparent;
+  border-bottom-color: transparent;
 }
 
 .auto-scroll-btn.is-active .auto-scroll-btn__icon--play { display: none; }

@@ -2709,23 +2709,61 @@
     origParent.insertBefore(dock, backBtn);
     dock.appendChild(backBtn);
 
+    const navGroup = document.createElement('div');
+    navGroup.className = 'scroll-nav-group';
+    navGroup.setAttribute('role', 'group');
+    navGroup.setAttribute('aria-label', 'Điều hướng từng phần và tự động lướt');
+
+    const prevBtn = document.createElement('button');
+    prevBtn.type = 'button';
+    prevBtn.className = 'scroll-step-btn scroll-step-btn--up';
+    prevBtn.id = 'prevSectionBtn';
+    prevBtn.setAttribute('aria-label', 'Lên 1 section trước');
+    prevBtn.title = 'Lên 1 section';
+    prevBtn.innerHTML =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>';
+
     const autoBtn = document.createElement('button');
     autoBtn.type = 'button';
     autoBtn.className = 'auto-scroll-btn';
     autoBtn.id = 'autoScrollBtn';
-    autoBtn.setAttribute('aria-label', 'Bật chế độ tự lướt xuống từng phần');
+    autoBtn.setAttribute('aria-label', 'Bật chế độ tự động lướt');
     autoBtn.setAttribute('aria-pressed', 'false');
+    autoBtn.title = 'Tự động lướt trang';
     autoBtn.innerHTML =
-      '<svg class="auto-scroll-btn__icon auto-scroll-btn__icon--play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 6 5 5 5-5"/><path d="m7 13 5 5 5-5"/></svg>' +
+      '<svg class="auto-scroll-btn__icon auto-scroll-btn__icon--play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8.2 5.5c0-.9.98-1.45 1.75-.98l8.6 5.25c.74.45.74 1.51 0 1.96l-8.6 5.25c-.77.47-1.75-.08-1.75-.98V5.5z"/></svg>' +
       '<svg class="auto-scroll-btn__icon auto-scroll-btn__icon--pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/></svg>';
-    dock.appendChild(autoBtn);
+
+    const nextBtn = document.createElement('button');
+    nextBtn.type = 'button';
+    nextBtn.className = 'scroll-step-btn scroll-step-btn--down';
+    nextBtn.id = 'nextSectionBtn';
+    nextBtn.setAttribute('aria-label', 'Xuống 1 section tiếp theo');
+    nextBtn.title = 'Xuống 1 section';
+    nextBtn.innerHTML =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+
+    navGroup.appendChild(prevBtn);
+    navGroup.appendChild(autoBtn);
+    navGroup.appendChild(nextBtn);
+    dock.appendChild(navGroup);
 
     let autoActive = false;
     let autoRaf = 0;
     let autoFinishTimer = 0;
     let autoStartedAt = 0;
+    let navTargetY = null;
+    let navPendingUntil = 0;
 
     const getScrollY = () => window.scrollY || document.documentElement.scrollTop || 0;
+    const getMaxScroll = () =>
+      Math.max(
+        0,
+        Math.max(
+          document.body ? document.body.scrollHeight : 0,
+          document.documentElement ? document.documentElement.scrollHeight : 0
+        ) - (window.innerHeight || 740)
+      );
 
     const checkChatOpen = () => {
       const chatOpen = document.querySelector('[data-chat-open], [aria-label="Đóng hộp thoại"], [placeholder*="Nhập câu hỏi"]');
@@ -2735,8 +2773,119 @@
 
     const setAutoUi = (on) => {
       autoBtn.classList.toggle('is-active', on);
+      navGroup.classList.toggle('is-auto-active', on);
       autoBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
-      autoBtn.setAttribute('aria-label', on ? 'Dừng tự lướt' : 'Bật chế độ tự lướt xuống từng phần');
+      autoBtn.setAttribute('aria-label', on ? 'Tạm dừng tự động lướt' : 'Bật chế độ tự động lướt');
+      autoBtn.title = on ? 'Tạm dừng tự lướt' : 'Tự động lướt trang';
+    };
+
+    const buildSectionStops = () => {
+      const y = getScrollY();
+      const vh = window.innerHeight || 740;
+      const maxScroll = getMaxScroll();
+      const headerOffset = 68;
+      const raw = [{ y: 0 }];
+
+      const addStop = (posY, onArrive) => {
+        if (!Number.isFinite(posY)) return;
+        raw.push({
+          y: Math.max(0, Math.min(maxScroll, Math.round(posY))),
+          onArrive,
+        });
+      };
+
+      const chuyenDich = document.getElementById('chuyen-dich');
+      if (chuyenDich) {
+        const cdRect = chuyenDich.getBoundingClientRect();
+        const cdTop = Math.max(0, cdRect.top + y);
+        const pinDist = chuyenDich.offsetHeight > vh ? chuyenDich.offsetHeight - vh : vh * 1.9;
+        addStop(cdTop + Math.round(pinDist * 0.44));
+      }
+
+      const oriSection = document.getElementById('cong-nghe');
+      const oriFoldPx = oriSection ? parseFloat(getComputedStyle(oriSection).getPropertyValue('--ori-fold')) || 240 : 240;
+      const oriIntroEl = document.querySelector('#cong-nghe .ori-pillar.ori-intro');
+      if (oriIntroEl) {
+        const ir = oriIntroEl.getBoundingClientRect();
+        addStop(ir.top + y + 36, () => {
+          if (typeof window.__triggerOriIntroDwell === 'function') {
+            window.__triggerOriIntroDwell();
+          }
+        });
+      }
+
+      document.querySelectorAll('#cong-nghe .ori-pillar[data-sheet]').forEach((el) => {
+        const r = el.getBoundingClientRect();
+        addStop(r.top + y + oriFoldPx * 0.86);
+      });
+
+      const impactEl = document.getElementById('tac-dong');
+      if (impactEl) {
+        const r = impactEl.getBoundingClientRect();
+        addStop(r.top + y + Math.max(0, (r.height - vh) * 0.18), () => {
+          if (typeof window.__triggerImpactSection === 'function') {
+            window.__triggerImpactSection();
+          }
+        });
+      }
+
+      ['#bang-vang', '#goi-dang-ky', '#tin-tuc', '#hoi-dap', '#lien-he', '#danh-gia'].forEach((sel) => {
+        const el = document.querySelector(sel);
+        if (!el) return;
+        const r = el.getBoundingClientRect();
+        addStop(r.top + y - headerOffset);
+      });
+
+      const closingCta = document.querySelector('section.closing-cta');
+      if (closingCta) {
+        const box = closingCta.querySelector('.closing-cta__box') || closingCta;
+        const r = box.getBoundingClientRect();
+        addStop(r.top + y - Math.max(0, (vh - r.height) / 2));
+      }
+
+      if (maxScroll > 120) {
+        addStop(maxScroll);
+      }
+
+      raw.sort((a, b) => a.y - b.y);
+      const stops = [];
+      for (let i = 0; i < raw.length; i++) {
+        if (!stops.length || raw[i].y - stops[stops.length - 1].y > 40) {
+          stops.push(raw[i]);
+        }
+      }
+      return stops;
+    };
+
+    const stepSection = (dir) => {
+      stopAuto(false, true);
+      const stops = buildSectionStops();
+      if (!stops.length) return;
+      const now = performance.now();
+      const refY = navTargetY !== null && now < navPendingUntil ? navTargetY : getScrollY();
+      let target = null;
+      if (dir > 0) {
+        for (let i = 0; i < stops.length; i++) {
+          if (stops[i].y > refY + 28) {
+            target = stops[i];
+            break;
+          }
+        }
+      } else {
+        for (let i = stops.length - 1; i >= 0; i--) {
+          if (stops[i].y < refY - 28) {
+            target = stops[i];
+            break;
+          }
+        }
+      }
+      if (!target) return;
+      navTargetY = target.y;
+      navPendingUntil = now + 760;
+      smoothScrollToY(target.y, 680);
+      if (typeof target.onArrive === 'function') {
+        setTimeout(target.onArrive, 280);
+      }
     };
 
     function stopAuto(finished, silent) {
@@ -2960,6 +3109,7 @@
         e.preventDefault();
         e.stopPropagation();
       }
+      navTargetY = null;
       if (autoActive) stopAuto(false, false);
       else startAuto();
     };
@@ -2970,6 +3120,23 @@
       }
     };
 
+    const onPrevTap = (e) => {
+      if (e) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      stepSection(-1);
+    };
+    const onNextTap = (e) => {
+      if (e) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      stepSection(1);
+    };
+
+    prevBtn.addEventListener('click', onPrevTap);
+    nextBtn.addEventListener('click', onNextTap);
     autoBtn.addEventListener('click', toggleAuto);
     if (heroPlane) {
       heroPlane.addEventListener('click', toggleAuto);
@@ -2977,25 +3144,29 @@
     }
 
     const onBackTap = () => {
+      navTargetY = null;
       stopAuto(false, true);
       smoothScrollToY(0, 560);
     };
     backBtn.addEventListener('click', onBackTap);
 
     const onUserTouch = (e) => {
-      if (!autoActive) return;
-      // Ignore residual synthetic touch/pointer events right after tapping plane/button
-      if (performance.now() - autoStartedAt < 340) return;
       if (e && e.target && e.target.nodeType === 1) {
         if (dock.contains(e.target)) return;
         if (heroPlane && heroPlane.contains(e.target)) return;
       }
+      navTargetY = null;
+      if (!autoActive) return;
+      // Ignore residual synthetic touch/pointer events right after tapping plane/button
+      if (performance.now() - autoStartedAt < 340) return;
       stopAuto(false, false);
     };
 
     const onScroll = () => {
       const y = getScrollY();
       backBtn.classList.toggle('is-visible', y > 460);
+      prevBtn.disabled = y <= 24;
+      nextBtn.disabled = y >= getMaxScroll() - 24;
     };
 
     onScroll();
@@ -3012,6 +3183,8 @@
       stopAuto(false, true);
       cancelAnimationFrame(manualTweenRaf);
       clearInterval(chatTimer);
+      prevBtn.removeEventListener('click', onPrevTap);
+      nextBtn.removeEventListener('click', onNextTap);
       autoBtn.removeEventListener('click', toggleAuto);
       if (heroPlane) {
         heroPlane.removeEventListener('click', toggleAuto);

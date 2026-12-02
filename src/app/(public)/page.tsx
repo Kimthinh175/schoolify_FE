@@ -4,10 +4,10 @@ import * as React from 'react';
 import { HOMEPAGE_FINAL_HTML } from '@/components/features/home/homepage-final-html';
 import { HomePageSkeletonOverlay } from '@/components/skeletons/home-skeleton';
 
-const DESKTOP_CSS_HREF = '/homepage/styles.css?v=20261203_desktop_v17';
-const MOBILE_CSS_HREF = '/homepage/mobile.css?v=20261203_mobile_v6';
-const DESKTOP_APP_JS = '/homepage/app.js?v=20261203_desktop_v17';
-const MOBILE_APP_JS = '/homepage/mobile.js?v=20261203_mobile_v6';
+const DESKTOP_CSS_HREF = '/homepage/styles.css?v=20261203_desktop_v18';
+const MOBILE_CSS_HREF = '/homepage/mobile.css?v=20261203_mobile_v7';
+const DESKTOP_APP_JS = '/homepage/app.js?v=20261203_desktop_v18';
+const MOBILE_APP_JS = '/homepage/mobile.js?v=20261203_mobile_v7';
 
 const scriptPromises = new Map<string, Promise<void>>();
 
