@@ -708,28 +708,28 @@ export default function AdminAchievementsPage() {
               <table className="w-full text-left text-sm text-slate-600 dark:text-slate-300">
                 <thead className="bg-slate-50 dark:bg-slate-800/60 text-xs uppercase text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-slate-800">
                   <tr>
-                    <th scope="col" className="px-5 py-3.5 w-16 text-center">
+                    <th scope="col" className="pl-4 pr-2 py-3.5 w-14 text-center whitespace-nowrap">
                       Huy Hiệu
                     </th>
-                    <th scope="col" className="px-5 py-3.5">
+                    <th scope="col" className="px-3 py-3.5 whitespace-nowrap">
                       Tên Danh Hiệu &amp; Mã
                     </th>
-                    <th scope="col" className="px-5 py-3.5">
+                    <th scope="col" className="px-3 py-3.5 whitespace-nowrap">
                       Phân Loại
                     </th>
-                    <th scope="col" className="px-5 py-3.5">
+                    <th scope="col" className="px-3 py-3.5 whitespace-nowrap">
                       Điều Kiện Mở Khóa
                     </th>
-                    <th scope="col" className="px-5 py-3.5 text-center">
+                    <th scope="col" className="px-3 py-3.5 text-center whitespace-nowrap">
                       Phần Thưởng
                     </th>
-                    <th scope="col" className="px-5 py-3.5 text-center">
+                    <th scope="col" className="px-3 py-3.5 text-center whitespace-nowrap">
                       Lượt Mở
                     </th>
-                    <th scope="col" className="px-5 py-3.5 text-center">
+                    <th scope="col" className="px-3 py-3.5 text-center whitespace-nowrap">
                       Trạng Thái
                     </th>
-                    <th scope="col" className="px-5 py-3.5 text-right">
+                    <th scope="col" className="pl-2 pr-4 py-3.5 text-right whitespace-nowrap">
                       Thao Tác
                     </th>
                   </tr>
@@ -766,18 +766,18 @@ export default function AdminAchievementsPage() {
                           className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors"
                         >
                           {/* Badge / Icon */}
-                          <td className="px-5 py-4 text-center">
-                            <div className="w-11 h-11 mx-auto rounded-xl flex items-center justify-center text-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                          <td className="pl-4 pr-2 py-4 text-center">
+                            <div className="w-10 h-10 mx-auto rounded-xl flex items-center justify-center text-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
                               <AchievementBadgeIcon
                                 code={item.code}
                                 icon={item.icon}
-                                size={28}
+                                size={26}
                               />
                             </div>
                           </td>
 
                           {/* Title & Code */}
-                          <td className="px-5 py-4">
+                          <td className="px-3 py-4 max-w-[180px]">
                             <div className="font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
                               <span>{item.title}</span>
                               {item.category === 'TIER' && (
@@ -787,18 +787,18 @@ export default function AdminAchievementsPage() {
                                 />
                               )}
                             </div>
-                            <div className="text-xs font-mono text-slate-400 mt-0.5">
+                            <div className="text-xs font-mono text-slate-400 mt-0.5 truncate">
                               {item.code}
                             </div>
                             {item.badgeTitle && (
-                              <div className="text-xs text-[#0089A7] dark:text-[#5CE1FF] mt-0.5 font-medium">
+                              <div className="text-xs text-[#0089A7] dark:text-[#5CE1FF] mt-0.5 font-medium truncate">
                                 Danh xưng: {item.badgeTitle}
                               </div>
                             )}
                           </td>
 
                           {/* Category — đồng nhất 2 sắc thái (Primary Cyan cho 5 cấp bậc, Neutral Slate cho nhóm phụ) */}
-                          <td className="px-5 py-4">
+                          <td className="px-3 py-4">
                             <span
                               className={cn(
                                 'inline-block px-2.5 py-1 rounded-full text-xs font-semibold border whitespace-nowrap',
@@ -812,7 +812,7 @@ export default function AdminAchievementsPage() {
                           </td>
 
                           {/* Requirements */}
-                          <td className="px-5 py-4 min-w-[260px] max-w-md align-top">
+                          <td className="px-3 py-4 min-w-[200px] max-w-[290px] align-top">
                             <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-2">
                               {item.description}
                             </p>
@@ -853,19 +853,19 @@ export default function AdminAchievementsPage() {
                           </td>
 
                           {/* Reward */}
-                          <td className="px-5 py-4 text-center">
+                          <td className="px-3 py-4 text-center">
                             {(() => {
                               const { lightning, gem } = getAchievementRewards(item);
                               return (
                                 <div className="flex flex-wrap items-center justify-center gap-1.5">
                                   {lightning > 0 && (
-                                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 whitespace-nowrap">
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 whitespace-nowrap">
                                       <TiaSangIcon className="w-3.5 h-3.5" flat />
                                       +{lightning} Tia Sáng
                                     </span>
                                   )}
                                   {(gem > 0 || lightning === 0) && (
-                                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-[#00B8DD]/10 text-[#0089A7] dark:text-[#5CE1FF] border border-[#00B8DD]/25 whitespace-nowrap">
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-[#00B8DD]/10 text-[#0089A7] dark:text-[#5CE1FF] border border-[#00B8DD]/25 whitespace-nowrap">
                                       <NgocIcon className="w-3.5 h-3.5" flat />
                                       +{gem} Ngọc
                                     </span>
@@ -876,14 +876,14 @@ export default function AdminAchievementsPage() {
                           </td>
 
                           {/* Unlocks Count */}
-                          <td className="px-5 py-4 text-center">
-                            <span className="inline-block px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 tabular-nums whitespace-nowrap">
+                          <td className="px-3 py-4 text-center">
+                            <span className="inline-block px-2 py-1 rounded-lg text-xs font-semibold bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 tabular-nums whitespace-nowrap">
                               {item.unlocksCount} học sinh
                             </span>
                           </td>
 
                           {/* Active Status Toggle */}
-                          <td className="px-5 py-4 text-center">
+                          <td className="px-3 py-4 text-center">
                             <button
                               type="button"
                               onClick={() => handleToggle(item.id, item.isActive, item.title)}
@@ -903,8 +903,8 @@ export default function AdminAchievementsPage() {
                           </td>
 
                           {/* Actions */}
-                          <td className="px-5 py-4 text-right">
-                            <div className="flex items-center justify-end gap-1">
+                          <td className="pl-2 pr-4 py-4 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center justify-end gap-0.5">
                               <Button
                                 variant="ghost"
                                 size="sm"
