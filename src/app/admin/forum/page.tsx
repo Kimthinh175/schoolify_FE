@@ -321,7 +321,7 @@ export default function AdminForumPage() {
       prev.map((p) => (p.id === postId ? { ...p, isPinned: nextState } : p))
     );
 
-    const ok = await forumService.togglePinPost(postId, nextState);
+    const ok = await forumService.togglePinPost(postId, nextState, post.slug);
     if (!ok) {
       setPosts((prev) =>
         prev.map((p) => (p.id === postId ? { ...p, isPinned: !nextState } : p))
@@ -342,7 +342,7 @@ export default function AdminForumPage() {
       prev.map((p) => (p.id === postId ? { ...p, isLocked: nextState } : p))
     );
 
-    const ok = await forumService.toggleLockPost(postId, nextState);
+    const ok = await forumService.toggleLockPost(postId, nextState, post.slug);
     if (!ok) {
       setPosts((prev) =>
         prev.map((p) => (p.id === postId ? { ...p, isLocked: !nextState } : p))
@@ -367,7 +367,7 @@ export default function AdminForumPage() {
       prev.map((p) => (p.id === postId ? { ...p, isHidden: nextState } : p))
     );
 
-    const ok = await forumService.toggleHidePost(postId, nextState);
+    const ok = await forumService.toggleHidePost(postId, nextState, post.slug);
     if (!ok) {
       setPosts((prev) =>
         prev.map((p) => (p.id === postId ? { ...p, isHidden: !nextState } : p))

@@ -664,6 +664,7 @@ export function mapBackendPostToForumPost(item: Record<string, unknown>): ForumP
     isSolved: Boolean(item?.is_solved ?? item?.isSolved),
     isPinned,
     isLocked: Boolean(item?.is_locked ?? item?.isLocked),
+    isHidden: Boolean(item?.is_hidden ?? item?.isHidden ?? item?.status === 'HIDDEN'),
     isLiked: Boolean(item?.is_liked ?? item?.isLiked ?? item?.user_reaction),
     isBookmarked: Boolean(item?.is_bookmarked ?? item?.isBookmarked),
     timeAgo: (() => {
@@ -1342,10 +1343,23 @@ export const forumService = {
 
       const seenIds = new Set<string>();
       const seenSlugs = new Set<string>();
+      const backendIds = new Set<string>();
       const combinedAll: ForumPost[] = [];
 
       // Ưu tiên: Backend posts mới nhất -> Custom posts (local) -> Seed posts (20 bài mặc định)
-      for (const p of [...backendMapped, ...customPosts, ...seedList]) {
+      for (const p of backendMapped) {
+        const idLower = (p.id || '').toLowerCase();
+        const slugLower = (p.slug || '').toLowerCase();
+        if (deletedIds.has(idLower) || deletedIds.has(slugLower)) continue;
+        if (idLower) {
+          seenIds.add(idLower);
+          backendIds.add(idLower);
+        }
+        if (slugLower) seenSlugs.add(slugLower);
+        combinedAll.push(p);
+      }
+
+      for (const p of [...customPosts, ...seedList]) {
         const idLower = (p.id || '').toLowerCase();
         const slugLower = (p.slug || '').toLowerCase();
         if (deletedIds.has(idLower) || deletedIds.has(slugLower)) continue;
@@ -1353,11 +1367,11 @@ export const forumService = {
         if (slugLower && seenSlugs.has(slugLower)) continue;
         if (idLower) seenIds.add(idLower);
         if (slugLower) seenSlugs.add(slugLower);
-        combinedAll.push(p);
+        combinedAll.push(applyModerationOverrides(p));
       }
 
       let list = combinedAll
-        .map(applyModerationOverrides)
+        .map((p) => (backendIds.has((p.id || '').toLowerCase()) ? p : p))
         .map(applyViewOverrides)
         .map(applyCommentCountOverrides);
 
@@ -1439,7 +1453,7 @@ export const forumService = {
           | undefined;
         if (raw) {
           const mapped = applyCommentCountOverrides(
-            applyViewOverrides(applyModerationOverrides(mapBackendPostToForumPost(raw)))
+            applyViewOverrides(mapBackendPostToForumPost(raw))
           );
           const [enriched] = await enrichPostsWithLiveBadges([mapped]);
           return enriched || mapped;
@@ -1742,15 +1756,17 @@ export const forumService = {
   /**
    * Ghim / Bỏ ghim bài viết (Admin)
    */
-  async togglePinPost(postId: string, nextState: boolean): Promise<boolean> {
+  async togglePinPost(postId: string, nextState: boolean, slug?: string): Promise<boolean> {
     try {
       const res = await fetch(`/api/v1/forum/moderation/posts/${encodeURIComponent(postId)}/pin`, {
         method: 'PATCH',
         headers: getAuthHeaders(true),
         credentials: 'include',
+        body: JSON.stringify(slug ? { slug } : {}),
       });
       if (!res.ok) return false;
       saveForumModerationOverride(postId, { isPinned: nextState });
+      if (slug) saveForumModerationOverride(slug, { isPinned: nextState });
       return true;
     } catch {
       return false;
@@ -1760,15 +1776,17 @@ export const forumService = {
   /**
    * Khóa / Mở khóa bài viết (Admin)
    */
-  async toggleLockPost(postId: string, nextState: boolean): Promise<boolean> {
+  async toggleLockPost(postId: string, nextState: boolean, slug?: string): Promise<boolean> {
     try {
       const res = await fetch(`/api/v1/forum/moderation/posts/${encodeURIComponent(postId)}/lock`, {
         method: 'PATCH',
         headers: getAuthHeaders(true),
         credentials: 'include',
+        body: JSON.stringify(slug ? { slug } : {}),
       });
       if (!res.ok) return false;
       saveForumModerationOverride(postId, { isLocked: nextState });
+      if (slug) saveForumModerationOverride(slug, { isLocked: nextState });
       return true;
     } catch {
       return false;
@@ -1778,15 +1796,17 @@ export const forumService = {
   /**
    * Ẩn / Hiện bài viết (Admin)
    */
-  async toggleHidePost(postId: string, nextState: boolean): Promise<boolean> {
+  async toggleHidePost(postId: string, nextState: boolean, slug?: string): Promise<boolean> {
     try {
       const res = await fetch(`/api/v1/forum/moderation/posts/${encodeURIComponent(postId)}/hide`, {
         method: 'PATCH',
         headers: getAuthHeaders(true),
         credentials: 'include',
+        body: JSON.stringify(slug ? { slug } : {}),
       });
       if (!res.ok) return false;
       saveForumModerationOverride(postId, { isHidden: nextState });
+      if (slug) saveForumModerationOverride(slug, { isHidden: nextState });
       return true;
     } catch {
       return false;

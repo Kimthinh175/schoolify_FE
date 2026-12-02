@@ -330,8 +330,8 @@ export function ForumCommentSection({
     };
   }, [postId, postSlug]);
 
-  const [lockedByApi, setLockedByApi] = React.useState(false);
-  const isLockedState = isLocked || lockedByApi;
+  const [lockedByApi, setLockedByApi] = React.useState<boolean | null>(null);
+  const isLockedState = lockedByApi !== null ? lockedByApi : isLocked;
   const [content, setContent] = React.useState('');
   const [activeTab, setActiveTab] = React.useState<'write' | 'preview'>('write');
   const [attachedImages, setAttachedImages] = React.useState<string[]>([]);
@@ -1193,7 +1193,7 @@ export function ForumCommentSection({
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <h4 className="text-sm font-bold text-amber-950 dark:text-amber-200">
-                Bài thảo luận đã bị Admin khóa bình luận (is_locked = true)
+                Bài thảo luận đã bị Quản trị viên khóa bình luận
               </h4>
               <Badge variant="outline" className="border-amber-400 text-amber-800 dark:text-amber-300 text-[10px] font-bold">
                 Đã khóa an toàn
