@@ -4181,17 +4181,44 @@
     backBtn.parentNode.insertBefore(dock, backBtn);
     dock.appendChild(backBtn);
 
+    const navGroup = document.createElement('div');
+    navGroup.className = 'scroll-nav-group';
+    navGroup.setAttribute('role', 'group');
+    navGroup.setAttribute('aria-label', 'Điều hướng từng phần và tự động lướt');
+
+    const prevBtn = document.createElement('button');
+    prevBtn.type = 'button';
+    prevBtn.className = 'scroll-step-btn scroll-step-btn--up';
+    prevBtn.id = 'prevSectionBtn';
+    prevBtn.setAttribute('aria-label', 'Lên 1 section trước');
+    prevBtn.title = 'Lên 1 section';
+    prevBtn.innerHTML =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>';
+
     const autoBtn = document.createElement('button');
     autoBtn.type = 'button';
     autoBtn.className = 'auto-scroll-btn';
     autoBtn.id = 'autoScrollBtn';
     autoBtn.setAttribute('aria-pressed', 'false');
-    autoBtn.setAttribute('aria-label', 'Bật chế độ tự lướt xuống từng phần');
-    autoBtn.title = 'Tự lướt xuống từng phần';
+    autoBtn.setAttribute('aria-label', 'Bật chế độ tự động lướt');
+    autoBtn.title = 'Tự động lướt trang';
     autoBtn.innerHTML =
-      '<svg class="auto-scroll-btn__icon auto-scroll-btn__icon--play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 6 5 5 5-5"/><path d="m7 13 5 5 5-5"/></svg>' +
+      '<svg class="auto-scroll-btn__icon auto-scroll-btn__icon--play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8.2 5.5c0-.9.98-1.45 1.75-.98l8.6 5.25c.74.45.74 1.51 0 1.96l-8.6 5.25c-.77.47-1.75-.08-1.75-.98V5.5z"/></svg>' +
       '<svg class="auto-scroll-btn__icon auto-scroll-btn__icon--pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/></svg>';
-    dock.appendChild(autoBtn);
+
+    const nextBtn = document.createElement('button');
+    nextBtn.type = 'button';
+    nextBtn.className = 'scroll-step-btn scroll-step-btn--down';
+    nextBtn.id = 'nextSectionBtn';
+    nextBtn.setAttribute('aria-label', 'Xuống 1 section tiếp theo');
+    nextBtn.title = 'Xuống 1 section';
+    nextBtn.innerHTML =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+
+    navGroup.appendChild(prevBtn);
+    navGroup.appendChild(autoBtn);
+    navGroup.appendChild(nextBtn);
+    dock.appendChild(navGroup);
 
     const checkChatState = () => {
       const chatOpen = document.querySelector('[data-chat-open]');
@@ -4199,12 +4226,34 @@
       if (chatOpen && autoActive) stopAuto(false, true);
     };
 
+    const getMaxScroll = () =>
+      Math.max(
+        0,
+        Math.max(
+          document.body ? document.body.scrollHeight : 0,
+          document.documentElement ? document.documentElement.scrollHeight : 0
+        ) - (window.innerHeight || 900)
+      );
+
     let lastBackVisible = null;
+    let lastAtTop = null;
+    let lastAtBottom = null;
     const onScroll = () => {
-      const vis = window.scrollY > 560;
+      const y = window.scrollY || document.documentElement.scrollTop || 0;
+      const vis = y > 560;
       if (vis !== lastBackVisible) {
         lastBackVisible = vis;
         backBtn.classList.toggle('is-visible', vis);
+      }
+      const atTop = y <= 24;
+      if (atTop !== lastAtTop) {
+        lastAtTop = atTop;
+        prevBtn.disabled = atTop;
+      }
+      const atBottom = y >= getMaxScroll() - 24;
+      if (atBottom !== lastAtBottom) {
+        lastAtBottom = atBottom;
+        nextBtn.disabled = atBottom;
       }
     };
 
@@ -4342,12 +4391,141 @@
 
     const setAutoUi = (on) => {
       autoBtn.classList.toggle('is-active', on);
+      navGroup.classList.toggle('is-auto-active', on);
       autoBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
       autoBtn.setAttribute(
         'aria-label',
-        on ? 'Dừng tự lướt' : 'Bật chế độ tự lướt xuống từng phần'
+        on ? 'Tạm dừng tự động lướt' : 'Bật chế độ tự động lướt'
       );
-      autoBtn.title = on ? 'Dừng tự lướt' : 'Tự lướt xuống từng phần';
+      autoBtn.title = on ? 'Tạm dừng tự lướt' : 'Tự động lướt trang';
+    };
+
+    let navTargetY = null;
+    let navPendingUntil = 0;
+
+    const buildSectionStops = () => {
+      const y = getScrollY();
+      const vh = window.innerHeight || 900;
+      const isMobile = window.innerWidth < 768;
+      const maxScroll = getMaxScroll();
+      const headerOffset = isMobile ? 68 : 88;
+      const raw = [{ y: 0 }];
+
+      const addStop = (posY, onArrive) => {
+        if (!Number.isFinite(posY)) return;
+        raw.push({
+          y: Math.max(0, Math.min(maxScroll, Math.round(posY))),
+          onArrive,
+        });
+      };
+
+      const chuyenDich = document.getElementById('chuyen-dich');
+      if (chuyenDich) {
+        const cdRect = chuyenDich.getBoundingClientRect();
+        const cdTop = Math.max(0, cdRect.top + y);
+        const pinDist =
+          chuyenDich.offsetHeight > vh
+            ? chuyenDich.offsetHeight - vh
+            : isMobile
+              ? vh * 0.85
+              : vh * 2.5;
+        addStop(cdTop + Math.round(pinDist * 0.44));
+      }
+
+      const oriSection = document.getElementById('cong-nghe');
+      const oriBarPx = oriSection ? parseFloat(getComputedStyle(oriSection).getPropertyValue('--ori-bar')) || 80 : 80;
+      const oriFoldPx = oriSection ? parseFloat(getComputedStyle(oriSection).getPropertyValue('--ori-fold')) || 300 : 300;
+      const oriIntroEl = document.querySelector('#cong-nghe .ori-pillar.ori-intro');
+      if (oriIntroEl) {
+        const ir = oriIntroEl.getBoundingClientRect();
+        addStop(ir.top + y - oriBarPx + 50, () => {
+          if (typeof window.__triggerOriIntroDwell === 'function') {
+            window.__triggerOriIntroDwell();
+          }
+        });
+      }
+
+      document.querySelectorAll('#cong-nghe .ori-pillar[data-sheet]').forEach((el) => {
+        const r = el.getBoundingClientRect();
+        addStop(r.top + y - oriBarPx + oriFoldPx * 0.85);
+      });
+
+      const impactEl = document.getElementById('tac-dong');
+      if (impactEl) {
+        const r = impactEl.getBoundingClientRect();
+        addStop(r.top + y + Math.max(0, (r.height - vh) * (isMobile ? 0.18 : 0.28)), () => {
+          if (typeof window.__triggerImpactSection === 'function') {
+            window.__triggerImpactSection();
+          }
+        });
+      }
+
+      ['#bang-vang', '#goi-dang-ky', '#tin-tuc', '#hoi-dap', '#lien-he', '#danh-gia'].forEach((sel) => {
+        const el = document.querySelector(sel);
+        if (!el) return;
+        const r = el.getBoundingClientRect();
+        addStop(r.top + y - headerOffset);
+      });
+
+      const closingCta = document.querySelector('section.closing-cta');
+      if (closingCta) {
+        const box = closingCta.querySelector('.closing-cta__box') || closingCta;
+        const r = box.getBoundingClientRect();
+        addStop(r.top + y - Math.max(0, (vh - r.height) / 2));
+      }
+
+      if (maxScroll > 120) {
+        addStop(maxScroll);
+      }
+
+      raw.sort((a, b) => a.y - b.y);
+      const stops = [];
+      for (let i = 0; i < raw.length; i++) {
+        if (!stops.length || raw[i].y - stops[stops.length - 1].y > 40) {
+          stops.push(raw[i]);
+        }
+      }
+      return stops;
+    };
+
+    const stepSection = (dir) => {
+      stopAuto(false, true);
+      const stops = buildSectionStops();
+      if (!stops.length) return;
+      const now = performance.now();
+      const refY = navTargetY !== null && now < navPendingUntil ? navTargetY : getScrollY();
+      let target = null;
+      if (dir > 0) {
+        for (let i = 0; i < stops.length; i++) {
+          if (stops[i].y > refY + 28) {
+            target = stops[i];
+            break;
+          }
+        }
+      } else {
+        for (let i = stops.length - 1; i >= 0; i--) {
+          if (stops[i].y < refY - 28) {
+            target = stops[i];
+            break;
+          }
+        }
+      }
+      if (!target) return;
+      navTargetY = target.y;
+      navPendingUntil = now + 950;
+      if (lenisInstance) {
+        try {
+          if (typeof lenisInstance.start === 'function') lenisInstance.start();
+          lenisInstance.scrollTo(target.y, { duration: 1.05 });
+        } catch (e) {
+          window.scrollTo({ top: target.y, behavior: 'smooth' });
+        }
+      } else {
+        window.scrollTo({ top: target.y, behavior: 'smooth' });
+      }
+      if (typeof target.onArrive === 'function') {
+        setTimeout(target.onArrive, 320);
+      }
     };
 
     function stopAuto(finished, silent) {
@@ -4611,17 +4789,35 @@
       window.addEventListener('blur', hideHeroCursor);
     }
 
-    autoBtn.addEventListener('click', () => {
+    const onPrevClick = () => stepSection(-1);
+    const onNextClick = () => stepSection(1);
+    const onAutoClick = () => {
+      navTargetY = null;
       if (autoActive) stopAuto(false);
       else startAuto();
-    });
+    };
+    const onBackClick = () => {
+      navTargetY = null;
+      stopAuto(false, true);
+      if (lenisInstance) {
+        lenisInstance.scrollTo(0);
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    };
+
+    prevBtn.addEventListener('click', onPrevClick);
+    nextBtn.addEventListener('click', onNextClick);
+    autoBtn.addEventListener('click', onAutoClick);
+    backBtn.addEventListener('click', onBackClick);
 
     const onUserInput = (e) => {
-      if (!autoActive) return;
       if (e && e.target && e.target.nodeType === 1) {
         if (dock.contains(e.target)) return;
         if (heroPlane && heroPlane.contains(e.target)) return;
       }
+      navTargetY = null;
+      if (!autoActive) return;
       stopAuto(false);
     };
     const onKeyInput = (e) => {
@@ -4629,15 +4825,6 @@
         onUserInput(e);
       }
     };
-
-    backBtn.addEventListener('click', () => {
-      stopAuto(false, true);
-      if (lenisInstance) {
-        lenisInstance.scrollTo(0);
-      } else {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      }
-    });
 
     window.addEventListener('wheel', onUserInput, { passive: true });
     window.addEventListener('touchstart', onUserInput, { passive: true });
@@ -4655,6 +4842,10 @@
     addCleanup(() => {
       stopAuto(false, true);
       clearInterval(dockTimer);
+      prevBtn.removeEventListener('click', onPrevClick);
+      nextBtn.removeEventListener('click', onNextClick);
+      autoBtn.removeEventListener('click', onAutoClick);
+      backBtn.removeEventListener('click', onBackClick);
       if (heroPlane) {
         heroPlane.removeEventListener('click', onHeroPlaneClick);
         heroPlane.removeEventListener('keydown', onHeroPlaneKey);
@@ -4672,7 +4863,10 @@
       window.removeEventListener('keydown', onKeyInput);
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', checkChatState);
-      if (dock.parentNode) dock.parentNode.removeChild(dock);
+      if (dock.parentNode) {
+        dock.parentNode.insertBefore(backBtn, dock);
+        dock.parentNode.removeChild(dock);
+      }
     });
   }
 
