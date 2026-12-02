@@ -81,53 +81,6 @@ interface AdminForumReport {
   reporters?: Array<{ id: string; name: string; role: string }>;
 }
 
-const DEFAULT_REPORTS: AdminForumReport[] = [
-  {
-    id: 'rep-seed-01',
-    reporterId: 'std-002',
-    reporterName: 'Trần Thị Mai',
-    reporterRole: 'Học sinh',
-    targetType: 'POST',
-    targetId: 'toan-11-tim-so-nghiem-phuong-trinh-luong-giac-tren-doan',
-    targetTitleOrSnippet: 'Toán 11: Tìm số nghiệm của phương trình sin(2x) - √3cos(2x) = 1 trên khoảng (0; 2π)',
-    reason: 'SPAM',
-    reasonLabel: 'Spam / Quảng cáo',
-    description: 'Chủ đề có chèn liên kết nhóm kéo cờ bạc, không phục vụ mục đích học bài.',
-    status: 'PENDING',
-    createdAt: '15 phút trước',
-  },
-  {
-    id: 'rep-seed-02',
-    reporterId: 'tch-001',
-    reporterName: 'Thầy Lê Hoàng Nam',
-    reporterRole: 'Giáo viên',
-    targetType: 'COMMENT',
-    targetId: 'comment-forum-seed-post-10-root',
-    targetTitleOrSnippet: 'Tin Học 12: Bình luận giải thuật Dijkstra chưa tối ưu hàng đợi ưu tiên priority_queue',
-    reason: 'OFFENSIVE_LANGUAGE',
-    reasonLabel: 'Ngôn từ thiếu chuẩn mực',
-    description: 'Bình luận mang tính thóa mạ bạn học, công kích cá nhân.',
-    status: 'PENDING',
-    createdAt: '45 phút trước',
-  },
-  {
-    id: 'rep-seed-03',
-    reporterId: 'std-005',
-    reporterName: 'Nguyễn Đăng Khoa',
-    reporterRole: 'Học sinh',
-    targetType: 'COMMENT',
-    targetId: 'comment-forum-seed-post-05-root',
-    targetTitleOrSnippet: 'Toán 12: Lời giải áp dụng sai công thức Bayes P(A|B) = P(B|A)/P(A)',
-    reason: 'MISINFORMATION',
-    reasonLabel: 'Sai kiến thức nghiêm trọng',
-    description: 'Hướng dẫn công thức Bayes bị đảo ngược mẫu số, gây nhầm lẫn khi làm bài thi THPT.',
-    status: 'RESOLVED',
-    moderationAction: 'HIDE_CONTENT',
-    adminNote: 'Đã ẩn bình luận sai kiến thức tránh gây hiểu lầm',
-    createdAt: '2 giờ trước',
-  },
-];
-
 export default function AdminForumPage() {
   const [activeTab, setActiveTab] = React.useState<'POSTS' | 'REPORTS'>('POSTS');
   const [searchQuery, setSearchQuery] = React.useState('');
@@ -203,9 +156,9 @@ export default function AdminForumPage() {
   const loadAdminReports = React.useCallback(async () => {
     try {
       const fetched: AdminForumReportItem[] = await forumService.getAdminReports();
-      setReports(fetched.length > 0 ? fetched : DEFAULT_REPORTS);
+      setReports(fetched);
     } catch {
-      setReports(DEFAULT_REPORTS);
+      setReports([]);
     }
   }, []);
 
