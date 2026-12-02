@@ -2,6 +2,8 @@
 
 import * as React from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   MessageSquare,
@@ -133,6 +135,7 @@ const POSTS_PER_PAGE = 6;
 export type { ForumPost };
 
 export default function ForumPage() {
+  const router = useRouter();
   // ── BỘ LỌC & PHÂN TRANG (Task #13) ──
   const [selectedSubject, setSelectedSubject] = React.useState('Tất cả');
   const [selectedGrade, setSelectedGrade] = React.useState<ForumGradeFilter>('ALL');
@@ -150,6 +153,15 @@ export default function ForumPage() {
   const [isLoading, setIsLoading] = React.useState(true);
   const [isRefreshing, setIsRefreshing] = React.useState(false);
   const [isNewPostModalOpen, setIsNewPostModalOpen] = React.useState(false);
+
+  const handleOpenNewPostModal = React.useCallback(() => {
+    if (!loggedInUserId) {
+      toast.error('Vui lòng đăng nhập tài khoản để đặt câu hỏi trên Diễn đàn!');
+      router.push('/login/student?redirect=/forum');
+      return;
+    }
+    setIsNewPostModalOpen(true);
+  }, [loggedInUserId, router]);
 
   // ── TƯƠNG TÁC TRÊN THẺ BÀI VIẾT ──
   const [highlightedPostId, setHighlightedPostId] = React.useState<string | null>(null);
@@ -611,9 +623,9 @@ export default function ForumPage() {
           </h1>
         </div>
 
-        {/* Action Button mở Modal Đăng câu hỏi mới (Task #12 & #11) */}
+        {/* Action Button mở Modal Đăng câu hỏi mới (Chỉ cho phép tài khoản đã đăng nhập) */}
         <Button
-          onClick={() => setIsNewPostModalOpen(true)}
+          onClick={handleOpenNewPostModal}
           className="bg-[#00B8DD] hover:bg-[#009bbd] text-white font-bold rounded-xl shadow-lg shadow-[#00B8DD]/20 shrink-0 self-start md:self-auto"
           leftIcon={<PlusCircle className="w-4 h-4" />}
         >
@@ -927,7 +939,7 @@ export default function ForumPage() {
                 <Button
                   type="button"
                   size="sm"
-                  onClick={() => setIsNewPostModalOpen(true)}
+                  onClick={handleOpenNewPostModal}
                   className="bg-[#00B8DD] hover:bg-[#009bbd] text-white font-bold rounded-xl text-xs"
                   leftIcon={<PlusCircle className="w-3.5 h-3.5" />}
                 >
@@ -1273,7 +1285,7 @@ export default function ForumPage() {
 
       {/* ── MODAL ĐẶT CÂU HỎI MỚI (TASK #12 & TASK #11) ── */}
       <ForumAskQuestionModal
-        isOpen={isNewPostModalOpen}
+        isOpen={Boolean(loggedInUserId) && isNewPostModalOpen}
         onClose={() => setIsNewPostModalOpen(false)}
         onPostCreated={handlePostCreated}
         defaultSubject={selectedSubject !== 'Tất cả' ? selectedSubject : 'Toán Học'}
