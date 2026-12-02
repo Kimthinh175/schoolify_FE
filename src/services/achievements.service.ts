@@ -45,6 +45,12 @@ export interface UnlockedAchievementPayload {
 
 export type AchievementRewardType = 'LIGHTNING' | 'GEM' | 'BOTH';
 
+export interface AchievementConditionInput {
+  ruleType: string;
+  threshold: number;
+  label?: string;
+}
+
 export interface AchievementItem {
   id: string;
   code: string;
@@ -55,6 +61,7 @@ export interface AchievementItem {
   ruleType: string;
   effectiveRuleType?: string;
   ruleLabel?: string;
+  conditions?: AchievementConditionInput[];
   threshold: number;
   currentProgress?: number;
   badgeTitle?: string | null;
@@ -96,6 +103,7 @@ export interface AdminAchievementItem {
   ruleType: string;
   effectiveRuleType?: string;
   ruleLabel?: string;
+  conditions?: AchievementConditionInput[];
   threshold: number;
   rewardType: AchievementRewardType;
   rewardValue: number;
@@ -139,6 +147,7 @@ export interface SaveAchievementPayload {
   category?: string;
   ruleType?: string;
   threshold?: number;
+  conditions?: AchievementConditionInput[];
   rewardType?: AchievementRewardType;
   rewardValue?: number;
   rewardAmount?: number;
@@ -446,6 +455,7 @@ export const achievementsService = {
         rule_type: body.ruleType,
         ruleType: body.ruleType,
         threshold: body.threshold,
+        conditions: body.conditions,
         reward_type: derivedType,
         rewardType: derivedType,
         reward_value: derivedValue,
@@ -497,6 +507,7 @@ export const achievementsService = {
         rule_type: body.ruleType,
         ruleType: body.ruleType,
         threshold: body.threshold,
+        conditions: body.conditions,
         reward_type: derivedType,
         rewardType: derivedType,
         reward_value: derivedValue,

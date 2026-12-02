@@ -355,39 +355,42 @@ export default function StudentAchievementsPage() {
                         Đủ {ach.completedTasksCount ?? 0}/{ach.tasks.length} điều kiện
                       </span>
                     </div>
-                    {ach.tasks.map((task) => (
-                      <div key={task.id} className="text-xs flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          {task.completed || ach.unlocked ? (
-                            <CheckCircle2 className="w-3.5 h-3.5 text-[#00B8DD] shrink-0" />
-                          ) : (
-                            <div className="w-3.5 h-3.5 rounded-full border border-slate-300 dark:border-slate-600 shrink-0" />
-                          )}
+                    {ach.tasks.map((task) => {
+                      const isDone = Boolean(task.completed || ach.unlocked);
+                      return (
+                        <div key={task.id} className="text-xs flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            {isDone ? (
+                              <CheckCircle2 className="w-3.5 h-3.5 text-[#00B8DD] shrink-0" />
+                            ) : (
+                              <div className="w-3.5 h-3.5 rounded-full border border-slate-300 dark:border-slate-600 shrink-0" />
+                            )}
+                            <span
+                              className={cn(
+                                'truncate',
+                                isDone
+                                  ? 'text-slate-900 dark:text-white font-semibold'
+                                  : 'text-slate-500 dark:text-slate-400'
+                              )}
+                            >
+                              {task.label}
+                            </span>
+                          </div>
                           <span
                             className={cn(
-                              'truncate',
-                              task.completed
-                                ? 'text-slate-900 dark:text-white font-semibold'
-                                : 'text-slate-500 dark:text-slate-400'
+                              'text-[11px] tabular-nums shrink-0 font-bold',
+                              isDone
+                                ? 'text-[#0089A7] dark:text-[#5CE1FF]'
+                                : 'text-slate-400'
                             )}
                           >
-                            {task.label}
+                            {isDone
+                              ? `${task.target}/${task.target} ✓`
+                              : `${task.current ?? 0}/${task.target}`}
                           </span>
                         </div>
-                        <span
-                          className={cn(
-                            'text-[11px] tabular-nums shrink-0 font-bold',
-                            task.completed
-                              ? 'text-[#0089A7] dark:text-[#5CE1FF]'
-                              : 'text-slate-400'
-                          )}
-                        >
-                          {task.completed
-                            ? `${task.target}/${task.target} ✓`
-                            : `${task.current ?? 0}/${task.target}`}
-                        </span>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 ) : (
                   <div className="bg-slate-50/90 dark:bg-slate-800/50 p-2.5 rounded-xl border border-slate-200/60 dark:border-slate-800 mb-2 flex items-center justify-between gap-2 text-xs">

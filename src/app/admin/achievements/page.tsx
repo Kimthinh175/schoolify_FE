@@ -28,6 +28,7 @@ import {
   AdminAchievementItem,
   AdminAchievementsStatsResponse,
   AchievementCategoryDefinition,
+  AchievementConditionInput,
   AchievementRuleDefinition,
   formatAchievementRewardText,
   getAchievementRewards,
@@ -261,11 +262,12 @@ export default function AdminAchievementsPage() {
       id: '',
       code: '',
       title: '',
-      description: 'Hoàn thành 1 trong các điều kiện...',
+      description: '',
       icon: '🏆',
       category: 'LEARNING',
       ruleType: 'EXAM_COUNT',
       threshold: 1,
+      conditions: [{ ruleType: 'EXAM_COUNT', threshold: 1 }],
       rewardType: 'GEM',
       rewardValue: 2,
       rewardAmount: 2,
@@ -280,8 +282,27 @@ export default function AdminAchievementsPage() {
 
   const openEditModal = (item: AdminAchievementItem) => {
     const { lightning, gem } = getAchievementRewards(item);
+    const initialConditions: AchievementConditionInput[] =
+      item.category === 'TIER'
+        ? []
+        : item.conditions && item.conditions.length > 0
+          ? item.conditions.map((c) => ({
+              ruleType: c.ruleType,
+              threshold: Math.max(1, Number(c.threshold) || 1),
+              label: c.label,
+            }))
+          : [
+              {
+                ruleType:
+                  item.ruleType && !item.ruleType.startsWith('MULTI:')
+                    ? item.ruleType
+                    : item.effectiveRuleType || 'EXAM_COUNT',
+                threshold: Math.max(1, Number(item.threshold) || 1),
+              },
+            ];
     setEditingItem({
       ...item,
+      conditions: initialConditions,
       rewardLightning: lightning,
       rewardGem: gem,
     });
@@ -295,13 +316,39 @@ export default function AdminAchievementsPage() {
       return;
     }
 
+    const isTier = editingItem.category === 'TIER';
+    const normalizedConditions: AchievementConditionInput[] | undefined = isTier
+      ? undefined
+      : (editingItem.conditions && editingItem.conditions.length > 0
+          ? editingItem.conditions
+          : [{ ruleType: editingItem.ruleType || 'EXAM_COUNT', threshold: editingItem.threshold || 1 }]
+        ).map((c) => ({
+          ruleType: c.ruleType || 'EXAM_COUNT',
+          threshold: Math.max(1, Math.floor(Number(c.threshold) || 1)),
+        }));
+
+    const payload = {
+      ...editingItem,
+      conditions: normalizedConditions,
+      ruleType: isTier
+        ? editingItem.ruleType
+        : normalizedConditions && normalizedConditions.length === 1
+          ? normalizedConditions[0].ruleType
+          : editingItem.ruleType,
+      threshold: isTier
+        ? Math.max(1, Number(editingItem.threshold) || 1)
+        : normalizedConditions && normalizedConditions.length > 1
+          ? normalizedConditions.length
+          : normalizedConditions?.[0]?.threshold || 1,
+    };
+
     setIsSaving(true);
     try {
       if (editingItem.id) {
-        await achievementsService.updateAchievement(editingItem.id, editingItem);
+        await achievementsService.updateAchievement(editingItem.id, payload);
         toast.success(`Đã cập nhật danh hiệu "${editingItem.title}"`);
       } else {
-        await achievementsService.createAchievement(editingItem);
+        await achievementsService.createAchievement(payload);
         toast.success(`Đã tạo mới danh hiệu "${editingItem.title}"`);
       }
       setIsEditModalOpen(false);
@@ -774,6 +821,23 @@ export default function AdminAchievementsPage() {
                                 <Zap className="w-3 h-3 text-[#00B8DD]" />
                                 Hoàn thành đủ cả 3 điều kiện trên mới nhận thưởng &amp; huy hiệu
                               </span>
+                            ) : item.conditions && item.conditions.length > 1 ? (
+                              <div className="mt-1.5 space-y-1">
+                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0089A7] dark:text-[#5CE1FF]">
+                                  <Zap className="w-3 h-3 text-[#00B8DD]" />
+                                  Hoàn thành đủ {item.conditions.length}/{item.conditions.length} điều kiện:
+                                </span>
+                                <div className="flex flex-wrap gap-1">
+                                  {item.conditions.map((cond, idx) => (
+                                    <span
+                                      key={`${cond.ruleType}-${idx}`}
+                                      className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-slate-700"
+                                    >
+                                      {cond.label || `${cond.ruleType} (${cond.threshold})`}
+                                    </span>
+                                  ))}
+                                </div>
+                              </div>
                             ) : (
                               <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0089A7] dark:text-[#5CE1FF] mt-1">
                                 <Zap className="w-3 h-3 text-[#00B8DD]" />
@@ -1365,56 +1429,178 @@ export default function AdminAchievementsPage() {
               </div>
             </div>
 
-            {editingItem.category !== 'TIER' && (
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  Loại Điều Kiện:
-                </label>
-                <select
-                  value={editingItem.ruleType || 'EXAM_COUNT'}
-                  onChange={(e) => {
-                    const nextRuleCode = e.target.value;
-                    const ruleDef = ruleCatalog.find((r) => r.code === nextRuleCode);
-                    setEditingItem((prev) => {
-                      if (!prev) return prev;
-                      const thresholdVal = Math.max(1, Number(prev.threshold) || 1);
-                      const autoDesc =
-                        !prev.id && (!prev.description || prev.description.trim() === '') && ruleDef
-                          ? ruleDef.descriptionTemplate.replace('{threshold}', String(thresholdVal))
-                          : prev.description;
-                      return {
+            {editingItem.category !== 'TIER' && (() => {
+              const FALLBACK_RULES = [
+                { code: 'EXAM_COUNT', label: 'Hoàn thành bài luyện thi (Toán / Tin)' },
+                { code: 'HIGH_SCORE_8_COUNT', label: 'Đạt điểm ≥ 8 bài luyện thi' },
+                { code: 'HIGH_SCORE_COUNT', label: 'Đạt điểm ≥ 8.5 bài luyện thi' },
+                { code: 'PERFECT_SCORE', label: 'Đạt điểm 10 tuyệt đối' },
+                { code: 'FORUM_POST_COUNT', label: 'Đăng bài viết trên Diễn đàn' },
+                { code: 'FORUM_COMMENT_COUNT', label: 'Bình luận / trả lời trên Diễn đàn' },
+                { code: 'DAILY_CLAIM', label: 'Điểm danh nhận Tia Sáng' },
+                { code: 'STREAK_DAYS', label: 'Học liên tục N ngày' },
+                { code: 'LOGIN_COUNT', label: 'Đăng nhập hệ thống' },
+                { code: 'TOP1_LEADERBOARD', label: 'Đạt Top 1 Bảng Xếp Hạng' },
+                { code: 'CUSTOM', label: 'Tự động nhận diện theo mô tả / Trao tay' },
+              ];
+              const ruleOptions =
+                ruleCatalog.length > 0
+                  ? ruleCatalog.map((r) => ({ code: r.code, label: r.label }))
+                  : FALLBACK_RULES;
+              const currentConditions: AchievementConditionInput[] =
+                editingItem.conditions && editingItem.conditions.length > 0
+                  ? editingItem.conditions
+                  : [
+                      {
+                        ruleType: editingItem.ruleType || 'EXAM_COUNT',
+                        threshold: Math.max(1, Number(editingItem.threshold) || 1),
+                      },
+                    ];
+
+              const updateConditionAt = (
+                idx: number,
+                patch: Partial<AchievementConditionInput>
+              ) => {
+                setEditingItem((prev) => {
+                  if (!prev) return prev;
+                  const base =
+                    prev.conditions && prev.conditions.length > 0
+                      ? [...prev.conditions]
+                      : [
+                          {
+                            ruleType: prev.ruleType || 'EXAM_COUNT',
+                            threshold: Math.max(1, Number(prev.threshold) || 1),
+                          },
+                        ];
+                  base[idx] = { ...base[idx], ...patch };
+                  return {
+                    ...prev,
+                    conditions: base,
+                    ruleType: base[0]?.ruleType || prev.ruleType,
+                    threshold:
+                      base.length > 1
+                        ? base.length
+                        : Math.max(1, Number(base[0]?.threshold) || 1),
+                  };
+                });
+              };
+
+              const addConditionRow = () => {
+                const usedCodes = new Set(currentConditions.map((c) => c.ruleType));
+                const nextRule =
+                  ruleOptions.find((r) => !usedCodes.has(r.code) && r.code !== 'CUSTOM') ||
+                  ruleOptions[0];
+                const nextList = [
+                  ...currentConditions,
+                  { ruleType: nextRule.code, threshold: 1 },
+                ];
+                setEditingItem((prev) =>
+                  prev
+                    ? {
                         ...prev,
-                        ruleType: nextRuleCode,
-                        description: autoDesc,
-                      };
-                    });
-                  }}
-                  className="w-full h-9 px-2.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#00B8DD]"
-                >
-                  {ruleCatalog.length > 0 ? (
-                    ruleCatalog.map((rule) => (
-                      <option key={rule.code} value={rule.code}>
-                        {rule.label}
-                      </option>
-                    ))
-                  ) : (
-                    <>
-                      <option value="EXAM_COUNT">Hoàn thành bài luyện thi (Toán / Tin)</option>
-                      <option value="HIGH_SCORE_8_COUNT">Đạt điểm ≥ 8 bài luyện thi</option>
-                      <option value="HIGH_SCORE_COUNT">Đạt điểm ≥ 8.5 bài luyện thi</option>
-                      <option value="PERFECT_SCORE">Đạt điểm 10 tuyệt đối</option>
-                      <option value="FORUM_POST_COUNT">Đăng bài viết trên Diễn đàn</option>
-                      <option value="FORUM_COMMENT_COUNT">Bình luận / trả lời trên Diễn đàn</option>
-                      <option value="DAILY_CLAIM">Điểm danh nhận Tia Sáng</option>
-                      <option value="STREAK_DAYS">Học liên tục N ngày</option>
-                      <option value="LOGIN_COUNT">Đăng nhập hệ thống</option>
-                      <option value="TOP1_LEADERBOARD">Đạt Top 1 Bảng Xếp Hạng</option>
-                      <option value="CUSTOM">Tự động nhận diện theo mô tả / Trao tay</option>
-                    </>
+                        conditions: nextList,
+                        threshold: nextList.length,
+                      }
+                    : prev
+                );
+              };
+
+              const removeConditionRow = (idx: number) => {
+                if (currentConditions.length <= 1) return;
+                const nextList = currentConditions.filter((_, i) => i !== idx);
+                setEditingItem((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        conditions: nextList,
+                        ruleType: nextList[0]?.ruleType || prev.ruleType,
+                        threshold:
+                          nextList.length > 1
+                            ? nextList.length
+                            : Math.max(1, Number(nextList[0]?.threshold) || 1),
+                      }
+                    : prev
+                );
+              };
+
+              return (
+                <div className="space-y-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/30 p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      Loại Điều Kiện ({currentConditions.length}):
+                    </label>
+                    <button
+                      type="button"
+                      onClick={addConditionRow}
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0089A7] dark:text-[#5CE1FF] hover:text-[#00B8DD] px-2 py-1 rounded-lg bg-[#00B8DD]/10 hover:bg-[#00B8DD]/15 border border-[#00B8DD]/25 transition-colors cursor-pointer"
+                    >
+                      <Plus className="w-3 h-3" />
+                      Thêm điều kiện
+                    </button>
+                  </div>
+
+                  <div className="space-y-2">
+                    {currentConditions.map((cond, idx) => (
+                      <div
+                        key={`cond-${idx}`}
+                        className="flex items-center gap-2"
+                      >
+                        <span className="w-5 h-5 rounded-full bg-[#00B8DD]/15 text-[#0089A7] dark:text-[#5CE1FF] text-[10px] font-extrabold flex items-center justify-center shrink-0">
+                          {idx + 1}
+                        </span>
+                        <select
+                          value={cond.ruleType || 'EXAM_COUNT'}
+                          onChange={(e) =>
+                            updateConditionAt(idx, { ruleType: e.target.value })
+                          }
+                          className="flex-1 min-w-0 h-9 px-2.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#00B8DD]"
+                        >
+                          {ruleOptions.map((rule) => (
+                            <option key={rule.code} value={rule.code}>
+                              {rule.label}
+                            </option>
+                          ))}
+                        </select>
+                        <div className="relative w-20 shrink-0">
+                          <Input
+                            type="number"
+                            min={1}
+                            value={cond.threshold ?? 1}
+                            onChange={(e) =>
+                              updateConditionAt(idx, {
+                                threshold: Math.max(1, Number(e.target.value) || 1),
+                              })
+                            }
+                            title="Mốc cần đạt"
+                            className="h-9 text-xs text-center font-semibold"
+                          />
+                        </div>
+                        {currentConditions.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => removeConditionRow(idx)}
+                            title="Xóa điều kiện này"
+                            className="h-9 w-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-400 hover:text-rose-500 hover:border-rose-300 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+
+                  {currentConditions.length > 1 && (
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Học sinh cần hoàn thành đủ{' '}
+                      <strong className="text-slate-700 dark:text-slate-200">
+                        {currentConditions.length}/{currentConditions.length} điều kiện
+                      </strong>{' '}
+                      trên mới mở khóa &amp; nhận thưởng.
+                    </p>
                   )}
-                </select>
-              </div>
-            )}
+                </div>
+              );
+            })()}
 
             <div className="space-y-1">
               <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
@@ -1433,7 +1619,12 @@ export default function AdminAchievementsPage() {
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+            <div
+              className={cn(
+                'grid grid-cols-1 gap-3 items-end',
+                editingItem.category === 'TIER' ? 'sm:grid-cols-3' : 'sm:grid-cols-2'
+              )}
+            >
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 whitespace-nowrap">
                   <TiaSangIcon className="w-3.5 h-3.5 shrink-0" flat />
@@ -1508,22 +1699,24 @@ export default function AdminAchievementsPage() {
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 whitespace-nowrap">
-                  <span>Ngưỡng Tiêu Chí:</span>
-                </label>
-                <Input
-                  type="number"
-                  min={1}
-                  value={editingItem.threshold ?? 1}
-                  onChange={(e) =>
-                    setEditingItem((prev) =>
-                      prev ? { ...prev, threshold: Number(e.target.value) } : prev
-                    )
-                  }
-                  className="h-9 text-xs"
-                />
-              </div>
+              {editingItem.category === 'TIER' && (
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 whitespace-nowrap">
+                    <span>Ngưỡng Tiêu Chí:</span>
+                  </label>
+                  <Input
+                    type="number"
+                    min={1}
+                    value={editingItem.threshold ?? 1}
+                    onChange={(e) =>
+                      setEditingItem((prev) =>
+                        prev ? { ...prev, threshold: Number(e.target.value) } : prev
+                      )
+                    }
+                    className="h-9 text-xs"
+                  />
+                </div>
+              )}
             </div>
           </div>
         )}
