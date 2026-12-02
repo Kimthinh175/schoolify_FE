@@ -778,25 +778,9 @@ export function ForumCommentSection({
     const trimmed = content.trim();
     const hasAttachments = attachedImages.length > 0;
 
-    // Bộ lọc kiểm tra chất lượng lời giải & chống bình luận tào lao / spam
     if (!hasAttachments) {
       if (!trimmed) {
-        setCommentError('Vui lòng nhập nội dung lời giải chi tiết hoặc đính kèm ảnh bài giải.');
-        return;
-      }
-      if (trimmed.length < 15) {
-        setCommentError(
-          'Lời giải quá ngắn hoặc chưa rõ ràng (tối thiểu 15 ký tự). Vui lòng trình bày chi tiết các bước biến đổi hoặc giải thích cụ thể để hỗ trợ bạn học nhé!'
-        );
-        return;
-      }
-      if (/(.)\1{5,}/.test(trimmed)) {
-        setCommentError('Nội dung chứa chuỗi ký tự lặp vô nghĩa (spam). Vui lòng nhập lời giải nghiêm túc!');
-        return;
-      }
-      const spamPatterns = ['asdfgh', 'qwerty', '123456', 'aaaaaa', 'bbbbbb', 'test test'];
-      if (spamPatterns.some((p) => trimmed.toLowerCase().includes(p))) {
-        setCommentError('Nội dung chứa ký tự gõ phím vô nghĩa (spam). Vui lòng nhập lời giải chi tiết!');
+        setCommentError('Vui lòng nhập nội dung bình luận hoặc đính kèm ảnh.');
         return;
       }
     }
@@ -955,19 +939,9 @@ export function ForumCommentSection({
 
     const trimmedReply = replyContent.trim();
     const hasReplyImages = replyImages.length > 0;
-    if (!hasReplyImages) {
-      if (!trimmedReply) {
-        alert('Vui lòng nhập nội dung phản hồi thảo luận.');
-        return;
-      }
-      if (trimmedReply.length < 3) {
-        alert('Nội dung phản hồi quá ngắn (tối thiểu 3 ký tự).');
-        return;
-      }
-      if (/(.)\1{5,}/.test(trimmedReply)) {
-        alert('Nội dung chứa ký tự lặp vô nghĩa (spam). Vui lòng nhập thảo luận nghiêm túc!');
-        return;
-      }
+    if (!hasReplyImages && !trimmedReply) {
+      toast.error('Vui lòng nhập nội dung phản hồi thảo luận.');
+      return;
     }
 
     let createdReplyId = `reply-${Date.now()}`;
