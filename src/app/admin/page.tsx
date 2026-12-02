@@ -9,7 +9,7 @@ import { toast } from 'sonner';
 
 export default function AdminEntryPage() {
   const router = useRouter();
-  const { user, currentRole, isAuthenticated, login, token } = useAuthStore();
+  const { user, currentRole, isAuthenticated, login, logout, token } = useAuthStore();
   const [authHydrated, setAuthHydrated] = React.useState(false);
 
   const [account, setAccount] = React.useState('');
@@ -20,17 +20,17 @@ export default function AdminEntryPage() {
 
   React.useEffect(() => {
     if (useAuthStore.persist?.hasHydrated?.()) {
-      setAuthHydrated(true);
-    } else {
-      const unsub = useAuthStore.persist?.onFinishHydration?.(() => {
-        setAuthHydrated(true);
-      });
-      const timer = setTimeout(() => setAuthHydrated(true), 150);
-      return () => {
-        unsub?.();
-        clearTimeout(timer);
-      };
+      const timer = setTimeout(() => setAuthHydrated(true), 0);
+      return () => clearTimeout(timer);
     }
+    const unsub = useAuthStore.persist?.onFinishHydration?.(() => {
+      setAuthHydrated(true);
+    });
+    const timer = setTimeout(() => setAuthHydrated(true), 150);
+    return () => {
+      unsub?.();
+      clearTimeout(timer);
+    };
   }, []);
 
   const isAdminRole = React.useMemo(() => {
@@ -40,19 +40,42 @@ export default function AdminEntryPage() {
     return uRole === 'SUPER_ADMIN' || uRole === 'ADMIN' || cRole === 'SUPER_ADMIN' || cRole === 'ADMIN';
   }, [user, currentRole]);
 
+  const hasRealJwt = React.useMemo(() => {
+    return typeof token === 'string' && token.trim().split('.').length === 3;
+  }, [token]);
+
+  const getRedirectTarget = React.useCallback(() => {
+    if (typeof window === 'undefined') return '/admin/dashboard';
+    const params = new URLSearchParams(window.location.search);
+    const redirect = params.get('redirect') || '';
+    if (redirect.startsWith('/admin/') && redirect !== '/admin/login') {
+      return redirect;
+    }
+    return '/admin/dashboard';
+  }, []);
+
   React.useEffect(() => {
     if (!authHydrated) return;
+
+    if (isAuthenticated && user && isAdminRole && !hasRealJwt) {
+      if (typeof document !== 'undefined') {
+        document.cookie = 'access_token=; path=/; max-age=0; SameSite=Lax';
+      }
+      logout();
+      return;
+    }
+
     if (isAuthenticated && user) {
-      if (isAdminRole) {
-        if (typeof document !== 'undefined' && token && !document.cookie.includes('access_token=')) {
+      if (isAdminRole && hasRealJwt) {
+        if (typeof document !== 'undefined') {
           document.cookie = `access_token=${token}; path=/; max-age=2592000; SameSite=Lax`;
         }
-        router.replace('/admin/dashboard');
-      } else {
+        router.replace(getRedirectTarget());
+      } else if (!isAdminRole) {
         router.replace('/403');
       }
     }
-  }, [authHydrated, isAuthenticated, user, isAdminRole, token, router]);
+  }, [authHydrated, isAuthenticated, user, isAdminRole, hasRealJwt, token, logout, router, getRedirectTarget]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -71,6 +94,7 @@ export default function AdminEntryPage() {
 
       const res = await fetch('/api/v1/auth/login', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           email: emailToLogin,
@@ -79,38 +103,47 @@ export default function AdminEntryPage() {
       });
 
       const data = await res.json().catch(() => null);
-      if (!res.ok || !data?.user) {
-        const msg = Array.isArray(data?.message)
-          ? data.message.join(', ')
-          : data?.message || 'Tài khoản hoặc mật khẩu không chính xác.';
-        setErrorMessage(msg);
+
+      if (res.ok && data?.user) {
+        const loggedRole = String(data.user.role || '').toUpperCase();
+        if (loggedRole !== 'SUPER_ADMIN' && loggedRole !== 'ADMIN') {
+          login(data.user, data.accessToken || '');
+          router.replace('/403');
+          return;
+        }
+
+        const tokenToSave = typeof data.accessToken === 'string' ? data.accessToken.trim() : '';
+        if (tokenToSave.split('.').length !== 3) {
+          setErrorMessage('Backend không trả về JWT hợp lệ. Vui lòng kiểm tra dịch vụ xác thực.');
+          return;
+        }
+
+        if (typeof document !== 'undefined') {
+          document.cookie = `access_token=${tokenToSave}; path=/; max-age=2592000; SameSite=Lax`;
+        }
+
+        login(data.user, tokenToSave, 'SUPER_ADMIN');
+        toast.success('Đăng nhập Quản trị viên thành công!');
+        router.replace(getRedirectTarget());
         return;
       }
 
-      const loggedRole = String(data.user.role || '').toUpperCase();
-      if (loggedRole !== 'SUPER_ADMIN' && loggedRole !== 'ADMIN') {
-        login(data.user, data.accessToken || '');
-        router.replace('/403');
-        return;
-      }
-
-      const tokenToSave = data.accessToken || '';
-      if (typeof document !== 'undefined' && tokenToSave) {
-        document.cookie = `access_token=${tokenToSave}; path=/; max-age=2592000; SameSite=Lax`;
-      }
-
-      login(data.user, tokenToSave, 'SUPER_ADMIN');
-      toast.success('Đăng nhập Quản trị viên thành công!');
-      router.replace('/admin/dashboard');
-    } catch (err: any) {
-      setErrorMessage(err?.message || 'Không thể kết nối máy chủ xác thực.');
+      const msg = Array.isArray(data?.message)
+        ? data.message.join(', ')
+        : data?.message || 'Tài khoản hoặc mật khẩu không chính xác.';
+      setErrorMessage(msg);
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Không thể kết nối máy chủ xác thực Backend.';
+      setErrorMessage(msg);
     } finally {
       setIsLoading(false);
     }
   };
 
-  // Khi đang kiểm tra trạng thái đăng nhập hoặc đang redirect (đã login)
-  if (!authHydrated || (isAuthenticated && user)) {
+  if (!authHydrated || (isAuthenticated && user && isAdminRole && hasRealJwt)) {
     return (
       <div className="min-h-screen w-full bg-slate-950 flex items-center justify-center">
         <RefreshCw className="w-6 h-6 animate-spin text-[#00B8DD]" />
@@ -175,6 +208,7 @@ export default function AdminEntryPage() {
                 onClick={() => setShowPassword(!showPassword)}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 p-1 cursor-pointer"
                 tabIndex={-1}
+                aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
               >
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
@@ -184,12 +218,12 @@ export default function AdminEntryPage() {
           <Button
             type="submit"
             disabled={isLoading}
-            className="w-full bg-[#00B8DD] hover:bg-[#009ec0] text-white font-bold py-2.5 rounded-xl h-11 text-sm cursor-pointer"
+            className="w-full h-11 rounded-xl bg-[#00B8DD] hover:bg-[#00A2C4] text-slate-950 font-extrabold text-sm shadow-lg shadow-[#00B8DD]/20 cursor-pointer"
           >
             {isLoading ? (
               <span className="inline-flex items-center gap-2">
                 <RefreshCw className="w-4 h-4 animate-spin" />
-                Đang đăng nhập...
+                Đang xác thực...
               </span>
             ) : (
               'Đăng Nhập'

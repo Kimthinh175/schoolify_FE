@@ -1,3 +1,9 @@
+import { useNotificationsStore } from '@/store/notifications.store';
+import {
+  notifyUnlockedAchievements,
+  UnlockedAchievementPayload,
+} from '@/services/achievements.service';
+
 export interface ExamPointsQuotaItem {
   code: 'BASIC' | 'MEDIUM' | 'ADVANCED';
   label: string;
@@ -296,8 +302,11 @@ export const examPointsService = {
       }),
     });
     const json = await res.json();
-    if (json?.data?.currentPoints !== undefined) {
+    if (json?.data?.currentPoints !== undefined || json?.data?.diamonds !== undefined) {
       notifyExamPointsUpdated(json.data.currentPoints, json.data.diamonds);
+    }
+    if (res.ok && Array.isArray(json?.data?.unlockedAchievements) && json.data.unlockedAchievements.length > 0) {
+      notifyUnlockedAchievements(json.data.unlockedAchievements as UnlockedAchievementPayload[]);
     }
     return json;
   },
@@ -362,6 +371,12 @@ export const examPointsService = {
     const json = await res.json();
     if (res.ok && (json?.data?.currentPoints !== undefined || json?.data?.diamonds !== undefined)) {
       notifyExamPointsUpdated(json.data.currentPoints, json.data.diamonds);
+    }
+    if (res.ok && typeof window !== 'undefined') {
+      useNotificationsStore.getState().syncFromBackend().catch(() => {});
+      if (Array.isArray(json?.data?.unlockedAchievements) && json.data.unlockedAchievements.length > 0) {
+        notifyUnlockedAchievements(json.data.unlockedAchievements as UnlockedAchievementPayload[]);
+      }
     }
     return { ok: res.ok, status: res.status, ...json };
   },

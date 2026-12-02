@@ -26,7 +26,8 @@ import { initAuthPopupSession, notifyAuthSuccessAndKillPopup } from '@/lib/auth-
 function StudentLoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const returnUrl = searchParams.get('returnUrl') || '/luyen-thi';
+  const rawReturnUrl = searchParams.get('returnUrl') || '/luyen-thi';
+  const returnUrl = rawReturnUrl.startsWith('/admin') ? '/luyen-thi' : rawReturnUrl;
   const isRedirectedFromExam =
     returnUrl.includes('exam-room') ||
     returnUrl.includes('olympiad') ||
@@ -38,6 +39,7 @@ function StudentLoginForm() {
   const [phone, setPhone] = React.useState('0987654321');
   const [otpCode, setOtpCode] = React.useState('');
   const [otpSent, setOtpSent] = React.useState(false);
+  const [devOtpHint, setDevOtpHint] = React.useState<string | null>(null);
   const [countdown, setCountdown] = React.useState(0);
 
   const [isLoading, setIsLoading] = React.useState(false);
@@ -73,12 +75,20 @@ function StudentLoginForm() {
         toast.error('Gửi OTP thất bại', { description: msg });
         return;
       }
+      const receivedDevOtp = typeof data?.devOtp === 'string' && data.devOtp.trim() ? data.devOtp.trim() : null;
       setOtpSent(true);
       setOtpCode('');
+      setDevOtpHint(receivedDevOtp);
       setCountdown(60);
-      toast.success('Đã gửi mã OTP!', {
-        description: 'Vui lòng kiểm tra tin nhắn điện thoại và nhập mã 6 chữ số.',
-      });
+      toast.success(
+        receivedDevOtp ? `Mã OTP của bạn: ${receivedDevOtp}` : 'Đã gửi mã OTP!',
+        {
+          description: receivedDevOtp
+            ? `Nhập mã ${receivedDevOtp} vào ô bên dưới để đăng nhập (hiệu lực 5 phút).`
+            : 'Vui lòng kiểm tra tin nhắn điện thoại và nhập mã 6 chữ số.',
+          duration: receivedDevOtp ? 15000 : 5000,
+        }
+      );
     } catch (err: any) {
       setErrorMsg(err?.message || 'Lỗi kết nối khi gửi OTP.');
     }
@@ -93,8 +103,12 @@ function StudentLoginForm() {
     }
     setIsLoading(true);
     try {
+      if (typeof document !== 'undefined') {
+        document.cookie = 'access_token=; path=/; max-age=0; SameSite=Lax';
+      }
       const res = await fetch('/api/v1/auth/verify-otp', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           phone: phone.trim(),
@@ -222,14 +236,31 @@ function StudentLoginForm() {
           </div>
 
           {otpSent ? (
-            <div className="space-y-1.5 animate-in fade-in duration-200">
+            <div className="space-y-2 animate-in fade-in duration-200">
+              {devOtpHint && (
+                <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 flex items-center justify-between gap-2 text-xs">
+                  <div className="text-emerald-800 dark:text-emerald-200">
+                    Mã OTP test:{' '}
+                    <span className="font-mono font-black tracking-widest text-sm text-emerald-700 dark:text-emerald-300">
+                      {devOtpHint}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setOtpCode(devOtpHint)}
+                    className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer transition-colors"
+                  >
+                    Điền nhanh
+                  </button>
+                </div>
+              )}
               <div className="flex items-center justify-between text-xs">
                 <label className="font-bold text-slate-700 dark:text-slate-300">
                   Nhập Mã OTP (6 Chữ Số)
                 </label>
                 <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1">
                   <CheckCircle2 className="w-3 h-3" />
-                  Đã gửi qua tin nhắn
+                  {devOtpHint ? 'Mã OTP đã sẵn sàng' : 'Đã gửi qua tin nhắn'}
                 </span>
               </div>
               <Input

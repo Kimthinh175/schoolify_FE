@@ -135,6 +135,7 @@ export default function AdminForumPage() {
   const [gradeFilter, setGradeFilter] = React.useState('ALL');
   const [statusFilter, setStatusFilter] = React.useState('ALL');
   const [reportStatusFilter, setReportStatusFilter] = React.useState<string>('ALL');
+  const [previewEvidenceUrl, setPreviewEvidenceUrl] = React.useState<string | null>(null);
 
   // Dữ liệu quản trị bài viết: Khởi tạo với 20 câu seed chuẩn mới nhất từ Huân kèm override Ghim/Khóa/Ẩn
   const [posts, setPosts] = React.useState<AdminForumPost[]>(() =>
@@ -994,18 +995,22 @@ export default function AdminForumPage() {
                     )}
 
                     {rep.evidenceUrls && rep.evidenceUrls.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5">
+                      <div className="flex flex-wrap gap-2 pt-1">
                         {rep.evidenceUrls.map((url, i) => (
-                          <a
+                          <button
                             key={i}
-                            href={url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#00B8DD] hover:underline"
+                            type="button"
+                            onClick={() => setPreviewEvidenceUrl(url)}
+                            className="group relative rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 hover:border-[#00B8DD] transition-colors cursor-pointer"
+                            title={`Xem ảnh bằng chứng #${i + 1}`}
                           >
-                            <ExternalLink className="w-3 h-3" />
-                            <span>Bằng chứng #{i + 1}</span>
-                          </a>
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={url}
+                              alt={`Bằng chứng #${i + 1}`}
+                              className="w-16 h-12 object-cover"
+                            />
+                          </button>
                         ))}
                       </div>
                     )}
@@ -1124,18 +1129,22 @@ export default function AdminForumPage() {
                             </p>
                           )}
                           {rep.evidenceUrls && rep.evidenceUrls.length > 0 && (
-                            <div className="flex flex-wrap gap-2 mt-1">
+                            <div className="flex flex-wrap items-center gap-2 mt-1.5">
                               {rep.evidenceUrls.map((url, i) => (
-                                <a
+                                <button
                                   key={i}
-                                  href={url}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#00B8DD] hover:underline"
+                                  type="button"
+                                  onClick={() => setPreviewEvidenceUrl(url)}
+                                  className="group relative rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 hover:border-[#00B8DD] transition-colors cursor-pointer"
+                                  title={`Xem ảnh bằng chứng #${i + 1}`}
                                 >
-                                  <ExternalLink className="w-3 h-3" />
-                                  <span>Xem bằng chứng #{i + 1}</span>
-                                </a>
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img
+                                    src={url}
+                                    alt={`Bằng chứng #${i + 1}`}
+                                    className="w-14 h-10 object-cover"
+                                  />
+                                </button>
                               ))}
                             </div>
                           )}
@@ -1245,6 +1254,40 @@ export default function AdminForumPage() {
               </table>
             </div>
           </Card>
+        </div>
+      )}
+
+      {/* Modal xem phóng to ảnh bằng chứng vi phạm */}
+      {previewEvidenceUrl && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setPreviewEvidenceUrl(null)}
+        >
+          <div
+            className="relative max-w-3xl w-full bg-white dark:bg-slate-900 rounded-2xl p-3 border border-slate-200 dark:border-slate-800 shadow-2xl space-y-2"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-1">
+              <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                Ảnh bằng chứng báo cáo vi phạm
+              </span>
+              <button
+                type="button"
+                onClick={() => setPreviewEvidenceUrl(null)}
+                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <XCircle className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="max-h-[75vh] overflow-auto rounded-xl bg-slate-100 dark:bg-slate-950 flex items-center justify-center">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={previewEvidenceUrl}
+                alt="Ảnh bằng chứng vi phạm"
+                className="max-w-full max-h-[75vh] object-contain"
+              />
+            </div>
+          </div>
         </div>
       )}
     </div>
