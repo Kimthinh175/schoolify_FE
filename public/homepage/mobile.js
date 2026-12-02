@@ -2709,11 +2709,6 @@
     origParent.insertBefore(dock, backBtn);
     dock.appendChild(backBtn);
 
-    const navGroup = document.createElement('div');
-    navGroup.className = 'scroll-nav-group';
-    navGroup.setAttribute('role', 'group');
-    navGroup.setAttribute('aria-label', 'Điều hướng từng phần và tự động lướt');
-
     const prevBtn = document.createElement('button');
     prevBtn.type = 'button';
     prevBtn.className = 'scroll-step-btn scroll-step-btn--up';
@@ -2743,17 +2738,23 @@
     nextBtn.innerHTML =
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
 
-    navGroup.appendChild(prevBtn);
-    navGroup.appendChild(autoBtn);
-    navGroup.appendChild(nextBtn);
-    dock.appendChild(navGroup);
+    dock.appendChild(prevBtn);
+    dock.appendChild(autoBtn);
+    dock.appendChild(nextBtn);
 
     let autoActive = false;
     let autoRaf = 0;
     let autoFinishTimer = 0;
     let autoStartedAt = 0;
-    let navTargetY = null;
-    let navPendingUntil = 0;
+    let stepActive = false;
+    let stepRaf = 0;
+    let stepTargetY = null;
+    let stepOnArrive = null;
+    let stepMap = null;
+    let stepCurY = 0;
+    let stepSpeed = 0;
+    let stepLastNow = 0;
+    let stepStartedAt = 0;
 
     const getScrollY = () => window.scrollY || document.documentElement.scrollTop || 0;
     const getMaxScroll = () =>
@@ -2768,16 +2769,34 @@
     const checkChatOpen = () => {
       const chatOpen = document.querySelector('[data-chat-open], [aria-label="Đóng hộp thoại"], [placeholder*="Nhập câu hỏi"]');
       dock.classList.toggle('is-chat-open', Boolean(chatOpen));
-      if (chatOpen && autoActive) stopAuto(false, true);
+      if (chatOpen) {
+        if (autoActive) stopAuto(false, true);
+        if (stepActive) stopStep();
+      }
     };
 
     const setAutoUi = (on) => {
       autoBtn.classList.toggle('is-active', on);
-      navGroup.classList.toggle('is-auto-active', on);
       autoBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
       autoBtn.setAttribute('aria-label', on ? 'Tạm dừng tự động lướt' : 'Bật chế độ tự động lướt');
       autoBtn.title = on ? 'Tạm dừng tự lướt' : 'Tự động lướt trang';
     };
+
+    function stopStep() {
+      if (!stepActive && !stepRaf) return;
+      stepActive = false;
+      cancelAnimationFrame(stepRaf);
+      stepRaf = 0;
+      stepTargetY = null;
+      stepOnArrive = null;
+      stepMap = null;
+      stepSpeed = 0;
+      prevBtn.classList.remove('is-stepping');
+      nextBtn.classList.remove('is-stepping');
+      if (!autoActive) {
+        document.documentElement.removeAttribute('data-auto-scrolling');
+      }
+    }
 
     const buildSectionStops = () => {
       const y = getScrollY();
@@ -2794,15 +2813,26 @@
         });
       };
 
+      let cdTop = vh;
+      let pinDist = vh * 1.9;
       const chuyenDich = document.getElementById('chuyen-dich');
       if (chuyenDich) {
         const cdRect = chuyenDich.getBoundingClientRect();
-        const cdTop = Math.max(0, cdRect.top + y);
-        const pinDist = chuyenDich.offsetHeight > vh ? chuyenDich.offsetHeight - vh : vh * 1.9;
+        cdTop = Math.max(0, cdRect.top + y);
+        pinDist = chuyenDich.offsetHeight > vh ? chuyenDich.offsetHeight - vh : vh * 1.9;
         addStop(cdTop + Math.round(pinDist * 0.44));
+        addStop(cdTop + Math.round(pinDist * 0.74));
       }
+      const cdEnd = cdTop + pinDist;
 
+      let oriTop = cdEnd;
+      let oriEnd = cdEnd;
       const oriSection = document.getElementById('cong-nghe');
+      if (oriSection) {
+        const or = oriSection.getBoundingClientRect();
+        oriTop = Math.max(0, or.top + y);
+        oriEnd = oriTop + oriSection.offsetHeight;
+      }
       const oriFoldPx = oriSection ? parseFloat(getComputedStyle(oriSection).getPropertyValue('--ori-fold')) || 240 : 240;
       const oriIntroEl = document.querySelector('#cong-nghe .ori-pillar.ori-intro');
       if (oriIntroEl) {
@@ -2854,37 +2884,102 @@
           stops.push(raw[i]);
         }
       }
-      return stops;
+      return { stops, cdTop, pinDist, cdEnd, oriTop, oriEnd };
+    };
+
+    const stepTick = (now) => {
+      if (!stepActive || stepTargetY === null || !stepMap) return;
+      const dt = Math.min(0.05, Math.max(0.001, (now - stepLastNow) / 1000));
+      stepLastNow = now;
+
+      const delta = stepTargetY - stepCurY;
+      const rem = Math.abs(delta);
+      const sign = delta >= 0 ? 1 : -1;
+
+      if (rem <= 2.2) {
+        const arriveFn = stepOnArrive;
+        setInstantScrollY(stepTargetY);
+        stopStep();
+        if (typeof arriveFn === 'function') arriveFn();
+        return;
+      }
+
+      let targetSpeed = 420;
+      let speedBlend = 9.0;
+
+      if (rem <= 200) {
+        targetSpeed = Math.max(46, rem * 2.15);
+        speedBlend = 12.0;
+      } else if (stepCurY >= stepMap.cdTop - 30 && stepCurY <= stepMap.cdEnd) {
+        if (sign > 0) {
+          const pCD = clamp01((stepCurY - stepMap.cdTop) / Math.max(1, stepMap.pinDist));
+          targetSpeed = pCD >= 0.78 ? 720 : 265;
+          if (pCD >= 0.78) speedBlend = 12.0;
+        } else {
+          targetSpeed = 440;
+        }
+      } else if (stepCurY >= stepMap.oriTop - 60 && stepCurY <= stepMap.oriEnd + 40) {
+        targetSpeed = 460;
+      }
+
+      stepSpeed += (targetSpeed - stepSpeed) * (1 - Math.exp(-speedBlend * dt));
+      const move = Math.min(rem, stepSpeed * dt);
+      stepCurY += sign * move;
+
+      setInstantScrollY(stepCurY);
+      stepRaf = requestAnimationFrame(stepTick);
     };
 
     const stepSection = (dir) => {
-      stopAuto(false, true);
-      const stops = buildSectionStops();
-      if (!stops.length) return;
-      const now = performance.now();
-      const refY = navTargetY !== null && now < navPendingUntil ? navTargetY : getScrollY();
+      if (autoActive) stopAuto(false, true);
+      cancelAnimationFrame(manualTweenRaf);
+      const map = buildSectionStops();
+      if (!map.stops.length) return;
+      const refY = stepActive && stepTargetY !== null ? stepTargetY : getScrollY();
       let target = null;
       if (dir > 0) {
-        for (let i = 0; i < stops.length; i++) {
-          if (stops[i].y > refY + 28) {
-            target = stops[i];
+        for (let i = 0; i < map.stops.length; i++) {
+          if (map.stops[i].y > refY + 28) {
+            target = map.stops[i];
             break;
           }
         }
       } else {
-        for (let i = stops.length - 1; i >= 0; i--) {
-          if (stops[i].y < refY - 28) {
-            target = stops[i];
+        for (let i = map.stops.length - 1; i >= 0; i--) {
+          if (map.stops[i].y < refY - 28) {
+            target = map.stops[i];
             break;
           }
         }
       }
       if (!target) return;
-      navTargetY = target.y;
-      navPendingUntil = now + 760;
-      smoothScrollToY(target.y, 680);
-      if (typeof target.onArrive === 'function') {
-        setTimeout(target.onArrive, 280);
+
+      if (prefersReducedMotion) {
+        stopStep();
+        setInstantScrollY(target.y);
+        if (typeof target.onArrive === 'function') target.onArrive();
+        return;
+      }
+
+      const wasActive = stepActive;
+      stepMap = map;
+      stepTargetY = target.y;
+      stepOnArrive = target.onArrive || null;
+      stepStartedAt = performance.now();
+      prevBtn.classList.toggle('is-stepping', dir < 0);
+      nextBtn.classList.toggle('is-stepping', dir > 0);
+
+      if (!wasActive) {
+        document.documentElement.setAttribute('data-auto-scrolling', 'true');
+        document.documentElement.style.scrollBehavior = 'auto';
+        if (document.body) document.body.style.scrollBehavior = 'auto';
+        stepActive = true;
+        stepCurY = getScrollY();
+        stepSpeed = 160;
+        stepLastNow = performance.now();
+        stepRaf = requestAnimationFrame(stepTick);
+      } else if (Math.sign(target.y - stepCurY) !== Math.sign(dir)) {
+        stepSpeed = Math.min(stepSpeed, 180);
       }
     };
 
@@ -3000,6 +3095,7 @@
 
     const startAuto = () => {
       if (autoActive) return;
+      if (stepActive) stopStep();
       cancelAnimationFrame(manualTweenRaf);
       document.documentElement.setAttribute('data-auto-scrolling', 'true');
       document.documentElement.style.scrollBehavior = 'auto';
@@ -3109,7 +3205,7 @@
         e.preventDefault();
         e.stopPropagation();
       }
-      navTargetY = null;
+      if (stepActive) stopStep();
       if (autoActive) stopAuto(false, false);
       else startAuto();
     };
@@ -3144,7 +3240,7 @@
     }
 
     const onBackTap = () => {
-      navTargetY = null;
+      if (stepActive) stopStep();
       stopAuto(false, true);
       smoothScrollToY(0, 560);
     };
@@ -3155,7 +3251,9 @@
         if (dock.contains(e.target)) return;
         if (heroPlane && heroPlane.contains(e.target)) return;
       }
-      navTargetY = null;
+      if (stepActive && performance.now() - stepStartedAt >= 340) {
+        stopStep();
+      }
       if (!autoActive) return;
       // Ignore residual synthetic touch/pointer events right after tapping plane/button
       if (performance.now() - autoStartedAt < 340) return;
@@ -3172,7 +3270,7 @@
     onScroll();
     checkChatOpen();
     const chatTimer = setInterval(() => {
-      if (!autoActive) checkChatOpen();
+      if (!autoActive && !stepActive) checkChatOpen();
     }, 600);
 
     window.addEventListener('touchstart', onUserTouch, { passive: true });
@@ -3180,6 +3278,7 @@
     window.addEventListener('scroll', onScroll, { passive: true });
 
     addCleanup(() => {
+      stopStep();
       stopAuto(false, true);
       cancelAnimationFrame(manualTweenRaf);
       clearInterval(chatTimer);
