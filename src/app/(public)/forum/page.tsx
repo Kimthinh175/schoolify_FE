@@ -40,6 +40,7 @@ import {
   SlidersHorizontal,
   Trash2,
   Edit3,
+  ArrowUpDown,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -112,6 +113,19 @@ const GRADE_FILTERS: Array<{ value: ForumGradeFilter; label: string; short: stri
   { value: 1, label: 'Lớp 1', short: 'Khối 1' },
 ];
 
+type ForumSortOption = 'latest' | 'most_liked' | 'most_commented' | 'most_viewed';
+
+const SORT_OPTIONS: Array<{
+  value: ForumSortOption;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
+  { value: 'latest', label: 'Mới nhất', icon: Clock },
+  { value: 'most_liked', label: 'Nhiều lượt thích', icon: ThumbsUp },
+  { value: 'most_commented', label: 'Nhiều thảo luận', icon: MessageSquare },
+  { value: 'most_viewed', label: 'Xem nhiều nhất', icon: Eye },
+];
+
 function stripVietnameseDiacritics(input: string): string {
   return String(input || '')
     .normalize('NFD')
@@ -145,6 +159,7 @@ export default function ForumPage() {
   const [selectedSubject, setSelectedSubject] = React.useState('Tất cả');
   const [selectedGrade, setSelectedGrade] = React.useState<ForumGradeFilter>('ALL');
   const [activeTab, setActiveTab] = React.useState<ForumTabStatus>('ALL');
+  const [sortBy, setSortBy] = React.useState<ForumSortOption>('latest');
   const [searchQuery, setSearchQuery] = React.useState('');
   const [currentPage, setCurrentPage] = React.useState(1);
   const { user: authUser, isAuthenticated } = useAuthStore();
@@ -635,7 +650,7 @@ export default function ForumPage() {
     };
   }, [baseMatchedPosts, savedPostIds, loggedInUserId]);
 
-  // Lọc theo Tab trạng thái đang chọn và ưu tiên đưa bài Ghim (isPinned) lên trên đầu
+  // Lọc theo Tab trạng thái đang chọn, ưu tiên bài Ghim (isPinned) lên đầu, sau đó sắp xếp theo tiêu chí đã chọn
   const filteredPosts = React.useMemo(() => {
     const list = baseMatchedPosts.filter((post) => {
       if (activeTab === 'SAVED') {
@@ -644,13 +659,29 @@ export default function ForumPage() {
       return true;
     });
 
+    const getCreatedTs = (p: ForumPost) => {
+      if (!p.createdAt) return 0;
+      const t = new Date(p.createdAt).getTime();
+      return Number.isFinite(t) ? t : 0;
+    };
+
     return [...list].sort((a, b) => {
       if (a.isPinned !== b.isPinned) {
         return a.isPinned ? -1 : 1;
       }
-      return 0;
+      if (sortBy === 'most_liked') {
+        const diff = (b.likesCount || 0) - (a.likesCount || 0);
+        if (diff !== 0) return diff;
+      } else if (sortBy === 'most_commented') {
+        const diff = (b.repliesCount || 0) - (a.repliesCount || 0);
+        if (diff !== 0) return diff;
+      } else if (sortBy === 'most_viewed') {
+        const diff = (b.viewsCount || 0) - (a.viewsCount || 0);
+        if (diff !== 0) return diff;
+      }
+      return getCreatedTs(b) - getCreatedTs(a);
     });
-  }, [baseMatchedPosts, activeTab, savedPostIds, loggedInUserId]);
+  }, [baseMatchedPosts, activeTab, savedPostIds, loggedInUserId, sortBy]);
 
   // Tính toán phân trang (Task #13)
   const totalFilteredCount = filteredPosts.length;
@@ -690,6 +721,8 @@ export default function ForumPage() {
           SUBJECT_FILTERS.find((s) => s.value === selectedSubject) || SUBJECT_FILTERS[0];
         const currentGradeMeta =
           GRADE_FILTERS.find((g) => g.value === selectedGrade) || GRADE_FILTERS[0];
+        const currentSortMeta =
+          SORT_OPTIONS.find((s) => s.value === sortBy) || SORT_OPTIONS[0];
         const CurrentSubjectIcon = currentSubjectMeta.icon;
 
         const statusTabs: Array<{
@@ -741,9 +774,53 @@ export default function ForumPage() {
                 })}
               </div>
 
-              <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500">
-                Hỏi đáp chuyên đề &amp; bài tập K-12
-              </span>
+              <DropdownMenu
+                align="right"
+                className="min-w-[205px] rounded-2xl p-1.5 shadow-xl border-slate-200 dark:border-slate-800 z-[70]"
+                trigger={
+                  <div className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-[#00B8DD]/70 hover:bg-[#00B8DD]/[0.03] hover:shadow-xs active:scale-[0.98] text-xs text-slate-900 dark:text-white font-semibold inline-flex items-center justify-between gap-2 transition-all select-none cursor-pointer shadow-2xs">
+                    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                      <ArrowUpDown className="w-3.5 h-3.5 text-[#00B8DD] shrink-0" />
+                      <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500">
+                        Sắp xếp:
+                      </span>
+                      <span>{currentSortMeta.label}</span>
+                    </span>
+                    <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  </div>
+                }
+              >
+                {SORT_OPTIONS.map((opt) => {
+                  const OptIcon = opt.icon;
+                  const isSelected = sortBy === opt.value;
+                  return (
+                    <DropdownMenuItem
+                      key={opt.value}
+                      onClick={() => {
+                        setSortBy(opt.value);
+                        setCurrentPage(1);
+                      }}
+                      className={cn(
+                        'rounded-xl px-2.5 py-2 text-xs font-semibold flex items-center justify-between gap-2 cursor-pointer',
+                        isSelected
+                          ? 'bg-[#00B8DD]/10 text-[#007D99] dark:text-[#00B8DD]'
+                          : 'text-slate-700 dark:text-slate-300'
+                      )}
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <OptIcon
+                          className={cn(
+                            'w-3.5 h-3.5 shrink-0',
+                            isSelected ? 'text-[#00B8DD]' : 'text-slate-400'
+                          )}
+                        />
+                        <span>{opt.label}</span>
+                      </span>
+                      {isSelected && <Check className="w-3.5 h-3.5 text-[#00B8DD] shrink-0" />}
+                    </DropdownMenuItem>
+                  );
+                })}
+              </DropdownMenu>
             </div>
 
             {/* Hàng bộ lọc chính: Ô tìm kiếm (kính lúp xanh #00B8DD) + Dropdown Môn + Dropdown Khối */}
