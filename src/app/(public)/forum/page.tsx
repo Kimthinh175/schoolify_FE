@@ -150,8 +150,9 @@ function normalizeForumSubject(raw?: string | null): string {
 }
 
 const POSTS_PER_PAGE = 6;
-const FORUM_FILTER_SESSION_KEY = 'schoolify_forum_filter_state_v1';
-const VALID_SORT_OPTIONS: ForumSortOption[] = [
+const FORUM_FILTERS_SESSION_KEY = 'schoolify_forum_filters_v1';
+
+const VALID_SORT_VALUES: ForumSortOption[] = [
   'latest',
   'most_liked',
   'most_commented',
@@ -169,79 +170,145 @@ export default function ForumPage() {
   const [sortBy, setSortBy] = React.useState<ForumSortOption>('latest');
   const [searchQuery, setSearchQuery] = React.useState('');
   const [currentPage, setCurrentPage] = React.useState(1);
-  const filtersHydratedRef = React.useRef(false);
+  const [filtersReady, setFiltersReady] = React.useState(false);
 
-  // Khôi phục trạng thái lọc & sắp xếp khi quay lại từ trang chi tiết bài viết
+  // Khôi phục bộ lọc từ URL query hoặc sessionStorage khi quay lại từ trang chi tiết bài viết
   React.useEffect(() => {
     if (typeof window === 'undefined') return;
     try {
-      const urlParams = new URLSearchParams(window.location.search);
-      const urlSort = urlParams.get('sort') as ForumSortOption | null;
-      const rawSaved = window.sessionStorage.getItem(FORUM_FILTER_SESSION_KEY);
-      const saved = rawSaved ? (JSON.parse(rawSaved) as Record<string, unknown>) : null;
+      const params = new URLSearchParams(window.location.search);
+      const hasUrlFilter =
+        params.has('subject') ||
+        params.has('grade') ||
+        params.has('sort') ||
+        params.has('tab') ||
+        params.has('q') ||
+        params.has('page');
 
-      if (urlSort && VALID_SORT_OPTIONS.includes(urlSort)) {
-        setSortBy(urlSort);
-      } else if (
-        saved?.sortBy &&
-        VALID_SORT_OPTIONS.includes(saved.sortBy as ForumSortOption)
-      ) {
-        setSortBy(saved.sortBy as ForumSortOption);
+      let nextSubject = 'Tất cả';
+      let nextGrade: ForumGradeFilter = 'ALL';
+      let nextTab: ForumTabStatus = 'ALL';
+      let nextSort: ForumSortOption = 'latest';
+      let nextSearch = '';
+      let nextPage = 1;
+
+      if (hasUrlFilter) {
+        const s = params.get('subject');
+        if (s && SUBJECT_FILTERS.some((item) => item.value === s)) {
+          nextSubject = s;
+        }
+        const g = params.get('grade');
+        if (g && g !== 'ALL') {
+          const parsedG = Number(g);
+          if (GRADE_FILTERS.some((item) => item.value === parsedG)) {
+            nextGrade = parsedG as ForumGradeFilter;
+          }
+        }
+        const sortParam = params.get('sort') as ForumSortOption | null;
+        if (sortParam && VALID_SORT_VALUES.includes(sortParam)) {
+          nextSort = sortParam;
+        }
+        const tabParam = params.get('tab');
+        if (tabParam === 'SAVED' || tabParam === 'ALL') {
+          nextTab = tabParam;
+        }
+        const q = params.get('q');
+        if (q) nextSearch = q;
+        const p = Number(params.get('page'));
+        if (Number.isFinite(p) && p >= 1) nextPage = Math.floor(p);
+      } else {
+        const rawSaved = window.sessionStorage.getItem(FORUM_FILTERS_SESSION_KEY);
+        if (rawSaved) {
+          const parsed = JSON.parse(rawSaved) as {
+            subject?: string;
+            grade?: ForumGradeFilter;
+            tab?: ForumTabStatus;
+            sort?: ForumSortOption;
+            search?: string;
+            page?: number;
+          };
+          if (
+            parsed.subject &&
+            SUBJECT_FILTERS.some((item) => item.value === parsed.subject)
+          ) {
+            nextSubject = parsed.subject;
+          }
+          if (
+            parsed.grade !== undefined &&
+            GRADE_FILTERS.some((item) => item.value === parsed.grade)
+          ) {
+            nextGrade = parsed.grade;
+          }
+          if (parsed.sort && VALID_SORT_VALUES.includes(parsed.sort)) {
+            nextSort = parsed.sort;
+          }
+          if (parsed.tab === 'SAVED' || parsed.tab === 'ALL') {
+            nextTab = parsed.tab;
+          }
+          if (typeof parsed.search === 'string') {
+            nextSearch = parsed.search;
+          }
+          if (typeof parsed.page === 'number' && parsed.page >= 1) {
+            nextPage = Math.floor(parsed.page);
+          }
+        }
       }
 
-      if (typeof saved?.selectedSubject === 'string' && saved.selectedSubject) {
-        setSelectedSubject(saved.selectedSubject);
-      }
-      if (
-        saved?.selectedGrade === 'ALL' ||
-        (typeof saved?.selectedGrade === 'number' &&
-          saved.selectedGrade >= 1 &&
-          saved.selectedGrade <= 12)
-      ) {
-        setSelectedGrade(saved.selectedGrade as ForumGradeFilter);
-      }
-      if (saved?.activeTab === 'ALL' || saved?.activeTab === 'SAVED') {
-        setActiveTab(saved.activeTab);
-      }
-      if (typeof saved?.searchQuery === 'string') {
-        setSearchQuery(saved.searchQuery);
-      }
-      if (typeof saved?.currentPage === 'number' && saved.currentPage >= 1) {
-        setCurrentPage(saved.currentPage);
-      }
+      setSelectedSubject(nextSubject);
+      setSelectedGrade(nextGrade);
+      setActiveTab(nextTab);
+      setSortBy(nextSort);
+      setSearchQuery(nextSearch);
+      setCurrentPage(nextPage);
     } catch {
-      // ignore storage read errors
+      // ignore storage/URL parse error
     } finally {
-      filtersHydratedRef.current = true;
+      setFiltersReady(true);
     }
   }, []);
 
-  // Lưu trạng thái lọc & sắp xếp vào sessionStorage + đồng bộ query ?sort=... trên URL
+  // Đồng bộ bộ lọc hiện tại vào sessionStorage + URL query để không bị reset khi vào xem bài rồi quay lại
   React.useEffect(() => {
-    if (typeof window === 'undefined' || !filtersHydratedRef.current) return;
+    if (!filtersReady || typeof window === 'undefined') return;
     try {
       window.sessionStorage.setItem(
-        FORUM_FILTER_SESSION_KEY,
+        FORUM_FILTERS_SESSION_KEY,
         JSON.stringify({
-          selectedSubject,
-          selectedGrade,
-          activeTab,
-          sortBy,
-          searchQuery,
-          currentPage,
+          subject: selectedSubject,
+          grade: selectedGrade,
+          tab: activeTab,
+          sort: sortBy,
+          search: searchQuery,
+          page: currentPage,
         })
       );
-      const url = new URL(window.location.href);
-      if (sortBy === 'latest') {
-        url.searchParams.delete('sort');
-      } else {
-        url.searchParams.set('sort', sortBy);
-      }
-      window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+
+      const params = new URLSearchParams(window.location.search);
+      if (selectedSubject !== 'Tất cả') params.set('subject', selectedSubject);
+      else params.delete('subject');
+
+      if (selectedGrade !== 'ALL') params.set('grade', String(selectedGrade));
+      else params.delete('grade');
+
+      if (sortBy !== 'latest') params.set('sort', sortBy);
+      else params.delete('sort');
+
+      if (activeTab !== 'ALL') params.set('tab', activeTab);
+      else params.delete('tab');
+
+      if (searchQuery.trim()) params.set('q', searchQuery.trim());
+      else params.delete('q');
+
+      if (currentPage > 1) params.set('page', String(currentPage));
+      else params.delete('page');
+
+      const qs = params.toString();
+      const nextUrl = `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`;
+      window.history.replaceState(null, '', nextUrl);
     } catch {
-      // ignore storage write errors
+      // ignore storage/history error
     }
-  }, [selectedSubject, selectedGrade, activeTab, sortBy, searchQuery, currentPage]);
+  }, [filtersReady, selectedSubject, selectedGrade, activeTab, sortBy, searchQuery, currentPage]);
   const { user: authUser, isAuthenticated } = useAuthStore();
   const loggedInUser = isAuthenticated && authUser?.id ? authUser : null;
   const loggedInUserId = loggedInUser?.id ? String(loggedInUser.id) : null;
@@ -479,7 +546,8 @@ export default function ForumPage() {
     setCurrentPage(1);
     if (typeof window !== 'undefined') {
       try {
-        window.sessionStorage.removeItem(FORUM_FILTER_SESSION_KEY);
+        window.sessionStorage.removeItem(FORUM_FILTERS_SESSION_KEY);
+        window.history.replaceState(null, '', window.location.pathname);
       } catch {}
     }
   };
