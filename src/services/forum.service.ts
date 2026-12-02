@@ -1743,48 +1743,54 @@ export const forumService = {
    * Ghim / Bỏ ghim bài viết (Admin)
    */
   async togglePinPost(postId: string, nextState: boolean): Promise<boolean> {
-    saveForumModerationOverride(postId, { isPinned: nextState });
     try {
-      await fetch(`/api/v1/forum/moderation/posts/${encodeURIComponent(postId)}/pin`, {
+      const res = await fetch(`/api/v1/forum/moderation/posts/${encodeURIComponent(postId)}/pin`, {
         method: 'PATCH',
         headers: getAuthHeaders(true),
+        credentials: 'include',
       });
+      if (!res.ok) return false;
+      saveForumModerationOverride(postId, { isPinned: nextState });
+      return true;
     } catch {
-      // offline fallback
+      return false;
     }
-    return true;
   },
 
   /**
    * Khóa / Mở khóa bài viết (Admin)
    */
   async toggleLockPost(postId: string, nextState: boolean): Promise<boolean> {
-    saveForumModerationOverride(postId, { isLocked: nextState });
     try {
-      await fetch(`/api/v1/forum/moderation/posts/${encodeURIComponent(postId)}/lock`, {
+      const res = await fetch(`/api/v1/forum/moderation/posts/${encodeURIComponent(postId)}/lock`, {
         method: 'PATCH',
         headers: getAuthHeaders(true),
+        credentials: 'include',
       });
+      if (!res.ok) return false;
+      saveForumModerationOverride(postId, { isLocked: nextState });
+      return true;
     } catch {
-      // offline fallback
+      return false;
     }
-    return true;
   },
 
   /**
    * Ẩn / Hiện bài viết (Admin)
    */
   async toggleHidePost(postId: string, nextState: boolean): Promise<boolean> {
-    saveForumModerationOverride(postId, { isHidden: nextState });
     try {
-      await fetch(`/api/v1/forum/moderation/posts/${encodeURIComponent(postId)}/hide`, {
+      const res = await fetch(`/api/v1/forum/moderation/posts/${encodeURIComponent(postId)}/hide`, {
         method: 'PATCH',
         headers: getAuthHeaders(true),
+        credentials: 'include',
       });
+      if (!res.ok) return false;
+      saveForumModerationOverride(postId, { isHidden: nextState });
+      return true;
     } catch {
-      // offline fallback
+      return false;
     }
-    return true;
   },
 
   /**

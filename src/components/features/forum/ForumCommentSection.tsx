@@ -624,118 +624,129 @@ export function ForumCommentSection({
     }
   };
 
-  // Toggle Hữu ích (ThumbsUp) cho lời giải cấp 1 (Atomic update không race condition)
+  // Toggle Hữu ích (ThumbsUp) cho lời giải cấp 1 (gọi API thật kèm JWT)
   const handleToggleLike = async (commentId: string) => {
-    updateAndPersistComments((prev) => {
-      const targetCmt = prev.find((c) => c.id === commentId);
-      const isLiking = targetCmt ? !targetCmt.isLiked : false;
-      const updated = prev.map((c) => {
-        if (c.id === commentId) {
-          const nextIsLiked = !c.isLiked;
-          return {
-            ...c,
-            isLiked: nextIsLiked,
-            likesCount: nextIsLiked ? c.likesCount + 1 : Math.max(0, c.likesCount - 1),
-          };
-        }
-        return c;
-      });
+    if (!isLoggedIn) {
+      toast.error('Vui lòng đăng nhập tài khoản để đánh dấu Hữu ích!');
+      return;
+    }
 
-      if (isLiking && targetCmt && isGlobalTopPostOfMonth) {
-        const nextLikes = (targetCmt.likesCount || 0) + 1;
-        const currentReplies = targetCmt.replies?.length || 0;
-        const newScore = nextLikes * 2 + currentReplies * 3;
+    const applyToggle = () => {
+      updateAndPersistComments((prev) =>
+        prev.map((c) => {
+          if (c.id === commentId) {
+            const nextIsLiked = !c.isLiked;
+            return {
+              ...c,
+              isLiked: nextIsLiked,
+              likesCount: nextIsLiked ? c.likesCount + 1 : Math.max(0, c.likesCount - 1),
+            };
+          }
+          return c;
+        })
+      );
+    };
 
-        const otherMaxScore = Math.max(
-          0,
-          ...prev
-            .filter((c) => c.id !== commentId && isCommentInSelectedMonth(c, rankingMonth))
-            .map((c) => (c.likesCount || 0) * 2 + (c.replies?.length || 0) * 3)
-        );
-
-        if (newScore > otherMaxScore) {
-          setApiSuccessMessage(
-            `🎉 Lời giải của "${targetCmt.author.name}" đạt Top 1 nhiều Like & Bình luận nhất của bài viết (+2 Ngọc Tri Thức)!`
-          );
-          setTimeout(() => setApiSuccessMessage(null), 4500);
-
-          const targetSlugOrId = postSlug || postId;
-          addNotification({
-            id: `notif-top-${Date.now()}`,
-            type: 'success',
-            title: `🎉 Nhận thưởng +2 Ngọc Tri Thức (Bình luận Top 1)`,
-            description: `Lời giải của ${targetCmt.author.name} trong bài viết Top 1 "${postTitle || 'Hỏi đáp diễn đàn'}" (+2 Ngọc)!`,
-            link: `/forum/${targetSlugOrId}#comment-${targetCmt.id}`,
-            category: 'REWARD',
-          });
-        }
-      }
-      return updated;
-    });
+    applyToggle();
 
     try {
-      await fetch('http://localhost:3005/api/v1/forum/reactions/toggle', {
+      const res = await fetch('/api/v1/forum/reactions/toggle', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: buildAuthHeaders(),
+        credentials: 'include',
         body: JSON.stringify({
           targetType: 'COMMENT',
           targetId: commentId,
-          userId: 'seed-student-01',
+          userId: currentUserId,
         }),
       });
+      if (!res.ok) {
+        applyToggle();
+        const errJson = await res.json().catch(() => null);
+        toast.error(errJson?.message || 'Không thể cập nhật trạng thái Hữu ích.');
+      }
     } catch {
-      // offline fallback
+      applyToggle();
+      toast.error('Lỗi kết nối máy chủ khi thả Hữu ích.');
     }
   };
 
-  // Toggle Hữu ích cho phản hồi cấp 2
+  // Toggle Hữu ích cho phản hồi cấp 2 (gọi API thật kèm JWT)
   const handleToggleReplyLike = async (rootCommentId: string, replyId: string) => {
-    updateAndPersistComments((prev) =>
-      prev.map((c) => {
-        if (c.id === rootCommentId && c.replies) {
-          return {
-            ...c,
-            replies: c.replies.map((r) => {
-              if (r.id === replyId) {
-                const nextIsLiked = !r.isLiked;
-                return {
-                  ...r,
-                  isLiked: nextIsLiked,
-                  likesCount: nextIsLiked ? r.likesCount + 1 : Math.max(0, r.likesCount - 1),
-                };
-              }
-              return r;
-            }),
-          };
-        }
-        return c;
-      })
-    );
+    if (!isLoggedIn) {
+      toast.error('Vui lòng đăng nhập tài khoản để đánh dấu Hữu ích!');
+      return;
+    }
+
+    const applyToggle = () => {
+      updateAndPersistComments((prev) =>
+        prev.map((c) => {
+          if (c.id === rootCommentId && c.replies) {
+            return {
+              ...c,
+              replies: c.replies.map((r) => {
+                if (r.id === replyId) {
+                  const nextIsLiked = !r.isLiked;
+                  return {
+                    ...r,
+                    isLiked: nextIsLiked,
+                    likesCount: nextIsLiked ? r.likesCount + 1 : Math.max(0, r.likesCount - 1),
+                  };
+                }
+                return r;
+              }),
+            };
+          }
+          return c;
+        })
+      );
+    };
+
+    applyToggle();
 
     try {
-      await fetch('http://localhost:3005/api/v1/forum/reactions/toggle', {
+      const res = await fetch('/api/v1/forum/reactions/toggle', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: buildAuthHeaders(),
+        credentials: 'include',
         body: JSON.stringify({
           targetType: 'COMMENT',
           targetId: replyId,
-          userId: 'seed-student-01',
+          userId: currentUserId,
         }),
       });
+      if (!res.ok) {
+        applyToggle();
+        const errJson = await res.json().catch(() => null);
+        toast.error(errJson?.message || 'Không thể cập nhật trạng thái Hữu ích.');
+      }
     } catch {
-      // offline fallback
+      applyToggle();
+      toast.error('Lỗi kết nối máy chủ khi thả Hữu ích.');
     }
   };
 
-  // Xóa bình luận / phản hồi an toàn
+  // Xóa bình luận / phản hồi an toàn (gọi API thật kèm JWT và kiểm tra quyền)
   const handleDeleteComment = async (commentId: string, parentId?: string | null) => {
+    if (!isLoggedIn) {
+      toast.error('Vui lòng đăng nhập tài khoản để xóa bình luận!');
+      return;
+    }
     if (!confirm('Bạn có chắc chắn muốn xóa bình luận / lời giải này không?')) return;
     try {
-      await fetch(`/api/v1/forum/comments/${commentId}`, {
+      const res = await fetch(`/api/v1/forum/comments/${encodeURIComponent(commentId)}`, {
         method: 'DELETE',
+        headers: buildAuthHeaders(),
+        credentials: 'include',
       });
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => null);
+        toast.error(errJson?.message || 'Bạn không có quyền xóa bình luận này.');
+        return;
+      }
     } catch {
-      // offline fallback
+      toast.error('Không thể kết nối máy chủ để xóa bình luận.');
+      return;
     }
 
     if (parentId) {
@@ -753,6 +764,7 @@ export function ForumCommentSection({
     } else {
       updateAndPersistComments((prev) => prev.filter((c) => c.id !== commentId));
     }
+    toast.success('Đã xóa bình luận thành công.');
   };
 
   // Gửi lời giải mới (Cấp 1): Gửi API kèm cập nhật comments_count & bắn Notification
@@ -1106,35 +1118,6 @@ export function ForumCommentSection({
       link: `/forum?post=${targetSlugOrId}#comment-${createdReplyId}`,
       category: 'COMMUNITY',
     });
-
-    // Kiểm tra xem phản hồi mới có giúp lời giải gốc vươn lên Top 1 tháng hay không (chỉ xét khi bài này là bài Top 1 tháng)
-    const targetRoot = comments.find((c) => c.id === rootCommentId);
-    if (targetRoot && isGlobalTopPostOfMonth) {
-      const nextReplies = (targetRoot.replies?.length || 0) + 1;
-      const newScore = (targetRoot.likesCount || 0) * 2 + nextReplies * 3;
-      const otherMaxScore = Math.max(
-        0,
-        ...comments
-          .filter((c) => c.id !== rootCommentId && isCommentInSelectedMonth(c, rankingMonth))
-          .map((c) => (c.likesCount || 0) * 2 + (c.replies?.length || 0) * 3)
-      );
-      if (newScore > otherMaxScore) {
-        setApiSuccessMessage(
-          `🎉 Thảo luận sôi nổi! Lời giải của "${targetRoot.author.name}" đạt Top 1 nhiều Like & Bình luận nhất của bài viết (+2 Ngọc Tri Thức)!`
-        );
-        setTimeout(() => setApiSuccessMessage(null), 4500);
-
-        const targetSlugOrId = postSlug || postId;
-        addNotification({
-          id: `notif-top-reply-${Date.now()}`,
-          type: 'success',
-          title: `🎉 Nhận thưởng +2 Ngọc Tri Thức (Bình luận Top 1)`,
-          description: `Lời giải của ${targetRoot.author.name} vừa nhận thêm phản hồi và vươn lên dẫn đầu bình luận của bài viết (+2 Ngọc)!`,
-          link: `/forum/${targetSlugOrId}#comment-${targetRoot.id}`,
-          category: 'REWARD',
-        });
-      }
-    }
 
     if (typeof window !== 'undefined') {
       window.dispatchEvent(
