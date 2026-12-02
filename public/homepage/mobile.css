@@ -2073,41 +2073,156 @@ html.preloader-cached #preloader {
 .hp-ic-cup { color: #10B981; }
 :is(html[data-theme="dark"], html.dark) .hp-ic-ai { color: #A5B4FC; }
 
+/* ═════ nút CTA: máy bay giấy kéo thẻ chữ bay trong gió (vector 100% sắc nét) ═════ */
 .hp-plan__cta {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-width: 232px;
-  width: min(100%, 280px);
-  height: 48px;
-  padding: 0 24px;
-  border-radius: 999px;
-  font-family: inherit;
-  font-size: 14px;
-  font-weight: 700;
+  width: min(100%, 306px);
+  padding: 6px 4px 2px;
   text-decoration: none;
   cursor: pointer;
+  background: none;
   border: none;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
 }
+
+.hp-plan__cta:focus-visible {
+  outline: 2px dashed var(--c-rope);
+  outline-offset: 2px;
+  border-radius: 14px;
+}
+
+.hp-cta-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: visible;
+}
+
+.hp-cta-svg .hp-g-wind line {
+  stroke: var(--c-wind);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  opacity: 0;
+}
+
+.hp-bn-fill { stroke: none; }
+.hp-bn-line {
+  fill: none;
+  stroke: var(--b-edge);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.hp-bn-stitch {
+  fill: none;
+  stroke: var(--b-stitch);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+  opacity: 0.5;
+}
+.hp-bn-gloss { fill: #FFFFFF; opacity: 0.22; }
+.hp-bn-eye { fill: var(--b-eye); }
+.hp-bn-text {
+  font-family: var(--font, 'Inter', system-ui, -apple-system, sans-serif);
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  fill: var(--b-ink);
+  paint-order: stroke;
+  stroke: var(--b-halo);
+  stroke-width: 2.2px;
+  stroke-linejoin: round;
+}
+.hp-cta-bridle {
+  fill: none;
+  stroke: var(--c-rope);
+  stroke-width: 1.35;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.92;
+}
+.hp-cta-rope {
+  fill: none;
+  stroke: var(--c-rope);
+  stroke-width: 1.65;
+  stroke-linecap: round;
+}
+.hp-cta-knot { fill: var(--c-rope); }
+.hp-cta-sh { pointer-events: none; }
 
 .hp-plan--rookie .hp-plan__cta {
-  color: var(--fg);
-  border: 1px solid var(--line);
-  background: transparent;
+  --b-edge: #10B981;
+  --b-stitch: #10B981;
+  --b-ink: #0F172A;
+  --b-halo: transparent;
+  --b-eye: #10B981;
+  --c-rope: #10B981;
+  --c-wind: rgba(16, 185, 129, 0.78);
+  --p-chev-a: #10B981;
+  --p-chev-b: #00B8DD;
+  --p-roundel: #10B981;
 }
+.hp-plan--rookie .hp-bn-fill { fill: url(#hpBnRookie); }
+.hp-plan--rookie .hp-cta-sh { fill: url(#hpShRookie); }
+:is(html[data-theme="dark"], html.dark) .hp-plan--rookie .hp-plan__cta {
+  --b-edge: #34D399;
+  --b-stitch: #34D399;
+  --b-ink: #ECFDF5;
+  --b-eye: #34D399;
+  --c-rope: #34D399;
+  --c-wind: rgba(110, 231, 183, 0.82);
+}
+#hpBnRookie .s0 { stop-color: #FFFFFF; }
+#hpBnRookie .s1 { stop-color: #E9F6F1; }
+:is(html[data-theme="dark"], html.dark) #hpBnRookie .s0 { stop-color: #1A3350; }
+:is(html[data-theme="dark"], html.dark) #hpBnRookie .s1 { stop-color: #0D1F34; }
 
 .hp-plan--rush .hp-plan__cta {
-  color: #FFFFFF;
-  background: linear-gradient(180deg, #17C8EC, #00A9CF);
-  box-shadow: 0 12px 24px -10px rgba(0, 184, 221, 0.85);
+  --b-edge: #027B9C;
+  --b-stitch: #FFFFFF;
+  --b-ink: #FFFFFF;
+  --b-halo: rgba(2, 100, 130, 0.42);
+  --b-eye: #FFFFFF;
+  --c-rope: #00A5CB;
+  --c-wind: rgba(0, 184, 221, 0.82);
+  --p-chev-a: #00B8DD;
+  --p-chev-b: #0284C7;
+  --p-roundel: #00B8DD;
 }
+.hp-plan--rush .hp-bn-fill { fill: url(#hpBnRush); }
+.hp-plan--rush .hp-cta-sh { fill: url(#hpShRush); }
+:is(html[data-theme="dark"], html.dark) .hp-plan--rush .hp-plan__cta {
+  --c-rope: #5CE1FF;
+  --c-wind: rgba(92, 225, 255, 0.85);
+  --b-edge: #0A8FB0;
+}
+#hpBnRush .s0 { stop-color: #43E0F7; }
+#hpBnRush .s1 { stop-color: #0099C0; }
 
 .hp-plan--vip .hp-plan__cta {
-  color: #3B2300;
-  background: linear-gradient(180deg, #FDE68A, #F59E0B);
-  box-shadow: 0 12px 24px -10px rgba(245, 158, 11, 0.8);
+  --b-edge: #B45309;
+  --b-stitch: #92400E;
+  --b-ink: #3B2300;
+  --b-halo: rgba(254, 240, 138, 0.55);
+  --b-eye: #92400E;
+  --c-rope: #D97706;
+  --c-wind: rgba(245, 158, 11, 0.86);
+  --p-chev-a: #F59E0B;
+  --p-chev-b: #D97706;
+  --p-roundel: #F59E0B;
 }
+.hp-plan--vip .hp-bn-fill { fill: url(#hpBnVip); }
+.hp-plan--vip .hp-cta-sh { fill: url(#hpShVip); }
+:is(html[data-theme="dark"], html.dark) .hp-plan--vip .hp-plan__cta {
+  --c-rope: #FCD34D;
+  --c-wind: rgba(252, 211, 77, 0.9);
+}
+#hpBnVip .s0 { stop-color: #FDE68A; }
+#hpBnVip .s1 { stop-color: #F2A20C; }
 
 @keyframes hpArtIn {
   0% { opacity: 0; transform: translateY(52px) scale(0.55) rotate(-8deg); }

@@ -994,7 +994,7 @@ export default function PricingPage() {
               )}
 
               {/* Nút phụ kiểm tra thủ công nếu mạng ngân hàng chậm */}
-              <div className="text-center pt-0.5">
+              <div className="text-center pt-0.5 space-y-2">
                 <button
                   type="button"
                   onClick={handleConfirmPayment}
@@ -1002,6 +1002,36 @@ export default function PricingPage() {
                 >
                   Đã chuyển khoản xong nhưng chưa thấy cập nhật? Bấm để kiểm tra ngay
                 </button>
+                <p className="text-[11px] text-slate-400 dark:text-slate-500 leading-relaxed">
+                  Giao dịch tuân thủ{' '}
+                  <a
+                    href="/chinh-sach/chinh-sach-gia"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[#007D99] dark:text-[#00B8DD] hover:underline"
+                  >
+                    Chính sách giá
+                  </a>
+                  ,{' '}
+                  <a
+                    href="/chinh-sach/thanh-toan"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[#007D99] dark:text-[#00B8DD] hover:underline"
+                  >
+                    Thanh toán
+                  </a>{' '}
+                  và{' '}
+                  <a
+                    href="/chinh-sach/cham-dut-dich-vu-va-hoan-tien"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[#007D99] dark:text-[#00B8DD] hover:underline"
+                  >
+                    Hoàn tiền
+                  </a>
+                  .
+                </p>
               </div>
             </>
           ) : (

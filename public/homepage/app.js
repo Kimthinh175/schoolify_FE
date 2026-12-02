@@ -5391,6 +5391,138 @@
       play();
     }
 
+    // Animation máy bay giấy kéo thẻ chữ bay trong gió bằng SVG attribute (nét căng HiDPI, không CSS filter)
+    const ctaCleanups = [];
+    Array.from(plans.querySelectorAll('.hp-plan__cta')).forEach((btn) => {
+      const svg = btn.querySelector('.hp-cta-svg');
+      if (!svg) return;
+      const rig = {
+        banner: svg.querySelector('.hp-g-banner'),
+        tailA: svg.querySelector('.hp-g-tail-a'),
+        tailB: svg.querySelector('.hp-g-tail-b'),
+        glider: svg.querySelector('.hp-g-glider'),
+        bridle: svg.querySelector('.hp-cta-bridle'),
+        rope: svg.querySelector('.hp-cta-rope'),
+        knot: svg.querySelector('.hp-cta-knot'),
+        shBn: svg.querySelector('.hp-sh-bn'),
+        shGl: svg.querySelector('.hp-sh-gl'),
+        winds: Array.from(svg.querySelectorAll('.hp-g-wind line')).map((el) => ({
+          el,
+          phase: parseFloat(el.dataset.p || '0'),
+        })),
+        target: 0,
+        amp: 0,
+        t: 0,
+        last: 0,
+        raf: 0,
+      };
+      if (!rig.banner || !rig.glider || !rig.bridle || !rig.rope || !rig.knot) return;
+
+      const f = (n) => n.toFixed(2);
+      const render = (a, t) => {
+        const sx = a * 5.5;
+        const gY = a * (-2.2 + Math.sin(t * 2.9) * 2.4);
+        const gRot = a * (-1.3 + Math.cos(t * 2.9) * 2.5);
+        const bY = a * (-1.4 + Math.sin(t * 2.9 - 0.85) * 2.3);
+        const bRot = a * (Math.cos(t * 2.9 - 0.85) * 2.1);
+        const fA = a * Math.sin(t * 6.5) * 6.5;
+        const fB = a * Math.sin(t * 6.5 + 0.9) * -6.5;
+
+        rig.banner.setAttribute('transform', a > 0.001 ? `translate(${f(sx)} ${f(bY)}) rotate(${f(bRot)} 124 32)` : '');
+        if (rig.tailA) rig.tailA.setAttribute('transform', a > 0.001 ? `rotate(${f(fA)} 26 15)` : '');
+        if (rig.tailB) rig.tailB.setAttribute('transform', a > 0.001 ? `rotate(${f(fB)} 26 49)` : '');
+        rig.glider.setAttribute('transform', a > 0.001 ? `translate(${f(sx)} ${f(gY)}) rotate(${f(gRot)} 191.63 32.34)` : '');
+
+        const rad = (bRot * Math.PI) / 180;
+        const cos = Math.cos(rad);
+        const sin = Math.sin(rad);
+        const x1 = 124 + (123.5 - 124) * cos - (23 - 32) * sin + sx;
+        const y1 = 32 + (123.5 - 124) * sin + (23 - 32) * cos + bY;
+        const x2 = 124 + (123.5 - 124) * cos - (41 - 32) * sin + sx;
+        const y2 = 32 + (123.5 - 124) * sin + (41 - 32) * cos + bY;
+        const kx = 152 + sx;
+        const ky = 32.34 + bY * 0.55 + gY * 0.45 + a * Math.sin(t * 2.9 - 0.4) * 0.5;
+        const tx = 191.63 + sx;
+        const ty = 32.34 + gY;
+        const sag = 2.8 - a * (1.1 + Math.sin(t * 5.8) * 0.55);
+
+        rig.bridle.setAttribute('d', `M${f(x1)} ${f(y1)} L${f(kx)} ${f(ky)} L${f(x2)} ${f(y2)}`);
+        rig.knot.setAttribute('cx', f(kx));
+        rig.knot.setAttribute('cy', f(ky));
+        rig.rope.setAttribute('d', `M${f(kx)} ${f(ky)} Q${f((kx + tx) / 2)} ${f((ky + ty) / 2 + sag)} ${f(tx)} ${f(ty)}`);
+
+        if (rig.shBn) {
+          rig.shBn.setAttribute('cx', f(72 + sx));
+          rig.shBn.setAttribute('rx', f(58 + bY * 1.1));
+          rig.shBn.setAttribute('opacity', f(0.85 + a * 0.15));
+        }
+        if (rig.shGl) {
+          rig.shGl.setAttribute('cx', f(226 + sx));
+          rig.shGl.setAttribute('rx', f(48 + gY * 1.1));
+          rig.shGl.setAttribute('opacity', f(0.85 + a * 0.15));
+        }
+
+        for (let i = 0; i < rig.winds.length; i++) {
+          const w = rig.winds[i];
+          if (a <= 0.001) {
+            w.el.style.opacity = '0';
+            continue;
+          }
+          const p = (t * 0.85 + w.phase) % 1;
+          w.el.setAttribute('transform', `translate(${f(22 - p * 56)} 0)`);
+          w.el.style.opacity = f(a * Math.sin(p * Math.PI) * 0.85);
+        }
+      };
+
+      const tick = (now) => {
+        if (!isHomepageActive) {
+          rig.raf = 0;
+          return;
+        }
+        const dt = rig.last ? Math.min(0.05, (now - rig.last) / 1000) : 0.016;
+        rig.last = now;
+        rig.amp += (rig.target - rig.amp) * Math.min(1, dt * 8.5);
+        if (rig.target === 0 && rig.amp < 0.002) {
+          rig.amp = 0;
+          rig.last = 0;
+          rig.raf = 0;
+          render(0, 0);
+          return;
+        }
+        rig.t += dt;
+        render(rig.amp, rig.t);
+        rig.raf = requestAnimationFrame(tick);
+      };
+
+      const start = () => {
+        if (reduce || !isHomepageActive) return;
+        if (!rig.raf) {
+          rig.last = 0;
+          rig.raf = requestAnimationFrame(tick);
+        }
+      };
+
+      const enter = () => { rig.target = 1; start(); };
+      const leave = () => { rig.target = 0; start(); };
+
+      btn.addEventListener('pointerenter', enter);
+      btn.addEventListener('pointerleave', leave);
+      btn.addEventListener('focus', enter);
+      btn.addEventListener('blur', leave);
+
+      ctaCleanups.push(() => {
+        if (rig.raf) {
+          cancelAnimationFrame(rig.raf);
+          rig.raf = 0;
+        }
+        btn.removeEventListener('pointerenter', enter);
+        btn.removeEventListener('pointerleave', leave);
+        btn.removeEventListener('focus', enter);
+        btn.removeEventListener('blur', leave);
+        render(0, 0);
+      });
+    });
+
     addCleanup(() => {
       if (observer) {
         observer.disconnect();
@@ -5398,6 +5530,9 @@
       }
       while (rafs.length) {
         cancelAnimationFrame(rafs.pop());
+      }
+      while (ctaCleanups.length) {
+        ctaCleanups.pop()();
       }
     });
   }
