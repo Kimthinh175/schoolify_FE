@@ -36,7 +36,8 @@ export default function AdminPackagesPage() {
   const [name, setName] = React.useState('');
   const [description, setDescription] = React.useState('');
   const [price, setPrice] = React.useState('50000');
-  const [billingCycle, setBillingCycle] = React.useState<'MONTHLY' | 'YEARLY'>('MONTHLY');
+  const [billingCycle, setBillingCycle] = React.useState<'MONTHLY' | 'YEARLY' | 'LIFETIME'>('MONTHLY');
+  const [durationDays, setDurationDays] = React.useState('30');
   const [featuresText, setFeaturesText] = React.useState('');
   const [isActive, setIsActive] = React.useState(true);
 
@@ -65,6 +66,7 @@ export default function AdminPackagesPage() {
     setDescription('');
     setPrice('50000');
     setBillingCycle('MONTHLY');
+    setDurationDays('30');
     setFeaturesText(
       '+5 Điểm Xịn (💎) mỗi ngày\n+9 Điểm Free (✨) mỗi ngày\nĐủ làm 6 đề Cơ bản hoặc 4 đề Trung bình\nĐổi quà hấp dẫn trong Store'
     );
@@ -77,7 +79,13 @@ export default function AdminPackagesPage() {
     setName(pkg.name || '');
     setDescription(pkg.description || '');
     setPrice(String(pkg.price ?? 0));
-    setBillingCycle((pkg.billing_cycle as any) || 'MONTHLY');
+    const cycle = (pkg.billing_cycle as 'MONTHLY' | 'YEARLY' | 'LIFETIME') || 'MONTHLY';
+    setBillingCycle(cycle);
+    setDurationDays(
+      cycle === 'LIFETIME'
+        ? ''
+        : String(pkg.duration_days ?? (cycle === 'YEARLY' ? 365 : 30))
+    );
     setFeaturesText(
       Array.isArray(pkg.features)
         ? pkg.features.join('\n')
@@ -101,11 +109,17 @@ export default function AdminPackagesPage() {
       .map((f) => f.trim())
       .filter(Boolean);
 
+    const resolvedDurationDays =
+      billingCycle === 'LIFETIME'
+        ? null
+        : Math.max(1, Number(durationDays) || (billingCycle === 'YEARLY' ? 365 : 30));
+
     const payload: Partial<SubscriptionPackage> = {
       name: name.trim(),
       description: description.trim(),
       price: Math.max(0, Number(price) || 0),
       billing_cycle: billingCycle,
+      duration_days: resolvedDurationDays,
       is_active: isActive,
       features: featureList,
     };
@@ -344,7 +358,10 @@ export default function AdminPackagesPage() {
                     </span>
                     {!isFree && (
                       <span className="text-xs text-slate-400 font-medium">
-                        /{pkg.billing_cycle === 'YEARLY' ? 'năm' : 'tháng'}
+                        /{pkg.billing_cycle === 'YEARLY' ? 'năm' : pkg.billing_cycle === 'LIFETIME' ? 'trọn đời' : 'tháng'}
+                        {pkg.billing_cycle !== 'LIFETIME' && pkg.duration_days
+                          ? ` (${pkg.duration_days} ngày)`
+                          : ''}
                       </span>
                     )}
                   </div>
@@ -445,8 +462,8 @@ export default function AdminPackagesPage() {
               />
             </div>
 
-            {/* Giá tiền & Chu kỳ */}
-            <div className="grid grid-cols-2 gap-3">
+            {/* Giá tiền, Chu kỳ & Thời hạn */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
                   Giá Tiền (VNĐ) *
@@ -469,12 +486,38 @@ export default function AdminPackagesPage() {
                 </label>
                 <select
                   value={billingCycle}
-                  onChange={(e) => setBillingCycle(e.target.value as any)}
+                  onChange={(e) => {
+                    const next = e.target.value as 'MONTHLY' | 'YEARLY' | 'LIFETIME';
+                    setBillingCycle(next);
+                    if (next === 'LIFETIME') {
+                      setDurationDays('');
+                    } else if (next === 'YEARLY' && (!durationDays || durationDays === '30')) {
+                      setDurationDays('365');
+                    } else if (next === 'MONTHLY' && (!durationDays || durationDays === '365')) {
+                      setDurationDays('30');
+                    }
+                  }}
                   className="w-full h-9 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-700 dark:text-slate-200 font-medium focus:outline-none focus:border-[#00B8DD]"
                 >
                   <option value="MONTHLY">Hàng tháng (Monthly)</option>
                   <option value="YEARLY">Hàng năm (Yearly)</option>
+                  <option value="LIFETIME">Trọn đời (Lifetime)</option>
                 </select>
+              </div>
+
+              <div>
+                <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                  Số Ngày Hiệu Lực
+                </label>
+                <Input
+                  type="number"
+                  min="1"
+                  disabled={billingCycle === 'LIFETIME'}
+                  placeholder={billingCycle === 'LIFETIME' ? 'Vô thời hạn' : '30'}
+                  value={durationDays}
+                  onChange={(e) => setDurationDays(e.target.value)}
+                  className="h-9 text-xs disabled:opacity-60"
+                />
               </div>
             </div>
 

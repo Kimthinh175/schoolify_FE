@@ -3029,6 +3029,92 @@
   }
 
   // =========================================================================
+  // 3-TIER BORDERLESS PRICING SHOWCASE (#goi-dang-ky / #hpPlans)
+  // =========================================================================
+  function initPricingShowcase() {
+    const plans = document.getElementById('hpPlans');
+    if (!plans) return;
+
+    const reduce =
+      typeof window !== 'undefined' &&
+      window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const cols = Array.from(plans.querySelectorAll('.hp-plan'));
+    const rafs = [];
+    let started = false;
+    let observer = null;
+
+    const setFinal = () => {
+      cols.forEach((col) => {
+        col.querySelectorAll('[data-pricing-count]').forEach((el) => {
+          el.textContent = String(Number(el.dataset.pricingCount || 0));
+        });
+      });
+    };
+
+    const countTo = (el, to, dur, delay) => {
+      const t0 = performance.now() + delay;
+      const step = (now) => {
+        if (!isHomepageActive) return;
+        const p = Math.min(1, Math.max(0, (now - t0) / dur));
+        el.textContent = String(Math.round(to * (1 - Math.pow(1 - p, 3))));
+        if (p < 1) {
+          rafs.push(requestAnimationFrame(step));
+        }
+      };
+      rafs.push(requestAnimationFrame(step));
+    };
+
+    const play = () => {
+      if (started) return;
+      started = true;
+      plans.classList.add('is-in');
+      if (reduce) {
+        setFinal();
+        return;
+      }
+      cols.forEach((col, i) => {
+        col.querySelectorAll('[data-pricing-count]').forEach((el) => {
+          const target = Number(el.dataset.pricingCount || 0);
+          el.textContent = '0';
+          countTo(el, target, 950, 480 + i * 160);
+        });
+      });
+    };
+
+    if (plans.classList.contains('is-in')) {
+      started = true;
+      setFinal();
+    } else if ('IntersectionObserver' in window) {
+      observer = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((e) => e.isIntersecting)) {
+            play();
+            if (observer) {
+              observer.disconnect();
+              observer = null;
+            }
+          }
+        },
+        { threshold: 0.1 },
+      );
+      observer.observe(plans);
+    } else {
+      play();
+    }
+
+    addCleanup(() => {
+      if (observer) {
+        observer.disconnect();
+        observer = null;
+      }
+      while (rafs.length) {
+        cancelAnimationFrame(rafs.pop());
+      }
+    });
+  }
+
+  // =========================================================================
   // PUBLIC HOOKS FOR NEXT.JS SPA
   // =========================================================================
   function destroyMobileHomepage() {
@@ -3051,6 +3137,7 @@
     initFlightScrollChoreography();
     initOrigamiPolyhedra();
     initRevealsAndImpactDials();
+    initPricingShowcase();
     initChampionshipPodium();
     initNewsSection();
     initFaqContactAndAuth();
