@@ -1,6 +1,8 @@
 'use client';
 
 import * as React from 'react';
+import Link from 'next/link';
+import { toast } from 'sonner';
 import {
   ThumbsUp,
   MessageSquare,
@@ -17,6 +19,7 @@ import {
   Clock,
   HelpCircle,
   Lock,
+  LogIn,
   Trash2,
   Flag,
   Loader2,
@@ -128,6 +131,7 @@ export function ForumCommentSection({
   isGlobalTopPostOfMonth = false,
 }: ForumCommentSectionProps) {
   const { user: authUser, token: authToken, currentRole, isAuthenticated } = useAuthStore();
+  const isLoggedIn = Boolean(isAuthenticated && authUser?.id);
   const currentUserId = currentUser?.id || authUser?.id || 'seed-student-01';
   const currentUserName = currentUser?.name || authUser?.fullname || 'Bạn (Học Sinh)';
 
@@ -755,6 +759,11 @@ export function ForumCommentSection({
   const handleSubmitComment = async (e: React.FormEvent) => {
     e.preventDefault();
 
+    if (!isLoggedIn) {
+      toast.error('Vui lòng đăng nhập tài khoản để gửi lời giải hoặc bình luận!');
+      return;
+    }
+
     if (isLockedState) {
       alert('Bài viết này đã bị Quản trị viên khóa bình luận (is_locked = true).');
       return;
@@ -932,6 +941,11 @@ export function ForumCommentSection({
 
   // Gửi phản hồi lồng cấp 2: Gửi API kèm cập nhật replies_count & bắn Notification
   const handleSubmitReply = async (rootCommentId: string, replyToName: string) => {
+    if (!isLoggedIn) {
+      toast.error('Vui lòng đăng nhập tài khoản để trả lời bình luận!');
+      return;
+    }
+
     if (isLockedState) {
       alert('Bài viết này đã bị Quản trị viên khóa bình luận (is_locked = true).');
       return;
@@ -1228,6 +1242,29 @@ export function ForumCommentSection({
               Quản trị viên đã đóng bài đăng này. Mọi thao tác gửi lời giải mới hoặc trả lời bình luận tạm thời bị chặn để đảm bảo an toàn nội dung.
             </p>
           </div>
+        </Card>
+      ) : !isLoggedIn ? (
+        <Card className="p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/70 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#00B8DD]/10 text-[#007D99] dark:text-[#00B8DD] flex items-center justify-center shrink-0">
+              <LogIn className="w-5 h-5" />
+            </div>
+            <div className="space-y-1">
+              <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                Đăng nhập để gửi lời giải &amp; tham gia thảo luận
+              </h4>
+              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                Bạn vẫn có thể đọc toàn bộ lời giải bên dưới. Hãy đăng nhập tài khoản để bình luận, trả lời và tích điểm mở khóa thành tựu nhé!
+              </p>
+            </div>
+          </div>
+          <Link
+            href={`/login/student?redirect=${encodeURIComponent(`/forum/${postSlug || postId}`)}`}
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#00B8DD] hover:bg-[#009bbd] text-white text-xs font-bold shadow-sm transition-colors shrink-0"
+          >
+            <LogIn className="w-3.5 h-3.5" />
+            <span>Đăng nhập ngay</span>
+          </Link>
         </Card>
       ) : (
         <Card className="p-4 sm:p-5 rounded-2xl border-2 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm space-y-4">
@@ -1548,8 +1585,8 @@ export function ForumCommentSection({
                         <span>{rootCmt.replies?.length || 0} bình luận</span>
                       </div>
 
-                      {/* Nút phản hồi mở form Cấp 2 (chỉ hiện khi chưa khóa) */}
-                      {!isLockedState && (
+                      {/* Nút phản hồi mở form Cấp 2 (chỉ hiện khi đã đăng nhập và bài chưa khóa) */}
+                      {isLoggedIn && !isLockedState && (
                         <button
                           type="button"
                           onClick={() =>
