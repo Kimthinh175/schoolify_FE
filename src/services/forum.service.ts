@@ -117,6 +117,7 @@ export interface ForumQueryParams {
   subject?: string;
   grade?: number | 'ALL';
   status?: ForumTabStatus;
+  sort?: 'latest' | 'most_liked' | 'most_commented' | 'most_viewed' | 'hot';
   timeValue?: number;
   search?: string;
   tag?: string;
@@ -1310,6 +1311,9 @@ export const forumService = {
         else if (params.status === 'HOT') qs.set('sort', 'hot');
         else if (params.status === 'SAVED') qs.set('bookmarked', 'true');
         qs.set('status', params.status);
+      }
+      if (params?.sort) {
+        qs.set('sort', params.sort);
       }
       if (params?.timeValue && params.timeValue > 0) {
         qs.set('timeValue', String(params.timeValue));

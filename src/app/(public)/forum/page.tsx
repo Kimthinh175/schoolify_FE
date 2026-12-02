@@ -285,11 +285,12 @@ export default function ForumPage() {
 
   React.useEffect(() => {
     let isMounted = true;
-    async function fetchInitialPosts() {
+    async function fetchPostsBySort() {
       try {
         const res = await forumService.getPosts({
           page: 1,
           limit: 100,
+          sort: sortBy,
         });
         if (!isMounted) return;
         setPosts(res.items);
@@ -308,7 +309,7 @@ export default function ForumPage() {
         if (isMounted) setIsLoading(false);
       }
     }
-    void fetchInitialPosts();
+    void fetchPostsBySort();
 
     const handleCommentsUpdated = (e: Event) => {
       const detail = (e as CustomEvent).detail;
@@ -333,7 +334,7 @@ export default function ForumPage() {
     };
 
     const handlePostCreated = () => {
-      void fetchInitialPosts();
+      void fetchPostsBySort();
     };
 
     window.addEventListener('schoolify:forum-comments-updated', handleCommentsUpdated);
@@ -346,7 +347,7 @@ export default function ForumPage() {
       window.removeEventListener('schoolify:forum-post-deleted', handlePostDeleted);
       window.removeEventListener('schoolify:forum-post-created', handlePostCreated);
     };
-  }, []);
+  }, [sortBy]);
 
   const handleRefreshForum = async () => {
     handleResetFilters();
@@ -666,9 +667,6 @@ export default function ForumPage() {
     };
 
     return [...list].sort((a, b) => {
-      if (a.isPinned !== b.isPinned) {
-        return a.isPinned ? -1 : 1;
-      }
       if (sortBy === 'most_liked') {
         const diff = (b.likesCount || 0) - (a.likesCount || 0);
         if (diff !== 0) return diff;
@@ -678,6 +676,10 @@ export default function ForumPage() {
       } else if (sortBy === 'most_viewed') {
         const diff = (b.viewsCount || 0) - (a.viewsCount || 0);
         if (diff !== 0) return diff;
+      } else {
+        if (a.isPinned !== b.isPinned) {
+          return a.isPinned ? -1 : 1;
+        }
       }
       return getCreatedTs(b) - getCreatedTs(a);
     });
@@ -974,6 +976,10 @@ export default function ForumPage() {
                   •{' '}
                   <strong className="text-slate-800 dark:text-slate-200">
                     {currentGradeMeta.short}
+                  </strong>{' '}
+                  • Sắp xếp:{' '}
+                  <strong className="text-slate-800 dark:text-slate-200">
+                    {currentSortMeta.label}
                   </strong>
                   {searchQuery.trim() ? (
                     <>
