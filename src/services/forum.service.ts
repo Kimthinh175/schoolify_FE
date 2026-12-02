@@ -215,11 +215,13 @@ function readLocalReports(): AdminForumReportItem[] {
   }
 }
 
-function writeLocalReports(items: AdminForumReportItem[]): void {
+function writeLocalReports(items: AdminForumReportItem[], emitEvent = true): void {
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.setItem(FORUM_REPORTS_STORAGE_KEY, JSON.stringify(items.slice(0, 200)));
-    window.dispatchEvent(new CustomEvent('schoolify:forum-reports-updated', { detail: items }));
+    if (emitEvent) {
+      window.dispatchEvent(new CustomEvent('schoolify:forum-reports-updated', { detail: items }));
+    }
   } catch {
     // ignore storage quota errors
   }
@@ -2085,39 +2087,36 @@ export const forumService = {
     }
 
     let backendItems: AdminForumReportItem[] = [];
+    let fetchedFromBackend = false;
     try {
       const res = await fetch(`/api/v1/forum/moderation/reports?${qs.toString()}`, {
         method: 'GET',
         headers: getAuthHeaders(false),
+        credentials: 'include',
         cache: 'no-store',
       });
       if (res.ok) {
         const json = (await res.json().catch(() => null)) as Record<string, unknown> | null;
         const arr = Array.isArray(json?.data) ? (json.data as Record<string, unknown>[]) : [];
         backendItems = arr.map(mapBackendReportToItem);
+        fetchedFromBackend = true;
       }
     } catch {
-      // fallback to local reports
+      // fallback to local reports only when Backend is unreachable
     }
 
-    // Gộp báo cáo từ Backend với báo cáo local (ưu tiên dữ liệu Backend nếu trùng ID),
-    // sau đó gom các báo cáo nhắm vào cùng 1 bài viết / bình luận thành 1 dòng + tăng số lượt báo cáo
-    const localItems = readLocalReports();
-    const byId = new Map<string, AdminForumReportItem>();
-
-    for (const item of backendItems) {
-      byId.set(item.id, item);
-    }
-    for (const item of localItems) {
-      if (!byId.has(item.id)) {
-        byId.set(item.id, {
-          ...item,
-          createdAt: item.createdAtIso ? formatRelativeTimeVi(item.createdAtIso) : item.createdAt,
-        });
-      }
+    // Khi Backend API trả về thành công, dùng trực tiếp dữ liệu thật từ Backend (không trộn rác localStorage)
+    if (fetchedFromBackend) {
+      const grouped = groupReportsByTarget(backendItems);
+      writeLocalReports(grouped, false);
+      return grouped;
     }
 
-    return groupReportsByTarget(Array.from(byId.values()));
+    const localItems = readLocalReports().map((item) => ({
+      ...item,
+      createdAt: item.createdAtIso ? formatRelativeTimeVi(item.createdAtIso) : item.createdAt,
+    }));
+    return groupReportsByTarget(localItems);
   },
 
   /**
@@ -2137,7 +2136,32 @@ export const forumService = {
     const targetIdsSet = new Set<string>([reportId, ...(payload.reportIds || [])]);
     const normalizedTargetId = payload.targetId?.trim().toLowerCase();
 
-    // Cập nhật ngay trong localStorage cho toàn bộ các báo cáo cùng nhóm để đồng bộ tức thì
+    // 1. Gọi API Backend duyệt báo cáo TRƯỚC để tránh race-condition reload lại trạng thái PENDING cũ
+    try {
+      await fetch(`/api/v1/forum/moderation/reports/${encodeURIComponent(reportId)}/resolve`, {
+        method: 'PATCH',
+        headers: getAuthHeaders(true),
+        credentials: 'include',
+        body: JSON.stringify({
+          status: payload.status,
+          moderationAction: payload.moderationAction || 'NONE',
+          adminNote: payload.adminNote,
+        }),
+      });
+    } catch {
+      // offline fallback
+    }
+
+    // 2. Áp dụng chế tài ẩn/xóa bài viết sang diễn đàn công khai nếu là POST
+    if (payload.status === 'RESOLVED' && payload.targetType === 'POST' && payload.targetId) {
+      if (payload.moderationAction === 'HIDE_CONTENT') {
+        await this.toggleHidePost(payload.targetId, true);
+      } else if (payload.moderationAction === 'DELETE_CONTENT') {
+        await this.toggleHidePost(payload.targetId, true);
+      }
+    }
+
+    // 3. Đồng bộ lại cache local im lặng (không bắn event reload ngược)
     const local = readLocalReports();
     const updatedLocal = local.map((r) => {
       const sameTarget =
@@ -2155,31 +2179,7 @@ export const forumService = {
       }
       return r;
     });
-    writeLocalReports(updatedLocal);
-
-    // Áp dụng chế tài ẩn/xóa bài viết ngay sang diễn đàn công khai nếu là POST
-    if (payload.status === 'RESOLVED' && payload.targetType === 'POST' && payload.targetId) {
-      if (payload.moderationAction === 'HIDE_CONTENT') {
-        await this.toggleHidePost(payload.targetId, true);
-      } else if (payload.moderationAction === 'DELETE_CONTENT') {
-        await this.toggleHidePost(payload.targetId, true);
-      }
-    }
-
-    try {
-      await fetch(`/api/v1/forum/moderation/reports/${encodeURIComponent(reportId)}/resolve`, {
-        method: 'PATCH',
-        headers: getAuthHeaders(true),
-        credentials: 'include',
-        body: JSON.stringify({
-          status: payload.status,
-          moderationAction: payload.moderationAction || 'NONE',
-          adminNote: payload.adminNote,
-        }),
-      });
-    } catch {
-      // offline fallback
-    }
+    writeLocalReports(updatedLocal, false);
 
     return true;
   },
@@ -2195,14 +2195,6 @@ export const forumService = {
       new Set([reportId, ...(reportIds || [])].map((x) => x.trim()).filter(Boolean))
     );
     const idSet = new Set(allIds);
-
-    // Dọn ngay khỏi kho local sync nếu có
-    const remainingLocal = readLocalReports().filter(
-      (r) =>
-        !idSet.has(r.id) &&
-        !(r.reportIds || []).some((subId) => idSet.has(subId))
-    );
-    writeLocalReports(remainingLocal);
 
     try {
       const extraIds = allIds.filter((id) => id !== reportId);
@@ -2222,12 +2214,18 @@ export const forumService = {
           message: String(json?.message || 'Không thể xóa lịch sử báo cáo này.'),
         };
       }
+      const remainingLocal = readLocalReports().filter(
+        (r) =>
+          !idSet.has(r.id) &&
+          !(r.reportIds || []).some((subId) => idSet.has(subId))
+      );
+      writeLocalReports(remainingLocal, false);
       return {
         ok: true,
         message: String(json?.message || 'Đã xóa lịch sử báo cáo thành công.'),
       };
     } catch {
-      return { ok: true, message: 'Đã xóa lịch sử báo cáo.' };
+      return { ok: false, message: 'Lỗi kết nối máy chủ khi xóa lịch sử báo cáo.' };
     }
   },
 
@@ -2239,9 +2237,6 @@ export const forumService = {
     deletedCount?: number;
     message?: string;
   }> {
-    const onlyPendingLocal = readLocalReports().filter((r) => r.status === 'PENDING');
-    writeLocalReports(onlyPendingLocal);
-
     try {
       const res = await fetch('/api/v1/forum/moderation/reports/resolved/clear', {
         method: 'DELETE',
@@ -2255,6 +2250,8 @@ export const forumService = {
           message: String(json?.message || 'Không thể dọn lịch sử báo cáo.'),
         };
       }
+      const onlyPendingLocal = readLocalReports().filter((r) => r.status === 'PENDING');
+      writeLocalReports(onlyPendingLocal, false);
       const dataObj = json?.data as Record<string, unknown> | undefined;
       return {
         ok: true,
@@ -2263,7 +2260,7 @@ export const forumService = {
         message: String(json?.message || 'Đã dọn sạch lịch sử báo cáo đã xử lý.'),
       };
     } catch {
-      return { ok: true, message: 'Đã dọn sạch lịch sử báo cáo đã xử lý.' };
+      return { ok: false, message: 'Lỗi kết nối máy chủ khi dọn lịch sử báo cáo.' };
     }
   },
 };
