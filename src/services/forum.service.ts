@@ -1048,6 +1048,16 @@ export function isUserPostAuthor(post: ForumPost, authUser?: { id?: string } | n
   return String(postAuthorId).trim() === String(authUser.id).trim();
 }
 
+export function canUserManagePost(
+  post: ForumPost,
+  authUser?: { id?: string; role?: string } | null
+): boolean {
+  if (!post || !authUser || !authUser.id) return false;
+  const roleUpper = String(authUser.role || '').toUpperCase();
+  if (roleUpper === 'SUPER_ADMIN' || roleUpper === 'ADMIN') return true;
+  return isUserPostAuthor(post, authUser);
+}
+
 export function slugifyVietnamese(str: string): string {
   return str
     .toLowerCase()
@@ -1697,6 +1707,112 @@ export const forumService = {
       post: localPost,
       message: 'Đăng câu hỏi thành công!',
     };
+  },
+
+  /**
+   * Chỉnh sửa câu hỏi (`PATCH /api/v1/forum/posts/:id`)
+   * Chỉ tác giả hoặc Quản trị viên mới được chỉnh sửa.
+   */
+  async updatePost(
+    postIdOrSlug: string,
+    payload: Partial<CreateForumPostPayload>,
+    fallbackPost?: ForumPost | null
+  ): Promise<{
+    ok: boolean;
+    post?: ForumPost;
+    message?: string;
+  }> {
+    const activeAuthUser = getCurrentAuthSnapshot().user;
+    try {
+      const res = await fetch(
+        `/api/v1/forum/posts/${encodeURIComponent(postIdOrSlug)}`,
+        {
+          method: 'PATCH',
+          headers: getAuthHeaders(true),
+          credentials: 'include',
+          body: JSON.stringify({
+            ...(payload.title !== undefined ? { title: payload.title.trim() } : {}),
+            ...(payload.content !== undefined ? { content: payload.content.trim() } : {}),
+            ...(payload.subject !== undefined ? { subject: payload.subject } : {}),
+            ...(payload.grade !== undefined
+              ? { grade: payload.grade, grade_level: payload.grade }
+              : {}),
+            ...(payload.chapter_name !== undefined
+              ? { chapter_name: payload.chapter_name }
+              : {}),
+            ...(payload.tags !== undefined ? { tags: payload.tags } : {}),
+            ...(payload.attachments !== undefined
+              ? { attachments: payload.attachments }
+              : {}),
+            ...(activeAuthUser?.id ? { userId: String(activeAuthUser.id) } : {}),
+          }),
+        }
+      );
+
+      const json = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+      if (!res.ok) {
+        return {
+          ok: false,
+          message: String(
+            json?.message ||
+              `Không thể cập nhật bài viết (Mã lỗi ${res.status}).`
+          ),
+        };
+      }
+
+      const dataObj = json?.data as Record<string, unknown> | undefined;
+      const rawUpdated = (dataObj?.post || dataObj || json?.post) as
+        | Record<string, unknown>
+        | undefined;
+
+      if (rawUpdated) {
+        const mapped = applyCommentCountOverrides(
+          applyViewOverrides(mapBackendPostToForumPost(rawUpdated))
+        );
+        const mergedPost: ForumPost = fallbackPost
+          ? {
+              ...fallbackPost,
+              ...mapped,
+              author: {
+                ...fallbackPost.author,
+                ...mapped.author,
+                achievementBadge:
+                  mapped.author.achievementBadge || fallbackPost.author.achievementBadge,
+                badgeTitle: mapped.author.badgeTitle || fallbackPost.author.badgeTitle,
+              },
+              isBookmarked: fallbackPost.isBookmarked,
+              isLiked: fallbackPost.isLiked,
+            }
+          : mapped;
+
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(
+            new CustomEvent('schoolify:forum-post-updated', {
+              detail: { post: mergedPost },
+            })
+          );
+        }
+
+        return {
+          ok: true,
+          post: mergedPost,
+          message: String(json?.message || 'Cập nhật bài viết thành công!'),
+        };
+      }
+
+      return {
+        ok: false,
+        message: 'Máy chủ không trả về dữ liệu bài viết sau khi cập nhật.',
+      };
+    } catch (err: unknown) {
+      return {
+        ok: false,
+        message:
+          err instanceof Error
+            ? err.message
+            : 'Lỗi kết nối tới máy chủ khi cập nhật bài viết.',
+      };
+    }
   },
 
   /**

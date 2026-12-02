@@ -41,6 +41,7 @@ import {
 } from '@/services/achievements.service';
 import { formatForumPostTimestamp } from '@/services/forum.service';
 import { ReportModal } from './ReportModal';
+import { ForumActionMenu, ForumActionMenuItem } from './ForumActionMenu';
 import { savePostCommentCountOverride } from '@/services/forum.service';
 import {
   AchievementBadgeIcon,
@@ -1466,6 +1467,42 @@ export function ForumCommentSection({
                         })()}
                       </div>
                     </div>
+
+                    {(() => {
+                      const canDeleteRoot = Boolean(
+                        isAuthenticated &&
+                          authUser?.id &&
+                          (authUser.role === 'SUPER_ADMIN' ||
+                            (authUser.role as string) === 'ADMIN' ||
+                            (rootCmt.author.id &&
+                              String(rootCmt.author.id) === String(authUser.id)))
+                      );
+                      const commentMenuItems: ForumActionMenuItem[] = [];
+                      if (canDeleteRoot) {
+                        commentMenuItems.push({
+                          id: 'delete-comment',
+                          label: 'Xóa bình luận',
+                          icon: <Trash2 className="w-4 h-4" />,
+                          danger: true,
+                          onClick: () => handleDeleteComment(rootCmt.id),
+                        });
+                      }
+                      commentMenuItems.push({
+                        id: 'report-comment',
+                        label: 'Báo cáo bình luận',
+                        icon: <Flag className="w-4 h-4" />,
+                        dividerBefore: canDeleteRoot,
+                        onClick: () =>
+                          handleOpenReport('COMMENT', rootCmt.id, rootCmt.content),
+                      });
+                      return (
+                        <ForumActionMenu
+                          items={commentMenuItems}
+                          buttonSize="sm"
+                          ariaLabel="Tùy chọn bình luận"
+                        />
+                      );
+                    })()}
                   </div>
 
                   {/* Nội dung lời giải (hỗ trợ KaTeX bằng MathRenderer) */}
@@ -1533,37 +1570,6 @@ export function ForumCommentSection({
                         >
                           <CornerDownRight className="w-3.5 h-3.5 text-slate-400" />
                           <span>Trả lời</span>
-                        </button>
-                      )}
-
-                      {/* Nút Báo cáo vi phạm lời giải */}
-                      <button
-                        type="button"
-                        onClick={() => handleOpenReport('COMMENT', rootCmt.id, rootCmt.content)}
-                        title="Báo cáo vi phạm lời giải này"
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
-                      >
-                        <Flag className="w-3.5 h-3.5" />
-                        <span className="hidden sm:inline">Báo cáo</span>
-                      </button>
-
-                      {/* Nút Xóa bình luận cấp 1 (chỉ hiện khi đã đăng nhập và đúng chủ bình luận hoặc Admin) */}
-                      {Boolean(
-                        isAuthenticated &&
-                          authUser?.id &&
-                          (authUser.role === 'SUPER_ADMIN' ||
-                            (authUser.role as string) === 'ADMIN' ||
-                            (rootCmt.author.id &&
-                              String(rootCmt.author.id) === String(authUser.id)))
-                      ) && (
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteComment(rootCmt.id)}
-                          title="Xóa bình luận này"
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                          <span className="hidden sm:inline">Xóa</span>
                         </button>
                       )}
                     </div>
@@ -1749,6 +1755,42 @@ export function ForumCommentSection({
                               })()}
                             </div>
                           </div>
+
+                          {(() => {
+                            const canDeleteReply = Boolean(
+                              isAuthenticated &&
+                                authUser?.id &&
+                                (authUser.role === 'SUPER_ADMIN' ||
+                                  (authUser.role as string) === 'ADMIN' ||
+                                  (reply.author.id &&
+                                    String(reply.author.id) === String(authUser.id)))
+                            );
+                            const replyMenuItems: ForumActionMenuItem[] = [];
+                            if (canDeleteReply) {
+                              replyMenuItems.push({
+                                id: 'delete-reply',
+                                label: 'Xóa bình luận',
+                                icon: <Trash2 className="w-4 h-4" />,
+                                danger: true,
+                                onClick: () => handleDeleteComment(reply.id, rootCmt.id),
+                              });
+                            }
+                            replyMenuItems.push({
+                              id: 'report-reply',
+                              label: 'Báo cáo bình luận',
+                              icon: <Flag className="w-4 h-4" />,
+                              dividerBefore: canDeleteReply,
+                              onClick: () =>
+                                handleOpenReport('COMMENT', reply.id, reply.content),
+                            });
+                            return (
+                              <ForumActionMenu
+                                items={replyMenuItems}
+                                buttonSize="sm"
+                                ariaLabel="Tùy chọn phản hồi"
+                              />
+                            );
+                          })()}
                         </div>
 
                         {/* Nội dung phản hồi có @mention và MathRenderer */}
@@ -1803,35 +1845,6 @@ export function ForumCommentSection({
                           </div>
 
                           <div className="flex items-center gap-2.5">
-                            {Boolean(
-                              isAuthenticated &&
-                                authUser?.id &&
-                                (authUser.role === 'SUPER_ADMIN' ||
-                                  (authUser.role as string) === 'ADMIN' ||
-                                  (reply.author.id &&
-                                    String(reply.author.id) === String(authUser.id)))
-                            ) && (
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteComment(reply.id, rootCmt.id)}
-                                title="Xóa phản hồi này"
-                                className="inline-flex items-center gap-1 text-[11px] text-rose-500 hover:text-rose-700 transition-colors cursor-pointer"
-                              >
-                                <Trash2 className="w-3 h-3" />
-                                <span>Xóa</span>
-                              </button>
-                            )}
-
-                            <button
-                              type="button"
-                              onClick={() => handleOpenReport('COMMENT', reply.id, reply.content)}
-                              title="Báo cáo vi phạm phản hồi này"
-                              className="inline-flex items-center gap-1 text-[11px] text-slate-400 hover:text-rose-500 transition-colors cursor-pointer"
-                            >
-                              <Flag className="w-3 h-3" />
-                              <span>Báo cáo</span>
-                            </button>
-
                             {!isLockedState && (
                               <button
                                 type="button"

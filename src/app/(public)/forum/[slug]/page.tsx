@@ -3,6 +3,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
+import { toast } from 'sonner';
 import {
   ArrowLeft,
   Clock,
@@ -16,6 +17,8 @@ import {
   HelpCircle,
   Eye,
   Trash2,
+  Edit3,
+  Flag,
   ZoomIn,
   ZoomOut,
   RotateCcw,
@@ -29,6 +32,12 @@ import { Avatar } from '@/components/ui/avatar';
 import { MathRenderer } from '@/components/ui/math-renderer';
 import { ForumCommentSection } from '@/components/features/forum/ForumCommentSection';
 import {
+  ForumActionMenu,
+  ForumActionMenuItem,
+} from '@/components/features/forum/ForumActionMenu';
+import { ForumAskQuestionModal } from '@/components/features/forum/ForumAskQuestionModal';
+import { ReportModal } from '@/components/features/forum/ReportModal';
+import {
   AchievementBadgeIcon,
   ForumCornerAchievementBadge,
 } from '@/components/achievements/AchievementBadgeIcon';
@@ -40,7 +49,7 @@ import {
   applyModerationOverrides,
   applyViewOverrides,
   getSeedPostBySlugOrIdFallback,
-  isUserPostAuthor,
+  canUserManagePost,
   getSavedPostsForUser,
   setSavedPostsForUser,
   formatForumPostTimestamp,
@@ -65,7 +74,13 @@ export default function ForumDetailPage() {
   const [postLikes, setPostLikes] = React.useState(seedFallback?.likesCount || 0);
   const [hasLikedPost, setHasLikedPost] = React.useState(Boolean(seedFallback?.isLiked));
   const [isBookmarked, setIsBookmarked] = React.useState(false);
+  const [isEditModalOpen, setIsEditModalOpen] = React.useState(false);
+  const [isReportModalOpen, setIsReportModalOpen] = React.useState(false);
   const [clockNow, setClockNow] = React.useState<number>(() => Date.now());
+
+  const isAdminUser =
+    String(loggedInUser?.role || '').toUpperCase() === 'SUPER_ADMIN' ||
+    String(loggedInUser?.role || '').toUpperCase() === 'ADMIN';
 
   React.useEffect(() => {
     const timer = window.setInterval(() => setClockNow(Date.now()), 30000);
@@ -235,7 +250,12 @@ export default function ForumDetailPage() {
   }, [post?.id, post?.isBookmarked, loggedInUserId]);
 
   const toggleBookmark = async () => {
-    if (!post || !loggedInUserId) return;
+    if (!post) return;
+    if (!loggedInUserId) {
+      toast.error('Vui lòng đăng nhập để lưu bài viết.');
+      router.push(`/login/student?redirect=/forum/${encodeURIComponent(post.slug || post.id)}`);
+      return;
+    }
     const next = !isBookmarked;
     setIsBookmarked(next);
     const savedMap = getSavedPostsForUser(loggedInUserId);
@@ -245,7 +265,34 @@ export default function ForumDetailPage() {
       delete savedMap[post.id];
     }
     setSavedPostsForUser(loggedInUserId, savedMap);
+    toast.success(next ? 'Đã lưu bài viết vào danh sách của bạn.' : 'Đã bỏ lưu bài viết.');
     await forumService.toggleBookmarkPost(post.id);
+  };
+
+  const handleOpenEditPost = () => {
+    if (!post) return;
+    if (post.isLocked && !isAdminUser) {
+      toast.error('Bài viết này đã bị Quản trị viên khóa, không thể chỉnh sửa.');
+      return;
+    }
+    setIsEditModalOpen(true);
+  };
+
+  const handlePostUpdated = (updatedPost: ForumPost) => {
+    setPost((prev) =>
+      prev
+        ? {
+            ...prev,
+            ...updatedPost,
+            likesCount: prev.likesCount,
+            repliesCount: prev.repliesCount,
+            viewsCount: prev.viewsCount,
+            isPinned: prev.isPinned,
+            isLocked: prev.isLocked,
+            isBookmarked: prev.isBookmarked,
+          }
+        : updatedPost
+    );
   };
 
   const handleDeletePost = async () => {
@@ -389,6 +436,53 @@ export default function ForumDetailPage() {
                     <Pin className="w-3 h-3 rotate-45" /> Đã ghim
                   </span>
                 )}
+                {(() => {
+                  const canManage = canUserManagePost(post, loggedInUser);
+                  const canEdit = canManage && (!post.isLocked || isAdminUser);
+                  const menuItems: ForumActionMenuItem[] = [
+                    {
+                      id: 'save',
+                      label: isBookmarked ? 'Bỏ lưu bài viết' : 'Lưu bài viết',
+                      icon: (
+                        <Bookmark
+                          className={cn('w-4 h-4', isBookmarked && 'fill-current')}
+                        />
+                      ),
+                      active: isBookmarked,
+                      onClick: toggleBookmark,
+                    },
+                  ];
+                  if (canEdit) {
+                    menuItems.push({
+                      id: 'edit',
+                      label: 'Chỉnh sửa bài viết',
+                      icon: <Edit3 className="w-4 h-4" />,
+                      onClick: handleOpenEditPost,
+                    });
+                  }
+                  if (canManage) {
+                    menuItems.push({
+                      id: 'delete',
+                      label: 'Xóa bài viết',
+                      icon: <Trash2 className="w-4 h-4" />,
+                      danger: true,
+                      onClick: handleDeletePost,
+                    });
+                  }
+                  menuItems.push({
+                    id: 'report',
+                    label: 'Báo cáo bài viết',
+                    icon: <Flag className="w-4 h-4" />,
+                    dividerBefore: true,
+                    onClick: () => setIsReportModalOpen(true),
+                  });
+                  return (
+                    <ForumActionMenu
+                      items={menuItems}
+                      ariaLabel="Tùy chọn bài viết"
+                    />
+                  );
+                })()}
               </div>
             </div>
 
@@ -477,36 +571,6 @@ export default function ForumDetailPage() {
                 >
                   Thích ({postLikes})
                 </Button>
-
-                {loggedInUserId && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={toggleBookmark}
-                    leftIcon={<Bookmark className="w-3.5 h-3.5" />}
-                    className={cn(
-                      'rounded-xl text-xs font-bold transition-all',
-                      isBookmarked &&
-                        'bg-amber-500 text-white border-amber-500 hover:bg-amber-600'
-                    )}
-                  >
-                    {isBookmarked ? 'Đã lưu bài' : 'Lưu bài'}
-                  </Button>
-                )}
-
-                {isUserPostAuthor(post, loggedInUser) && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={handleDeletePost}
-                    leftIcon={<Trash2 className="w-3.5 h-3.5 text-rose-500" />}
-                    className="rounded-xl text-xs font-bold text-rose-600 border-rose-200 hover:bg-rose-50 dark:border-rose-900/50 dark:hover:bg-rose-950/30 transition-all"
-                  >
-                    Xóa bài
-                  </Button>
-                )}
               </div>
             </div>
           </Card>
@@ -624,6 +688,26 @@ export default function ForumDetailPage() {
           </div>
         </div>
       )}
+
+      {/* Modal Chỉnh sửa bài viết */}
+      <ForumAskQuestionModal
+        isOpen={Boolean(loggedInUserId) && isEditModalOpen}
+        onClose={() => setIsEditModalOpen(false)}
+        editingPost={post}
+        onPostUpdated={handlePostUpdated}
+      />
+
+      {/* Modal Báo cáo vi phạm bài viết */}
+      <ReportModal
+        isOpen={isReportModalOpen}
+        onClose={() => setIsReportModalOpen(false)}
+        targetType="POST"
+        targetId={post.id}
+        targetTitle={post.title}
+        onSuccess={(msg) => {
+          toast.success(msg);
+        }}
+      />
     </div>
   );
 }

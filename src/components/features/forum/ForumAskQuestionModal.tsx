@@ -34,6 +34,8 @@ export interface ForumAskQuestionModalProps {
   isOpen: boolean;
   onClose: () => void;
   onPostCreated?: (post: ForumPost) => void;
+  editingPost?: ForumPost | null;
+  onPostUpdated?: (post: ForumPost) => void;
   defaultSubject?: string;
   defaultGrade?: number;
 }
@@ -630,9 +632,12 @@ export function ForumAskQuestionModal({
   isOpen,
   onClose,
   onPostCreated,
+  editingPost = null,
+  onPostUpdated,
   defaultSubject = 'Toán Học',
   defaultGrade = 12,
 }: ForumAskQuestionModalProps) {
+  const isEditMode = Boolean(editingPost);
   const [title, setTitle] = React.useState('');
   const [subject, setSubject] = React.useState(defaultSubject);
   const [grade, setGrade] = React.useState<number>(defaultGrade);
@@ -645,6 +650,45 @@ export function ForumAskQuestionModal({
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [uploadErrorMsg, setUploadErrorMsg] = React.useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!isOpen) return;
+    setErrorMsg(null);
+    setUploadErrorMsg(null);
+    if (editingPost) {
+      setTitle(editingPost.title || '');
+      setSubject(
+        SUBJECT_OPTIONS.includes(editingPost.subject)
+          ? editingPost.subject
+          : defaultSubject
+      );
+      setGrade(Number(editingPost.grade) || defaultGrade);
+      setChapterName(editingPost.chapterName || '');
+      setTagsInput(
+        Array.isArray(editingPost.tags) ? editingPost.tags.join(', ') : ''
+      );
+      setContent(editingPost.content || '');
+      const existingAttachments = Array.isArray(editingPost.attachments)
+        ? editingPost.attachments
+        : [];
+      setImages(
+        existingAttachments.map((url, idx) => ({
+          id: `existing-img-${idx}-${url.slice(-12)}`,
+          name: `Ảnh đính kèm ${idx + 1}`,
+          sizeBytes: 0,
+          dataUrl: url,
+        }))
+      );
+    } else {
+      setTitle('');
+      setSubject(defaultSubject);
+      setGrade(defaultGrade);
+      setChapterName('');
+      setTagsInput('');
+      setContent('');
+      setImages([]);
+    }
+  }, [isOpen, editingPost, defaultSubject, defaultGrade]);
 
   const textareaRef = React.useRef<HTMLTextAreaElement | null>(null);
   const titleInputRef = React.useRef<HTMLInputElement | null>(null);
@@ -808,7 +852,9 @@ export function ForumAskQuestionModal({
 
     const authState = useAuthStore.getState();
     if (!authState.isAuthenticated || !authState.user?.id) {
-      const msg = 'Vui lòng đăng nhập tài khoản để đăng câu hỏi trên Diễn đàn.';
+      const msg = isEditMode
+        ? 'Vui lòng đăng nhập tài khoản để chỉnh sửa bài viết.'
+        : 'Vui lòng đăng nhập tài khoản để đăng câu hỏi trên Diễn đàn.';
       setErrorMsg(msg);
       toast.error(msg);
       return;
@@ -851,6 +897,32 @@ export function ForumAskQuestionModal({
       attachments: uploadedUrls,
     };
 
+    if (isEditMode && editingPost) {
+      const targetPostId = editingPost.id || editingPost.slug || '';
+      const result = await forumService.updatePost(
+        targetPostId,
+        payload,
+        editingPost
+      );
+      setIsSubmitting(false);
+
+      if (!result.ok) {
+        setErrorMsg(
+          result.message ||
+            'Không thể cập nhật bài viết. Vui lòng thử lại sau.'
+        );
+        return;
+      }
+
+      toast.success('Đã cập nhật bài viết thành công!');
+      if (result.post && onPostUpdated) {
+        onPostUpdated(result.post);
+      }
+      resetForm();
+      onClose();
+      return;
+    }
+
     const result = await forumService.createPost(payload);
     setIsSubmitting(false);
 
@@ -879,11 +951,11 @@ export function ForumAskQuestionModal({
       title={
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-xl bg-[#00B8DD]/15 text-[#007D99] dark:text-[#00B8DD] flex items-center justify-center">
-            <Sigma className="w-4 h-4" />
+            {isEditMode ? <Edit3 className="w-4 h-4" /> : <Sigma className="w-4 h-4" />}
           </div>
           <div>
             <span className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
-              Đặt Câu Hỏi Thảo Luận Mới
+              {isEditMode ? 'Chỉnh Sửa Bài Viết' : 'Đặt Câu Hỏi Thảo Luận Mới'}
             </span>
           </div>
         </div>
@@ -1238,7 +1310,7 @@ export function ForumAskQuestionModal({
                   <div className="px-1 flex items-center justify-between text-[10px] text-slate-500">
                     <span className="truncate font-semibold max-w-[100px]">{img.name}</span>
                     <span className="text-emerald-600 dark:text-emerald-400 font-bold shrink-0">
-                      {formatFileSize(img.sizeBytes)}
+                      {img.sizeBytes > 0 ? formatFileSize(img.sizeBytes) : 'Đã lưu'}
                     </span>
                   </div>
                 </div>
@@ -1251,7 +1323,11 @@ export function ForumAskQuestionModal({
         <div className="flex items-center justify-between gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
           <div className="hidden sm:flex items-center gap-1.5 text-[11px] text-slate-500">
             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-            <span>Câu hỏi rõ ràng giúp thầy cô và bạn bè giải đáp nhanh gấp 3 lần!</span>
+            <span>
+              {isEditMode
+                ? 'Nội dung sau khi lưu sẽ được cập nhật ngay trên Diễn đàn.'
+                : 'Câu hỏi rõ ràng giúp thầy cô và bạn bè giải đáp nhanh gấp 3 lần!'}
+            </span>
           </div>
 
           <div className="flex items-center gap-2.5 ml-auto">
@@ -1266,10 +1342,16 @@ export function ForumAskQuestionModal({
             <Button
               type="submit"
               isLoading={isSubmitting}
-              leftIcon={<Send className="w-3.5 h-3.5" />}
+              leftIcon={
+                isEditMode ? (
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                ) : (
+                  <Send className="w-3.5 h-3.5" />
+                )
+              }
               className="bg-[#00B8DD] hover:bg-[#009bbd] text-white font-bold rounded-xl text-xs px-5 shadow-md shadow-[#00B8DD]/25"
             >
-              Đăng Câu Hỏi Lên Diễn Đàn
+              {isEditMode ? 'Lưu Thay Đổi' : 'Đăng Câu Hỏi Lên Diễn Đàn'}
             </Button>
           </div>
         </div>
