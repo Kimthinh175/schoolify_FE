@@ -150,6 +150,13 @@ function normalizeForumSubject(raw?: string | null): string {
 }
 
 const POSTS_PER_PAGE = 6;
+const FORUM_FILTER_SESSION_KEY = 'schoolify_forum_filter_state_v1';
+const VALID_SORT_OPTIONS: ForumSortOption[] = [
+  'latest',
+  'most_liked',
+  'most_commented',
+  'most_viewed',
+];
 
 export type { ForumPost };
 
@@ -162,6 +169,79 @@ export default function ForumPage() {
   const [sortBy, setSortBy] = React.useState<ForumSortOption>('latest');
   const [searchQuery, setSearchQuery] = React.useState('');
   const [currentPage, setCurrentPage] = React.useState(1);
+  const filtersHydratedRef = React.useRef(false);
+
+  // Khôi phục trạng thái lọc & sắp xếp khi quay lại từ trang chi tiết bài viết
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const urlParams = new URLSearchParams(window.location.search);
+      const urlSort = urlParams.get('sort') as ForumSortOption | null;
+      const rawSaved = window.sessionStorage.getItem(FORUM_FILTER_SESSION_KEY);
+      const saved = rawSaved ? (JSON.parse(rawSaved) as Record<string, unknown>) : null;
+
+      if (urlSort && VALID_SORT_OPTIONS.includes(urlSort)) {
+        setSortBy(urlSort);
+      } else if (
+        saved?.sortBy &&
+        VALID_SORT_OPTIONS.includes(saved.sortBy as ForumSortOption)
+      ) {
+        setSortBy(saved.sortBy as ForumSortOption);
+      }
+
+      if (typeof saved?.selectedSubject === 'string' && saved.selectedSubject) {
+        setSelectedSubject(saved.selectedSubject);
+      }
+      if (
+        saved?.selectedGrade === 'ALL' ||
+        (typeof saved?.selectedGrade === 'number' &&
+          saved.selectedGrade >= 1 &&
+          saved.selectedGrade <= 12)
+      ) {
+        setSelectedGrade(saved.selectedGrade as ForumGradeFilter);
+      }
+      if (saved?.activeTab === 'ALL' || saved?.activeTab === 'SAVED') {
+        setActiveTab(saved.activeTab);
+      }
+      if (typeof saved?.searchQuery === 'string') {
+        setSearchQuery(saved.searchQuery);
+      }
+      if (typeof saved?.currentPage === 'number' && saved.currentPage >= 1) {
+        setCurrentPage(saved.currentPage);
+      }
+    } catch {
+      // ignore storage read errors
+    } finally {
+      filtersHydratedRef.current = true;
+    }
+  }, []);
+
+  // Lưu trạng thái lọc & sắp xếp vào sessionStorage + đồng bộ query ?sort=... trên URL
+  React.useEffect(() => {
+    if (typeof window === 'undefined' || !filtersHydratedRef.current) return;
+    try {
+      window.sessionStorage.setItem(
+        FORUM_FILTER_SESSION_KEY,
+        JSON.stringify({
+          selectedSubject,
+          selectedGrade,
+          activeTab,
+          sortBy,
+          searchQuery,
+          currentPage,
+        })
+      );
+      const url = new URL(window.location.href);
+      if (sortBy === 'latest') {
+        url.searchParams.delete('sort');
+      } else {
+        url.searchParams.set('sort', sortBy);
+      }
+      window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+    } catch {
+      // ignore storage write errors
+    }
+  }, [selectedSubject, selectedGrade, activeTab, sortBy, searchQuery, currentPage]);
   const { user: authUser, isAuthenticated } = useAuthStore();
   const loggedInUser = isAuthenticated && authUser?.id ? authUser : null;
   const loggedInUserId = loggedInUser?.id ? String(loggedInUser.id) : null;
@@ -394,8 +474,14 @@ export default function ForumPage() {
     setSelectedSubject('Tất cả');
     setSelectedGrade('ALL');
     setActiveTab('ALL');
+    setSortBy('latest');
     setSearchQuery('');
     setCurrentPage(1);
+    if (typeof window !== 'undefined') {
+      try {
+        window.sessionStorage.removeItem(FORUM_FILTER_SESSION_KEY);
+      } catch {}
+    }
   };
 
   // Tự động mở rộng & cuộn mượt tới bài viết khi truy cập từ Chuông thông báo hoặc URL
