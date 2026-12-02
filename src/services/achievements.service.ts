@@ -83,6 +83,7 @@ export interface AchievementSummary {
 export interface AchievementsResponse {
   items: AchievementItem[];
   summary: AchievementSummary;
+  newlyUnlocked?: UnlockedAchievementPayload[];
 }
 
 export interface AdminAchievementItem {

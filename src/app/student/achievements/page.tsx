@@ -16,6 +16,7 @@ import {
   AchievementItem,
   AchievementSummary,
   getAchievementRewards,
+  notifyUnlockedAchievements,
 } from '@/services/achievements.service';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -80,7 +81,9 @@ export default function StudentAchievementsPage() {
           highestTitle: null,
         }
       );
-      if (typeof window !== 'undefined' && (res.summary?.unlockedCount || 0) > 0) {
+      if (res.newlyUnlocked && res.newlyUnlocked.length > 0) {
+        notifyUnlockedAchievements(res.newlyUnlocked);
+      } else if (typeof window !== 'undefined' && (res.summary?.unlockedCount || 0) > 0) {
         window.dispatchEvent(
           new CustomEvent('tokens-updated', { detail: { refreshFromBackend: true } })
         );
@@ -109,6 +112,13 @@ export default function StudentAchievementsPage() {
               highestTitle: null,
             }
           );
+          if (res.newlyUnlocked && res.newlyUnlocked.length > 0) {
+            notifyUnlockedAchievements(res.newlyUnlocked);
+          } else if (typeof window !== 'undefined' && (res.summary?.unlockedCount || 0) > 0) {
+            window.dispatchEvent(
+              new CustomEvent('tokens-updated', { detail: { refreshFromBackend: true } })
+            );
+          }
           setErrorMsg(null);
         }
       } catch (err) {
