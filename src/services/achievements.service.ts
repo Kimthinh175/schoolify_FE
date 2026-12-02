@@ -45,6 +45,12 @@ export interface UnlockedAchievementPayload {
 
 export type AchievementRewardType = 'LIGHTNING' | 'GEM' | 'BOTH';
 
+export interface AchievementConditionInput {
+  ruleType: string;
+  threshold: number;
+  label?: string;
+}
+
 export interface AchievementItem {
   id: string;
   code: string;
@@ -55,6 +61,7 @@ export interface AchievementItem {
   ruleType: string;
   effectiveRuleType?: string;
   ruleLabel?: string;
+  conditions?: AchievementConditionInput[];
   threshold: number;
   currentProgress?: number;
   badgeTitle?: string | null;
@@ -83,6 +90,7 @@ export interface AchievementSummary {
 export interface AchievementsResponse {
   items: AchievementItem[];
   summary: AchievementSummary;
+  newlyUnlocked?: UnlockedAchievementPayload[];
 }
 
 export interface AdminAchievementItem {
@@ -95,6 +103,7 @@ export interface AdminAchievementItem {
   ruleType: string;
   effectiveRuleType?: string;
   ruleLabel?: string;
+  conditions?: AchievementConditionInput[];
   threshold: number;
   rewardType: AchievementRewardType;
   rewardValue: number;
@@ -138,6 +147,7 @@ export interface SaveAchievementPayload {
   category?: string;
   ruleType?: string;
   threshold?: number;
+  conditions?: AchievementConditionInput[];
   rewardType?: AchievementRewardType;
   rewardValue?: number;
   rewardAmount?: number;
@@ -184,7 +194,7 @@ export function formatAchievementRewardText(item: {
 }): string {
   const { lightning, gem } = getAchievementRewards(item);
   const parts: string[] = [];
-  if (lightning > 0) parts.push(`+${lightning} Sét`);
+  if (lightning > 0) parts.push(`+${lightning} Tia Sáng`);
   if (gem > 0) parts.push(`+${gem} Ngọc`);
   return parts.length > 0 ? parts.join(' & ') : '0 thưởng';
 }
@@ -258,7 +268,7 @@ export function notifyUnlockedAchievements(
 
   for (const ach of unlocked) {
     const parts: string[] = [];
-    if ((ach.rewardLightning || 0) > 0) parts.push(`+${ach.rewardLightning} Sét ⚡`);
+    if ((ach.rewardLightning || 0) > 0) parts.push(`+${ach.rewardLightning} Tia Sáng ✨`);
     if ((ach.rewardGem || 0) > 0) parts.push(`+${ach.rewardGem} Ngọc 💎`);
     const rewardText = parts.length > 0 ? `Nhận thưởng ${parts.join(' & ')}` : 'Đã mở khóa thành tựu';
     const titleSuffix = ach.badgeTitle ? ` • Danh hiệu: "${ach.badgeTitle}"` : '';
@@ -445,6 +455,7 @@ export const achievementsService = {
         rule_type: body.ruleType,
         ruleType: body.ruleType,
         threshold: body.threshold,
+        conditions: body.conditions,
         reward_type: derivedType,
         rewardType: derivedType,
         reward_value: derivedValue,
@@ -496,6 +507,7 @@ export const achievementsService = {
         rule_type: body.ruleType,
         ruleType: body.ruleType,
         threshold: body.threshold,
+        conditions: body.conditions,
         reward_type: derivedType,
         rewardType: derivedType,
         reward_value: derivedValue,

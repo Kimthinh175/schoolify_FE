@@ -28,6 +28,7 @@ import {
   AdminAchievementItem,
   AdminAchievementsStatsResponse,
   AchievementCategoryDefinition,
+  AchievementConditionInput,
   AchievementRuleDefinition,
   formatAchievementRewardText,
   getAchievementRewards,
@@ -40,6 +41,7 @@ import { Input } from '@/components/ui/input';
 import { Dialog } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 import { AchievementBadgeIcon } from '@/components/achievements/AchievementBadgeIcon';
+import { TiaSangIcon, NgocIcon } from '@/components/ui/point-icons';
 
 const CATEGORY_LABELS: Record<string, { label: string; isPrimary?: boolean }> = {
   TIER: { label: '5 Cấp Bậc Danh Hiệu', isPrimary: true },
@@ -260,11 +262,12 @@ export default function AdminAchievementsPage() {
       id: '',
       code: '',
       title: '',
-      description: 'Hoàn thành 1 trong các điều kiện...',
+      description: '',
       icon: '🏆',
       category: 'LEARNING',
       ruleType: 'EXAM_COUNT',
       threshold: 1,
+      conditions: [{ ruleType: 'EXAM_COUNT', threshold: 1 }],
       rewardType: 'GEM',
       rewardValue: 2,
       rewardAmount: 2,
@@ -279,8 +282,27 @@ export default function AdminAchievementsPage() {
 
   const openEditModal = (item: AdminAchievementItem) => {
     const { lightning, gem } = getAchievementRewards(item);
+    const initialConditions: AchievementConditionInput[] =
+      item.category === 'TIER'
+        ? []
+        : item.conditions && item.conditions.length > 0
+          ? item.conditions.map((c) => ({
+              ruleType: c.ruleType,
+              threshold: Math.max(1, Number(c.threshold) || 1),
+              label: c.label,
+            }))
+          : [
+              {
+                ruleType:
+                  item.ruleType && !item.ruleType.startsWith('MULTI:')
+                    ? item.ruleType
+                    : item.effectiveRuleType || 'EXAM_COUNT',
+                threshold: Math.max(1, Number(item.threshold) || 1),
+              },
+            ];
     setEditingItem({
       ...item,
+      conditions: initialConditions,
       rewardLightning: lightning,
       rewardGem: gem,
     });
@@ -294,13 +316,39 @@ export default function AdminAchievementsPage() {
       return;
     }
 
+    const isTier = editingItem.category === 'TIER';
+    const normalizedConditions: AchievementConditionInput[] | undefined = isTier
+      ? undefined
+      : (editingItem.conditions && editingItem.conditions.length > 0
+          ? editingItem.conditions
+          : [{ ruleType: editingItem.ruleType || 'EXAM_COUNT', threshold: editingItem.threshold || 1 }]
+        ).map((c) => ({
+          ruleType: c.ruleType || 'EXAM_COUNT',
+          threshold: Math.max(1, Math.floor(Number(c.threshold) || 1)),
+        }));
+
+    const payload = {
+      ...editingItem,
+      conditions: normalizedConditions,
+      ruleType: isTier
+        ? editingItem.ruleType
+        : normalizedConditions && normalizedConditions.length === 1
+          ? normalizedConditions[0].ruleType
+          : editingItem.ruleType,
+      threshold: isTier
+        ? Math.max(1, Number(editingItem.threshold) || 1)
+        : normalizedConditions && normalizedConditions.length > 1
+          ? normalizedConditions.length
+          : normalizedConditions?.[0]?.threshold || 1,
+    };
+
     setIsSaving(true);
     try {
       if (editingItem.id) {
-        await achievementsService.updateAchievement(editingItem.id, editingItem);
+        await achievementsService.updateAchievement(editingItem.id, payload);
         toast.success(`Đã cập nhật danh hiệu "${editingItem.title}"`);
       } else {
-        await achievementsService.createAchievement(editingItem);
+        await achievementsService.createAchievement(payload);
         toast.success(`Đã tạo mới danh hiệu "${editingItem.title}"`);
       }
       setIsEditModalOpen(false);
@@ -387,7 +435,7 @@ export default function AdminAchievementsPage() {
             <strong className="text-slate-700 dark:text-slate-200 font-semibold">
               hoàn thành đủ 3/3 điều kiện
             </strong>{' '}
-            mở khóa, phần thưởng Sét/Ngọc và huy hiệu hiển thị trên Diễn đàn.
+            mở khóa, phần thưởng Tia Sáng / Ngọc và huy hiệu hiển thị trên Diễn đàn.
           </p>
         </div>
 
@@ -660,28 +708,28 @@ export default function AdminAchievementsPage() {
               <table className="w-full text-left text-sm text-slate-600 dark:text-slate-300">
                 <thead className="bg-slate-50 dark:bg-slate-800/60 text-xs uppercase text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-slate-800">
                   <tr>
-                    <th scope="col" className="px-5 py-3.5 w-16 text-center">
+                    <th scope="col" className="pl-4 pr-2 py-3.5 w-14 text-center whitespace-nowrap">
                       Huy Hiệu
                     </th>
-                    <th scope="col" className="px-5 py-3.5">
+                    <th scope="col" className="px-3 py-3.5 whitespace-nowrap">
                       Tên Danh Hiệu &amp; Mã
                     </th>
-                    <th scope="col" className="px-5 py-3.5">
+                    <th scope="col" className="px-3 py-3.5 whitespace-nowrap">
                       Phân Loại
                     </th>
-                    <th scope="col" className="px-5 py-3.5">
+                    <th scope="col" className="px-3 py-3.5 whitespace-nowrap">
                       Điều Kiện Mở Khóa
                     </th>
-                    <th scope="col" className="px-5 py-3.5 text-center">
+                    <th scope="col" className="px-3 py-3.5 text-center whitespace-nowrap">
                       Phần Thưởng
                     </th>
-                    <th scope="col" className="px-5 py-3.5 text-center">
+                    <th scope="col" className="px-3 py-3.5 text-center whitespace-nowrap">
                       Lượt Mở
                     </th>
-                    <th scope="col" className="px-5 py-3.5 text-center">
+                    <th scope="col" className="px-3 py-3.5 text-center whitespace-nowrap">
                       Trạng Thái
                     </th>
-                    <th scope="col" className="px-5 py-3.5 text-right">
+                    <th scope="col" className="pl-2 pr-4 py-3.5 text-right whitespace-nowrap">
                       Thao Tác
                     </th>
                   </tr>
@@ -718,18 +766,18 @@ export default function AdminAchievementsPage() {
                           className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors"
                         >
                           {/* Badge / Icon */}
-                          <td className="px-5 py-4 text-center">
-                            <div className="w-11 h-11 mx-auto rounded-xl flex items-center justify-center text-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                          <td className="pl-4 pr-2 py-4 text-center">
+                            <div className="w-10 h-10 mx-auto rounded-xl flex items-center justify-center text-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
                               <AchievementBadgeIcon
                                 code={item.code}
                                 icon={item.icon}
-                                size={28}
+                                size={26}
                               />
                             </div>
                           </td>
 
                           {/* Title & Code */}
-                          <td className="px-5 py-4">
+                          <td className="px-3 py-4 max-w-[180px]">
                             <div className="font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
                               <span>{item.title}</span>
                               {item.category === 'TIER' && (
@@ -739,18 +787,18 @@ export default function AdminAchievementsPage() {
                                 />
                               )}
                             </div>
-                            <div className="text-xs font-mono text-slate-400 mt-0.5">
+                            <div className="text-xs font-mono text-slate-400 mt-0.5 truncate">
                               {item.code}
                             </div>
                             {item.badgeTitle && (
-                              <div className="text-xs text-[#0089A7] dark:text-[#5CE1FF] mt-0.5 font-medium">
+                              <div className="text-xs text-[#0089A7] dark:text-[#5CE1FF] mt-0.5 font-medium truncate">
                                 Danh xưng: {item.badgeTitle}
                               </div>
                             )}
                           </td>
 
                           {/* Category — đồng nhất 2 sắc thái (Primary Cyan cho 5 cấp bậc, Neutral Slate cho nhóm phụ) */}
-                          <td className="px-5 py-4">
+                          <td className="px-3 py-4">
                             <span
                               className={cn(
                                 'inline-block px-2.5 py-1 rounded-full text-xs font-semibold border whitespace-nowrap',
@@ -764,38 +812,61 @@ export default function AdminAchievementsPage() {
                           </td>
 
                           {/* Requirements */}
-                          <td className="px-5 py-4 max-w-md">
-                            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                          <td className="px-3 py-4 min-w-[200px] max-w-[290px] align-top">
+                            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-2">
                               {item.description}
                             </p>
                             {item.category === 'TIER' ? (
-                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0089A7] dark:text-[#5CE1FF] mt-1">
-                                <Zap className="w-3 h-3 text-[#00B8DD]" />
-                                Hoàn thành đủ cả 3 điều kiện trên mới nhận thưởng &amp; huy hiệu
+                              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#0089A7] dark:text-[#5CE1FF] mt-1.5">
+                                <CheckCircle2 className="w-3.5 h-3.5 text-[#00B8DD] shrink-0" />
+                                <span>Đủ 3/3 điều kiện mở khóa &amp; huy hiệu</span>
                               </span>
+                            ) : item.conditions && item.conditions.length > 1 ? (
+                              <div className="mt-2 space-y-1">
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#00B8DD]/10 text-[#0089A7] dark:text-[#5CE1FF] border border-[#00B8DD]/20 whitespace-nowrap">
+                                  <CheckCircle2 className="w-3 h-3 text-[#00B8DD] shrink-0" />
+                                  Đủ {item.conditions.length}/{item.conditions.length} điều kiện
+                                </span>
+                                <ul className="space-y-0.5 pl-0.5">
+                                  {item.conditions.map((cond, idx) => (
+                                    <li
+                                      key={`${cond.ruleType}-${idx}`}
+                                      className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 leading-snug"
+                                    >
+                                      <span className="w-1.5 h-1.5 rounded-full bg-[#00B8DD]/70 shrink-0" />
+                                      <span className="truncate">
+                                        {cond.label || `${cond.ruleType} (${cond.threshold})`}
+                                      </span>
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
                             ) : (
-                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0089A7] dark:text-[#5CE1FF] mt-1">
-                                <Zap className="w-3 h-3 text-[#00B8DD]" />
-                                {item.ruleLabel || item.effectiveRuleType || item.ruleType} • Mốc: {item.threshold}
+                              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#0089A7] dark:text-[#5CE1FF] mt-1.5">
+                                <CheckCircle2 className="w-3.5 h-3.5 text-[#00B8DD] shrink-0" />
+                                <span>
+                                  {item.conditions?.[0]?.label ||
+                                    `${item.ruleLabel || item.effectiveRuleType || item.ruleType} • Mốc: ${item.threshold}`}
+                                </span>
                               </span>
                             )}
                           </td>
 
                           {/* Reward */}
-                          <td className="px-5 py-4 text-center">
+                          <td className="px-3 py-4 text-center">
                             {(() => {
                               const { lightning, gem } = getAchievementRewards(item);
                               return (
                                 <div className="flex flex-wrap items-center justify-center gap-1.5">
                                   {lightning > 0 && (
-                                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 whitespace-nowrap">
-                                      <Zap className="w-3 h-3 text-[#00B8DD]" />
-                                      +{lightning} Sét
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 whitespace-nowrap">
+                                      <TiaSangIcon className="w-3.5 h-3.5" flat />
+                                      +{lightning} Tia Sáng
                                     </span>
                                   )}
                                   {(gem > 0 || lightning === 0) && (
-                                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-[#00B8DD]/10 text-[#0089A7] dark:text-[#5CE1FF] border border-[#00B8DD]/25 whitespace-nowrap">
-                                      <Sparkles className="w-3 h-3 text-[#00B8DD]" />
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-[#00B8DD]/10 text-[#0089A7] dark:text-[#5CE1FF] border border-[#00B8DD]/25 whitespace-nowrap">
+                                      <NgocIcon className="w-3.5 h-3.5" flat />
                                       +{gem} Ngọc
                                     </span>
                                   )}
@@ -805,14 +876,14 @@ export default function AdminAchievementsPage() {
                           </td>
 
                           {/* Unlocks Count */}
-                          <td className="px-5 py-4 text-center">
-                            <span className="inline-block px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 tabular-nums whitespace-nowrap">
+                          <td className="px-3 py-4 text-center">
+                            <span className="inline-block px-2 py-1 rounded-lg text-xs font-semibold bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 tabular-nums whitespace-nowrap">
                               {item.unlocksCount} học sinh
                             </span>
                           </td>
 
                           {/* Active Status Toggle */}
-                          <td className="px-5 py-4 text-center">
+                          <td className="px-3 py-4 text-center">
                             <button
                               type="button"
                               onClick={() => handleToggle(item.id, item.isActive, item.title)}
@@ -832,8 +903,8 @@ export default function AdminAchievementsPage() {
                           </td>
 
                           {/* Actions */}
-                          <td className="px-5 py-4 text-right">
-                            <div className="flex items-center justify-end gap-1">
+                          <td className="pl-2 pr-4 py-4 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center justify-end gap-0.5">
                               <Button
                                 variant="ghost"
                                 size="sm"
@@ -947,9 +1018,28 @@ export default function AdminAchievementsPage() {
                       </div>
                     </div>
 
-                    <Badge className="bg-[#00B8DD]/10 text-[#0089A7] dark:text-[#5CE1FF] border border-[#00B8DD]/25 font-bold text-xs shrink-0">
-                      {formatAchievementRewardText(tier)}
-                    </Badge>
+                    {(() => {
+                      const { lightning, gem } = getAchievementRewards(tier);
+                      return (
+                        <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
+                          {lightning > 0 && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 whitespace-nowrap">
+                              <TiaSangIcon className="w-3.5 h-3.5" flat />
+                              +{lightning} Tia Sáng
+                            </span>
+                          )}
+                          {gem > 0 && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-[#00B8DD]/10 text-[#0089A7] dark:text-[#5CE1FF] border border-[#00B8DD]/25 whitespace-nowrap">
+                              <NgocIcon className="w-3.5 h-3.5" flat />
+                              +{gem} Ngọc
+                            </span>
+                          )}
+                          {lightning === 0 && gem === 0 && (
+                            <span className="text-xs text-slate-400">Huy hiệu</span>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </div>
 
                   <div className="space-y-2">
@@ -1100,7 +1190,7 @@ export default function AdminAchievementsPage() {
             <span>Trao Tặng Danh Hiệu Cho Học Sinh</span>
           </div>
         }
-        description="Chọn học sinh và danh hiệu muốn cấp trực tiếp kèm theo phần thưởng Sét/Ngọc tương ứng."
+        description="Chọn học sinh và danh hiệu muốn cấp trực tiếp kèm theo phần thưởng Tia Sáng / Ngọc tương ứng."
         maxWidth="lg"
         footer={
           <div className="flex items-center justify-end gap-2.5">
@@ -1345,70 +1435,178 @@ export default function AdminAchievementsPage() {
               </div>
             </div>
 
-            {editingItem.category !== 'TIER' && (
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  Loại Điều Kiện (Tự Động Mở Khóa qua API):
-                </label>
-                <select
-                  value={editingItem.ruleType || 'EXAM_COUNT'}
-                  onChange={(e) => {
-                    const nextRuleCode = e.target.value;
-                    const ruleDef = ruleCatalog.find((r) => r.code === nextRuleCode);
-                    setEditingItem((prev) => {
-                      if (!prev) return prev;
-                      const thresholdVal = Math.max(1, Number(prev.threshold) || 1);
-                      const autoDesc =
-                        !prev.id && (!prev.description || prev.description.trim() === '') && ruleDef
-                          ? ruleDef.descriptionTemplate.replace('{threshold}', String(thresholdVal))
-                          : prev.description;
-                      return {
+            {editingItem.category !== 'TIER' && (() => {
+              const FALLBACK_RULES = [
+                { code: 'EXAM_COUNT', label: 'Hoàn thành bài luyện thi (Toán / Tin)' },
+                { code: 'HIGH_SCORE_8_COUNT', label: 'Đạt điểm ≥ 8 bài luyện thi' },
+                { code: 'HIGH_SCORE_COUNT', label: 'Đạt điểm ≥ 8.5 bài luyện thi' },
+                { code: 'PERFECT_SCORE', label: 'Đạt điểm 10 tuyệt đối' },
+                { code: 'FORUM_POST_COUNT', label: 'Đăng bài viết trên Diễn đàn' },
+                { code: 'FORUM_COMMENT_COUNT', label: 'Bình luận / trả lời trên Diễn đàn' },
+                { code: 'DAILY_CLAIM', label: 'Điểm danh nhận Tia Sáng' },
+                { code: 'STREAK_DAYS', label: 'Học liên tục N ngày' },
+                { code: 'LOGIN_COUNT', label: 'Đăng nhập hệ thống' },
+                { code: 'TOP1_LEADERBOARD', label: 'Đạt Top 1 Bảng Xếp Hạng' },
+                { code: 'CUSTOM', label: 'Tự động nhận diện theo mô tả / Trao tay' },
+              ];
+              const ruleOptions =
+                ruleCatalog.length > 0
+                  ? ruleCatalog.map((r) => ({ code: r.code, label: r.label }))
+                  : FALLBACK_RULES;
+              const currentConditions: AchievementConditionInput[] =
+                editingItem.conditions && editingItem.conditions.length > 0
+                  ? editingItem.conditions
+                  : [
+                      {
+                        ruleType: editingItem.ruleType || 'EXAM_COUNT',
+                        threshold: Math.max(1, Number(editingItem.threshold) || 1),
+                      },
+                    ];
+
+              const updateConditionAt = (
+                idx: number,
+                patch: Partial<AchievementConditionInput>
+              ) => {
+                setEditingItem((prev) => {
+                  if (!prev) return prev;
+                  const base =
+                    prev.conditions && prev.conditions.length > 0
+                      ? [...prev.conditions]
+                      : [
+                          {
+                            ruleType: prev.ruleType || 'EXAM_COUNT',
+                            threshold: Math.max(1, Number(prev.threshold) || 1),
+                          },
+                        ];
+                  base[idx] = { ...base[idx], ...patch };
+                  return {
+                    ...prev,
+                    conditions: base,
+                    ruleType: base[0]?.ruleType || prev.ruleType,
+                    threshold:
+                      base.length > 1
+                        ? base.length
+                        : Math.max(1, Number(base[0]?.threshold) || 1),
+                  };
+                });
+              };
+
+              const addConditionRow = () => {
+                const usedCodes = new Set(currentConditions.map((c) => c.ruleType));
+                const nextRule =
+                  ruleOptions.find((r) => !usedCodes.has(r.code) && r.code !== 'CUSTOM') ||
+                  ruleOptions[0];
+                const nextList = [
+                  ...currentConditions,
+                  { ruleType: nextRule.code, threshold: 1 },
+                ];
+                setEditingItem((prev) =>
+                  prev
+                    ? {
                         ...prev,
-                        ruleType: nextRuleCode,
-                        description: autoDesc,
-                      };
-                    });
-                  }}
-                  className="w-full h-9 px-2.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#00B8DD]"
-                >
-                  {ruleCatalog.length > 0 ? (
-                    ruleCatalog.map((rule) => (
-                      <option key={rule.code} value={rule.code}>
-                        {rule.label}
-                      </option>
-                    ))
-                  ) : (
-                    <>
-                      <option value="EXAM_COUNT">Hoàn thành bài luyện thi (Toán / Tin)</option>
-                      <option value="HIGH_SCORE_8_COUNT">Đạt điểm ≥ 8 bài luyện thi</option>
-                      <option value="HIGH_SCORE_COUNT">Đạt điểm ≥ 8.5 bài luyện thi</option>
-                      <option value="PERFECT_SCORE">Đạt điểm 10 tuyệt đối</option>
-                      <option value="FORUM_POST_COUNT">Đăng bài viết trên Diễn đàn</option>
-                      <option value="FORUM_COMMENT_COUNT">Bình luận / trả lời trên Diễn đàn</option>
-                      <option value="DAILY_CLAIM">Điểm danh nhận Tia Sáng</option>
-                      <option value="STREAK_DAYS">Học liên tục N ngày</option>
-                      <option value="LOGIN_COUNT">Đăng nhập hệ thống</option>
-                      <option value="TOP1_LEADERBOARD">Đạt Top 1 Bảng Xếp Hạng</option>
-                      <option value="CUSTOM">Tự động nhận diện theo mô tả / Trao tay</option>
-                    </>
-                  )}
-                </select>
-                {(() => {
-                  const activeRule = ruleCatalog.find(
-                    (r) => r.code === (editingItem.ruleType || 'EXAM_COUNT')
-                  );
-                  if (!activeRule) return null;
-                  return (
+                        conditions: nextList,
+                        threshold: nextList.length,
+                      }
+                    : prev
+                );
+              };
+
+              const removeConditionRow = (idx: number) => {
+                if (currentConditions.length <= 1) return;
+                const nextList = currentConditions.filter((_, i) => i !== idx);
+                setEditingItem((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        conditions: nextList,
+                        ruleType: nextList[0]?.ruleType || prev.ruleType,
+                        threshold:
+                          nextList.length > 1
+                            ? nextList.length
+                            : Math.max(1, Number(nextList[0]?.threshold) || 1),
+                      }
+                    : prev
+                );
+              };
+
+              return (
+                <div className="space-y-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/30 p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      Loại Điều Kiện ({currentConditions.length}):
+                    </label>
+                    <button
+                      type="button"
+                      onClick={addConditionRow}
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0089A7] dark:text-[#5CE1FF] hover:text-[#00B8DD] px-2 py-1 rounded-lg bg-[#00B8DD]/10 hover:bg-[#00B8DD]/15 border border-[#00B8DD]/25 transition-colors cursor-pointer"
+                    >
+                      <Plus className="w-3 h-3" />
+                      Thêm điều kiện
+                    </button>
+                  </div>
+
+                  <div className="space-y-2">
+                    {currentConditions.map((cond, idx) => (
+                      <div
+                        key={`cond-${idx}`}
+                        className="flex items-center gap-2"
+                      >
+                        <span className="w-5 h-5 rounded-full bg-[#00B8DD]/15 text-[#0089A7] dark:text-[#5CE1FF] text-[10px] font-extrabold flex items-center justify-center shrink-0">
+                          {idx + 1}
+                        </span>
+                        <select
+                          value={cond.ruleType || 'EXAM_COUNT'}
+                          onChange={(e) =>
+                            updateConditionAt(idx, { ruleType: e.target.value })
+                          }
+                          className="flex-1 min-w-0 h-9 px-2.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#00B8DD]"
+                        >
+                          {ruleOptions.map((rule) => (
+                            <option key={rule.code} value={rule.code}>
+                              {rule.label}
+                            </option>
+                          ))}
+                        </select>
+                        <div className="relative w-20 shrink-0">
+                          <Input
+                            type="number"
+                            min={1}
+                            value={cond.threshold ?? 1}
+                            onChange={(e) =>
+                              updateConditionAt(idx, {
+                                threshold: Math.max(1, Number(e.target.value) || 1),
+                              })
+                            }
+                            title="Mốc cần đạt"
+                            className="h-9 text-xs text-center font-semibold"
+                          />
+                        </div>
+                        {currentConditions.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => removeConditionRow(idx)}
+                            title="Xóa điều kiện này"
+                            className="h-9 w-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-400 hover:text-rose-500 hover:border-rose-300 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+
+                  {currentConditions.length > 1 && (
                     <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Kích hoạt tự động qua API:{' '}
-                      <span className="font-mono text-[#0089A7] dark:text-[#5CE1FF]">
-                        {activeRule.triggerEndpoint}
-                      </span>
+                      Học sinh cần hoàn thành đủ{' '}
+                      <strong className="text-slate-700 dark:text-slate-200">
+                        {currentConditions.length}/{currentConditions.length} điều kiện
+                      </strong>{' '}
+                      trên mới mở khóa &amp; nhận thưởng.
                     </p>
-                  );
-                })()}
-              </div>
-            )}
+                  )}
+                </div>
+              );
+            })()}
 
             <div className="space-y-1">
               <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
@@ -1427,11 +1625,16 @@ export default function AdminAchievementsPage() {
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+            <div
+              className={cn(
+                'grid grid-cols-1 gap-3 items-end',
+                editingItem.category === 'TIER' ? 'sm:grid-cols-3' : 'sm:grid-cols-2'
+              )}
+            >
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 whitespace-nowrap">
-                  <Zap className="w-3.5 h-3.5 text-[#00B8DD] shrink-0" />
-                  <span>Thưởng Sét:</span>
+                  <TiaSangIcon className="w-3.5 h-3.5 shrink-0" flat />
+                  <span>Thưởng Tia Sáng:</span>
                 </label>
                 <div className="relative">
                   <Input
@@ -1457,17 +1660,17 @@ export default function AdminAchievementsPage() {
                         };
                       });
                     }}
-                    className="h-9 text-xs pr-10"
+                    className="h-9 text-xs pr-16"
                   />
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-slate-400 pointer-events-none">
-                    Sét
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-amber-600/80 dark:text-amber-400/80 pointer-events-none">
+                    Tia Sáng
                   </span>
                 </div>
               </div>
 
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 whitespace-nowrap">
-                  <Sparkles className="w-3.5 h-3.5 text-[#00B8DD] shrink-0" />
+                  <NgocIcon className="w-3.5 h-3.5 shrink-0" flat />
                   <span>Thưởng Ngọc:</span>
                 </label>
                 <div className="relative">
@@ -1496,28 +1699,30 @@ export default function AdminAchievementsPage() {
                     }}
                     className="h-9 text-xs pr-12"
                   />
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-slate-400 pointer-events-none">
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-[#0089A7]/80 dark:text-[#5CE1FF]/80 pointer-events-none">
                     Ngọc
                   </span>
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 whitespace-nowrap">
-                  <span>Ngưỡng Tiêu Chí:</span>
-                </label>
-                <Input
-                  type="number"
-                  min={1}
-                  value={editingItem.threshold ?? 1}
-                  onChange={(e) =>
-                    setEditingItem((prev) =>
-                      prev ? { ...prev, threshold: Number(e.target.value) } : prev
-                    )
-                  }
-                  className="h-9 text-xs"
-                />
-              </div>
+              {editingItem.category === 'TIER' && (
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 whitespace-nowrap">
+                    <span>Ngưỡng Tiêu Chí:</span>
+                  </label>
+                  <Input
+                    type="number"
+                    min={1}
+                    value={editingItem.threshold ?? 1}
+                    onChange={(e) =>
+                      setEditingItem((prev) =>
+                        prev ? { ...prev, threshold: Number(e.target.value) } : prev
+                      )
+                    }
+                    className="h-9 text-xs"
+                  />
+                </div>
+              )}
             </div>
           </div>
         )}

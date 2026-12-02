@@ -321,7 +321,14 @@ export default function AdminForumPage() {
       prev.map((p) => (p.id === postId ? { ...p, isPinned: nextState } : p))
     );
 
-    await forumService.togglePinPost(postId, nextState);
+    const ok = await forumService.togglePinPost(postId, nextState, post.slug);
+    if (!ok) {
+      setPosts((prev) =>
+        prev.map((p) => (p.id === postId ? { ...p, isPinned: !nextState } : p))
+      );
+      showToast('Không thể cập nhật trạng thái ghim bài viết (vui lòng kiểm tra quyền quản trị).');
+      return;
+    }
     showToast(nextState ? '📌 Đã ghim bài viết lên đầu diễn đàn!' : 'Đã bỏ ghim bài viết.');
   };
 
@@ -335,7 +342,14 @@ export default function AdminForumPage() {
       prev.map((p) => (p.id === postId ? { ...p, isLocked: nextState } : p))
     );
 
-    await forumService.toggleLockPost(postId, nextState);
+    const ok = await forumService.toggleLockPost(postId, nextState, post.slug);
+    if (!ok) {
+      setPosts((prev) =>
+        prev.map((p) => (p.id === postId ? { ...p, isLocked: !nextState } : p))
+      );
+      showToast('Không thể cập nhật trạng thái khóa bình luận.');
+      return;
+    }
     showToast(
       nextState
         ? '🔒 Đã khóa bình luận bài viết (ngăn chặn spam phản hồi).'
@@ -353,7 +367,14 @@ export default function AdminForumPage() {
       prev.map((p) => (p.id === postId ? { ...p, isHidden: nextState } : p))
     );
 
-    await forumService.toggleHidePost(postId, nextState);
+    const ok = await forumService.toggleHidePost(postId, nextState, post.slug);
+    if (!ok) {
+      setPosts((prev) =>
+        prev.map((p) => (p.id === postId ? { ...p, isHidden: !nextState } : p))
+      );
+      showToast('Không thể cập nhật trạng thái ẩn bài viết.');
+      return;
+    }
     showToast(
       nextState
         ? '👁️‍🗨️ Đã ẩn bài viết vi phạm khỏi diễn đàn công cộng.'

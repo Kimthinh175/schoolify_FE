@@ -40,6 +40,7 @@ export interface ExamPointsBalanceResponse {
   activePackage?: string;
   dailyAllowance: number;
   dailyXinAllowance?: number;
+  dailyXinCap?: number;
   hasAi50PercentDiscount?: boolean;
   lastDailyGrantDate: string;
   alreadyClaimedToday?: boolean;

@@ -664,6 +664,7 @@ export function mapBackendPostToForumPost(item: Record<string, unknown>): ForumP
     isSolved: Boolean(item?.is_solved ?? item?.isSolved),
     isPinned,
     isLocked: Boolean(item?.is_locked ?? item?.isLocked),
+    isHidden: Boolean(item?.is_hidden ?? item?.isHidden ?? item?.status === 'HIDDEN'),
     isLiked: Boolean(item?.is_liked ?? item?.isLiked ?? item?.user_reaction),
     isBookmarked: Boolean(item?.is_bookmarked ?? item?.isBookmarked),
     timeAgo: (() => {
@@ -1335,7 +1336,34 @@ export const forumService = {
         ? (json.items as Record<string, unknown>[])
         : [];
 
-      const customPosts = getCustomStoredPosts();
+      const backendModerationStates: Record<
+        string,
+        { is_pinned?: boolean; is_locked?: boolean; is_hidden?: boolean }
+      > =
+        !Array.isArray(dataField) &&
+        dataField?.moderation_states &&
+        typeof dataField.moderation_states === 'object'
+          ? (dataField.moderation_states as Record<
+              string,
+              { is_pinned?: boolean; is_locked?: boolean; is_hidden?: boolean }
+            >)
+          : {};
+
+      const applyServerModeration = (p: ForumPost): ForumPost => {
+        const st =
+          backendModerationStates[p.id] ||
+          (p.slug ? backendModerationStates[p.slug] : undefined);
+        if (!st) return p;
+        const nextPinned = st.is_pinned !== undefined ? Boolean(st.is_pinned) : p.isPinned;
+        return {
+          ...p,
+          isPinned: nextPinned,
+          isLocked: st.is_locked !== undefined ? Boolean(st.is_locked) : p.isLocked,
+          isHidden: st.is_hidden !== undefined ? Boolean(st.is_hidden) : p.isHidden,
+          timeAgo: p.createdAt ? formatRelativeTimeVi(p.createdAt, nextPinned) : p.timeAgo,
+        };
+      };
+
       const backendMapped = rawArray.map(mapBackendPostToForumPost);
       const seedList = ALL_FORUM_SEED_POSTS as unknown as ForumPost[];
       const deletedIds = getDeletedPostIds();
@@ -1344,8 +1372,8 @@ export const forumService = {
       const seenSlugs = new Set<string>();
       const combinedAll: ForumPost[] = [];
 
-      // Ưu tiên: Backend posts mới nhất -> Custom posts (local) -> Seed posts (20 bài mặc định)
-      for (const p of [...backendMapped, ...customPosts, ...seedList]) {
+      // Ưu tiên: Backend posts mới nhất -> Seed posts (20 bài mặc định), đồng bộ trạng thái kiểm duyệt thật từ Backend
+      for (const p of [...backendMapped, ...seedList]) {
         const idLower = (p.id || '').toLowerCase();
         const slugLower = (p.slug || '').toLowerCase();
         if (deletedIds.has(idLower) || deletedIds.has(slugLower)) continue;
@@ -1353,11 +1381,10 @@ export const forumService = {
         if (slugLower && seenSlugs.has(slugLower)) continue;
         if (idLower) seenIds.add(idLower);
         if (slugLower) seenSlugs.add(slugLower);
-        combinedAll.push(p);
+        combinedAll.push(applyServerModeration(p));
       }
 
       let list = combinedAll
-        .map(applyModerationOverrides)
         .map(applyViewOverrides)
         .map(applyCommentCountOverrides);
 
@@ -1422,15 +1449,53 @@ export const forumService = {
    * Lấy chi tiết 1 bài thảo luận theo ID hoặc Slug (`GET /api/v1/forum/posts/:idOrSlug`)
    */
   async getPostBySlugOrId(idOrSlug: string): Promise<ForumPost | null> {
-    try {
-      const res = await fetch(
-        `/api/v1/forum/posts/${encodeURIComponent(idOrSlug)}?trackView=false`,
-        {
+    const fetchLiveModerationStates = async (): Promise<
+      Record<string, { is_pinned?: boolean; is_locked?: boolean; is_hidden?: boolean }>
+    > => {
+      try {
+        const stRes = await fetch('/api/v1/forum/moderation-states', {
           method: 'GET',
           headers: getAuthHeaders(false),
           cache: 'no-store',
-        }
-      );
+        });
+        if (!stRes.ok) return {};
+        const stJson = (await stRes.json()) as Record<string, unknown>;
+        return (
+          (stJson?.data as Record<
+            string,
+            { is_pinned?: boolean; is_locked?: boolean; is_hidden?: boolean }
+          >) || {}
+        );
+      } catch {
+        return {};
+      }
+    };
+
+    const mergeServerModeration = (
+      post: ForumPost,
+      states: Record<string, { is_pinned?: boolean; is_locked?: boolean; is_hidden?: boolean }>
+    ): ForumPost => {
+      const st = states[post.id] || (post.slug ? states[post.slug] : undefined);
+      if (!st) return post;
+      const nextPinned = st.is_pinned !== undefined ? Boolean(st.is_pinned) : post.isPinned;
+      return {
+        ...post,
+        isPinned: nextPinned,
+        isLocked: st.is_locked !== undefined ? Boolean(st.is_locked) : post.isLocked,
+        isHidden: st.is_hidden !== undefined ? Boolean(st.is_hidden) : post.isHidden,
+        timeAgo: post.createdAt ? formatRelativeTimeVi(post.createdAt, nextPinned) : post.timeAgo,
+      };
+    };
+
+    try {
+      const [res, liveStates] = await Promise.all([
+        fetch(`/api/v1/forum/posts/${encodeURIComponent(idOrSlug)}?trackView=false`, {
+          method: 'GET',
+          headers: getAuthHeaders(false),
+          cache: 'no-store',
+        }),
+        fetchLiveModerationStates(),
+      ]);
       if (res.ok) {
         const json = (await res.json()) as Record<string, unknown>;
         const dataObj = json?.data as Record<string, unknown> | undefined;
@@ -1438,8 +1503,9 @@ export const forumService = {
           | Record<string, unknown>
           | undefined;
         if (raw) {
-          const mapped = applyCommentCountOverrides(
-            applyViewOverrides(applyModerationOverrides(mapBackendPostToForumPost(raw)))
+          const mapped = mergeServerModeration(
+            applyCommentCountOverrides(applyViewOverrides(mapBackendPostToForumPost(raw))),
+            liveStates
           );
           const [enriched] = await enrichPostsWithLiveBadges([mapped]);
           return enriched || mapped;
@@ -1447,8 +1513,9 @@ export const forumService = {
       }
       const fallback = getSeedPostBySlugOrIdFallback(idOrSlug);
       if (!fallback) return null;
-      const [enrichedFallback] = await enrichPostsWithLiveBadges([fallback]);
-      return enrichedFallback || fallback;
+      const syncedFallback = mergeServerModeration(fallback, liveStates);
+      const [enrichedFallback] = await enrichPostsWithLiveBadges([syncedFallback]);
+      return enrichedFallback || syncedFallback;
     } catch (err) {
       console.warn('[forumService.getPostBySlugOrId] Failed, using seed fallback:', err);
       const fallback = getSeedPostBySlugOrIdFallback(idOrSlug);
@@ -1579,15 +1646,12 @@ export const forumService = {
                 }
               : mappedPost.author;
           const post: ForumPost = {
-            ...applyViewOverrides(
-              applyModerationOverrides({
-                ...mappedPost,
-                author: resolvedAuthor,
-              })
-            ),
+            ...applyViewOverrides({
+              ...mappedPost,
+              author: resolvedAuthor,
+            }),
             viewsCount: 0,
           };
-          saveCustomPost(post);
           if (typeof window !== 'undefined') {
             window.dispatchEvent(
               new CustomEvent('tokens-updated', { detail: { refreshFromBackend: true } })
@@ -1604,7 +1668,7 @@ export const forumService = {
               : [];
             for (const ach of unlocked) {
               const parts: string[] = [];
-              if ((ach.rewardLightning || 0) > 0) parts.push(`+${ach.rewardLightning} Sét ⚡`);
+              if ((ach.rewardLightning || 0) > 0) parts.push(`+${ach.rewardLightning} Tia Sáng ✨`);
               if ((ach.rewardGem || 0) > 0) parts.push(`+${ach.rewardGem} Ngọc 💎`);
               const rewardText =
                 parts.length > 0 ? `Nhận thưởng ${parts.join(' & ')}` : 'Đã mở khóa thành tựu';
@@ -1742,49 +1806,61 @@ export const forumService = {
   /**
    * Ghim / Bỏ ghim bài viết (Admin)
    */
-  async togglePinPost(postId: string, nextState: boolean): Promise<boolean> {
-    saveForumModerationOverride(postId, { isPinned: nextState });
+  async togglePinPost(postId: string, nextState: boolean, slug?: string): Promise<boolean> {
     try {
-      await fetch(`/api/v1/forum/moderation/posts/${encodeURIComponent(postId)}/pin`, {
+      const res = await fetch(`/api/v1/forum/moderation/posts/${encodeURIComponent(postId)}/pin`, {
         method: 'PATCH',
         headers: getAuthHeaders(true),
+        credentials: 'include',
+        body: JSON.stringify({ ...(slug ? { slug } : {}), nextState }),
       });
+      if (!res.ok) return false;
+      saveForumModerationOverride(postId, { isPinned: nextState });
+      if (slug) saveForumModerationOverride(slug, { isPinned: nextState });
+      return true;
     } catch {
-      // offline fallback
+      return false;
     }
-    return true;
   },
 
   /**
    * Khóa / Mở khóa bài viết (Admin)
    */
-  async toggleLockPost(postId: string, nextState: boolean): Promise<boolean> {
-    saveForumModerationOverride(postId, { isLocked: nextState });
+  async toggleLockPost(postId: string, nextState: boolean, slug?: string): Promise<boolean> {
     try {
-      await fetch(`/api/v1/forum/moderation/posts/${encodeURIComponent(postId)}/lock`, {
+      const res = await fetch(`/api/v1/forum/moderation/posts/${encodeURIComponent(postId)}/lock`, {
         method: 'PATCH',
         headers: getAuthHeaders(true),
+        credentials: 'include',
+        body: JSON.stringify({ ...(slug ? { slug } : {}), nextState }),
       });
+      if (!res.ok) return false;
+      saveForumModerationOverride(postId, { isLocked: nextState });
+      if (slug) saveForumModerationOverride(slug, { isLocked: nextState });
+      return true;
     } catch {
-      // offline fallback
+      return false;
     }
-    return true;
   },
 
   /**
    * Ẩn / Hiện bài viết (Admin)
    */
-  async toggleHidePost(postId: string, nextState: boolean): Promise<boolean> {
-    saveForumModerationOverride(postId, { isHidden: nextState });
+  async toggleHidePost(postId: string, nextState: boolean, slug?: string): Promise<boolean> {
     try {
-      await fetch(`/api/v1/forum/moderation/posts/${encodeURIComponent(postId)}/hide`, {
+      const res = await fetch(`/api/v1/forum/moderation/posts/${encodeURIComponent(postId)}/hide`, {
         method: 'PATCH',
         headers: getAuthHeaders(true),
+        credentials: 'include',
+        body: JSON.stringify({ ...(slug ? { slug } : {}), nextState }),
       });
+      if (!res.ok) return false;
+      saveForumModerationOverride(postId, { isHidden: nextState });
+      if (slug) saveForumModerationOverride(slug, { isHidden: nextState });
+      return true;
     } catch {
-      // offline fallback
+      return false;
     }
-    return true;
   },
 
   /**

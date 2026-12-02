@@ -23,6 +23,7 @@ import { Badge } from '@/components/ui/badge';
 import { MathRenderer } from '@/components/ui/math-renderer';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
+import { useAuthStore } from '@/store/auth.store';
 import {
   CreateForumPostPayload,
   ForumPost,
@@ -804,6 +805,14 @@ export function ForumAskQuestionModal({
     e.preventDefault();
     setErrorMsg(null);
     setUploadErrorMsg(null);
+
+    const authState = useAuthStore.getState();
+    if (!authState.isAuthenticated || !authState.user?.id) {
+      const msg = 'Vui lòng đăng nhập tài khoản để đăng câu hỏi trên Diễn đàn.';
+      setErrorMsg(msg);
+      toast.error(msg);
+      return;
+    }
 
     if (!title.trim() || title.trim().length < 8) {
       setErrorMsg('Vui lòng nhập tiêu đề câu hỏi rõ ràng (tối thiểu 8 ký tự).');

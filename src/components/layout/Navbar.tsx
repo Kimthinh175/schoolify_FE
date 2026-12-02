@@ -32,7 +32,10 @@ import { TiaSangIcon, NgocIcon } from '@/components/ui/point-icons';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/auth.store';
 import { examPointsService } from '@/services/exam-points.service';
-import { achievementsService } from '@/services/achievements.service';
+import {
+  achievementsService,
+  notifyUnlockedAchievements,
+} from '@/services/achievements.service';
 import { useNotificationsStore } from '@/store/notifications.store';
 import { AdminPointsEditModal } from '@/components/features/admin/AdminPointsEditModal';
 import { toast } from 'sonner';
@@ -241,8 +244,14 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
     try {
       const normalizedRole = String(user.role || '').toUpperCase();
       if (normalizedRole !== 'SUPER_ADMIN' && normalizedRole !== 'ADMIN') {
-        await achievementsService.getMyAchievements().catch(() => null);
-        useNotificationsStore.getState().syncFromBackend().catch(() => {});
+        const achRes = await achievementsService
+          .getMyAchievements(user.id)
+          .catch(() => null);
+        if (achRes?.newlyUnlocked && achRes.newlyUnlocked.length > 0) {
+          notifyUnlockedAchievements(achRes.newlyUnlocked);
+        } else {
+          useNotificationsStore.getState().syncFromBackend().catch(() => {});
+        }
       }
 
       const balanceData = await examPointsService.getBalance(user.id);

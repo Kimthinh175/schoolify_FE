@@ -1,6 +1,8 @@
 'use client';
 
 import * as React from 'react';
+import Link from 'next/link';
+import { toast } from 'sonner';
 import {
   ThumbsUp,
   MessageSquare,
@@ -17,6 +19,7 @@ import {
   Clock,
   HelpCircle,
   Lock,
+  LogIn,
   Trash2,
   Flag,
   Loader2,
@@ -128,6 +131,7 @@ export function ForumCommentSection({
   isGlobalTopPostOfMonth = false,
 }: ForumCommentSectionProps) {
   const { user: authUser, token: authToken, currentRole, isAuthenticated } = useAuthStore();
+  const isLoggedIn = Boolean(isAuthenticated && authUser?.id);
   const currentUserId = currentUser?.id || authUser?.id || 'seed-student-01';
   const currentUserName = currentUser?.name || authUser?.fullname || 'Bạn (Học Sinh)';
 
@@ -326,9 +330,8 @@ export function ForumCommentSection({
     };
   }, [postId, postSlug]);
 
-  const [lockedByApi, setLockedByApi] = React.useState(false);
-  const isLockedState = isLocked || lockedByApi;
-  const [apiSuccessMessage, setApiSuccessMessage] = React.useState<string | null>(null);
+  const [lockedByApi, setLockedByApi] = React.useState<boolean | null>(null);
+  const isLockedState = lockedByApi !== null ? lockedByApi : isLocked;
   const [content, setContent] = React.useState('');
   const [activeTab, setActiveTab] = React.useState<'write' | 'preview'>('write');
   const [attachedImages, setAttachedImages] = React.useState<string[]>([]);
@@ -598,11 +601,6 @@ export function ForumCommentSection({
           }
         }
       }
-
-      if (!isReply) {
-        setApiSuccessMessage('Đã đính kèm ảnh bài giải thành công!');
-        setTimeout(() => setApiSuccessMessage(null), 3500);
-      }
     } catch {
       // offline fallback
     } finally {
@@ -620,118 +618,129 @@ export function ForumCommentSection({
     }
   };
 
-  // Toggle Hữu ích (ThumbsUp) cho lời giải cấp 1 (Atomic update không race condition)
+  // Toggle Hữu ích (ThumbsUp) cho lời giải cấp 1 (gọi API thật kèm JWT)
   const handleToggleLike = async (commentId: string) => {
-    updateAndPersistComments((prev) => {
-      const targetCmt = prev.find((c) => c.id === commentId);
-      const isLiking = targetCmt ? !targetCmt.isLiked : false;
-      const updated = prev.map((c) => {
-        if (c.id === commentId) {
-          const nextIsLiked = !c.isLiked;
-          return {
-            ...c,
-            isLiked: nextIsLiked,
-            likesCount: nextIsLiked ? c.likesCount + 1 : Math.max(0, c.likesCount - 1),
-          };
-        }
-        return c;
-      });
+    if (!isLoggedIn) {
+      toast.error('Vui lòng đăng nhập tài khoản để đánh dấu Hữu ích!');
+      return;
+    }
 
-      if (isLiking && targetCmt && isGlobalTopPostOfMonth) {
-        const nextLikes = (targetCmt.likesCount || 0) + 1;
-        const currentReplies = targetCmt.replies?.length || 0;
-        const newScore = nextLikes * 2 + currentReplies * 3;
+    const applyToggle = () => {
+      updateAndPersistComments((prev) =>
+        prev.map((c) => {
+          if (c.id === commentId) {
+            const nextIsLiked = !c.isLiked;
+            return {
+              ...c,
+              isLiked: nextIsLiked,
+              likesCount: nextIsLiked ? c.likesCount + 1 : Math.max(0, c.likesCount - 1),
+            };
+          }
+          return c;
+        })
+      );
+    };
 
-        const otherMaxScore = Math.max(
-          0,
-          ...prev
-            .filter((c) => c.id !== commentId && isCommentInSelectedMonth(c, rankingMonth))
-            .map((c) => (c.likesCount || 0) * 2 + (c.replies?.length || 0) * 3)
-        );
-
-        if (newScore > otherMaxScore) {
-          setApiSuccessMessage(
-            `🎉 Lời giải của "${targetCmt.author.name}" đạt Top 1 nhiều Like & Bình luận nhất của bài viết (+2 Ngọc Tri Thức)!`
-          );
-          setTimeout(() => setApiSuccessMessage(null), 4500);
-
-          const targetSlugOrId = postSlug || postId;
-          addNotification({
-            id: `notif-top-${Date.now()}`,
-            type: 'success',
-            title: `🎉 Nhận thưởng +2 Ngọc Tri Thức (Bình luận Top 1)`,
-            description: `Lời giải của ${targetCmt.author.name} trong bài viết Top 1 "${postTitle || 'Hỏi đáp diễn đàn'}" (+2 Ngọc)!`,
-            link: `/forum/${targetSlugOrId}#comment-${targetCmt.id}`,
-            category: 'REWARD',
-          });
-        }
-      }
-      return updated;
-    });
+    applyToggle();
 
     try {
-      await fetch('http://localhost:3005/api/v1/forum/reactions/toggle', {
+      const res = await fetch('/api/v1/forum/reactions/toggle', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: buildAuthHeaders(),
+        credentials: 'include',
         body: JSON.stringify({
           targetType: 'COMMENT',
           targetId: commentId,
-          userId: 'seed-student-01',
+          userId: currentUserId,
         }),
       });
+      if (!res.ok) {
+        applyToggle();
+        const errJson = await res.json().catch(() => null);
+        toast.error(errJson?.message || 'Không thể cập nhật trạng thái Hữu ích.');
+      }
     } catch {
-      // offline fallback
+      applyToggle();
+      toast.error('Lỗi kết nối máy chủ khi thả Hữu ích.');
     }
   };
 
-  // Toggle Hữu ích cho phản hồi cấp 2
+  // Toggle Hữu ích cho phản hồi cấp 2 (gọi API thật kèm JWT)
   const handleToggleReplyLike = async (rootCommentId: string, replyId: string) => {
-    updateAndPersistComments((prev) =>
-      prev.map((c) => {
-        if (c.id === rootCommentId && c.replies) {
-          return {
-            ...c,
-            replies: c.replies.map((r) => {
-              if (r.id === replyId) {
-                const nextIsLiked = !r.isLiked;
-                return {
-                  ...r,
-                  isLiked: nextIsLiked,
-                  likesCount: nextIsLiked ? r.likesCount + 1 : Math.max(0, r.likesCount - 1),
-                };
-              }
-              return r;
-            }),
-          };
-        }
-        return c;
-      })
-    );
+    if (!isLoggedIn) {
+      toast.error('Vui lòng đăng nhập tài khoản để đánh dấu Hữu ích!');
+      return;
+    }
+
+    const applyToggle = () => {
+      updateAndPersistComments((prev) =>
+        prev.map((c) => {
+          if (c.id === rootCommentId && c.replies) {
+            return {
+              ...c,
+              replies: c.replies.map((r) => {
+                if (r.id === replyId) {
+                  const nextIsLiked = !r.isLiked;
+                  return {
+                    ...r,
+                    isLiked: nextIsLiked,
+                    likesCount: nextIsLiked ? r.likesCount + 1 : Math.max(0, r.likesCount - 1),
+                  };
+                }
+                return r;
+              }),
+            };
+          }
+          return c;
+        })
+      );
+    };
+
+    applyToggle();
 
     try {
-      await fetch('http://localhost:3005/api/v1/forum/reactions/toggle', {
+      const res = await fetch('/api/v1/forum/reactions/toggle', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: buildAuthHeaders(),
+        credentials: 'include',
         body: JSON.stringify({
           targetType: 'COMMENT',
           targetId: replyId,
-          userId: 'seed-student-01',
+          userId: currentUserId,
         }),
       });
+      if (!res.ok) {
+        applyToggle();
+        const errJson = await res.json().catch(() => null);
+        toast.error(errJson?.message || 'Không thể cập nhật trạng thái Hữu ích.');
+      }
     } catch {
-      // offline fallback
+      applyToggle();
+      toast.error('Lỗi kết nối máy chủ khi thả Hữu ích.');
     }
   };
 
-  // Xóa bình luận / phản hồi an toàn
+  // Xóa bình luận / phản hồi an toàn (gọi API thật kèm JWT và kiểm tra quyền)
   const handleDeleteComment = async (commentId: string, parentId?: string | null) => {
+    if (!isLoggedIn) {
+      toast.error('Vui lòng đăng nhập tài khoản để xóa bình luận!');
+      return;
+    }
     if (!confirm('Bạn có chắc chắn muốn xóa bình luận / lời giải này không?')) return;
     try {
-      await fetch(`/api/v1/forum/comments/${commentId}`, {
+      const res = await fetch(`/api/v1/forum/comments/${encodeURIComponent(commentId)}`, {
         method: 'DELETE',
+        headers: buildAuthHeaders(),
+        credentials: 'include',
       });
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => null);
+        toast.error(errJson?.message || 'Bạn không có quyền xóa bình luận này.');
+        return;
+      }
     } catch {
-      // offline fallback
+      toast.error('Không thể kết nối máy chủ để xóa bình luận.');
+      return;
     }
 
     if (parentId) {
@@ -749,11 +758,17 @@ export function ForumCommentSection({
     } else {
       updateAndPersistComments((prev) => prev.filter((c) => c.id !== commentId));
     }
+    toast.success('Đã xóa bình luận thành công.');
   };
 
   // Gửi lời giải mới (Cấp 1): Gửi API kèm cập nhật comments_count & bắn Notification
   const handleSubmitComment = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (!isLoggedIn) {
+      toast.error('Vui lòng đăng nhập tài khoản để gửi lời giải hoặc bình luận!');
+      return;
+    }
 
     if (isLockedState) {
       alert('Bài viết này đã bị Quản trị viên khóa bình luận (is_locked = true).');
@@ -763,25 +778,9 @@ export function ForumCommentSection({
     const trimmed = content.trim();
     const hasAttachments = attachedImages.length > 0;
 
-    // Bộ lọc kiểm tra chất lượng lời giải & chống bình luận tào lao / spam
     if (!hasAttachments) {
       if (!trimmed) {
-        setCommentError('Vui lòng nhập nội dung lời giải chi tiết hoặc đính kèm ảnh bài giải.');
-        return;
-      }
-      if (trimmed.length < 15) {
-        setCommentError(
-          'Lời giải quá ngắn hoặc chưa rõ ràng (tối thiểu 15 ký tự). Vui lòng trình bày chi tiết các bước biến đổi hoặc giải thích cụ thể để hỗ trợ bạn học nhé!'
-        );
-        return;
-      }
-      if (/(.)\1{5,}/.test(trimmed)) {
-        setCommentError('Nội dung chứa chuỗi ký tự lặp vô nghĩa (spam). Vui lòng nhập lời giải nghiêm túc!');
-        return;
-      }
-      const spamPatterns = ['asdfgh', 'qwerty', '123456', 'aaaaaa', 'bbbbbb', 'test test'];
-      if (spamPatterns.some((p) => trimmed.toLowerCase().includes(p))) {
-        setCommentError('Nội dung chứa ký tự gõ phím vô nghĩa (spam). Vui lòng nhập lời giải chi tiết!');
+        setCommentError('Vui lòng nhập nội dung bình luận hoặc đính kèm ảnh.');
         return;
       }
     }
@@ -833,10 +832,6 @@ export function ForumCommentSection({
           (json.data.comment.author?.badge_title as string | null) ||
           createdAuthorBadge?.badgeTitle ||
           null;
-        setApiSuccessMessage(
-          'Đã thêm lời giải thành công & tự động cập nhật số lượng thảo luận!'
-        );
-        setTimeout(() => setApiSuccessMessage(null), 4000);
         if (Array.isArray(json?.data?.unlockedAchievements) && json.data.unlockedAchievements.length > 0) {
           notifyUnlockedAchievements(json.data.unlockedAchievements as UnlockedAchievementPayload[]);
         }
@@ -932,6 +927,11 @@ export function ForumCommentSection({
 
   // Gửi phản hồi lồng cấp 2: Gửi API kèm cập nhật replies_count & bắn Notification
   const handleSubmitReply = async (rootCommentId: string, replyToName: string) => {
+    if (!isLoggedIn) {
+      toast.error('Vui lòng đăng nhập tài khoản để trả lời bình luận!');
+      return;
+    }
+
     if (isLockedState) {
       alert('Bài viết này đã bị Quản trị viên khóa bình luận (is_locked = true).');
       return;
@@ -939,19 +939,9 @@ export function ForumCommentSection({
 
     const trimmedReply = replyContent.trim();
     const hasReplyImages = replyImages.length > 0;
-    if (!hasReplyImages) {
-      if (!trimmedReply) {
-        alert('Vui lòng nhập nội dung phản hồi thảo luận.');
-        return;
-      }
-      if (trimmedReply.length < 3) {
-        alert('Nội dung phản hồi quá ngắn (tối thiểu 3 ký tự).');
-        return;
-      }
-      if (/(.)\1{5,}/.test(trimmedReply)) {
-        alert('Nội dung chứa ký tự lặp vô nghĩa (spam). Vui lòng nhập thảo luận nghiêm túc!');
-        return;
-      }
+    if (!hasReplyImages && !trimmedReply) {
+      toast.error('Vui lòng nhập nội dung phản hồi thảo luận.');
+      return;
     }
 
     let createdReplyId = `reply-${Date.now()}`;
@@ -998,10 +988,6 @@ export function ForumCommentSection({
           (json.data.comment.author?.badge_title as string | null) ||
           replyAuthorBadge?.badgeTitle ||
           null;
-        setApiSuccessMessage(
-          'Đã gửi phản hồi cấp 2 & bắn Notification tới người nhận!'
-        );
-        setTimeout(() => setApiSuccessMessage(null), 4000);
         if (Array.isArray(json?.data?.unlockedAchievements) && json.data.unlockedAchievements.length > 0) {
           notifyUnlockedAchievements(json.data.unlockedAchievements as UnlockedAchievementPayload[]);
         }
@@ -1093,35 +1079,6 @@ export function ForumCommentSection({
       category: 'COMMUNITY',
     });
 
-    // Kiểm tra xem phản hồi mới có giúp lời giải gốc vươn lên Top 1 tháng hay không (chỉ xét khi bài này là bài Top 1 tháng)
-    const targetRoot = comments.find((c) => c.id === rootCommentId);
-    if (targetRoot && isGlobalTopPostOfMonth) {
-      const nextReplies = (targetRoot.replies?.length || 0) + 1;
-      const newScore = (targetRoot.likesCount || 0) * 2 + nextReplies * 3;
-      const otherMaxScore = Math.max(
-        0,
-        ...comments
-          .filter((c) => c.id !== rootCommentId && isCommentInSelectedMonth(c, rankingMonth))
-          .map((c) => (c.likesCount || 0) * 2 + (c.replies?.length || 0) * 3)
-      );
-      if (newScore > otherMaxScore) {
-        setApiSuccessMessage(
-          `🎉 Thảo luận sôi nổi! Lời giải của "${targetRoot.author.name}" đạt Top 1 nhiều Like & Bình luận nhất của bài viết (+2 Ngọc Tri Thức)!`
-        );
-        setTimeout(() => setApiSuccessMessage(null), 4500);
-
-        const targetSlugOrId = postSlug || postId;
-        addNotification({
-          id: `notif-top-reply-${Date.now()}`,
-          type: 'success',
-          title: `🎉 Nhận thưởng +2 Ngọc Tri Thức (Bình luận Top 1)`,
-          description: `Lời giải của ${targetRoot.author.name} vừa nhận thêm phản hồi và vươn lên dẫn đầu bình luận của bài viết (+2 Ngọc)!`,
-          link: `/forum/${targetSlugOrId}#comment-${targetRoot.id}`,
-          category: 'REWARD',
-        });
-      }
-    }
-
     if (typeof window !== 'undefined') {
       window.dispatchEvent(
         new CustomEvent('schoolify:forum-comment-added', {
@@ -1201,14 +1158,6 @@ export function ForumCommentSection({
 
 
 
-      {/* Thông báo thao tác thành công */}
-      {apiSuccessMessage && (
-        <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200 text-xs sm:text-sm font-semibold flex items-center gap-2.5 animate-in fade-in">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-          <span>{apiSuccessMessage}</span>
-        </div>
-      )}
-
       {/* ── XỬ LÝ KHÓA BÌNH LUẬN AN TOÀN HOẶC KHUNG VIẾT LỜI GIẢI ── */}
       {isLockedState ? (
         <Card className="p-4 sm:p-5 rounded-2xl border-2 border-amber-300/80 dark:border-amber-700/60 bg-amber-50/70 dark:bg-amber-950/30 shadow-sm flex items-start gap-3.5">
@@ -1218,7 +1167,7 @@ export function ForumCommentSection({
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <h4 className="text-sm font-bold text-amber-950 dark:text-amber-200">
-                Bài thảo luận đã bị Admin khóa bình luận (is_locked = true)
+                Bài thảo luận đã bị Quản trị viên khóa bình luận
               </h4>
               <Badge variant="outline" className="border-amber-400 text-amber-800 dark:text-amber-300 text-[10px] font-bold">
                 Đã khóa an toàn
@@ -1228,6 +1177,29 @@ export function ForumCommentSection({
               Quản trị viên đã đóng bài đăng này. Mọi thao tác gửi lời giải mới hoặc trả lời bình luận tạm thời bị chặn để đảm bảo an toàn nội dung.
             </p>
           </div>
+        </Card>
+      ) : !isLoggedIn ? (
+        <Card className="p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/70 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#00B8DD]/10 text-[#007D99] dark:text-[#00B8DD] flex items-center justify-center shrink-0">
+              <LogIn className="w-5 h-5" />
+            </div>
+            <div className="space-y-1">
+              <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                Đăng nhập để gửi lời giải &amp; tham gia thảo luận
+              </h4>
+              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                Bạn vẫn có thể đọc toàn bộ lời giải bên dưới. Hãy đăng nhập tài khoản để bình luận, trả lời và tích điểm mở khóa thành tựu nhé!
+              </p>
+            </div>
+          </div>
+          <Link
+            href={`/login/student?redirect=${encodeURIComponent(`/forum/${postSlug || postId}`)}`}
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#00B8DD] hover:bg-[#009bbd] text-white text-xs font-bold shadow-sm transition-colors shrink-0"
+          >
+            <LogIn className="w-3.5 h-3.5" />
+            <span>Đăng nhập ngay</span>
+          </Link>
         </Card>
       ) : (
         <Card className="p-4 sm:p-5 rounded-2xl border-2 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm space-y-4">
@@ -1548,8 +1520,8 @@ export function ForumCommentSection({
                         <span>{rootCmt.replies?.length || 0} bình luận</span>
                       </div>
 
-                      {/* Nút phản hồi mở form Cấp 2 (chỉ hiện khi chưa khóa) */}
-                      {!isLockedState && (
+                      {/* Nút phản hồi mở form Cấp 2 (chỉ hiện khi đã đăng nhập và bài chưa khóa) */}
+                      {isLoggedIn && !isLockedState && (
                         <button
                           type="button"
                           onClick={() =>
@@ -1893,8 +1865,7 @@ export function ForumCommentSection({
         targetId={reportTarget.id}
         targetTitle={reportTarget.title}
         onSuccess={(msg) => {
-          setApiSuccessMessage(msg);
-          setTimeout(() => setApiSuccessMessage(null), 4000);
+          toast.success(msg);
         }}
       />
 
