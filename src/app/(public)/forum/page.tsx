@@ -696,11 +696,19 @@ export default function ForumPage() {
     type: 'POST' | 'COMMENT';
     id: string;
     title?: string;
+    authorId?: string;
+    postSlug?: string;
   }>({ type: 'POST', id: '' });
   const [reportSuccessMessage, setReportSuccessMessage] = React.useState<string | null>(null);
 
-  const handleOpenReport = (type: 'POST' | 'COMMENT', id: string, title?: string) => {
-    setReportTarget({ type, id, title });
+  const handleOpenReport = (
+    type: 'POST' | 'COMMENT',
+    id: string,
+    title?: string,
+    authorId?: string,
+    postSlug?: string
+  ) => {
+    setReportTarget({ type, id, title, authorId, postSlug });
     setIsReportModalOpen(true);
   };
 
@@ -1357,7 +1365,14 @@ export default function ForumPage() {
                               label: 'Báo cáo bài viết',
                               icon: <Flag className="w-4 h-4" />,
                               dividerBefore: true,
-                              onClick: () => handleOpenReport('POST', post.id, post.title),
+                              onClick: () =>
+                                handleOpenReport(
+                                  'POST',
+                                  post.id,
+                                  post.title,
+                                  post.author?.id,
+                                  post.slug || post.id
+                                ),
                             });
                             return (
                               <ForumActionMenu
@@ -1591,6 +1606,8 @@ export default function ForumPage() {
         targetType={reportTarget.type}
         targetId={reportTarget.id}
         targetTitle={reportTarget.title}
+        targetAuthorId={reportTarget.authorId}
+        postSlug={reportTarget.postSlug}
         onSuccess={(msg) => {
           setReportSuccessMessage(msg);
           setTimeout(() => setReportSuccessMessage(null), 4000);

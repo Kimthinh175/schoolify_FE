@@ -152,6 +152,8 @@ export interface CreateForumReportPayload {
   targetType: 'POST' | 'COMMENT';
   targetId: string;
   targetTitle?: string;
+  targetAuthorId?: string;
+  postSlug?: string;
   reason: string;
   description?: string;
   evidenceUrls?: string[];
@@ -2156,13 +2158,15 @@ export const forumService = {
       // offline fallback
     }
 
-    // 2. Áp dụng chế tài ẩn/xóa bài viết sang diễn đàn công khai nếu là POST
-    if (payload.status === 'RESOLVED' && payload.targetType === 'POST' && payload.targetId) {
-      if (payload.moderationAction === 'HIDE_CONTENT') {
-        await this.toggleHidePost(payload.targetId, true);
-      } else if (payload.moderationAction === 'DELETE_CONTENT') {
-        await this.toggleHidePost(payload.targetId, true);
-      }
+    // 2. Đồng bộ trạng thái ẩn bài sang UI cùng trình duyệt (Backend resolveReport đã tự cập nhật DB + gửi 1 thông báo duy nhất cho tác giả)
+    if (
+      payload.status === 'RESOLVED' &&
+      payload.targetType === 'POST' &&
+      payload.targetId &&
+      (payload.moderationAction === 'HIDE_CONTENT' ||
+        payload.moderationAction === 'DELETE_CONTENT')
+    ) {
+      saveForumModerationOverride(payload.targetId, { isHidden: true });
     }
 
     // 3. Đồng bộ lại cache local im lặng (không bắn event reload ngược)

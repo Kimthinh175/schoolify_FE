@@ -353,10 +353,16 @@ export function ForumCommentSection({
     type: 'POST' | 'COMMENT';
     id: string;
     title?: string;
+    authorId?: string;
   }>({ type: 'COMMENT', id: '' });
 
-  const handleOpenReport = (type: 'POST' | 'COMMENT', id: string, title?: string) => {
-    setReportTarget({ type, id, title });
+  const handleOpenReport = (
+    type: 'POST' | 'COMMENT',
+    id: string,
+    title?: string,
+    authorId?: string
+  ) => {
+    setReportTarget({ type, id, title, authorId });
     setIsReportModalOpen(true);
   };
 
@@ -1493,7 +1499,12 @@ export function ForumCommentSection({
                         icon: <Flag className="w-4 h-4" />,
                         dividerBefore: canDeleteRoot,
                         onClick: () =>
-                          handleOpenReport('COMMENT', rootCmt.id, rootCmt.content),
+                          handleOpenReport(
+                            'COMMENT',
+                            rootCmt.id,
+                            rootCmt.content,
+                            rootCmt.author?.id
+                          ),
                       });
                       return (
                         <ForumActionMenu
@@ -1781,7 +1792,12 @@ export function ForumCommentSection({
                               icon: <Flag className="w-4 h-4" />,
                               dividerBefore: canDeleteReply,
                               onClick: () =>
-                                handleOpenReport('COMMENT', reply.id, reply.content),
+                                handleOpenReport(
+                                  'COMMENT',
+                                  reply.id,
+                                  reply.content,
+                                  reply.author?.id
+                                ),
                             });
                             return (
                               <ForumActionMenu
@@ -1877,6 +1893,8 @@ export function ForumCommentSection({
         targetType={reportTarget.type}
         targetId={reportTarget.id}
         targetTitle={reportTarget.title}
+        targetAuthorId={reportTarget.authorId}
+        postSlug={postSlug || postId}
         onSuccess={(msg) => {
           toast.success(msg);
         }}

@@ -704,6 +704,8 @@ export default function ForumDetailPage() {
         targetType="POST"
         targetId={post.id}
         targetTitle={post.title}
+        targetAuthorId={post.author?.id}
+        postSlug={post.slug || post.id}
         onSuccess={(msg) => {
           toast.success(msg);
         }}

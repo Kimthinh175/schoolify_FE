@@ -24,6 +24,8 @@ export interface ReportModalProps {
   targetType: 'POST' | 'COMMENT';
   targetId: string;
   targetTitle?: string;
+  targetAuthorId?: string;
+  postSlug?: string;
   onSuccess?: (msg: string) => void;
 }
 
@@ -118,6 +120,8 @@ export function ReportModal({
   targetType,
   targetId,
   targetTitle,
+  targetAuthorId,
+  postSlug,
   onSuccess,
 }: ReportModalProps) {
   const { user: authUser } = useAuthStore();
@@ -233,6 +237,8 @@ export function ReportModal({
         targetType,
         targetId,
         targetTitle: targetTitle?.trim() || undefined,
+        targetAuthorId: targetAuthorId?.trim() || undefined,
+        postSlug: postSlug?.trim() || undefined,
         reason: selectedReason,
         description: description.trim() || undefined,
         evidenceUrls: allEvidenceUrls,
