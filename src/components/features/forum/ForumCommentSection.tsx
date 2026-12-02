@@ -332,7 +332,6 @@ export function ForumCommentSection({
 
   const [lockedByApi, setLockedByApi] = React.useState(false);
   const isLockedState = isLocked || lockedByApi;
-  const [apiSuccessMessage, setApiSuccessMessage] = React.useState<string | null>(null);
   const [content, setContent] = React.useState('');
   const [activeTab, setActiveTab] = React.useState<'write' | 'preview'>('write');
   const [attachedImages, setAttachedImages] = React.useState<string[]>([]);
@@ -602,11 +601,6 @@ export function ForumCommentSection({
           }
         }
       }
-
-      if (!isReply) {
-        setApiSuccessMessage('Đã đính kèm ảnh bài giải thành công!');
-        setTimeout(() => setApiSuccessMessage(null), 3500);
-      }
     } catch {
       // offline fallback
     } finally {
@@ -854,10 +848,6 @@ export function ForumCommentSection({
           (json.data.comment.author?.badge_title as string | null) ||
           createdAuthorBadge?.badgeTitle ||
           null;
-        setApiSuccessMessage(
-          'Đã thêm lời giải thành công & tự động cập nhật số lượng thảo luận!'
-        );
-        setTimeout(() => setApiSuccessMessage(null), 4000);
         if (Array.isArray(json?.data?.unlockedAchievements) && json.data.unlockedAchievements.length > 0) {
           notifyUnlockedAchievements(json.data.unlockedAchievements as UnlockedAchievementPayload[]);
         }
@@ -1024,10 +1014,6 @@ export function ForumCommentSection({
           (json.data.comment.author?.badge_title as string | null) ||
           replyAuthorBadge?.badgeTitle ||
           null;
-        setApiSuccessMessage(
-          'Đã gửi phản hồi cấp 2 & bắn Notification tới người nhận!'
-        );
-        setTimeout(() => setApiSuccessMessage(null), 4000);
         if (Array.isArray(json?.data?.unlockedAchievements) && json.data.unlockedAchievements.length > 0) {
           notifyUnlockedAchievements(json.data.unlockedAchievements as UnlockedAchievementPayload[]);
         }
@@ -1197,14 +1183,6 @@ export function ForumCommentSection({
       </div>
 
 
-
-      {/* Thông báo thao tác thành công */}
-      {apiSuccessMessage && (
-        <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200 text-xs sm:text-sm font-semibold flex items-center gap-2.5 animate-in fade-in">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-          <span>{apiSuccessMessage}</span>
-        </div>
-      )}
 
       {/* ── XỬ LÝ KHÓA BÌNH LUẬN AN TOÀN HOẶC KHUNG VIẾT LỜI GIẢI ── */}
       {isLockedState ? (
@@ -1913,8 +1891,7 @@ export function ForumCommentSection({
         targetId={reportTarget.id}
         targetTitle={reportTarget.title}
         onSuccess={(msg) => {
-          setApiSuccessMessage(msg);
-          setTimeout(() => setApiSuccessMessage(null), 4000);
+          toast.success(msg);
         }}
       />
 
