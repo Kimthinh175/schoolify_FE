@@ -2851,7 +2851,6 @@
     let stepActive = false;
     let stepTargetY = null;
     let stepStartedAt = 0;
-    let activeGlideCleanup = null;
 
     const getScrollY = () => window.scrollY || document.documentElement.scrollTop || 0;
     let cachedMaxScroll = 0;
@@ -2867,81 +2866,176 @@
     recalcMaxScroll();
     const getMaxScroll = () => cachedMaxScroll || (recalcMaxScroll(), cachedMaxScroll);
 
-    const cancelActiveGlide = (freezePosition) => {
-      if (activeGlideCleanup) {
-        const fn = activeGlideCleanup;
-        activeGlideCleanup = null;
-        fn();
-      }
-      if (freezePosition) {
-        setInstantScrollY(getScrollY());
+    const setFastScrollY = (val) => {
+      const top = Math.max(0, Math.round(val));
+      document.documentElement.scrollTop = top;
+      if (document.body && document.body.scrollTop) {
+        document.body.scrollTop = top;
       }
     };
 
-    const glideToY = (targetY, onDone) => {
-      cancelActiveGlide(false);
+    // Calibrate display refresh rate (60/90/120Hz) so cruise velocity snaps to exact integer px/frame
+    let displayHz = 60;
+    let nominalDt = 1 / 60;
+    let calRaf = 0;
+    (() => {
+      const samples = [];
+      let prev = 0;
+      const sample = (now) => {
+        if (!isHomepageActive) return;
+        if (prev > 0) {
+          const d = now - prev;
+          if (d >= 3.5 && d <= 34) samples.push(d);
+        }
+        prev = now;
+        if (samples.length < 9) {
+          calRaf = requestAnimationFrame(sample);
+          return;
+        }
+        samples.sort((a, b) => a - b);
+        const medMs = samples[Math.floor(samples.length / 2)] || 16.667;
+        const rawHz = 1000 / medMs;
+        const stdHz = [60, 75, 90, 120, 144];
+        let best = Math.max(30, Math.min(144, Math.round(rawHz)));
+        for (let i = 0; i < stdHz.length; i++) {
+          if (Math.abs(rawHz - stdHz[i]) / stdHz[i] < 0.08) {
+            best = stdHz[i];
+            break;
+          }
+        }
+        displayHz = best;
+        nominalDt = 1 / best;
+      };
+      calRaf = requestAnimationFrame(sample);
+    })();
+
+    const snapSpeedToHz = (speedPx) => {
+      const pxPerFrame = Math.max(1, Math.round(speedPx / displayHz));
+      return pxPerFrame * displayHz;
+    };
+
+    let glideActive = false;
+    let glideCurY = 0;
+    let glideTargetY = 0;
+    let glideSpeed = 0;
+    let glideCruiseSpeed = 420;
+    let glideLastNow = 0;
+    let glideLastWrittenY = -1;
+    let glideOnDone = null;
+    let glideRaf = 0;
+
+    const cancelActiveGlide = () => {
+      glideActive = false;
+      glideOnDone = null;
+      glideSpeed = 0;
+      glideLastNow = 0;
+      glideLastWrittenY = -1;
+      if (glideRaf) {
+        cancelAnimationFrame(glideRaf);
+        glideRaf = 0;
+      }
+      if (!autoActive && !stepActive) {
+        document.documentElement.removeAttribute('data-auto-scrolling');
+      }
+    };
+
+    function glideTick(now) {
+      if (!glideActive) return;
+      const rawDt = glideLastNow ? (now - glideLastNow) / 1000 : nominalDt;
+      glideLastNow = now;
+      const dt =
+        rawDt >= nominalDt * 0.55 && rawDt <= nominalDt * 1.45
+          ? nominalDt
+          : Math.min(0.05, Math.max(nominalDt * 0.5, rawDt));
+
+      const delta = glideTargetY - glideCurY;
+      const rem = Math.abs(delta);
+      const sign = delta >= 0 ? 1 : -1;
+
+      if (rem <= 1.2) {
+        const doneFn = glideOnDone;
+        setFastScrollY(glideTargetY);
+        glideActive = false;
+        glideOnDone = null;
+        glideSpeed = 0;
+        glideLastNow = 0;
+        glideLastWrittenY = -1;
+        glideRaf = 0;
+        if (typeof doneFn === 'function') doneFn();
+        return;
+      }
+
+      const brakeDist = Math.min(125, Math.max(64, glideCruiseSpeed * 0.26));
+      let desiredSpeed = glideCruiseSpeed;
+      if (rem < brakeDist) {
+        const minFloor = Math.max(displayHz, 120);
+        desiredSpeed = Math.max(minFloor, glideCruiseSpeed * Math.sin((Math.PI * 0.5) * (rem / brakeDist)));
+      }
+
+      if (desiredSpeed > glideSpeed) {
+        glideSpeed += (desiredSpeed - glideSpeed) * (1 - Math.exp(-11.5 * dt));
+        if (Math.abs(glideCruiseSpeed - glideSpeed) <= glideCruiseSpeed * 0.015) {
+          glideSpeed = glideCruiseSpeed;
+        }
+      } else {
+        glideSpeed = desiredSpeed;
+      }
+
+      const move = Math.min(rem, glideSpeed * dt);
+      glideCurY += sign * move;
+
+      const nextIntY = Math.round(glideCurY);
+      if (nextIntY !== glideLastWrittenY) {
+        glideLastWrittenY = nextIntY;
+        setFastScrollY(nextIntY);
+      }
+
+      glideRaf = requestAnimationFrame(glideTick);
+    }
+
+    const glideToY = (targetY, baseSpeedPx, onDone, preserveMomentum) => {
       const clampedY = Math.max(0, Math.min(getMaxScroll(), Math.round(targetY)));
 
       if (prefersReducedMotion || Math.abs(getScrollY() - clampedY) <= 3) {
-        setInstantScrollY(clampedY);
+        cancelActiveGlide();
+        setFastScrollY(clampedY);
         if (typeof onDone === 'function') onDone();
         return;
       }
 
-      let finished = false;
-      let settleTimer = 0;
-      let failsafeTimer = 0;
+      const exactSpeed = snapSpeedToHz(baseSpeedPx || 420);
 
-      const finish = () => {
-        if (finished) return;
-        finished = true;
-        cleanup();
-        if (typeof onDone === 'function') onDone();
-      };
-
-      const onScrollCheck = () => {
-        if (Math.abs(getScrollY() - clampedY) <= 3) {
-          finish();
-          return;
+      if (glideActive && preserveMomentum) {
+        const prevDir = Math.sign(glideTargetY - glideCurY);
+        const nextDir = Math.sign(clampedY - glideCurY);
+        glideTargetY = clampedY;
+        glideCruiseSpeed = exactSpeed;
+        glideOnDone = onDone || null;
+        if (prevDir !== 0 && nextDir !== 0 && prevDir !== nextDir) {
+          glideSpeed = Math.min(glideSpeed, exactSpeed * 0.35);
         }
-        clearTimeout(settleTimer);
-        settleTimer = setTimeout(() => {
-          if (Math.abs(getScrollY() - clampedY) <= 20) finish();
-        }, 160);
-      };
-
-      const onScrollEnd = () => finish();
-
-      const cleanup = () => {
-        clearTimeout(settleTimer);
-        clearTimeout(failsafeTimer);
-        window.removeEventListener('scroll', onScrollCheck);
-        window.removeEventListener('scrollend', onScrollEnd);
-        if (activeGlideCleanup === cleanup) activeGlideCleanup = null;
-      };
-
-      activeGlideCleanup = cleanup;
-      window.addEventListener('scroll', onScrollCheck, { passive: true });
-      window.addEventListener('scrollend', onScrollEnd, { once: true });
-
-      const dist = Math.abs(getScrollY() - clampedY);
-      const maxWaitMs = Math.min(2000, Math.max(800, Math.round(dist * 0.75 + 420)));
-      failsafeTimer = setTimeout(finish, maxWaitMs);
-
-      try {
-        window.scrollTo({ top: clampedY, left: 0, behavior: 'smooth' });
-      } catch (e) {
-        window.scrollTo(0, clampedY);
-        finish();
+        return;
       }
+
+      if (glideRaf) cancelAnimationFrame(glideRaf);
+      document.documentElement.setAttribute('data-auto-scrolling', 'true');
+      glideActive = true;
+      glideCurY = getScrollY();
+      glideTargetY = clampedY;
+      glideCruiseSpeed = exactSpeed;
+      glideSpeed = Math.min(exactSpeed, Math.max(displayHz * 2, exactSpeed * 0.28));
+      glideLastNow = 0;
+      glideLastWrittenY = Math.round(glideCurY);
+      glideOnDone = onDone || null;
+      glideRaf = requestAnimationFrame(glideTick);
     };
 
     const checkChatOpen = () => {
       const chatOpen = document.querySelector('[data-chat-open], [aria-label="Đóng hộp thoại"], [placeholder*="Nhập câu hỏi"]');
       dock.classList.toggle('is-chat-open', Boolean(chatOpen));
       if (chatOpen) {
-        if (autoActive) stopAuto(false, true, false);
-        if (stepActive) stopStep(false);
+        if (autoActive) stopAuto(false, true);
+        if (stepActive) stopStep();
       }
     };
 
@@ -2952,11 +3046,11 @@
       autoBtn.title = on ? 'Tạm dừng tự lướt' : 'Tự động lướt trang';
     };
 
-    function stopStep(freezePosition) {
+    function stopStep() {
       if (!stepActive && stepTargetY === null) return;
       stepActive = false;
       stepTargetY = null;
-      cancelActiveGlide(Boolean(freezePosition));
+      cancelActiveGlide();
       prevBtn.classList.remove('is-stepping');
       nextBtn.classList.remove('is-stepping');
     }
@@ -2966,13 +3060,14 @@
       const vh = window.innerHeight || 740;
       const maxScroll = getMaxScroll();
       const headerOffset = 68;
-      const raw = [{ y: 0, dwellMs: 1600 }];
+      const raw = [{ y: 0, speed: 440, dwellMs: 1600 }];
 
-      const addStop = (posY, onArrive, dwellMs) => {
+      const addStop = (posY, onArrive, speed, dwellMs) => {
         if (!Number.isFinite(posY)) return;
         raw.push({
           y: Math.max(0, Math.min(maxScroll, Math.round(posY))),
           onArrive,
+          speed: speed || 420,
           dwellMs: dwellMs || 2200,
         });
       };
@@ -2982,8 +3077,8 @@
         const cdRect = chuyenDich.getBoundingClientRect();
         const cdTop = Math.max(0, cdRect.top + y);
         const pinDist = chuyenDich.offsetHeight > vh ? chuyenDich.offsetHeight - vh : vh * 1.9;
-        addStop(cdTop + Math.round(pinDist * 0.44), null, 2800);
-        addStop(cdTop + Math.round(pinDist * 0.74), null, 2900);
+        addStop(cdTop + Math.round(pinDist * 0.44), null, 300, 2600);
+        addStop(cdTop + Math.round(pinDist * 0.74), null, 300, 2700);
       }
 
       const oriSection = document.getElementById('cong-nghe');
@@ -2998,13 +3093,14 @@
               window.__triggerOriIntroDwell();
             }
           },
-          2500
+          480,
+          2300
         );
       }
 
       document.querySelectorAll('#cong-nghe .ori-pillar[data-sheet]').forEach((el) => {
         const r = el.getBoundingClientRect();
-        addStop(r.top + y + oriFoldPx * 0.86, null, 2500);
+        addStop(r.top + y + oriFoldPx * 0.86, null, 440, 2500);
       });
 
       const impactEl = document.getElementById('tac-dong');
@@ -3017,33 +3113,29 @@
               window.__triggerImpactSection();
             }
           },
-          2600
+          420,
+          2400
         );
       }
 
-      [
-        ['#bang-vang', 2400],
-        ['#goi-dang-ky', 2500],
-        ['#tin-tuc', 2100],
-        ['#hoi-dap', 2100],
-        ['#lien-he', 2000],
-        ['#danh-gia', 2100],
-      ].forEach(([sel, dwell]) => {
-        const el = document.querySelector(sel);
-        if (!el) return;
-        const r = el.getBoundingClientRect();
-        addStop(r.top + y - headerOffset, null, dwell);
-      });
+      if (!forTour) {
+        ['#bang-vang', '#goi-dang-ky', '#tin-tuc', '#hoi-dap', '#lien-he', '#danh-gia'].forEach((sel) => {
+          const el = document.querySelector(sel);
+          if (!el) return;
+          const r = el.getBoundingClientRect();
+          addStop(r.top + y - headerOffset, null, 420, 2000);
+        });
+      }
 
       const closingCta = document.querySelector('section.closing-cta');
       if (closingCta) {
         const box = closingCta.querySelector('.closing-cta__box') || closingCta;
         const r = box.getBoundingClientRect();
-        addStop(r.top + y - Math.max(0, (vh - r.height) / 2), null, 1000);
+        addStop(r.top + y - Math.max(0, (vh - r.height) / 2), null, 420, 900);
       }
 
       if (!forTour && maxScroll > 120) {
-        addStop(maxScroll, null, 1000);
+        addStop(maxScroll, null, 420, 900);
       }
 
       raw.sort((a, b) => a.y - b.y);
@@ -3057,7 +3149,7 @@
     };
 
     const stepSection = (dir) => {
-      if (autoActive) stopAuto(false, true, false);
+      if (autoActive) stopAuto(false, true);
       cancelAnimationFrame(manualTweenRaf);
       const stops = buildSectionStops(false);
       if (!stops.length) return;
@@ -3080,27 +3172,34 @@
       }
       if (!target) return;
 
+      const wasStepping = stepActive;
       stepActive = true;
       stepTargetY = target.y;
       stepStartedAt = performance.now();
       prevBtn.classList.toggle('is-stepping', dir < 0);
       nextBtn.classList.toggle('is-stepping', dir > 0);
 
-      glideToY(target.y, () => {
-        const arriveFn = target.onArrive;
-        stopStep(false);
-        if (typeof arriveFn === 'function') arriveFn();
-      });
+      const stepSpeedPx = dir < 0 ? 440 : target.speed || 420;
+      glideToY(
+        target.y,
+        stepSpeedPx,
+        () => {
+          const arriveFn = target.onArrive;
+          stopStep();
+          if (typeof arriveFn === 'function') arriveFn();
+        },
+        wasStepping
+      );
     };
 
-    function stopAuto(finished, silent, freezePosition) {
+    function stopAuto(finished, silent) {
       if (!autoActive) return;
       autoActive = false;
       clearTimeout(autoDwellTimer);
       clearTimeout(autoFinishTimer);
       autoDwellTimer = 0;
       autoFinishTimer = 0;
-      cancelActiveGlide(Boolean(freezePosition));
+      cancelActiveGlide();
       setAutoUi(false);
       if (!silent) {
         showAppToast(finished ? 'Đã lướt tới cuối trang.' : 'Đã dừng tự lướt.');
@@ -3109,7 +3208,7 @@
 
     const startAuto = () => {
       if (autoActive) return;
-      if (stepActive) stopStep(false);
+      if (stepActive) stopStep();
       cancelAnimationFrame(manualTweenRaf);
 
       let stops = buildSectionStops(true);
@@ -3119,7 +3218,7 @@
 
       if (curY >= lastStop.y - 40) {
         curY = 0;
-        setInstantScrollY(0);
+        setFastScrollY(0);
         stops = buildSectionStops(true);
       }
 
@@ -3135,24 +3234,29 @@
         if (!autoActive) return;
         if (idx >= stops.length) {
           autoFinishTimer = setTimeout(() => {
-            if (autoActive) stopAuto(true, false, false);
+            if (autoActive) stopAuto(true, false);
           }, 800);
           return;
         }
         const stop = stops[idx];
-        glideToY(stop.y, () => {
-          if (!autoActive) return;
-          if (typeof stop.onArrive === 'function') stop.onArrive();
-          if (idx >= stops.length - 1) {
-            autoFinishTimer = setTimeout(() => {
-              if (autoActive) stopAuto(true, false, false);
-            }, 800);
-            return;
-          }
-          autoDwellTimer = setTimeout(() => {
-            if (autoActive) runTourStep(idx + 1);
-          }, stop.dwellMs || 2200);
-        });
+        glideToY(
+          stop.y,
+          stop.speed || 420,
+          () => {
+            if (!autoActive) return;
+            if (typeof stop.onArrive === 'function') stop.onArrive();
+            if (idx >= stops.length - 1) {
+              autoFinishTimer = setTimeout(() => {
+                if (autoActive) stopAuto(true, false);
+              }, 800);
+              return;
+            }
+            autoDwellTimer = setTimeout(() => {
+              if (autoActive) runTourStep(idx + 1);
+            }, stop.dwellMs || 2200);
+          },
+          false
+        );
       };
 
       runTourStep(startIdx);
@@ -3163,8 +3267,8 @@
         e.preventDefault();
         e.stopPropagation();
       }
-      if (stepActive) stopStep(false);
-      if (autoActive) stopAuto(false, false, true);
+      if (stepActive) stopStep();
+      if (autoActive) stopAuto(false, false);
       else startAuto();
     };
 
@@ -3247,8 +3351,10 @@
     window.addEventListener('resize', onDockResize, { passive: true });
 
     addCleanup(() => {
+      if (calRaf) cancelAnimationFrame(calRaf);
       stopStep();
       stopAuto(false, true);
+      cancelActiveGlide();
       cancelAnimationFrame(manualTweenRaf);
       clearInterval(chatTimer);
       if (dockRo) dockRo.disconnect();
