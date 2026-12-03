@@ -124,33 +124,34 @@ export default function AdminForumPage() {
 
   const loadAdminPosts = React.useCallback(async () => {
     try {
-      const res = await forumService.getPosts({ page: 1, limit: 100 });
-      if (res.items && res.items.length > 0) {
+      const res = await forumService.getPosts({
+        page: 1,
+        limit: 100,
+        includeHidden: true,
+      });
+      if (res.items) {
         setPosts(
-          res.items.map((p) => {
-            const merged = applyModerationOverrides(p);
-            return {
-              id: merged.id,
-              title: merged.title,
-              slug: merged.slug,
-              subject: merged.subject,
-              grade: merged.grade,
-              content: merged.content || '',
-              author: merged.author,
-              repliesCount: merged.repliesCount,
-              likesCount: merged.likesCount,
-              viewsCount: merged.viewsCount,
-              isSolved: Boolean(merged.isSolved),
-              isPinned: Boolean(merged.isPinned),
-              isLocked: Boolean(merged.isLocked),
-              isHidden: Boolean((merged as any).isHidden),
-              timeAgo: merged.timeAgo,
-            };
-          })
+          res.items.map((p) => ({
+            id: p.id,
+            title: p.title,
+            slug: p.slug,
+            subject: p.subject,
+            grade: p.grade,
+            content: p.content || '',
+            author: p.author,
+            repliesCount: p.repliesCount,
+            likesCount: p.likesCount,
+            viewsCount: p.viewsCount,
+            isSolved: Boolean(p.isSolved),
+            isPinned: Boolean(p.isPinned),
+            isLocked: Boolean(p.isLocked),
+            isHidden: Boolean((p as any).isHidden),
+            timeAgo: p.timeAgo,
+          }))
         );
       }
     } catch {
-      // Fallback giữ nguyên 20 câu seed
+      // ignore transient network error
     }
   }, []);
 

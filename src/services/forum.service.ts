@@ -118,6 +118,7 @@ export interface ForumQueryParams {
   grade?: number | 'ALL';
   status?: ForumTabStatus;
   sort?: 'latest' | 'most_liked' | 'most_commented' | 'most_viewed' | 'hot';
+  includeHidden?: boolean;
   timeValue?: number;
   search?: string;
   tag?: string;
@@ -1317,6 +1318,9 @@ export const forumService = {
       if (params?.sort) {
         qs.set('sort', params.sort);
       }
+      if (params?.includeHidden) {
+        qs.set('includeHidden', 'true');
+      }
       if (params?.timeValue && params.timeValue > 0) {
         qs.set('timeValue', String(params.timeValue));
       }
@@ -1335,6 +1339,7 @@ export const forumService = {
       const res = await fetch(url, {
         method: 'GET',
         headers: getAuthHeaders(false),
+        credentials: 'include',
         cache: 'no-store',
       });
 
@@ -1345,6 +1350,7 @@ export const forumService = {
 
       const json = (await res.json()) as Record<string, unknown>;
       const dataField = json?.data as Record<string, unknown> | unknown[] | undefined;
+      const responseSource = String(json?.source || '').toLowerCase();
 
       const rawArray: Record<string, unknown>[] = Array.isArray(dataField)
         ? (dataField as Record<string, unknown>[])
@@ -1354,23 +1360,22 @@ export const forumService = {
         ? (json.items as Record<string, unknown>[])
         : [];
 
-      const backendModerationStates: Record<
-        string,
-        { is_pinned?: boolean; is_locked?: boolean; is_hidden?: boolean }
-      > =
-        !Array.isArray(dataField) &&
-        dataField?.moderation_states &&
-        typeof dataField.moderation_states === 'object'
-          ? (dataField.moderation_states as Record<
-              string,
-              { is_pinned?: boolean; is_locked?: boolean; is_hidden?: boolean }
-            >)
-          : {};
+      const rawModStates =
+        (json?.moderation_states && typeof json.moderation_states === 'object'
+          ? json.moderation_states
+          : !Array.isArray(dataField) &&
+              dataField?.moderation_states &&
+              typeof dataField.moderation_states === 'object'
+            ? dataField.moderation_states
+            : {}) as Record<
+          string,
+          { is_pinned?: boolean; is_locked?: boolean; is_hidden?: boolean }
+        >;
 
       const applyServerModeration = (p: ForumPost): ForumPost => {
         const st =
-          backendModerationStates[p.id] ||
-          (p.slug ? backendModerationStates[p.slug] : undefined);
+          rawModStates[p.id] ||
+          (p.slug ? rawModStates[p.slug] : undefined);
         if (!st) return p;
         const nextPinned = st.is_pinned !== undefined ? Boolean(st.is_pinned) : p.isPinned;
         return {
@@ -1383,26 +1388,33 @@ export const forumService = {
       };
 
       const backendMapped = rawArray.map(mapBackendPostToForumPost);
-      const seedList = ALL_FORUM_SEED_POSTS as unknown as ForumPost[];
-      const deletedIds = getDeletedPostIds();
+      const isDatabaseSource = responseSource === 'database';
 
-      const seenIds = new Set<string>();
-      const seenSlugs = new Set<string>();
-      const combinedAll: ForumPost[] = [];
+      let combinedAll: ForumPost[] = [];
+      if (isDatabaseSource) {
+        // Khi Backend chạy PostgreSQL thật (dev/prod): dùng 100% bài từ Database, tuyệt đối không trộn mảng cứng FE
+        combinedAll = backendMapped;
+      } else {
+        const seedList = ALL_FORUM_SEED_POSTS as unknown as ForumPost[];
+        const deletedIds = getDeletedPostIds();
+        const seenIds = new Set<string>();
+        const seenSlugs = new Set<string>();
 
-      // Ưu tiên: Backend posts mới nhất -> Seed posts (20 bài mặc định), đồng bộ trạng thái kiểm duyệt thật từ Backend
-      for (const p of [...backendMapped, ...seedList]) {
-        const idLower = (p.id || '').toLowerCase();
-        const slugLower = (p.slug || '').toLowerCase();
-        if (deletedIds.has(idLower) || deletedIds.has(slugLower)) continue;
-        if (idLower && seenIds.has(idLower)) continue;
-        if (slugLower && seenSlugs.has(slugLower)) continue;
-        if (idLower) seenIds.add(idLower);
-        if (slugLower) seenSlugs.add(slugLower);
-        combinedAll.push(applyServerModeration(p));
+        // Chế độ offline local: ưu tiên bài mới từ BE store -> 20 câu seed, áp dụng đầy đủ trạng thái kiểm duyệt thật từ BE
+        for (const p of [...backendMapped, ...seedList]) {
+          const idLower = (p.id || '').toLowerCase();
+          const slugLower = (p.slug || '').toLowerCase();
+          if (deletedIds.has(idLower) || deletedIds.has(slugLower)) continue;
+          if (idLower && seenIds.has(idLower)) continue;
+          if (slugLower && seenSlugs.has(slugLower)) continue;
+          if (idLower) seenIds.add(idLower);
+          if (slugLower) seenSlugs.add(slugLower);
+          combinedAll.push(applyServerModeration(p));
+        }
       }
 
       let list = combinedAll
+        .filter((p) => Boolean(params?.includeHidden) || !p.isHidden)
         .map(applyViewOverrides)
         .map(applyCommentCountOverrides);
 
