@@ -3659,7 +3659,7 @@
 
     const targets = Array.from(
       rootEl.querySelectorAll(
-        '#hero, #chuyen-dich, #cong-nghe, #tac-dong, #bang-vang, #goi-dang-ky, #tin-tuc, #hoi-dap, #lien-he, #danh-gia, section.closing-cta'
+        '#hero, #cong-nghe, #tac-dong, #bang-vang, #goi-dang-ky, section.closing-cta'
       )
     );
 
@@ -3671,7 +3671,7 @@
             entries[i].target.classList.toggle('is-offscreen', !entries[i].isIntersecting);
           }
         },
-        { rootMargin: '220px 0px', threshold: 0 }
+        { rootMargin: '320px 0px', threshold: 0 }
       );
       targets.forEach((el) => obs.observe(el));
     }

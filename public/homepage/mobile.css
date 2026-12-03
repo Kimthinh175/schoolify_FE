@@ -45,6 +45,8 @@
 
 html,
 body {
+  height: auto !important;
+  min-height: 100% !important;
   scroll-behavior: auto !important;
   overflow-x: clip;
 }
@@ -754,7 +756,6 @@ html.preloader-cached #preloader {
   left: 0;
   opacity: 0;
   will-change: transform, opacity;
-  filter: drop-shadow(0 6px 12px rgba(15, 23, 42, 0.14));
 }
 
 #cong-nghe .ori-intro-plane-svg {
@@ -1115,14 +1116,12 @@ html.preloader-cached #preloader {
   stroke-width: 3.5;
   stroke-linecap: round;
   stroke-dasharray: 0 700;
-  filter: drop-shadow(0 0 7px rgba(0, 229, 255, 0.58));
   transition: stroke-dasharray 1.1s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .dial-progress--bright { stroke: #38bdf8; }
 .dial-progress--gold {
   stroke: #fbbf24;
-  filter: drop-shadow(0 0 7px rgba(251, 191, 36, 0.58));
 }
 
 .impact-sky.is-impact-unlocked .dial-progress--cyan { stroke-dasharray: 520 700; }
@@ -3558,16 +3557,84 @@ html.preloader-cached #preloader {
 }
 
 /* ==========================================================================
-   MOBILE PERFORMANCE ENGINE: VIEWPORT ANIMATION GATE & CONTAINMENT
+   HOMEPAGE PERFORMANCE ENGINE: TARGETED VIEWPORT ANIMATION GATE & CONTAINMENT
+   Pauses off-screen & hidden-tab infinite CSS animations WITHOUT universal *
+   selectors (zero scroll-boundary Blink style-recalc spikes; 100% identical UX)
    ========================================================================== */
-#schoolify-homepage-root .is-offscreen,
-#schoolify-homepage-root .is-offscreen *,
-#schoolify-homepage-root .is-offscreen *::before,
-#schoolify-homepage-root .is-offscreen *::after,
-#schoolify-homepage-root.is-tab-hidden,
-#schoolify-homepage-root.is-tab-hidden *,
-#schoolify-homepage-root.is-tab-hidden *::before,
-#schoolify-homepage-root.is-tab-hidden *::after {
+#schoolify-homepage-root .is-offscreen .glider-body-float,
+#schoolify-homepage-root .is-offscreen .scroll-marquee__track,
+#schoolify-homepage-root .is-offscreen .ori-intro-wind line,
+#schoolify-homepage-root .is-offscreen .iso-wind-line,
+#schoolify-homepage-root .is-offscreen .iso-express-runner,
+#schoolify-homepage-root .is-offscreen .iso-plane-body,
+#schoolify-homepage-root .is-offscreen .iso-contrails path,
+#schoolify-homepage-root .is-offscreen .iso-sonic-ring,
+#schoolify-homepage-root .is-offscreen .hp-plan__aura,
+#schoolify-homepage-root .is-offscreen .hp-plan__ring,
+#schoolify-homepage-root .is-offscreen .hp-plan__fig,
+#schoolify-homepage-root .is-offscreen .hp-plan__ground,
+#schoolify-homepage-root .is-offscreen .hp-tw,
+#schoolify-homepage-root .is-offscreen .hp-trail,
+#schoolify-homepage-root .is-offscreen .hp-rk-plane,
+#schoolify-homepage-root .is-offscreen .hp-rk-sprout,
+#schoolify-homepage-root .is-offscreen .hp-rs-rocket,
+#schoolify-homepage-root .is-offscreen .hp-rs-flame,
+#schoolify-homepage-root .is-offscreen .hp-puff,
+#schoolify-homepage-root .is-offscreen .hp-sp,
+#schoolify-homepage-root .is-offscreen .hp-badge-pulse,
+#schoolify-homepage-root .is-offscreen .hp-vip-cap,
+#schoolify-homepage-root .is-offscreen .hp-tassel,
+#schoolify-homepage-root .is-offscreen .hp-halo,
+#schoolify-homepage-root .is-offscreen .hp-gem,
+#schoolify-homepage-root .is-offscreen .closing-cta__glow--1,
+#schoolify-homepage-root .is-offscreen .closing-cta__glow--2,
+#schoolify-homepage-root .is-offscreen .closing-cta__light-beam,
+#schoolify-homepage-root .is-offscreen .closing-cta__beacon,
+#schoolify-homepage-root .is-offscreen .closing-cta__spark-btn .btn-shimmer,
+#schoolify-homepage-root .is-offscreen .cyl-avatar-ring,
+#schoolify-homepage-root .is-offscreen .cyl-magic-track-inner,
+#schoolify-homepage-root .is-offscreen .cyl-magic-rotator,
+#schoolify-homepage-root .is-offscreen .cyl-magic-glyph,
+#schoolify-homepage-root .is-offscreen .glider-flight-podium--1,
+#schoolify-homepage-root .is-offscreen .glider-flight-podium--2,
+#schoolify-homepage-root .is-offscreen .glider-flight-podium--3,
+#schoolify-homepage-root.is-tab-hidden .glider-body-float,
+#schoolify-homepage-root.is-tab-hidden .scroll-marquee__track,
+#schoolify-homepage-root.is-tab-hidden .ori-intro-wind line,
+#schoolify-homepage-root.is-tab-hidden .iso-wind-line,
+#schoolify-homepage-root.is-tab-hidden .iso-express-runner,
+#schoolify-homepage-root.is-tab-hidden .iso-plane-body,
+#schoolify-homepage-root.is-tab-hidden .iso-contrails path,
+#schoolify-homepage-root.is-tab-hidden .iso-sonic-ring,
+#schoolify-homepage-root.is-tab-hidden .hp-plan__aura,
+#schoolify-homepage-root.is-tab-hidden .hp-plan__ring,
+#schoolify-homepage-root.is-tab-hidden .hp-plan__fig,
+#schoolify-homepage-root.is-tab-hidden .hp-plan__ground,
+#schoolify-homepage-root.is-tab-hidden .hp-tw,
+#schoolify-homepage-root.is-tab-hidden .hp-trail,
+#schoolify-homepage-root.is-tab-hidden .hp-rk-plane,
+#schoolify-homepage-root.is-tab-hidden .hp-rk-sprout,
+#schoolify-homepage-root.is-tab-hidden .hp-rs-rocket,
+#schoolify-homepage-root.is-tab-hidden .hp-rs-flame,
+#schoolify-homepage-root.is-tab-hidden .hp-puff,
+#schoolify-homepage-root.is-tab-hidden .hp-sp,
+#schoolify-homepage-root.is-tab-hidden .hp-badge-pulse,
+#schoolify-homepage-root.is-tab-hidden .hp-vip-cap,
+#schoolify-homepage-root.is-tab-hidden .hp-tassel,
+#schoolify-homepage-root.is-tab-hidden .hp-halo,
+#schoolify-homepage-root.is-tab-hidden .hp-gem,
+#schoolify-homepage-root.is-tab-hidden .closing-cta__glow--1,
+#schoolify-homepage-root.is-tab-hidden .closing-cta__glow--2,
+#schoolify-homepage-root.is-tab-hidden .closing-cta__light-beam,
+#schoolify-homepage-root.is-tab-hidden .closing-cta__beacon,
+#schoolify-homepage-root.is-tab-hidden .closing-cta__spark-btn .btn-shimmer,
+#schoolify-homepage-root.is-tab-hidden .cyl-avatar-ring,
+#schoolify-homepage-root.is-tab-hidden .cyl-magic-track-inner,
+#schoolify-homepage-root.is-tab-hidden .cyl-magic-rotator,
+#schoolify-homepage-root.is-tab-hidden .cyl-magic-glyph,
+#schoolify-homepage-root.is-tab-hidden .glider-flight-podium--1,
+#schoolify-homepage-root.is-tab-hidden .glider-flight-podium--2,
+#schoolify-homepage-root.is-tab-hidden .glider-flight-podium--3 {
   animation-play-state: paused !important;
 }
 

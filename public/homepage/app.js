@@ -369,6 +369,7 @@
     let scrollPauseTimer = null;
 
     const onScrollPause = () => {
+      if (!isHeroVisible) return;
       isUserScrolling = true;
       if (scrollPauseTimer) clearTimeout(scrollPauseTimer);
       scrollPauseTimer = setTimeout(() => {
@@ -670,77 +671,34 @@
     const menuCloseBtn = document.getElementById('menuCloseBtn');
     const menuBackdrop = document.getElementById('menuBackdrop');
 
-    const isTouchDevice = typeof window !== 'undefined' && ('ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0) && window.innerWidth < 768;
-    if (typeof window.Lenis !== 'undefined' && !prefersReducedMotion && !isTouchDevice) {
-      lenisInstance = new window.Lenis({
-        duration: 1.12,
-        easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-        smoothWheel: true,
-        prevent: (node) => Boolean(
-          node?.closest?.(
-            '[data-lenis-prevent], [data-lenis-prevent-wheel], [data-lenis-prevent-touch], [data-chat-root], [data-testid="navbar-notification-dropdown"], [role="dialog"]'
-          )
-        )
-      });
+    // Use native GPU Compositor-Thread scrolling (locked 60/120/144Hz on Chromium/Edge/Safari)
+    // instead of Lenis main-thread wheel hijacking, while GSAP ScrollTrigger scrub & Origami
+    // lerp keep all scroll-driven choreography silky smooth without low-FPS judder.
+    lenisInstance = null;
 
-      if (typeof window.gsap !== 'undefined' && typeof window.ScrollTrigger !== 'undefined') {
-        lenisInstance.on('scroll', window.ScrollTrigger.update);
-        const tickerFn = (time) => {
-          if (lenisInstance) lenisInstance.raf(time * 1000);
-        };
-        window.gsap.ticker.add(tickerFn);
-        window.gsap.ticker.lagSmoothing(0);
-        addCleanup(() => {
-          if (typeof window.gsap !== 'undefined' && window.gsap.ticker) {
-            window.gsap.ticker.remove(tickerFn);
-          }
-        });
-      } else {
-        let smoothRafId = null;
-        const raf = (time) => {
-          if (lenisInstance) {
-            lenisInstance.raf(time);
-            smoothRafId = requestAnimationFrame(raf);
-          }
-        };
-        smoothRafId = requestAnimationFrame(raf);
-        addCleanup(() => {
-          if (smoothRafId) cancelAnimationFrame(smoothRafId);
-        });
-      }
-
-      addCleanup(() => {
-        if (lenisInstance) {
-          try {
-            lenisInstance.destroy();
-          } catch (e) {}
-          lenisInstance = null;
+    if (siteHeader) {
+      let headerThreshold = Math.max(240, window.innerHeight * 0.72);
+      let lastHeaderScrolled = null;
+      const updateHeaderState = () => {
+        const isScrolled = window.scrollY > headerThreshold;
+        if (isScrolled !== lastHeaderScrolled) {
+          lastHeaderScrolled = isScrolled;
+          siteHeader.classList.toggle('is-scrolled', isScrolled);
         }
+      };
+      const onHeaderResize = () => {
+        headerThreshold = Math.max(240, window.innerHeight * 0.72);
+        updateHeaderState();
+      };
+
+      updateHeaderState();
+      window.addEventListener('scroll', updateHeaderState, { passive: true });
+      window.addEventListener('resize', onHeaderResize, { passive: true });
+      addCleanup(() => {
+        window.removeEventListener('scroll', updateHeaderState);
+        window.removeEventListener('resize', onHeaderResize);
       });
     }
-
-    let headerThreshold = Math.max(240, window.innerHeight * 0.72);
-    let lastHeaderScrolled = null;
-    const updateHeaderState = () => {
-      if (!siteHeader) return;
-      const isScrolled = window.scrollY > headerThreshold;
-      if (isScrolled !== lastHeaderScrolled) {
-        lastHeaderScrolled = isScrolled;
-        siteHeader.classList.toggle('is-scrolled', isScrolled);
-      }
-    };
-    const onHeaderResize = () => {
-      headerThreshold = Math.max(240, window.innerHeight * 0.72);
-      updateHeaderState();
-    };
-
-    updateHeaderState();
-    window.addEventListener('scroll', updateHeaderState, { passive: true });
-    window.addEventListener('resize', onHeaderResize, { passive: true });
-    addCleanup(() => {
-      window.removeEventListener('scroll', updateHeaderState);
-      window.removeEventListener('resize', onHeaderResize);
-    });
 
     const setDrawer = (open) => {
       if (!menuDrawer) return;
@@ -1535,16 +1493,16 @@
         syncWipeMask(0);
 
         // Master continuous timeline (normalized 0.00 -> 1.00):
+        // Native CSS position: sticky on #paradigmPin pins on the GPU Compositor Thread (zero pin jitter)
         const tlFlight = gsap.timeline({
           onUpdate: () => {
             syncWipeMask(tlFlight.progress());
           },
           scrollTrigger: {
             trigger: flightSection,
-            pin: flightPin,
             start: 'top top',
-            end: '+=325%',
-            scrub: 0.18,
+            end: 'bottom bottom',
+            scrub: 0.25,
             invalidateOnRefresh: true
           }
         });
@@ -2777,13 +2735,14 @@
       }
 
       resize() {
-        const dpr = Math.min(1.75, window.devicePixelRatio || 1) * this.q;
+        const dpr = Math.min(1.25, window.devicePixelRatio || 1) * this.q;
         const cw = this.canvas.clientWidth || (this.isMini ? 120 : 280);
         const ch = this.canvas.clientHeight || (this.isMini ? 84 : cw);
         this.w = cw; this.h = ch;
         this.canvas.width = Math.round(cw * dpr); this.canvas.height = Math.round(ch * dpr);
         this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         const isDark = document.documentElement.classList.contains('dark') || document.documentElement.getAttribute('data-theme') === 'dark';
+        this._isDark = isDark;
         const g = this.ctx.createRadialGradient(cw / 2, ch * 0.92, 2, cw / 2, ch * 0.92, Math.min(cw, ch) * 0.34);
         g.addColorStop(0, isDark ? 'rgba(0,0,0,0.44)' : 'rgba(28,43,58,0.22)');
         g.addColorStop(1, 'rgba(0,0,0,0)');
@@ -3491,7 +3450,7 @@
 
         const order = Array.from({ length: n }, (_, i) => i).sort((a, b) => zs[b] - zs[a]);
         const acc = this.accent;
-        const isDarkTheme = document.documentElement.classList.contains('dark') || document.documentElement.getAttribute('data-theme') === 'dark';
+        const isDarkTheme = Boolean(this._isDark);
         ctx.lineJoin = 'round';
 
         for (let oi = 0; oi < n; oi++) {
@@ -3797,6 +3756,9 @@
         if (!s.vis) { s.cur = tgt; s.vis = true; s.last = NaN; }
         else { s.cur += (tgt - s.cur) * kS; if (Math.abs(tgt - s.cur) < 0.0006) s.cur = tgt; }
 
+        const isSettled = s.cur > 0.985 && Math.abs(tgt - s.cur) < 0.002;
+        const isCoveredByNext = isSettled && nextTop < vh * 0.72;
+
         if (s.isAiBot) {
           if (tgt < 0.26) {
             s._foldArmed = true;
@@ -3805,12 +3767,18 @@
             s.rollEmotion();
           }
           if (!reduce) s.stepAiTimers(dt);
-          const key = s.cur + (reduce ? 0 : s.floatTime) + s.emotionIdx * 13;
-          if (key !== s.last) { s.draw(); s.last = key; drewSheet = s; }
+          if (isCoveredByNext) continue;
+          if (!isSettled || now - (s._lastIdleDraw || 0) >= 32) {
+            const key = s.cur + (reduce ? 0 : s.floatTime) + s.emotionIdx * 13;
+            if (key !== s.last) { s.draw(); s.last = key; s._lastIdleDraw = now; drewSheet = s; }
+          }
         } else {
           if (!reduce && s.cur > 0.985) s.spin += dt * 0.5; else s.spin *= decay;
-          const key = s.cur + s.spin * 7;
-          if (key !== s.last) { s.draw(); s.last = key; drewSheet = s; }
+          if (isCoveredByNext) continue;
+          if (!isSettled || now - (s._lastIdleDraw || 0) >= 32) {
+            const key = s.cur + s.spin * 7;
+            if (key !== s.last) { s.draw(); s.last = key; s._lastIdleDraw = now; drewSheet = s; }
+          }
         }
       }
 
@@ -3841,7 +3809,7 @@
             oriRaf = 0;
           }
         },
-        { rootMargin: '320px 0px', threshold: 0 }
+        { rootMargin: '120px 0px', threshold: 0 }
       );
       oriSectionObs.observe(root);
     } else {
@@ -6033,7 +6001,7 @@
 
     const targets = Array.from(
       rootEl.querySelectorAll(
-        '#hero, #chuyen-dich, #cong-nghe, #tac-dong, #bang-vang, #goi-dang-ky, #tin-tuc, #hoi-dap, #lien-he, #danh-gia, section.closing-cta'
+        '#hero, #cong-nghe, #tac-dong, #bang-vang, #goi-dang-ky, section.closing-cta'
       )
     );
 
@@ -6045,7 +6013,7 @@
             entries[i].target.classList.toggle('is-offscreen', !entries[i].isIntersecting);
           }
         },
-        { rootMargin: '260px 0px', threshold: 0 }
+        { rootMargin: '360px 0px', threshold: 0 }
       );
       targets.forEach((el) => obs.observe(el));
     }
