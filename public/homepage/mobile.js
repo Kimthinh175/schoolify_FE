@@ -2845,18 +2845,13 @@
     dock.appendChild(nextBtn);
 
     let autoActive = false;
-    let autoRaf = 0;
+    let autoDwellTimer = 0;
     let autoFinishTimer = 0;
     let autoStartedAt = 0;
     let stepActive = false;
-    let stepRaf = 0;
     let stepTargetY = null;
-    let stepOnArrive = null;
-    let stepMap = null;
-    let stepCurY = 0;
-    let stepSpeed = 0;
-    let stepLastNow = 0;
     let stepStartedAt = 0;
+    let activeGlideCleanup = null;
 
     const getScrollY = () => window.scrollY || document.documentElement.scrollTop || 0;
     let cachedMaxScroll = 0;
@@ -2872,12 +2867,81 @@
     recalcMaxScroll();
     const getMaxScroll = () => cachedMaxScroll || (recalcMaxScroll(), cachedMaxScroll);
 
+    const cancelActiveGlide = (freezePosition) => {
+      if (activeGlideCleanup) {
+        const fn = activeGlideCleanup;
+        activeGlideCleanup = null;
+        fn();
+      }
+      if (freezePosition) {
+        setInstantScrollY(getScrollY());
+      }
+    };
+
+    const glideToY = (targetY, onDone) => {
+      cancelActiveGlide(false);
+      const clampedY = Math.max(0, Math.min(getMaxScroll(), Math.round(targetY)));
+
+      if (prefersReducedMotion || Math.abs(getScrollY() - clampedY) <= 3) {
+        setInstantScrollY(clampedY);
+        if (typeof onDone === 'function') onDone();
+        return;
+      }
+
+      let finished = false;
+      let settleTimer = 0;
+      let failsafeTimer = 0;
+
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        cleanup();
+        if (typeof onDone === 'function') onDone();
+      };
+
+      const onScrollCheck = () => {
+        if (Math.abs(getScrollY() - clampedY) <= 3) {
+          finish();
+          return;
+        }
+        clearTimeout(settleTimer);
+        settleTimer = setTimeout(() => {
+          if (Math.abs(getScrollY() - clampedY) <= 20) finish();
+        }, 160);
+      };
+
+      const onScrollEnd = () => finish();
+
+      const cleanup = () => {
+        clearTimeout(settleTimer);
+        clearTimeout(failsafeTimer);
+        window.removeEventListener('scroll', onScrollCheck);
+        window.removeEventListener('scrollend', onScrollEnd);
+        if (activeGlideCleanup === cleanup) activeGlideCleanup = null;
+      };
+
+      activeGlideCleanup = cleanup;
+      window.addEventListener('scroll', onScrollCheck, { passive: true });
+      window.addEventListener('scrollend', onScrollEnd, { once: true });
+
+      const dist = Math.abs(getScrollY() - clampedY);
+      const maxWaitMs = Math.min(2000, Math.max(800, Math.round(dist * 0.75 + 420)));
+      failsafeTimer = setTimeout(finish, maxWaitMs);
+
+      try {
+        window.scrollTo({ top: clampedY, left: 0, behavior: 'smooth' });
+      } catch (e) {
+        window.scrollTo(0, clampedY);
+        finish();
+      }
+    };
+
     const checkChatOpen = () => {
       const chatOpen = document.querySelector('[data-chat-open], [aria-label="Đóng hộp thoại"], [placeholder*="Nhập câu hỏi"]');
       dock.classList.toggle('is-chat-open', Boolean(chatOpen));
       if (chatOpen) {
-        if (autoActive) stopAuto(false, true);
-        if (stepActive) stopStep();
+        if (autoActive) stopAuto(false, true, false);
+        if (stepActive) stopStep(false);
       }
     };
 
@@ -2888,99 +2952,98 @@
       autoBtn.title = on ? 'Tạm dừng tự lướt' : 'Tự động lướt trang';
     };
 
-    function stopStep() {
-      if (!stepActive && !stepRaf) return;
+    function stopStep(freezePosition) {
+      if (!stepActive && stepTargetY === null) return;
       stepActive = false;
-      cancelAnimationFrame(stepRaf);
-      stepRaf = 0;
       stepTargetY = null;
-      stepOnArrive = null;
-      stepMap = null;
-      stepSpeed = 0;
+      cancelActiveGlide(Boolean(freezePosition));
       prevBtn.classList.remove('is-stepping');
       nextBtn.classList.remove('is-stepping');
-      if (!autoActive) {
-        document.documentElement.removeAttribute('data-auto-scrolling');
-      }
     }
 
-    const buildSectionStops = () => {
+    const buildSectionStops = (forTour) => {
       const y = getScrollY();
       const vh = window.innerHeight || 740;
       const maxScroll = getMaxScroll();
       const headerOffset = 68;
-      const raw = [{ y: 0 }];
+      const raw = [{ y: 0, dwellMs: 1600 }];
 
-      const addStop = (posY, onArrive) => {
+      const addStop = (posY, onArrive, dwellMs) => {
         if (!Number.isFinite(posY)) return;
         raw.push({
           y: Math.max(0, Math.min(maxScroll, Math.round(posY))),
           onArrive,
+          dwellMs: dwellMs || 2200,
         });
       };
 
-      let cdTop = vh;
-      let pinDist = vh * 1.9;
       const chuyenDich = document.getElementById('chuyen-dich');
       if (chuyenDich) {
         const cdRect = chuyenDich.getBoundingClientRect();
-        cdTop = Math.max(0, cdRect.top + y);
-        pinDist = chuyenDich.offsetHeight > vh ? chuyenDich.offsetHeight - vh : vh * 1.9;
-        addStop(cdTop + Math.round(pinDist * 0.44));
-        addStop(cdTop + Math.round(pinDist * 0.74));
+        const cdTop = Math.max(0, cdRect.top + y);
+        const pinDist = chuyenDich.offsetHeight > vh ? chuyenDich.offsetHeight - vh : vh * 1.9;
+        addStop(cdTop + Math.round(pinDist * 0.44), null, 2800);
+        addStop(cdTop + Math.round(pinDist * 0.74), null, 2900);
       }
-      const cdEnd = cdTop + pinDist;
 
-      let oriTop = cdEnd;
-      let oriEnd = cdEnd;
       const oriSection = document.getElementById('cong-nghe');
-      if (oriSection) {
-        const or = oriSection.getBoundingClientRect();
-        oriTop = Math.max(0, or.top + y);
-        oriEnd = oriTop + oriSection.offsetHeight;
-      }
       const oriFoldPx = oriSection ? parseFloat(getComputedStyle(oriSection).getPropertyValue('--ori-fold')) || 240 : 240;
       const oriIntroEl = document.querySelector('#cong-nghe .ori-pillar.ori-intro');
       if (oriIntroEl) {
         const ir = oriIntroEl.getBoundingClientRect();
-        addStop(ir.top + y + 36, () => {
-          if (typeof window.__triggerOriIntroDwell === 'function') {
-            window.__triggerOriIntroDwell();
-          }
-        });
+        addStop(
+          ir.top + y + 36,
+          () => {
+            if (typeof window.__triggerOriIntroDwell === 'function') {
+              window.__triggerOriIntroDwell();
+            }
+          },
+          2500
+        );
       }
 
       document.querySelectorAll('#cong-nghe .ori-pillar[data-sheet]').forEach((el) => {
         const r = el.getBoundingClientRect();
-        addStop(r.top + y + oriFoldPx * 0.86);
+        addStop(r.top + y + oriFoldPx * 0.86, null, 2500);
       });
 
       const impactEl = document.getElementById('tac-dong');
       if (impactEl) {
         const r = impactEl.getBoundingClientRect();
-        addStop(r.top + y + Math.max(0, (r.height - vh) * 0.18), () => {
-          if (typeof window.__triggerImpactSection === 'function') {
-            window.__triggerImpactSection();
-          }
-        });
+        addStop(
+          r.top + y + Math.max(0, (r.height - vh) * 0.18),
+          () => {
+            if (typeof window.__triggerImpactSection === 'function') {
+              window.__triggerImpactSection();
+            }
+          },
+          2600
+        );
       }
 
-      ['#bang-vang', '#goi-dang-ky', '#tin-tuc', '#hoi-dap', '#lien-he', '#danh-gia'].forEach((sel) => {
+      [
+        ['#bang-vang', 2400],
+        ['#goi-dang-ky', 2500],
+        ['#tin-tuc', 2100],
+        ['#hoi-dap', 2100],
+        ['#lien-he', 2000],
+        ['#danh-gia', 2100],
+      ].forEach(([sel, dwell]) => {
         const el = document.querySelector(sel);
         if (!el) return;
         const r = el.getBoundingClientRect();
-        addStop(r.top + y - headerOffset);
+        addStop(r.top + y - headerOffset, null, dwell);
       });
 
       const closingCta = document.querySelector('section.closing-cta');
       if (closingCta) {
         const box = closingCta.querySelector('.closing-cta__box') || closingCta;
         const r = box.getBoundingClientRect();
-        addStop(r.top + y - Math.max(0, (vh - r.height) / 2));
+        addStop(r.top + y - Math.max(0, (vh - r.height) / 2), null, 1000);
       }
 
-      if (maxScroll > 120) {
-        addStop(maxScroll);
+      if (!forTour && maxScroll > 120) {
+        addStop(maxScroll, null, 1000);
       }
 
       raw.sort((a, b) => a.y - b.y);
@@ -2990,320 +3053,109 @@
           stops.push(raw[i]);
         }
       }
-      return { stops, cdTop, pinDist, cdEnd, oriTop, oriEnd };
-    };
-
-    const stepTick = (now) => {
-      if (!stepActive || stepTargetY === null || !stepMap) return;
-      const dt = Math.min(0.05, Math.max(0.001, (now - stepLastNow) / 1000));
-      stepLastNow = now;
-
-      const delta = stepTargetY - stepCurY;
-      const rem = Math.abs(delta);
-      const sign = delta >= 0 ? 1 : -1;
-
-      if (rem <= 2.2) {
-        const arriveFn = stepOnArrive;
-        setInstantScrollY(stepTargetY);
-        stopStep();
-        if (typeof arriveFn === 'function') arriveFn();
-        return;
-      }
-
-      let targetSpeed = 420;
-      let speedBlend = 9.0;
-
-      if (rem <= 200) {
-        targetSpeed = Math.max(46, rem * 2.15);
-        speedBlend = 12.0;
-      } else if (stepCurY >= stepMap.cdTop - 30 && stepCurY <= stepMap.cdEnd) {
-        if (sign > 0) {
-          const pCD = clamp01((stepCurY - stepMap.cdTop) / Math.max(1, stepMap.pinDist));
-          targetSpeed = pCD >= 0.78 ? 720 : 265;
-          if (pCD >= 0.78) speedBlend = 12.0;
-        } else {
-          targetSpeed = 440;
-        }
-      } else if (stepCurY >= stepMap.oriTop - 60 && stepCurY <= stepMap.oriEnd + 40) {
-        targetSpeed = 460;
-      }
-
-      stepSpeed += (targetSpeed - stepSpeed) * (1 - Math.exp(-speedBlend * dt));
-      const move = Math.min(rem, stepSpeed * dt);
-      stepCurY += sign * move;
-
-      setInstantScrollY(stepCurY);
-      stepRaf = requestAnimationFrame(stepTick);
+      return stops;
     };
 
     const stepSection = (dir) => {
-      if (autoActive) stopAuto(false, true);
+      if (autoActive) stopAuto(false, true, false);
       cancelAnimationFrame(manualTweenRaf);
-      const map = buildSectionStops();
-      if (!map.stops.length) return;
+      const stops = buildSectionStops(false);
+      if (!stops.length) return;
       const refY = stepActive && stepTargetY !== null ? stepTargetY : getScrollY();
       let target = null;
       if (dir > 0) {
-        for (let i = 0; i < map.stops.length; i++) {
-          if (map.stops[i].y > refY + 28) {
-            target = map.stops[i];
+        for (let i = 0; i < stops.length; i++) {
+          if (stops[i].y > refY + 28) {
+            target = stops[i];
             break;
           }
         }
       } else {
-        for (let i = map.stops.length - 1; i >= 0; i--) {
-          if (map.stops[i].y < refY - 28) {
-            target = map.stops[i];
+        for (let i = stops.length - 1; i >= 0; i--) {
+          if (stops[i].y < refY - 28) {
+            target = stops[i];
             break;
           }
         }
       }
       if (!target) return;
 
-      if (prefersReducedMotion) {
-        stopStep();
-        setInstantScrollY(target.y);
-        if (typeof target.onArrive === 'function') target.onArrive();
-        return;
-      }
-
-      const wasActive = stepActive;
-      stepMap = map;
+      stepActive = true;
       stepTargetY = target.y;
-      stepOnArrive = target.onArrive || null;
       stepStartedAt = performance.now();
       prevBtn.classList.toggle('is-stepping', dir < 0);
       nextBtn.classList.toggle('is-stepping', dir > 0);
 
-      if (!wasActive) {
-        document.documentElement.setAttribute('data-auto-scrolling', 'true');
-        document.documentElement.style.scrollBehavior = 'auto';
-        if (document.body) document.body.style.scrollBehavior = 'auto';
-        stepActive = true;
-        stepCurY = getScrollY();
-        stepSpeed = 160;
-        stepLastNow = performance.now();
-        stepRaf = requestAnimationFrame(stepTick);
-      } else if (Math.sign(target.y - stepCurY) !== Math.sign(dir)) {
-        stepSpeed = Math.min(stepSpeed, 180);
-      }
+      glideToY(target.y, () => {
+        const arriveFn = target.onArrive;
+        stopStep(false);
+        if (typeof arriveFn === 'function') arriveFn();
+      });
     };
 
-    function stopAuto(finished, silent) {
+    function stopAuto(finished, silent, freezePosition) {
       if (!autoActive) return;
       autoActive = false;
-      cancelAnimationFrame(autoRaf);
+      clearTimeout(autoDwellTimer);
       clearTimeout(autoFinishTimer);
-      autoRaf = 0;
+      autoDwellTimer = 0;
       autoFinishTimer = 0;
-      document.documentElement.removeAttribute('data-auto-scrolling');
+      cancelActiveGlide(Boolean(freezePosition));
       setAutoUi(false);
       if (!silent) {
         showAppToast(finished ? 'Đã lướt tới cuối trang.' : 'Đã dừng tự lướt.');
       }
     }
 
-    const buildTourMap = () => {
-      const y = getScrollY();
-      const vh = window.innerHeight || 740;
-      const maxScroll = Math.max(
-        0,
-        Math.max(document.body ? document.body.scrollHeight : 0, document.documentElement ? document.documentElement.scrollHeight : 0) - vh
-      );
-
-      let cdTop = vh;
-      let pinDist = vh * 1.9;
-      const chuyenDich = document.getElementById('chuyen-dich');
-      if (chuyenDich) {
-        const cdRect = chuyenDich.getBoundingClientRect();
-        cdTop = Math.max(0, cdRect.top + y);
-        pinDist = chuyenDich.offsetHeight > vh ? chuyenDich.offsetHeight - vh : vh * 1.9;
-      }
-      const cdEnd = cdTop + pinDist;
-
-      let ctaTargetY = maxScroll;
-      const closingCta = document.querySelector('section.closing-cta');
-      if (closingCta) {
-        const box = closingCta.querySelector('.closing-cta__box') || closingCta;
-        const r = box.getBoundingClientRect();
-        ctaTargetY = Math.min(maxScroll, Math.max(0, Math.round(r.top + y - Math.max(0, (vh - r.height) / 2))));
-      }
-
-      const dwellStops = [];
-      const oriSection = document.getElementById('cong-nghe');
-      const oriFoldPx = oriSection ? parseFloat(getComputedStyle(oriSection).getPropertyValue('--ori-fold')) || 240 : 240;
-      const oriIntroEl = document.querySelector('#cong-nghe .ori-pillar.ori-intro');
-      if (oriIntroEl) {
-        const ir = oriIntroEl.getBoundingClientRect();
-        const introStopY = Math.round(ir.top + y + 36);
-        if (introStopY > cdEnd + 20 && introStopY < ctaTargetY - 120) {
-          dwellStops.push({
-            targetY: introStopY,
-            dwellMs: 2100,
-            brakeDist: 220,
-            fastApproach: true,
-            visited: false,
-            onArrive: () => {
-              if (typeof window.__triggerOriIntroDwell === 'function') {
-                window.__triggerOriIntroDwell();
-              }
-            },
-          });
-        }
-      }
-
-      document.querySelectorAll('#cong-nghe .ori-pillar[data-sheet]').forEach((el) => {
-        const r = el.getBoundingClientRect();
-        const stopY = Math.round(r.top + y + oriFoldPx * 0.86);
-        if (stopY > cdEnd + 20 && stopY < ctaTargetY - 120) {
-          dwellStops.push({
-            targetY: stopY,
-            dwellMs: 2700,
-            brakeDist: 220,
-            fastApproach: true,
-            visited: false,
-          });
-        }
-      });
-
-      const impactEl = document.getElementById('tac-dong');
-      if (impactEl) {
-        const r = impactEl.getBoundingClientRect();
-        const stopY = Math.round(r.top + y + Math.max(0, (r.height - vh) * 0.18));
-        if (stopY > cdEnd + 40 && stopY < ctaTargetY - 120) {
-          dwellStops.push({
-            targetY: stopY,
-            dwellMs: 1600,
-            brakeDist: 200,
-            visited: false,
-            onArrive: () => {
-              if (typeof window.__triggerImpactSection === 'function') {
-                window.__triggerImpactSection();
-              }
-            },
-          });
-        }
-      }
-
-      const focalPoints = [];
-      ['#bang-vang', '#goi-dang-ky', '#hoi-dap #faqAccordion', '#lien-he .contact-layout'].forEach((sel) => {
-        const el = document.querySelector(sel);
-        if (!el) return;
-        const r = el.getBoundingClientRect();
-        const centerY = r.top + y - Math.max(40, (vh - Math.min(r.height, vh * 0.78)) * 0.4);
-        if (centerY > cdEnd + 60 && centerY < ctaTargetY - 180) {
-          focalPoints.push({ targetY: centerY, radius: 180, minSpeed: 175 });
-        }
-      });
-
-      return { cdTop, pinDist, cdEnd, ctaTargetY, dwellStops, focalPoints };
-    };
-
     const startAuto = () => {
       if (autoActive) return;
-      if (stepActive) stopStep();
+      if (stepActive) stopStep(false);
       cancelAnimationFrame(manualTweenRaf);
-      document.documentElement.setAttribute('data-auto-scrolling', 'true');
-      document.documentElement.style.scrollBehavior = 'auto';
-      if (document.body) document.body.style.scrollBehavior = 'auto';
 
-      let tour = buildTourMap();
+      let stops = buildSectionStops(true);
+      if (stops.length < 2) return;
+      const lastStop = stops[stops.length - 1];
       let curY = getScrollY();
 
-      if (curY >= tour.ctaTargetY - 40) {
+      if (curY >= lastStop.y - 40) {
         curY = 0;
         setInstantScrollY(0);
-        tour = buildTourMap();
-      } else {
-        tour.dwellStops.forEach((ds) => {
-          if (ds.targetY < curY - 20) ds.visited = true;
-        });
+        stops = buildSectionStops(true);
       }
+
+      let startIdx = stops.findIndex((s) => s.y > curY + 32);
+      if (startIdx < 0) startIdx = stops.length - 1;
 
       autoActive = true;
       autoStartedAt = performance.now();
       setAutoUi(true);
       showAppToast('Tự lướt đã bật — chạm hoặc vuốt để dừng.');
 
-      let currentSpeed = 260;
-      let lastNow = performance.now();
-      let pauseUntil = 0;
-
-      const tick = (now) => {
+      const runTourStep = (idx) => {
         if (!autoActive) return;
-        const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000));
-        lastNow = now;
-
-        if (now < pauseUntil) {
-          currentSpeed = 0;
-          autoRaf = requestAnimationFrame(tick);
-          return;
-        }
-
-        const rem = tour.ctaTargetY - curY;
-        if (rem <= 1.5) {
-          setInstantScrollY(tour.ctaTargetY);
+        if (idx >= stops.length) {
           autoFinishTimer = setTimeout(() => {
-            if (autoActive) stopAuto(true, false);
+            if (autoActive) stopAuto(true, false, false);
           }, 800);
           return;
         }
-
-        let nextDwell = null;
-        for (let i = 0; i < tour.dwellStops.length; i++) {
-          if (!tour.dwellStops[i].visited) {
-            nextDwell = tour.dwellStops[i];
-            break;
-          }
-        }
-
-        let targetSpeed = 420;
-        let speedBlend = 9.0;
-        const stopBrakeDist = nextDwell ? nextDwell.brakeDist || 200 : 200;
-
-        if (nextDwell && nextDwell.targetY - curY <= stopBrakeDist) {
-          const distToStop = nextDwell.targetY - curY;
-          if (distToStop <= 3.5) {
-            curY = nextDwell.targetY;
-            nextDwell.visited = true;
-            currentSpeed = 0;
-            pauseUntil = now + nextDwell.dwellMs;
-            setInstantScrollY(curY);
-            if (typeof nextDwell.onArrive === 'function') nextDwell.onArrive();
-            autoRaf = requestAnimationFrame(tick);
+        const stop = stops[idx];
+        glideToY(stop.y, () => {
+          if (!autoActive) return;
+          if (typeof stop.onArrive === 'function') stop.onArrive();
+          if (idx >= stops.length - 1) {
+            autoFinishTimer = setTimeout(() => {
+              if (autoActive) stopAuto(true, false, false);
+            }, 800);
             return;
           }
-          const isFastSlide = Boolean(nextDwell.fastApproach);
-          if (isFastSlide) speedBlend = 15.0;
-          targetSpeed = Math.max(52, distToStop * (isFastSlide ? 2.4 : 2.1));
-        } else if (rem < 360) {
-          targetSpeed = Math.max(44, rem * 1.28);
-        } else if (curY >= tour.cdTop - 30 && curY <= tour.cdEnd) {
-          const pCD = clamp01((curY - tour.cdTop) / Math.max(1, tour.pinDist));
-          targetSpeed = pCD >= 0.8 ? 780 : 265;
-          if (pCD >= 0.8) speedBlend = 13.0;
-        } else if (nextDwell && nextDwell.fastApproach && curY > tour.cdEnd) {
-          targetSpeed = 1150;
-          speedBlend = 15.0;
-        } else {
-          for (let i = 0; i < tour.focalPoints.length; i++) {
-            const fp = tour.focalPoints[i];
-            const dist = Math.abs(curY - fp.targetY);
-            if (dist < fp.radius) {
-              const blend = 0.5 * (1 - Math.cos(Math.PI * (dist / fp.radius)));
-              const s = fp.minSpeed + (targetSpeed - fp.minSpeed) * blend;
-              if (s < targetSpeed) targetSpeed = s;
-            }
-          }
-        }
-
-        currentSpeed += (targetSpeed - currentSpeed) * (1 - Math.exp(-speedBlend * dt));
-        curY = Math.min(tour.ctaTargetY, curY + currentSpeed * dt);
-        setInstantScrollY(curY);
-        autoRaf = requestAnimationFrame(tick);
+          autoDwellTimer = setTimeout(() => {
+            if (autoActive) runTourStep(idx + 1);
+          }, stop.dwellMs || 2200);
+        });
       };
 
-      autoRaf = requestAnimationFrame(tick);
+      runTourStep(startIdx);
     };
 
     const toggleAuto = (e) => {
@@ -3311,8 +3163,8 @@
         e.preventDefault();
         e.stopPropagation();
       }
-      if (stepActive) stopStep();
-      if (autoActive) stopAuto(false, false);
+      if (stepActive) stopStep(false);
+      if (autoActive) stopAuto(false, false, true);
       else startAuto();
     };
 
@@ -3346,9 +3198,10 @@
     }
 
     const onBackTap = () => {
-      if (stepActive) stopStep();
-      stopAuto(false, true);
-      smoothScrollToY(0, 560);
+      if (stepActive) stopStep(false);
+      stopAuto(false, true, false);
+      cancelActiveGlide(false);
+      window.scrollTo({ top: 0, behavior: prefersReducedMotion ? 'instant' : 'smooth' });
     };
     backBtn.addEventListener('click', onBackTap);
 
@@ -3358,12 +3211,12 @@
         if (heroPlane && heroPlane.contains(e.target)) return;
       }
       if (stepActive && performance.now() - stepStartedAt >= 340) {
-        stopStep();
+        stopStep(false);
       }
       if (!autoActive) return;
       // Ignore residual synthetic touch/pointer events right after tapping plane/button
       if (performance.now() - autoStartedAt < 340) return;
-      stopAuto(false, false);
+      stopAuto(false, false, false);
     };
 
     const onScroll = () => {
