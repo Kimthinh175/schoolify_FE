@@ -2867,36 +2867,38 @@
     const getMaxScroll = () => cachedMaxScroll || (recalcMaxScroll(), cachedMaxScroll);
 
     const setFastScrollY = (val) => {
-      const top = Math.max(0, Math.round(val));
+      const dpr = Math.max(1, window.devicePixelRatio || 1);
+      const top = Math.max(0, Math.round(val * dpr) / dpr);
       document.documentElement.scrollTop = top;
       if (document.body && document.body.scrollTop) {
         document.body.scrollTop = top;
       }
     };
 
-    // Calibrate display refresh rate (60/90/120Hz) so cruise velocity snaps to exact integer px/frame
+    // Calibrate display refresh rate (60/90/120Hz) AFTER initial page load settles
     let displayHz = 60;
     let nominalDt = 1 / 60;
     let calRaf = 0;
-    (() => {
+    let calDelayTimer = setTimeout(() => {
+      if (!isHomepageActive) return;
       const samples = [];
       let prev = 0;
       const sample = (now) => {
         if (!isHomepageActive) return;
         if (prev > 0) {
           const d = now - prev;
-          if (d >= 3.5 && d <= 34) samples.push(d);
+          if (d >= 3.5 && d <= 22) samples.push(d);
         }
         prev = now;
-        if (samples.length < 9) {
+        if (samples.length < 12) {
           calRaf = requestAnimationFrame(sample);
           return;
         }
         samples.sort((a, b) => a - b);
-        const medMs = samples[Math.floor(samples.length / 2)] || 16.667;
-        const rawHz = 1000 / medMs;
+        const fastMs = samples[Math.floor(samples.length * 0.25)] || 16.667;
+        const rawHz = 1000 / fastMs;
         const stdHz = [60, 75, 90, 120, 144];
-        let best = Math.max(30, Math.min(144, Math.round(rawHz)));
+        let best = Math.max(60, Math.min(144, Math.round(rawHz)));
         for (let i = 0; i < stdHz.length; i++) {
           if (Math.abs(rawHz - stdHz[i]) / stdHz[i] < 0.08) {
             best = stdHz[i];
@@ -2907,11 +2909,12 @@
         nominalDt = 1 / best;
       };
       calRaf = requestAnimationFrame(sample);
-    })();
+    }, 1200);
 
     const snapSpeedToHz = (speedPx) => {
-      const pxPerFrame = Math.max(1, Math.round(speedPx / displayHz));
-      return pxPerFrame * displayHz;
+      const dpr = Math.max(1, window.devicePixelRatio || 1);
+      const stepCss = Math.max(1 / dpr, Math.round((speedPx / displayHz) * dpr) / dpr);
+      return stepCss * displayHz;
     };
 
     let glideActive = false;
@@ -2961,6 +2964,7 @@
         glideLastNow = 0;
         glideLastWrittenY = -1;
         glideRaf = 0;
+        document.documentElement.removeAttribute('data-auto-scrolling');
         if (typeof doneFn === 'function') doneFn();
         return;
       }
@@ -2984,10 +2988,11 @@
       const move = Math.min(rem, glideSpeed * dt);
       glideCurY += sign * move;
 
-      const nextIntY = Math.round(glideCurY);
-      if (nextIntY !== glideLastWrittenY) {
-        glideLastWrittenY = nextIntY;
-        setFastScrollY(nextIntY);
+      const dpr = Math.max(1, window.devicePixelRatio || 1);
+      const nextY = Math.round(glideCurY * dpr) / dpr;
+      if (nextY !== glideLastWrittenY) {
+        glideLastWrittenY = nextY;
+        setFastScrollY(nextY);
       }
 
       glideRaf = requestAnimationFrame(glideTick);
@@ -3351,6 +3356,7 @@
     window.addEventListener('resize', onDockResize, { passive: true });
 
     addCleanup(() => {
+      clearTimeout(calDelayTimer);
       if (calRaf) cancelAnimationFrame(calRaf);
       stopStep();
       stopAuto(false, true);

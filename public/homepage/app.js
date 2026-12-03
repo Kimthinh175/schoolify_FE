@@ -1724,11 +1724,12 @@
       el.textContent = '';
       el.classList.add('is-typing');
       const totalChars = fullText.length;
-      const stepMs = Math.max(14, Math.floor(durationMs / Math.max(1, totalChars)));
+      const charsPerTick = totalChars > 22 ? 2 : 1;
+      const stepMs = Math.max(32, Math.floor((durationMs * charsPerTick) / Math.max(1, totalChars)));
       el._twDelay = setTimeout(() => {
         let idx = 0;
         el._twTimer = setInterval(() => {
-          idx += 1;
+          idx = Math.min(totalChars, idx + charsPerTick);
           el.textContent = fullText.slice(0, idx);
           if (idx >= totalChars) {
             clearInterval(el._twTimer);
@@ -4393,39 +4394,42 @@
 
     const getScrollY = () => window.scrollY || document.documentElement.scrollTop || 0;
 
-    // Fast direct integer-pixel scroll write (zero options-object allocation per frame)
+    // Fast direct device-pixel-aligned scroll write (zero options-object GC per frame,
+    // exact 1/dpr physical-pixel snapping for 100%/125%/150%/200% Windows DPI scaling)
     const setInstantScrollY = (val) => {
-      const top = Math.max(0, Math.round(val));
+      const dpr = Math.max(1, window.devicePixelRatio || 1);
+      const top = Math.max(0, Math.round(val * dpr) / dpr);
       document.documentElement.scrollTop = top;
       if (document.body && document.body.scrollTop) {
         document.body.scrollTop = top;
       }
     };
 
-    // Calibrate true hardware refresh rate (60/75/90/120/144/165/240Hz) once via 10 passive rAFs
-    // so cruise velocity snaps to EXACT integer pixels/frame (zero 30Hz rounding beat / DWM jitter)
+    // Calibrate true hardware refresh rate (60/75/90/120/144/165/240Hz) AFTER initial page load settles
+    // using 25th-percentile of 12 frames so startup hydration/canvas draw spikes NEVER corrupt displayHz
     let displayHz = 60;
     let nominalDt = 1 / 60;
     let calRaf = 0;
-    (() => {
+    let calDelayTimer = setTimeout(() => {
+      if (!isHomepageActive) return;
       const samples = [];
       let prev = 0;
       const sample = (now) => {
         if (!isHomepageActive) return;
         if (prev > 0) {
           const d = now - prev;
-          if (d >= 3.5 && d <= 34) samples.push(d);
+          if (d >= 3.5 && d <= 22) samples.push(d);
         }
         prev = now;
-        if (samples.length < 9) {
+        if (samples.length < 12) {
           calRaf = requestAnimationFrame(sample);
           return;
         }
         samples.sort((a, b) => a - b);
-        const medMs = samples[Math.floor(samples.length / 2)] || 16.667;
-        const rawHz = 1000 / medMs;
+        const fastMs = samples[Math.floor(samples.length * 0.25)] || 16.667;
+        const rawHz = 1000 / fastMs;
         const stdHz = [60, 75, 90, 120, 144, 165, 240];
-        let best = Math.max(30, Math.min(240, Math.round(rawHz)));
+        let best = Math.max(60, Math.min(240, Math.round(rawHz)));
         for (let i = 0; i < stdHz.length; i++) {
           if (Math.abs(rawHz - stdHz[i]) / stdHz[i] < 0.08) {
             best = stdHz[i];
@@ -4436,15 +4440,15 @@
         nominalDt = 1 / best;
       };
       calRaf = requestAnimationFrame(sample);
-    })();
+    }, 1200);
 
     const snapSpeedToHz = (speedPx) => {
-      const pxPerFrame = Math.max(1, Math.round(speedPx / displayHz));
-      return pxPerFrame * displayHz;
+      const dpr = Math.max(1, window.devicePixelRatio || 1);
+      const stepCss = Math.max(1 / dpr, Math.round((speedPx / displayHz) * dpr) / dpr);
+      return stepCss * displayHz;
     };
 
     // Single synchronized VSync-locked smooth glide engine driven at priority 1 on gsap.ticker
-    // (updates scrollTop FIRST in frame before GSAP evaluates ScrollTrigger tweens — zero phase tear!)
     let glideActive = false;
     let glideCurY = 0;
     let glideTargetY = 0;
@@ -4455,6 +4459,14 @@
     let glideOnDone = null;
     let glideRaf = 0;
     let glideUsingTicker = false;
+    let scrollTriggerMaxY = 0;
+
+    const refreshScrollTriggerBound = () => {
+      const impactEl = document.getElementById('tac-dong');
+      scrollTriggerMaxY = impactEl
+        ? Math.round(impactEl.getBoundingClientRect().bottom + getScrollY() + 140)
+        : 0;
+    };
 
     const detachGlideLoop = () => {
       if (glideUsingTicker && typeof window.gsap !== 'undefined' && window.gsap.ticker) {
@@ -4474,9 +4486,7 @@
       glideLastNow = 0;
       glideLastWrittenY = -1;
       detachGlideLoop();
-      if (!autoActive && !stepActive) {
-        document.documentElement.removeAttribute('data-auto-scrolling');
-      }
+      document.documentElement.removeAttribute('data-auto-scrolling');
     };
 
     function glideTick() {
@@ -4497,12 +4507,17 @@
       if (rem <= 1.2) {
         const doneFn = glideOnDone;
         setInstantScrollY(glideTargetY);
+        if (window.ScrollTrigger && glideTargetY <= scrollTriggerMaxY) {
+          window.ScrollTrigger.update();
+        }
         glideActive = false;
         glideOnDone = null;
         glideSpeed = 0;
         glideLastNow = 0;
         glideLastWrittenY = -1;
         detachGlideLoop();
+        // Immediately resume decorative micro-SVG animations upon landing at section stop
+        document.documentElement.removeAttribute('data-auto-scrolling');
         if (typeof doneFn === 'function') doneFn();
         return;
       }
@@ -4510,7 +4525,6 @@
       const brakeDist = Math.min(135, Math.max(68, glideCruiseSpeed * 0.26));
       let desiredSpeed = glideCruiseSpeed;
       if (rem < brakeDist) {
-        // Keep floor >= 1-2 px/frame so deceleration NEVER hits 0px/frame 30fps stutter
         const minFloor = Math.max(displayHz, 120);
         desiredSpeed = Math.max(minFloor, glideCruiseSpeed * Math.sin((Math.PI * 0.5) * (rem / brakeDist)));
       }
@@ -4527,10 +4541,16 @@
       const move = Math.min(rem, glideSpeed * dt);
       glideCurY += sign * move;
 
-      const nextIntY = Math.round(glideCurY);
-      if (nextIntY !== glideLastWrittenY) {
-        glideLastWrittenY = nextIntY;
-        setInstantScrollY(nextIntY);
+      const dpr = Math.max(1, window.devicePixelRatio || 1);
+      const nextY = Math.round(glideCurY * dpr) / dpr;
+      if (nextY !== glideLastWrittenY) {
+        glideLastWrittenY = nextY;
+        setInstantScrollY(nextY);
+        // Phase-lock #chuyen-dich & #tac-dong ScrollTriggers on the EXACT same VSync tick
+        // (zero 1-frame parallax tearing on #impactParallaxImg; skipped completely below #tac-dong!)
+        if (window.ScrollTrigger && nextY <= scrollTriggerMaxY) {
+          window.ScrollTrigger.update();
+        }
       }
 
       if (!glideUsingTicker && glideActive) {
@@ -4563,6 +4583,7 @@
       }
 
       detachGlideLoop();
+      refreshScrollTriggerBound();
       document.documentElement.setAttribute('data-auto-scrolling', 'true');
       glideActive = true;
       glideCurY = getScrollY();
@@ -4570,7 +4591,7 @@
       glideCruiseSpeed = exactSpeed;
       glideSpeed = Math.min(exactSpeed, Math.max(displayHz * 2, exactSpeed * 0.28));
       glideLastNow = performance.now();
-      glideLastWrittenY = Math.round(glideCurY);
+      glideLastWrittenY = glideCurY;
       glideOnDone = onDone || null;
 
       if (typeof window.gsap !== 'undefined' && window.gsap.ticker) {
@@ -4976,6 +4997,7 @@
     checkChatState();
 
     addCleanup(() => {
+      clearTimeout(calDelayTimer);
       if (calRaf) cancelAnimationFrame(calRaf);
       stopStep();
       stopAuto(false, true);

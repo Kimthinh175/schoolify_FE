@@ -432,6 +432,16 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
         ...adminLocal.filter((it) => !remoteIds.has(it.id)),
       ].filter((it) => isAdmin || !isAdminOnlyNotification(it));
 
+      const existingIds = new Set(get().items.map((it) => it.id));
+      const hasNewForumReportNotification =
+        isAdmin &&
+        syncedRemote.some(
+          (it) =>
+            !existingIds.has(it.id) &&
+            (Boolean(it.link?.includes('/admin/forum')) ||
+              it.title.toLowerCase().includes('báo cáo vi phạm'))
+        );
+
       const merged = deduplicateNotifications(
         [...syncedRemote, ...localCandidates].sort(
           (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
@@ -440,6 +450,10 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
 
       persistNotifications(merged);
       set({ items: merged, hydrated: true });
+
+      if (hasNewForumReportNotification && typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('schoolify:forum-reports-updated'));
+      }
     } catch {
       // ignore offline
     } finally {
