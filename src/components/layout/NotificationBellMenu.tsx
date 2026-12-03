@@ -263,6 +263,7 @@ export function NotificationBellMenu() {
     markAsRead(item.id);
     if (item.link) {
       setIsOpen(false);
+      setIsCenterModalOpen(false);
 
       if (typeof window !== 'undefined') {
         try {
@@ -283,11 +284,12 @@ export function NotificationBellMenu() {
           }
 
           if (url.pathname === '/admin/forum') {
-            const targetTab = url.searchParams.get('tab');
+            const targetTab = url.searchParams.get('tab') || 'REPORTS';
+            const reportId = url.searchParams.get('reportId') || undefined;
             if (targetTab === 'REPORTS' || targetTab === 'POSTS') {
               window.dispatchEvent(
                 new CustomEvent('schoolify:admin-forum-open-tab', {
-                  detail: { tab: targetTab },
+                  detail: { tab: targetTab, reportId },
                 })
               );
             }
@@ -845,13 +847,7 @@ export function NotificationBellMenu() {
                       >
                         <button
                           type="button"
-                          onClick={() => {
-                            if (!item.read) markAsRead(item.id);
-                            if (item.link) {
-                              setIsCenterModalOpen(false);
-                              router.push(item.link);
-                            }
-                          }}
+                          onClick={() => handleItemClick(item)}
                           className="flex items-start gap-3 min-w-0 flex-1 text-left cursor-pointer"
                         >
                           <NotificationTypeBadge type={item.type} category={catMeta.category} />
@@ -898,11 +894,7 @@ export function NotificationBellMenu() {
                               type="button"
                               size="sm"
                               variant="outline"
-                              onClick={() => {
-                                markAsRead(item.id);
-                                setIsCenterModalOpen(false);
-                                router.push(item.link!);
-                              }}
+                              onClick={() => handleItemClick(item)}
                               className="h-8 px-2.5 rounded-xl text-[11px] font-semibold border-slate-200 dark:border-slate-700 hover:border-[#00B8DD] hover:text-[#00B8DD] gap-1 cursor-pointer"
                             >
                               <span className="hidden sm:inline">Xem</span>

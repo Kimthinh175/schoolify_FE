@@ -202,7 +202,7 @@ export function Dialog({
             {/* Body */}
             <div
               className={cn(
-                'overflow-y-auto overscroll-contain flex-1 min-h-0 pr-1',
+                'overflow-y-auto overscroll-contain flex-1 min-h-0 px-1 -mx-1',
                 Boolean(title || description) ? 'pt-3.5 pb-1' : 'pt-0 pb-1',
                 fullscreen && 'py-4 sm:py-6',
                 bodyClassName

@@ -117,6 +117,8 @@ export interface ForumQueryParams {
   subject?: string;
   grade?: number | 'ALL';
   status?: ForumTabStatus;
+  sort?: 'latest' | 'most_liked' | 'most_commented' | 'most_viewed' | 'hot';
+  includeHidden?: boolean;
   timeValue?: number;
   search?: string;
   tag?: string;
@@ -151,6 +153,8 @@ export interface CreateForumReportPayload {
   targetType: 'POST' | 'COMMENT';
   targetId: string;
   targetTitle?: string;
+  targetAuthorId?: string;
+  postSlug?: string;
   reason: string;
   description?: string;
   evidenceUrls?: string[];
@@ -215,11 +219,13 @@ function readLocalReports(): AdminForumReportItem[] {
   }
 }
 
-function writeLocalReports(items: AdminForumReportItem[]): void {
+function writeLocalReports(items: AdminForumReportItem[], emitEvent = true): void {
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.setItem(FORUM_REPORTS_STORAGE_KEY, JSON.stringify(items.slice(0, 200)));
-    window.dispatchEvent(new CustomEvent('schoolify:forum-reports-updated', { detail: items }));
+    if (emitEvent) {
+      window.dispatchEvent(new CustomEvent('schoolify:forum-reports-updated', { detail: items }));
+    }
   } catch {
     // ignore storage quota errors
   }
@@ -246,7 +252,7 @@ function pushReportNotificationToBell(
       title: 'Báo cáo vi phạm mới trên Diễn đàn',
       message: `${report.reporterName} vừa báo cáo ${targetKind} "${shortTitle}" (Lý do: ${report.reasonLabel}).`,
       description: `${report.reporterName} vừa báo cáo ${targetKind} "${shortTitle}" (Lý do: ${report.reasonLabel}).`,
-      link: '/admin/forum?tab=REPORTS',
+      link: `/admin/forum?tab=REPORTS&reportId=${encodeURIComponent(report.id)}`,
     });
   } catch {
     // ignore notification sync error
@@ -1010,6 +1016,7 @@ export function applyCommentCountOverrides<
 }
 
 const SAVED_POSTS_STORAGE_PREFIX = 'schoolify-forum-saved-post-ids:';
+const BOOKMARK_NOTES_STORAGE_PREFIX = 'schoolify-forum-bookmark-notes:';
 
 export function getSavedPostsForUser(userId?: string | null): Record<string, boolean> {
   if (typeof window === 'undefined' || !userId) return {};
@@ -1041,11 +1048,51 @@ export function setSavedPostsForUser(
   }
 }
 
+export function getBookmarkNotesForUser(userId?: string | null): Record<string, string> {
+  if (typeof window === 'undefined' || !userId) return {};
+  try {
+    const raw = window.localStorage.getItem(`${BOOKMARK_NOTES_STORAGE_PREFIX}${userId}`);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    if (parsed && typeof parsed === 'object') {
+      return parsed as Record<string, string>;
+    }
+  } catch {
+    // ignore storage read error
+  }
+  return {};
+}
+
+export function setBookmarkNotesForUser(
+  userId: string | null | undefined,
+  notesMap: Record<string, string>
+): void {
+  if (typeof window === 'undefined' || !userId) return;
+  try {
+    window.localStorage.setItem(
+      `${BOOKMARK_NOTES_STORAGE_PREFIX}${userId}`,
+      JSON.stringify(notesMap)
+    );
+  } catch {
+    // ignore storage write error
+  }
+}
+
 export function isUserPostAuthor(post: ForumPost, authUser?: { id?: string } | null): boolean {
   if (!post || !authUser || !authUser.id) return false;
   const postAuthorId = (post.author as { id?: string } | undefined)?.id;
   if (!postAuthorId) return false;
   return String(postAuthorId).trim() === String(authUser.id).trim();
+}
+
+export function canUserManagePost(
+  post: ForumPost,
+  authUser?: { id?: string; role?: string } | null
+): boolean {
+  if (!post || !authUser || !authUser.id) return false;
+  const roleUpper = String(authUser.role || '').toUpperCase();
+  if (roleUpper === 'SUPER_ADMIN' || roleUpper === 'ADMIN') return true;
+  return isUserPostAuthor(post, authUser);
 }
 
 export function slugifyVietnamese(str: string): string {
@@ -1299,6 +1346,12 @@ export const forumService = {
         else if (params.status === 'SAVED') qs.set('bookmarked', 'true');
         qs.set('status', params.status);
       }
+      if (params?.sort) {
+        qs.set('sort', params.sort);
+      }
+      if (params?.includeHidden) {
+        qs.set('includeHidden', 'true');
+      }
       if (params?.timeValue && params.timeValue > 0) {
         qs.set('timeValue', String(params.timeValue));
       }
@@ -1317,6 +1370,7 @@ export const forumService = {
       const res = await fetch(url, {
         method: 'GET',
         headers: getAuthHeaders(false),
+        credentials: 'include',
         cache: 'no-store',
       });
 
@@ -1327,6 +1381,7 @@ export const forumService = {
 
       const json = (await res.json()) as Record<string, unknown>;
       const dataField = json?.data as Record<string, unknown> | unknown[] | undefined;
+      const responseSource = String(json?.source || '').toLowerCase();
 
       const rawArray: Record<string, unknown>[] = Array.isArray(dataField)
         ? (dataField as Record<string, unknown>[])
@@ -1336,23 +1391,22 @@ export const forumService = {
         ? (json.items as Record<string, unknown>[])
         : [];
 
-      const backendModerationStates: Record<
-        string,
-        { is_pinned?: boolean; is_locked?: boolean; is_hidden?: boolean }
-      > =
-        !Array.isArray(dataField) &&
-        dataField?.moderation_states &&
-        typeof dataField.moderation_states === 'object'
-          ? (dataField.moderation_states as Record<
-              string,
-              { is_pinned?: boolean; is_locked?: boolean; is_hidden?: boolean }
-            >)
-          : {};
+      const rawModStates =
+        (json?.moderation_states && typeof json.moderation_states === 'object'
+          ? json.moderation_states
+          : !Array.isArray(dataField) &&
+              dataField?.moderation_states &&
+              typeof dataField.moderation_states === 'object'
+            ? dataField.moderation_states
+            : {}) as Record<
+          string,
+          { is_pinned?: boolean; is_locked?: boolean; is_hidden?: boolean }
+        >;
 
       const applyServerModeration = (p: ForumPost): ForumPost => {
         const st =
-          backendModerationStates[p.id] ||
-          (p.slug ? backendModerationStates[p.slug] : undefined);
+          rawModStates[p.id] ||
+          (p.slug ? rawModStates[p.slug] : undefined);
         if (!st) return p;
         const nextPinned = st.is_pinned !== undefined ? Boolean(st.is_pinned) : p.isPinned;
         return {
@@ -1365,26 +1419,33 @@ export const forumService = {
       };
 
       const backendMapped = rawArray.map(mapBackendPostToForumPost);
-      const seedList = ALL_FORUM_SEED_POSTS as unknown as ForumPost[];
-      const deletedIds = getDeletedPostIds();
+      const isDatabaseSource = responseSource === 'database';
 
-      const seenIds = new Set<string>();
-      const seenSlugs = new Set<string>();
-      const combinedAll: ForumPost[] = [];
+      let combinedAll: ForumPost[] = [];
+      if (isDatabaseSource) {
+        // Khi Backend chạy PostgreSQL thật (dev/prod): dùng 100% bài từ Database, tuyệt đối không trộn mảng cứng FE
+        combinedAll = backendMapped;
+      } else {
+        const seedList = ALL_FORUM_SEED_POSTS as unknown as ForumPost[];
+        const deletedIds = getDeletedPostIds();
+        const seenIds = new Set<string>();
+        const seenSlugs = new Set<string>();
 
-      // Ưu tiên: Backend posts mới nhất -> Seed posts (20 bài mặc định), đồng bộ trạng thái kiểm duyệt thật từ Backend
-      for (const p of [...backendMapped, ...seedList]) {
-        const idLower = (p.id || '').toLowerCase();
-        const slugLower = (p.slug || '').toLowerCase();
-        if (deletedIds.has(idLower) || deletedIds.has(slugLower)) continue;
-        if (idLower && seenIds.has(idLower)) continue;
-        if (slugLower && seenSlugs.has(slugLower)) continue;
-        if (idLower) seenIds.add(idLower);
-        if (slugLower) seenSlugs.add(slugLower);
-        combinedAll.push(applyServerModeration(p));
+        // Chế độ offline local: ưu tiên bài mới từ BE store -> 20 câu seed, áp dụng đầy đủ trạng thái kiểm duyệt thật từ BE
+        for (const p of [...backendMapped, ...seedList]) {
+          const idLower = (p.id || '').toLowerCase();
+          const slugLower = (p.slug || '').toLowerCase();
+          if (deletedIds.has(idLower) || deletedIds.has(slugLower)) continue;
+          if (idLower && seenIds.has(idLower)) continue;
+          if (slugLower && seenSlugs.has(slugLower)) continue;
+          if (idLower) seenIds.add(idLower);
+          if (slugLower) seenSlugs.add(slugLower);
+          combinedAll.push(applyServerModeration(p));
+        }
       }
 
       let list = combinedAll
+        .filter((p) => Boolean(params?.includeHidden) || !p.isHidden)
         .map(applyViewOverrides)
         .map(applyCommentCountOverrides);
 
@@ -1700,6 +1761,112 @@ export const forumService = {
   },
 
   /**
+   * Chỉnh sửa câu hỏi (`PATCH /api/v1/forum/posts/:id`)
+   * Chỉ tác giả hoặc Quản trị viên mới được chỉnh sửa.
+   */
+  async updatePost(
+    postIdOrSlug: string,
+    payload: Partial<CreateForumPostPayload>,
+    fallbackPost?: ForumPost | null
+  ): Promise<{
+    ok: boolean;
+    post?: ForumPost;
+    message?: string;
+  }> {
+    const activeAuthUser = getCurrentAuthSnapshot().user;
+    try {
+      const res = await fetch(
+        `/api/v1/forum/posts/${encodeURIComponent(postIdOrSlug)}`,
+        {
+          method: 'PATCH',
+          headers: getAuthHeaders(true),
+          credentials: 'include',
+          body: JSON.stringify({
+            ...(payload.title !== undefined ? { title: payload.title.trim() } : {}),
+            ...(payload.content !== undefined ? { content: payload.content.trim() } : {}),
+            ...(payload.subject !== undefined ? { subject: payload.subject } : {}),
+            ...(payload.grade !== undefined
+              ? { grade: payload.grade, grade_level: payload.grade }
+              : {}),
+            ...(payload.chapter_name !== undefined
+              ? { chapter_name: payload.chapter_name }
+              : {}),
+            ...(payload.tags !== undefined ? { tags: payload.tags } : {}),
+            ...(payload.attachments !== undefined
+              ? { attachments: payload.attachments }
+              : {}),
+            ...(activeAuthUser?.id ? { userId: String(activeAuthUser.id) } : {}),
+          }),
+        }
+      );
+
+      const json = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+      if (!res.ok) {
+        return {
+          ok: false,
+          message: String(
+            json?.message ||
+              `Không thể cập nhật bài viết (Mã lỗi ${res.status}).`
+          ),
+        };
+      }
+
+      const dataObj = json?.data as Record<string, unknown> | undefined;
+      const rawUpdated = (dataObj?.post || dataObj || json?.post) as
+        | Record<string, unknown>
+        | undefined;
+
+      if (rawUpdated) {
+        const mapped = applyCommentCountOverrides(
+          applyViewOverrides(mapBackendPostToForumPost(rawUpdated))
+        );
+        const mergedPost: ForumPost = fallbackPost
+          ? {
+              ...fallbackPost,
+              ...mapped,
+              author: {
+                ...fallbackPost.author,
+                ...mapped.author,
+                achievementBadge:
+                  mapped.author.achievementBadge || fallbackPost.author.achievementBadge,
+                badgeTitle: mapped.author.badgeTitle || fallbackPost.author.badgeTitle,
+              },
+              isBookmarked: fallbackPost.isBookmarked,
+              isLiked: fallbackPost.isLiked,
+            }
+          : mapped;
+
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(
+            new CustomEvent('schoolify:forum-post-updated', {
+              detail: { post: mergedPost },
+            })
+          );
+        }
+
+        return {
+          ok: true,
+          post: mergedPost,
+          message: String(json?.message || 'Cập nhật bài viết thành công!'),
+        };
+      }
+
+      return {
+        ok: false,
+        message: 'Máy chủ không trả về dữ liệu bài viết sau khi cập nhật.',
+      };
+    } catch (err: unknown) {
+      return {
+        ok: false,
+        message:
+          err instanceof Error
+            ? err.message
+            : 'Lỗi kết nối tới máy chủ khi cập nhật bài viết.',
+      };
+    }
+  },
+
+  /**
    * Tăng 1 lượt xem khi người dùng bấm vào xem bài viết
    */
   async incrementPostView(postIdOrSlug: string): Promise<{ ok: boolean; viewsCount?: number }> {
@@ -1777,11 +1944,78 @@ export const forumService = {
   },
 
   /**
+   * Lấy danh sách bài đã lưu & ghi chú cá nhân của ĐÚNG tài khoản đang đăng nhập (`GET /api/v1/forum/bookmarks`)
+   */
+  async getUserBookmarks(): Promise<{
+    ok: boolean;
+    savedMap: Record<string, boolean>;
+    notesMap: Record<string, string>;
+  }> {
+    const activeUser = getCurrentAuthSnapshot().user;
+    const uid = activeUser?.id ? String(activeUser.id) : null;
+    if (!uid) {
+      return { ok: true, savedMap: {}, notesMap: {} };
+    }
+
+    try {
+      const res = await fetch('/api/v1/forum/bookmarks', {
+        method: 'GET',
+        headers: getAuthHeaders(false),
+        credentials: 'include',
+        cache: 'no-store',
+      });
+      if (!res.ok) {
+        return {
+          ok: false,
+          savedMap: getSavedPostsForUser(uid),
+          notesMap: getBookmarkNotesForUser(uid),
+        };
+      }
+      const json = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+      const rawItems = Array.isArray(json?.data) ? (json.data as Array<Record<string, unknown>>) : [];
+
+      const savedMap: Record<string, boolean> = {};
+      const notesMap: Record<string, string> = {};
+
+      for (const item of rawItems) {
+        const postObj = (item.post as Record<string, unknown> | undefined) || undefined;
+        const postId = String(item.post_id ?? postObj?.id ?? '').trim();
+        const postSlug = String(item.slug ?? postObj?.slug ?? '').trim();
+        const noteText = typeof item.note === 'string' ? item.note.trim() : '';
+
+        if (postId) {
+          savedMap[postId] = true;
+          if (noteText) notesMap[postId] = noteText;
+        }
+        if (postSlug) {
+          savedMap[postSlug] = true;
+          if (noteText) notesMap[postSlug] = noteText;
+        }
+      }
+
+      setSavedPostsForUser(uid, savedMap);
+      setBookmarkNotesForUser(uid, notesMap);
+
+      return { ok: true, savedMap, notesMap };
+    } catch {
+      return {
+        ok: false,
+        savedMap: getSavedPostsForUser(uid),
+        notesMap: getBookmarkNotesForUser(uid),
+      };
+    }
+  },
+
+  /**
    * Lưu / Bỏ lưu câu hỏi (`POST /api/v1/forum/posts/:id/bookmark`)
    */
-  async toggleBookmarkPost(postId: string): Promise<{
+  async toggleBookmarkPost(
+    postId: string,
+    note?: string
+  ): Promise<{
     ok: boolean;
     isBookmarked?: boolean;
+    note?: string | null;
   }> {
     try {
       const res = await fetch(
@@ -1789,6 +2023,8 @@ export const forumService = {
         {
           method: 'POST',
           headers: getAuthHeaders(true),
+          credentials: 'include',
+          body: JSON.stringify(note !== undefined ? { note } : {}),
         }
       );
       if (!res.ok) return { ok: false };
@@ -1796,10 +2032,57 @@ export const forumService = {
       const dataObj = json?.data as Record<string, unknown> | undefined;
       return {
         ok: true,
-        isBookmarked: Boolean(dataObj?.is_bookmarked ?? dataObj?.isBookmarked),
+        isBookmarked: Boolean(dataObj?.is_bookmarked ?? dataObj?.isBookmarked ?? json?.is_bookmarked),
+        note:
+          typeof dataObj?.note === 'string'
+            ? dataObj.note
+            : typeof json?.note === 'string'
+              ? json.note
+              : null,
       };
     } catch {
       return { ok: false };
+    }
+  },
+
+  /**
+   * Cập nhật ghi chú cá nhân cho bài viết đã lưu (`PATCH /api/v1/forum/posts/:id/bookmark`)
+   */
+  async updateBookmarkNote(
+    postId: string,
+    note: string
+  ): Promise<{
+    ok: boolean;
+    isBookmarked?: boolean;
+    note?: string | null;
+    message?: string;
+  }> {
+    try {
+      const res = await fetch(
+        `/api/v1/forum/posts/${encodeURIComponent(postId)}/bookmark`,
+        {
+          method: 'PATCH',
+          headers: getAuthHeaders(true),
+          credentials: 'include',
+          body: JSON.stringify({ note }),
+        }
+      );
+      const json = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+      if (!res.ok) {
+        return {
+          ok: false,
+          message: String(json?.message || 'Không thể lưu ghi chú cá nhân.'),
+        };
+      }
+      const dataObj = json?.data as Record<string, unknown> | undefined;
+      return {
+        ok: true,
+        isBookmarked: true,
+        note: typeof dataObj?.note === 'string' ? dataObj.note : null,
+        message: String(json?.message || 'Đã lưu ghi chú cá nhân!'),
+      };
+    } catch {
+      return { ok: false, message: 'Lỗi kết nối máy chủ khi lưu ghi chú.' };
     }
   },
 
@@ -1969,39 +2252,36 @@ export const forumService = {
     }
 
     let backendItems: AdminForumReportItem[] = [];
+    let fetchedFromBackend = false;
     try {
       const res = await fetch(`/api/v1/forum/moderation/reports?${qs.toString()}`, {
         method: 'GET',
         headers: getAuthHeaders(false),
+        credentials: 'include',
         cache: 'no-store',
       });
       if (res.ok) {
         const json = (await res.json().catch(() => null)) as Record<string, unknown> | null;
         const arr = Array.isArray(json?.data) ? (json.data as Record<string, unknown>[]) : [];
         backendItems = arr.map(mapBackendReportToItem);
+        fetchedFromBackend = true;
       }
     } catch {
-      // fallback to local reports
+      // fallback to local reports only when Backend is unreachable
     }
 
-    // Gộp báo cáo từ Backend với báo cáo local (ưu tiên dữ liệu Backend nếu trùng ID),
-    // sau đó gom các báo cáo nhắm vào cùng 1 bài viết / bình luận thành 1 dòng + tăng số lượt báo cáo
-    const localItems = readLocalReports();
-    const byId = new Map<string, AdminForumReportItem>();
-
-    for (const item of backendItems) {
-      byId.set(item.id, item);
-    }
-    for (const item of localItems) {
-      if (!byId.has(item.id)) {
-        byId.set(item.id, {
-          ...item,
-          createdAt: item.createdAtIso ? formatRelativeTimeVi(item.createdAtIso) : item.createdAt,
-        });
-      }
+    // Khi Backend API trả về thành công, dùng trực tiếp dữ liệu thật từ Backend (không trộn rác localStorage)
+    if (fetchedFromBackend) {
+      const grouped = groupReportsByTarget(backendItems);
+      writeLocalReports(grouped, false);
+      return grouped;
     }
 
-    return groupReportsByTarget(Array.from(byId.values()));
+    const localItems = readLocalReports().map((item) => ({
+      ...item,
+      createdAt: item.createdAtIso ? formatRelativeTimeVi(item.createdAtIso) : item.createdAt,
+    }));
+    return groupReportsByTarget(localItems);
   },
 
   /**
@@ -2021,7 +2301,34 @@ export const forumService = {
     const targetIdsSet = new Set<string>([reportId, ...(payload.reportIds || [])]);
     const normalizedTargetId = payload.targetId?.trim().toLowerCase();
 
-    // Cập nhật ngay trong localStorage cho toàn bộ các báo cáo cùng nhóm để đồng bộ tức thì
+    // 1. Gọi API Backend duyệt báo cáo TRƯỚC để tránh race-condition reload lại trạng thái PENDING cũ
+    try {
+      await fetch(`/api/v1/forum/moderation/reports/${encodeURIComponent(reportId)}/resolve`, {
+        method: 'PATCH',
+        headers: getAuthHeaders(true),
+        credentials: 'include',
+        body: JSON.stringify({
+          status: payload.status,
+          moderationAction: payload.moderationAction || 'NONE',
+          adminNote: payload.adminNote,
+        }),
+      });
+    } catch {
+      // offline fallback
+    }
+
+    // 2. Đồng bộ trạng thái ẩn bài sang UI cùng trình duyệt (Backend resolveReport đã tự cập nhật DB + gửi 1 thông báo duy nhất cho tác giả)
+    if (
+      payload.status === 'RESOLVED' &&
+      payload.targetType === 'POST' &&
+      payload.targetId &&
+      (payload.moderationAction === 'HIDE_CONTENT' ||
+        payload.moderationAction === 'DELETE_CONTENT')
+    ) {
+      saveForumModerationOverride(payload.targetId, { isHidden: true });
+    }
+
+    // 3. Đồng bộ lại cache local im lặng (không bắn event reload ngược)
     const local = readLocalReports();
     const updatedLocal = local.map((r) => {
       const sameTarget =
@@ -2039,31 +2346,88 @@ export const forumService = {
       }
       return r;
     });
-    writeLocalReports(updatedLocal);
-
-    // Áp dụng chế tài ẩn/xóa bài viết ngay sang diễn đàn công khai nếu là POST
-    if (payload.status === 'RESOLVED' && payload.targetType === 'POST' && payload.targetId) {
-      if (payload.moderationAction === 'HIDE_CONTENT') {
-        await this.toggleHidePost(payload.targetId, true);
-      } else if (payload.moderationAction === 'DELETE_CONTENT') {
-        await this.toggleHidePost(payload.targetId, true);
-      }
-    }
-
-    try {
-      await fetch(`/api/v1/forum/moderation/reports/${encodeURIComponent(reportId)}/resolve`, {
-        method: 'PATCH',
-        headers: getAuthHeaders(true),
-        body: JSON.stringify({
-          status: payload.status,
-          moderationAction: payload.moderationAction || 'NONE',
-          adminNote: payload.adminNote,
-        }),
-      });
-    } catch {
-      // offline fallback
-    }
+    writeLocalReports(updatedLocal, false);
 
     return true;
+  },
+
+  /**
+   * Xóa 1 lịch sử báo cáo đã xử lý (RESOLVED / REJECTED) (Admin)
+   */
+  async deleteAdminReport(
+    reportId: string,
+    reportIds?: string[]
+  ): Promise<{ ok: boolean; message?: string }> {
+    const allIds = Array.from(
+      new Set([reportId, ...(reportIds || [])].map((x) => x.trim()).filter(Boolean))
+    );
+    const idSet = new Set(allIds);
+
+    try {
+      const extraIds = allIds.filter((id) => id !== reportId);
+      const qs = extraIds.length > 0 ? `?ids=${encodeURIComponent(extraIds.join(','))}` : '';
+      const res = await fetch(
+        `/api/v1/forum/moderation/reports/${encodeURIComponent(reportId)}${qs}`,
+        {
+          method: 'DELETE',
+          headers: getAuthHeaders(false),
+          credentials: 'include',
+        }
+      );
+      const json = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+      if (!res.ok) {
+        return {
+          ok: false,
+          message: String(json?.message || 'Không thể xóa lịch sử báo cáo này.'),
+        };
+      }
+      const remainingLocal = readLocalReports().filter(
+        (r) =>
+          !idSet.has(r.id) &&
+          !(r.reportIds || []).some((subId) => idSet.has(subId))
+      );
+      writeLocalReports(remainingLocal, false);
+      return {
+        ok: true,
+        message: String(json?.message || 'Đã xóa lịch sử báo cáo thành công.'),
+      };
+    } catch {
+      return { ok: false, message: 'Lỗi kết nối máy chủ khi xóa lịch sử báo cáo.' };
+    }
+  },
+
+  /**
+   * Dọn toàn bộ lịch sử báo cáo đã xử lý (RESOLVED / REJECTED), giữ nguyên PENDING (Admin)
+   */
+  async clearResolvedAdminReports(): Promise<{
+    ok: boolean;
+    deletedCount?: number;
+    message?: string;
+  }> {
+    try {
+      const res = await fetch('/api/v1/forum/moderation/reports/resolved/clear', {
+        method: 'DELETE',
+        headers: getAuthHeaders(false),
+        credentials: 'include',
+      });
+      const json = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+      if (!res.ok) {
+        return {
+          ok: false,
+          message: String(json?.message || 'Không thể dọn lịch sử báo cáo.'),
+        };
+      }
+      const onlyPendingLocal = readLocalReports().filter((r) => r.status === 'PENDING');
+      writeLocalReports(onlyPendingLocal, false);
+      const dataObj = json?.data as Record<string, unknown> | undefined;
+      return {
+        ok: true,
+        deletedCount:
+          typeof dataObj?.deleted_count === 'number' ? dataObj.deleted_count : undefined,
+        message: String(json?.message || 'Đã dọn sạch lịch sử báo cáo đã xử lý.'),
+      };
+    } catch {
+      return { ok: false, message: 'Lỗi kết nối máy chủ khi dọn lịch sử báo cáo.' };
+    }
   },
 };
