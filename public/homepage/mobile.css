@@ -1751,7 +1751,7 @@ html.preloader-cached #preloader {
   align-items: center;
   justify-content: center;
   color: color-mix(in srgb, var(--cyl-accent) 88%, var(--fg));
-  animation: cylCounterSpin 44s linear infinite;
+  will-change: auto;
 }
 
 .cyl-magic-glyph svg {
@@ -2237,7 +2237,7 @@ html.preloader-cached #preloader {
 @keyframes hpBreathe { 0%, 100% { transform: translate(-50%, -52%) scale(1); opacity: 0.85; } 50% { transform: translate(-50%, -52%) scale(1.08); opacity: 1; } }
 @keyframes hpSpin { from { transform: translate(-50%, -52%) rotate(0deg); } to { transform: translate(-50%, -52%) rotate(360deg); } }
 @keyframes hpTwinkle { 0%, 100% { opacity: 0.25; transform: scale(0.6); } 50% { opacity: 1; transform: scale(1.15); } }
-@keyframes hpDash { to { stroke-dashoffset: -40; } }
+@keyframes hpDash { 0%, 100% { opacity: 0.52; } 50% { opacity: 1; } }
 @keyframes hpPlaneFloat { 0%, 100% { transform: translate(0, 0) rotate(0deg); } 50% { transform: translate(5px, -8px) rotate(-3deg); } }
 @keyframes hpSway { 0%, 100% { transform: rotate(-3.5deg); } 50% { transform: rotate(3.5deg); } }
 @keyframes hpRocketBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
@@ -3642,6 +3642,29 @@ html.preloader-cached #preloader {
 .ck-loader.is-done * {
   animation: none !important;
   will-change: auto !important;
+}
+
+html[data-auto-scrolling="true"] #schoolify-homepage-root .hp-tw,
+html[data-auto-scrolling="true"] #schoolify-homepage-root .hp-trail,
+html[data-auto-scrolling="true"] #schoolify-homepage-root .hp-rk-plane,
+html[data-auto-scrolling="true"] #schoolify-homepage-root .hp-rk-sprout,
+html[data-auto-scrolling="true"] #schoolify-homepage-root .hp-rs-rocket,
+html[data-auto-scrolling="true"] #schoolify-homepage-root .hp-rs-flame,
+html[data-auto-scrolling="true"] #schoolify-homepage-root .hp-puff,
+html[data-auto-scrolling="true"] #schoolify-homepage-root .hp-sp,
+html[data-auto-scrolling="true"] #schoolify-homepage-root .hp-badge-pulse,
+html[data-auto-scrolling="true"] #schoolify-homepage-root .hp-vip-cap,
+html[data-auto-scrolling="true"] #schoolify-homepage-root .hp-tassel,
+html[data-auto-scrolling="true"] #schoolify-homepage-root .hp-halo,
+html[data-auto-scrolling="true"] #schoolify-homepage-root .hp-gem,
+html[data-auto-scrolling="true"] #schoolify-homepage-root .cyl-avatar-ring,
+html[data-auto-scrolling="true"] #schoolify-homepage-root .cyl-magic-track-inner,
+html[data-auto-scrolling="true"] #schoolify-homepage-root .cyl-magic-rotator,
+html[data-auto-scrolling="true"] #schoolify-homepage-root .closing-cta__glow--1,
+html[data-auto-scrolling="true"] #schoolify-homepage-root .closing-cta__glow--2,
+html[data-auto-scrolling="true"] #schoolify-homepage-root .closing-cta__light-beam,
+html[data-auto-scrolling="true"] #schoolify-homepage-root .closing-cta__spark-btn .btn-shimmer {
+  animation-play-state: paused !important;
 }
 
 #bang-vang,
