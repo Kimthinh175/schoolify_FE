@@ -173,7 +173,7 @@
       rafPending = false;
       const y = window.scrollY || document.documentElement.scrollTop || 0;
       const pct = Math.max(0, Math.min(100, (y / docH) * 100));
-      fill.style.width = `${pct.toFixed(2)}%`;
+      fill.style.transform = `translate3d(${(pct - 100).toFixed(2)}%, 0, 0)`;
       wrap.classList.toggle('is-active', y > 12);
     };
 
@@ -192,10 +192,16 @@
     measure();
     render();
     const tLate = setTimeout(measure, 700);
+    let progressRo = null;
+    if (typeof ResizeObserver !== 'undefined' && document.body) {
+      progressRo = new ResizeObserver(measure);
+      progressRo.observe(document.body);
+    }
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onResize, { passive: true });
     addCleanup(() => {
       clearTimeout(tLate);
+      if (progressRo) progressRo.disconnect();
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onResize);
     });
@@ -240,7 +246,7 @@
 
     const draw = () => {
       rafId = 0;
-      if (!visible) return;
+      if (!visible || document.hidden) return;
       ctx.clearRect(0, 0, w, h);
 
       for (let i = 0; i < nodes.length; i++) {
@@ -252,25 +258,22 @@
           if (n.x < -6) n.x = w + 6;
           if (n.x > w + 6) n.x = -6;
         }
+        ctx.globalAlpha = n.a;
+        ctx.fillStyle = n.amber ? '#F59E0B' : n.cyan ? '#00D4FF' : '#F1F5F9';
         ctx.beginPath();
         ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
-        ctx.fillStyle = n.amber
-          ? `rgba(245, 158, 11, ${n.a.toFixed(2)})`
-          : n.cyan
-          ? `rgba(0, 212, 255, ${n.a.toFixed(2)})`
-          : `rgba(241, 245, 249, ${n.a.toFixed(2)})`;
         ctx.fill();
       }
 
       ctx.lineWidth = 0.7;
+      ctx.strokeStyle = '#00B8DD';
       for (let i = 0; i < nodes.length; i++) {
         for (let j = i + 1; j < nodes.length; j++) {
           const dx = nodes[i].x - nodes[j].x;
           const dy = nodes[i].y - nodes[j].y;
           const d2 = dx * dx + dy * dy;
           if (d2 < 9600) {
-            const alpha = (1 - d2 / 9600) * 0.18;
-            ctx.strokeStyle = `rgba(0, 184, 221, ${alpha.toFixed(3)})`;
+            ctx.globalAlpha = (1 - d2 / 9600) * 0.18;
             ctx.beginPath();
             ctx.moveTo(nodes[i].x, nodes[i].y);
             ctx.lineTo(nodes[j].x, nodes[j].y);
@@ -278,8 +281,9 @@
           }
         }
       }
+      ctx.globalAlpha = 1;
 
-      if (!prefersReducedMotion) {
+      if (!prefersReducedMotion && visible && !document.hidden) {
         rafId = requestAnimationFrame(draw);
       }
     };
@@ -289,15 +293,24 @@
 
     const onResize = () => {
       resize();
-      if (!rafId && visible) draw();
+      if (!rafId && visible && !document.hidden) draw();
+    };
+    const onHeroVis = () => {
+      if (document.hidden && rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      } else if (!document.hidden && visible && !rafId && !prefersReducedMotion) {
+        rafId = requestAnimationFrame(draw);
+      }
     };
     window.addEventListener('resize', onResize, { passive: true });
+    document.addEventListener('visibilitychange', onHeroVis);
 
     if ('IntersectionObserver' in window) {
       const obs = new IntersectionObserver(
         (entries) => {
           visible = Boolean(entries[0] && entries[0].isIntersecting);
-          if (visible && !rafId && !prefersReducedMotion) {
+          if (visible && !document.hidden && !rafId && !prefersReducedMotion) {
             rafId = requestAnimationFrame(draw);
           } else if (!visible && rafId) {
             cancelAnimationFrame(rafId);
@@ -313,6 +326,7 @@
     addCleanup(() => {
       cancelAnimationFrame(rafId);
       window.removeEventListener('resize', onResize);
+      document.removeEventListener('visibilitychange', onHeroVis);
     });
   }
 
@@ -895,16 +909,23 @@
     function drawSparkStar(ctx, x, y, rad, alpha, color = '#5CE1FF', glow = '#00B8DD') {
       if (alpha <= 0.01) return;
       ctx.save();
-      ctx.globalAlpha = alpha;
       ctx.translate(x, y);
-      ctx.beginPath();
       const inner = rad * 0.24;
+      const gRad = rad * 1.48;
+      const gInner = inner * 1.48;
+      ctx.globalAlpha = alpha * 0.28;
+      ctx.beginPath();
+      ctx.moveTo(0, -gRad); ctx.lineTo(gInner, -gInner); ctx.lineTo(gRad, 0); ctx.lineTo(gInner, gInner);
+      ctx.lineTo(0, gRad); ctx.lineTo(-gInner, gInner); ctx.lineTo(-gRad, 0); ctx.lineTo(-gInner, -gInner);
+      ctx.closePath();
+      ctx.fillStyle = glow;
+      ctx.fill();
+      ctx.globalAlpha = alpha;
+      ctx.beginPath();
       ctx.moveTo(0, -rad); ctx.lineTo(inner, -inner); ctx.lineTo(rad, 0); ctx.lineTo(inner, inner);
       ctx.lineTo(0, rad); ctx.lineTo(-inner, inner); ctx.lineTo(-rad, 0); ctx.lineTo(-inner, -inner);
       ctx.closePath();
       ctx.fillStyle = color;
-      ctx.shadowColor = glow;
-      ctx.shadowBlur = 7;
       ctx.fill();
       ctx.restore();
     }
@@ -1235,7 +1256,11 @@
             const rw = Math.max(1.5, Math.hypot(pR[0] - pC[0], pR[1] - pC[1]));
             const rh = Math.max(1.0, Math.hypot(pB[0] - pC[0], pB[1] - pC[1]) * this.blink);
             ctx.save();
-            if (!mini) { ctx.shadowColor = '#00B8DD'; ctx.shadowBlur = Math.max(6, rw * 1.3); }
+            if (!mini) {
+              const pad = Math.max(3, rw * 0.45);
+              ctx.fillStyle = 'rgba(0, 184, 221, 0.24)';
+              fillPillRect(ctx, pC[0] - rw - pad, pC[1] - rh - pad, (rw + pad) * 2, (rh + pad) * 2, Math.min(rw + pad, rh + pad));
+            }
             const eGrad = ctx.createLinearGradient(pC[0], pC[1] - rh, pC[0], pC[1] + rh);
             eGrad.addColorStop(0, '#E3FAFF');
             eGrad.addColorStop(1, '#00B8DD');
@@ -1246,23 +1271,27 @@
 
           const drawHappyArcEye = (cxN, cyN) => {
             ctx.save();
-            if (!mini) { ctx.shadowColor = '#00B8DD'; ctx.shadowBlur = 9; }
             ctx.beginPath();
             for (let s = 0; s <= 12; s++) {
               const t = (s / 12) * 2 - 1;
               const p = pXY(cxN + t * 0.19, cyN + 0.08 - (1 - t * t) * 0.30);
               s ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]);
             }
-            ctx.strokeStyle = '#D6F7FF';
-            ctx.lineWidth = Math.max(mini ? 1.6 : 2.8, scale * 0.055);
+            const lw = Math.max(mini ? 1.6 : 2.8, scale * 0.055);
             ctx.lineCap = 'round';
+            if (!mini) {
+              ctx.strokeStyle = 'rgba(0, 184, 221, 0.28)';
+              ctx.lineWidth = lw * 2.3;
+              ctx.stroke();
+            }
+            ctx.strokeStyle = '#D6F7FF';
+            ctx.lineWidth = lw;
             ctx.stroke();
             ctx.restore();
           };
 
           const drawOpenSmile = () => {
             ctx.save();
-            if (!mini) { ctx.shadowColor = '#00B8DD'; ctx.shadowBlur = 7; }
             ctx.beginPath();
             for (let s = 0; s <= 10; s++) {
               const t = (s / 10) * 2 - 1;
@@ -1275,6 +1304,12 @@
               ctx.lineTo(p[0], p[1]);
             }
             ctx.closePath();
+            if (!mini) {
+              ctx.strokeStyle = 'rgba(0, 184, 221, 0.26)';
+              ctx.lineWidth = 5;
+              ctx.lineJoin = 'round';
+              ctx.stroke();
+            }
             ctx.fillStyle = '#00B8DD'; ctx.fill();
             ctx.strokeStyle = '#D6F7FF'; ctx.lineWidth = mini ? 0.7 : 1.1; ctx.stroke();
             ctx.restore();
@@ -1300,13 +1335,18 @@
           } else if (emo === 'excited') {
             for (const sx of [-1, 1]) {
               ctx.save();
-              if (!mini) { ctx.shadowColor = '#00B8DD'; ctx.shadowBlur = 9; }
               const p1 = pXY(sx * 0.52, -0.24), p2 = pXY(sx * 0.24, -0.05), p3 = pXY(sx * 0.52, 0.14);
+              const lw = Math.max(2.2, scale * 0.052);
               ctx.beginPath();
               ctx.moveTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]); ctx.lineTo(p3[0], p3[1]);
-              ctx.strokeStyle = '#D6F7FF';
-              ctx.lineWidth = Math.max(2.2, scale * 0.052);
               ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+              if (!mini) {
+                ctx.strokeStyle = 'rgba(0, 184, 221, 0.28)';
+                ctx.lineWidth = lw * 2.2;
+                ctx.stroke();
+              }
+              ctx.strokeStyle = '#D6F7FF';
+              ctx.lineWidth = lw;
               ctx.stroke();
               ctx.restore();
             }
@@ -1337,17 +1377,25 @@
               const hr = Math.max(4, scale * 0.142);
               ctx.save();
               ctx.translate(pC[0], pC[1]);
-              if (!mini) { ctx.shadowColor = '#FF2E63'; ctx.shadowBlur = 9; }
+              const heartPath = (r) => {
+                ctx.beginPath();
+                ctx.moveTo(0, r * 0.85);
+                ctx.bezierCurveTo(-r * 1.15, r * 0.1, -r * 1.2, -r * 0.85, -r * 0.5, -r * 0.85);
+                ctx.bezierCurveTo(-r * 0.15, -r * 0.85, 0, -r * 0.45, 0, -r * 0.45);
+                ctx.bezierCurveTo(0, -r * 0.45, r * 0.15, -r * 0.85, r * 0.5, -r * 0.85);
+                ctx.bezierCurveTo(r * 1.2, -r * 0.85, r * 1.15, r * 0.1, 0, r * 0.85);
+                ctx.closePath();
+              };
+              if (!mini) {
+                heartPath(hr * 1.22);
+                ctx.fillStyle = 'rgba(255, 46, 99, 0.26)';
+                ctx.fill();
+              }
               const hGrad = ctx.createLinearGradient(0, -hr, 0, hr);
               hGrad.addColorStop(0, '#FF7597'); hGrad.addColorStop(1, '#FF2E63');
               ctx.fillStyle = hGrad;
-              ctx.beginPath();
-              ctx.moveTo(0, hr * 0.85);
-              ctx.bezierCurveTo(-hr * 1.15, hr * 0.1, -hr * 1.2, -hr * 0.85, -hr * 0.5, -hr * 0.85);
-              ctx.bezierCurveTo(-hr * 0.15, -hr * 0.85, 0, -hr * 0.45, 0, -hr * 0.45);
-              ctx.bezierCurveTo(0, -hr * 0.45, hr * 0.15, -hr * 0.85, hr * 0.5, -hr * 0.85);
-              ctx.bezierCurveTo(hr * 1.2, -hr * 0.85, hr * 1.15, hr * 0.1, 0, hr * 0.85);
-              ctx.closePath(); ctx.fill();
+              heartPath(hr);
+              ctx.fill();
               ctx.restore();
             }
             ctx.beginPath();
@@ -1662,9 +1710,13 @@
           rfGrad.addColorStop(0.5, `rgba(92, 225, 255, ${0.95 * rk})`);
           rfGrad.addColorStop(1, 'rgba(0, 184, 221, 0)');
           ctx.save();
-          if (!mini) { ctx.shadowColor = '#00B8DD'; ctx.shadowBlur = 9; }
           ctx.beginPath();
           ctx.ellipse(w / 2, ringY, ringRx, ringRy, 0, 0, Math.PI);
+          if (!mini) {
+            ctx.strokeStyle = `rgba(0, 184, 221, ${0.24 * rk})`;
+            ctx.lineWidth = 7.5;
+            ctx.stroke();
+          }
           ctx.strokeStyle = rfGrad;
           ctx.lineWidth = mini ? 1.4 : 2.3;
           ctx.stroke();
@@ -1692,13 +1744,19 @@
             if (emo === 'thinking') {
               ctx.save();
               ctx.font = `900 ${Math.round(scale * 0.42)}px ${FONT}`;
-              ctx.fillStyle = '#00B8DD'; ctx.shadowColor = '#00B8DD'; ctx.shadowBlur = 10; ctx.globalAlpha = rk;
+              ctx.globalAlpha = rk;
+              ctx.strokeStyle = 'rgba(0, 184, 221, 0.28)';
+              ctx.lineWidth = 5;
+              ctx.lineJoin = 'round';
+              ctx.strokeText('?', w / 2 + scale * 1.05, centerY - scale * 0.66);
+              ctx.fillStyle = '#00B8DD';
               ctx.fillText('?', w / 2 + scale * 1.05, centerY - scale * 0.66);
               ctx.restore();
             } else if (emo === 'idea') {
               const bx = w / 2 + scale * 1.12, by = centerY - scale * 0.70, br = scale * 0.14;
               ctx.save();
-              ctx.globalAlpha = rk; ctx.shadowColor = '#F59E0B'; ctx.shadowBlur = 11;
+              ctx.globalAlpha = rk;
+              ctx.fillStyle = 'rgba(245, 158, 11, 0.24)'; ctx.beginPath(); ctx.arc(bx, by, br * 1.55, 0, Math.PI * 2); ctx.fill();
               ctx.fillStyle = '#FBBF24'; ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fill();
               ctx.fillStyle = '#D97706'; ctx.fillRect(bx - br * 0.45, by + br * 0.9, br * 0.9, br * 0.45);
               ctx.strokeStyle = '#F59E0B'; ctx.lineWidth = 2.1; ctx.lineCap = 'round';
@@ -1991,18 +2049,24 @@
     }
 
     let lastT = performance.now(), animFrames = 0, slowFrames = 0;
-    let oriRaf = 0, oriDisposed = false;
+    let oriRaf = 0, oriDisposed = false, oriInView = true;
     let gliderFlightState = 'idle', gliderFlightStart = 0, gliderLastKey = '';
+    const ensureOriRaf = () => {
+      if (oriDisposed || !oriInView || document.hidden || oriRaf) return;
+      lastT = performance.now();
+      oriRaf = requestAnimationFrame(frame);
+    };
     window.__triggerOriIntroDwell = () => {
       if (gliderFlightState === 'idle') {
         gliderFlightState = 'active';
         gliderFlightStart = performance.now();
       }
+      ensureOriRaf();
     };
 
     function frame(now) {
-      if (oriDisposed || document.hidden) {
-        if (!oriDisposed) oriRaf = requestAnimationFrame(frame);
+      oriRaf = 0;
+      if (oriDisposed || !oriInView || document.hidden) {
         return;
       }
       const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
@@ -2020,13 +2084,18 @@
           for (let mi = 0; mi < miniSheets.length; mi++) {
             const m = miniSheets[mi];
             m.cur = 1;
+            const minStep = m._hover ? 0 : 34;
             if (m.isAiBot) {
               if (!reduce) m.stepAiTimers(dt * (m._hover ? 1.35 : 1.0));
-              const mKey = reduce ? 1 : m.floatTime;
-              if (mKey !== m.last) { m.draw(); m.last = mKey; }
+              if (!minStep || now - (m._lastDraw || 0) >= minStep) {
+                const mKey = reduce ? 1 : m.floatTime;
+                if (mKey !== m.last) { m.draw(); m.last = mKey; m._lastDraw = now; }
+              }
             } else {
               if (!reduce) m.spin += dt * (m._hover ? 1.45 : 0.42);
-              if (m.spin !== m.last) { m.draw(); m.last = m.spin; }
+              if (!minStep || now - (m._lastDraw || 0) >= minStep) {
+                if (m.spin !== m.last) { m.draw(); m.last = m.spin; m._lastDraw = now; }
+              }
             }
           }
         }
@@ -2112,12 +2181,45 @@
       }
       oriRaf = requestAnimationFrame(frame);
     }
-    oriRaf = requestAnimationFrame(frame);
+
+    let oriSectionObs = null;
+    if ('IntersectionObserver' in window) {
+      oriInView = false;
+      oriSectionObs = new IntersectionObserver(
+        (entries) => {
+          oriInView = Boolean(entries[0] && entries[0].isIntersecting);
+          if (oriInView) {
+            ensureOriRaf();
+          } else if (oriRaf) {
+            cancelAnimationFrame(oriRaf);
+            oriRaf = 0;
+          }
+        },
+        { rootMargin: '280px 0px', threshold: 0 }
+      );
+      oriSectionObs.observe(root);
+    } else {
+      ensureOriRaf();
+    }
+
+    const onOriVis = () => {
+      if (document.hidden) {
+        if (oriRaf) {
+          cancelAnimationFrame(oriRaf);
+          oriRaf = 0;
+        }
+      } else {
+        ensureOriRaf();
+      }
+    };
+    document.addEventListener('visibilitychange', onOriVis);
 
     addCleanup(() => {
       oriDisposed = true;
       delete window.__triggerOriIntroDwell;
       if (oriRaf) cancelAnimationFrame(oriRaf);
+      if (oriSectionObs) oriSectionObs.disconnect();
+      document.removeEventListener('visibilitychange', onOriVis);
       window.removeEventListener('resize', onResize);
       window.removeEventListener('load', onLoad);
       if (typeof window.ScrollTrigger !== 'undefined') {
@@ -2757,14 +2859,18 @@
     let stepStartedAt = 0;
 
     const getScrollY = () => window.scrollY || document.documentElement.scrollTop || 0;
-    const getMaxScroll = () =>
-      Math.max(
+    let cachedMaxScroll = 0;
+    const recalcMaxScroll = () => {
+      cachedMaxScroll = Math.max(
         0,
         Math.max(
           document.body ? document.body.scrollHeight : 0,
           document.documentElement ? document.documentElement.scrollHeight : 0
         ) - (window.innerHeight || 740)
       );
+    };
+    recalcMaxScroll();
+    const getMaxScroll = () => cachedMaxScroll || (recalcMaxScroll(), cachedMaxScroll);
 
     const checkChatOpen = () => {
       const chatOpen = document.querySelector('[data-chat-open], [aria-label="Đóng hộp thoại"], [placeholder*="Nhập câu hỏi"]');
@@ -3273,15 +3379,26 @@
       if (!autoActive && !stepActive) checkChatOpen();
     }, 600);
 
+    let dockRo = null;
+    if (typeof ResizeObserver !== 'undefined' && document.body) {
+      dockRo = new ResizeObserver(recalcMaxScroll);
+      dockRo.observe(document.body);
+    }
+    const onDockResize = () => {
+      recalcMaxScroll();
+      onScroll();
+    };
     window.addEventListener('touchstart', onUserTouch, { passive: true });
     window.addEventListener('wheel', onUserTouch, { passive: true });
     window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onDockResize, { passive: true });
 
     addCleanup(() => {
       stopStep();
       stopAuto(false, true);
       cancelAnimationFrame(manualTweenRaf);
       clearInterval(chatTimer);
+      if (dockRo) dockRo.disconnect();
       prevBtn.removeEventListener('click', onPrevTap);
       nextBtn.removeEventListener('click', onNextTap);
       autoBtn.removeEventListener('click', toggleAuto);
@@ -3293,6 +3410,7 @@
       window.removeEventListener('touchstart', onUserTouch);
       window.removeEventListener('wheel', onUserTouch);
       window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onDockResize);
       if (dock.parentNode) {
         dock.parentNode.insertBefore(backBtn, dock);
         dock.parentNode.removeChild(dock);
@@ -3535,9 +3653,47 @@
     }
   }
 
+  function initViewportAnimationGate() {
+    const rootEl = document.getElementById('schoolify-homepage-root');
+    if (!rootEl) return;
+
+    const targets = Array.from(
+      rootEl.querySelectorAll(
+        '#hero, #chuyen-dich, #cong-nghe, #tac-dong, #bang-vang, #goi-dang-ky, #tin-tuc, #hoi-dap, #lien-he, #danh-gia, section.closing-cta'
+      )
+    );
+
+    let obs = null;
+    if ('IntersectionObserver' in window && targets.length) {
+      obs = new IntersectionObserver(
+        (entries) => {
+          for (let i = 0; i < entries.length; i++) {
+            entries[i].target.classList.toggle('is-offscreen', !entries[i].isIntersecting);
+          }
+        },
+        { rootMargin: '220px 0px', threshold: 0 }
+      );
+      targets.forEach((el) => obs.observe(el));
+    }
+
+    const onVisChange = () => {
+      rootEl.classList.toggle('is-tab-hidden', Boolean(document.hidden));
+    };
+    onVisChange();
+    document.addEventListener('visibilitychange', onVisChange);
+
+    addCleanup(() => {
+      if (obs) obs.disconnect();
+      document.removeEventListener('visibilitychange', onVisChange);
+      rootEl.classList.remove('is-tab-hidden');
+      targets.forEach((el) => el.classList.remove('is-offscreen'));
+    });
+  }
+
   function initMobileHomepage() {
     destroyMobileHomepage();
     isHomepageActive = true;
+    initViewportAnimationGate();
     initMobilePreloader();
     initScrollProgressBar();
     initHeroSkyCanvas();
