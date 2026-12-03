@@ -200,9 +200,11 @@ html.js-ready .reveal.is-visible {
 .scroll-progress__fill {
   position: relative;
   height: 100%;
-  width: 0%;
+  width: 100%;
+  transform: translate3d(-100%, 0, 0);
   background: linear-gradient(90deg, #0095B6 0%, #00D4FF 100%);
-  box-shadow: 0 0 10px rgba(0, 212, 255, 0.65);
+  box-shadow: 0 0 8px rgba(0, 212, 255, 0.55);
+  will-change: transform;
 }
 
 .scroll-progress__plane {
@@ -212,7 +214,6 @@ html.js-ready .reveal.is-visible {
   width: 16px;
   height: 10px;
   transform: translateY(-50%);
-  filter: drop-shadow(0 0 6px rgba(0, 212, 255, 0.8));
 }
 
 /* ==========================================================================
@@ -586,11 +587,6 @@ html.preloader-cached #preloader {
   flex-shrink: 0;
   transform: translate3d(105vw, 0, 0);
   will-change: transform;
-  filter: drop-shadow(-10px 14px 22px rgba(15, 23, 42, 0.08));
-}
-
-:is(html[data-theme="dark"], html.dark) .wipe-vessel {
-  filter: drop-shadow(-10px 14px 26px rgba(0, 212, 255, 0.16));
 }
 
 .wipe-vessel svg {
@@ -1241,7 +1237,6 @@ html.preloader-cached #preloader {
   width: 100%;
   height: auto;
   transform: rotate(-16deg);
-  filter: drop-shadow(0 8px 18px rgba(0, 212, 255, 0.42));
 }
 
 .iso-express-runner__wake {
@@ -1292,8 +1287,17 @@ html.preloader-cached #preloader {
   position: relative;
   margin: 18px auto -12px;
   width: min(88vw, 390px);
-  filter: drop-shadow(0 24px 44px rgba(2, 6, 15, 0.8)) drop-shadow(0 0 28px rgba(0, 212, 255, 0.34));
   will-change: transform;
+}
+
+.iso-glider-rig::before {
+  content: '';
+  position: absolute;
+  inset: 14% 12% 4%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(0, 212, 255, 0.28) 0%, rgba(2, 6, 15, 0.38) 55%, transparent 100%);
+  pointer-events: none;
+  z-index: -1;
 }
 
 .iso-glider-svg {
@@ -3073,35 +3077,34 @@ html.preloader-cached #preloader {
 .closing-cta__glow {
   position: absolute;
   border-radius: 50%;
-  filter: blur(70px);
   pointer-events: none;
   z-index: -1;
-  opacity: 0.5;
+  opacity: 0.65;
 }
 
 .closing-cta__glow--1 {
-  top: 10%;
+  top: -4%;
   left: 50%;
   transform: translateX(-50%);
-  width: 300px;
-  height: 220px;
-  background: radial-gradient(circle, rgba(0, 184, 221, 0.45) 0%, transparent 80%);
+  width: 380px;
+  height: 280px;
+  background: radial-gradient(closest-side, rgba(0, 184, 221, 0.34) 0%, rgba(14, 165, 233, 0.12) 50%, transparent 100%);
 }
 
 .closing-cta__glow--2 {
-  bottom: 5%;
+  bottom: -6%;
   left: 50%;
   transform: translateX(-50%);
-  width: 260px;
-  height: 180px;
-  background: radial-gradient(circle, rgba(99, 102, 241, 0.28) 0%, transparent 80%);
+  width: 340px;
+  height: 240px;
+  background: radial-gradient(closest-side, rgba(99, 102, 241, 0.24) 0%, rgba(168, 85, 247, 0.1) 50%, transparent 100%);
 }
 
 .closing-cta__box {
   position: relative;
   background:
     radial-gradient(ellipse at 50% -10%, rgba(0, 184, 221, 0.18) 0%, transparent 70%),
-    linear-gradient(180deg, rgba(15, 23, 42, 0.84) 0%, rgba(8, 13, 24, 0.96) 100%);
+    linear-gradient(180deg, rgba(15, 23, 42, 0.86) 0%, rgba(8, 13, 24, 0.96) 100%);
   border: 1px solid rgba(0, 184, 221, 0.35);
   border-radius: 22px;
   padding: 38px 20px;
@@ -3115,17 +3118,18 @@ html.preloader-cached #preloader {
 .closing-cta__light-beam {
   position: absolute;
   top: 0;
-  left: -50%;
+  left: 0;
   width: 50%;
   height: 2px;
   background: linear-gradient(90deg, transparent 0%, #00B8DD 50%, #FFFFFF 75%, #00B8DD 90%, transparent 100%);
   box-shadow: 0 0 12px 2px #00B8DD;
+  transform: translate3d(-100%, 0, 0);
   animation: ctaBeamSweep 4.5s ease-in-out infinite;
 }
 
 @keyframes ctaBeamSweep {
-  0% { left: -50%; }
-  50%, 100% { left: 100%; }
+  0% { transform: translate3d(-100%, 0, 0); }
+  50%, 100% { transform: translate3d(200%, 0, 0); }
 }
 
 .closing-cta__pill {
@@ -3551,4 +3555,34 @@ html.preloader-cached #preloader {
   font-weight: 500;
   line-height: 1.45;
   box-shadow: 0 14px 32px rgba(2, 6, 23, 0.45);
+}
+
+/* ==========================================================================
+   MOBILE PERFORMANCE ENGINE: VIEWPORT ANIMATION GATE & CONTAINMENT
+   ========================================================================== */
+#schoolify-homepage-root .is-offscreen,
+#schoolify-homepage-root .is-offscreen *,
+#schoolify-homepage-root .is-offscreen *::before,
+#schoolify-homepage-root .is-offscreen *::after,
+#schoolify-homepage-root.is-tab-hidden,
+#schoolify-homepage-root.is-tab-hidden *,
+#schoolify-homepage-root.is-tab-hidden *::before,
+#schoolify-homepage-root.is-tab-hidden *::after {
+  animation-play-state: paused !important;
+}
+
+.ck-loader.is-done,
+.ck-loader.is-done * {
+  animation: none !important;
+  will-change: auto !important;
+}
+
+#bang-vang,
+#goi-dang-ky,
+#tin-tuc,
+#hoi-dap,
+#lien-he,
+#danh-gia,
+section.closing-cta {
+  contain: layout style;
 }
