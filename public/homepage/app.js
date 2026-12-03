@@ -1502,7 +1502,7 @@
             trigger: flightSection,
             start: 'top top',
             end: 'bottom bottom',
-            scrub: 0.25,
+            scrub: 0.48,
             invalidateOnRefresh: true
           }
         });
@@ -3670,7 +3670,7 @@
       const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
       let drewSheet = null;
       const sy = window.scrollY, vh = window.innerHeight || 760, vw = window.innerWidth || 1024;
-      const kS = 1 - Math.exp(-dt * 24), decay = Math.exp(-dt * 9);
+      const kS = 1 - Math.exp(-dt * 14), decay = Math.exp(-dt * 9);
 
       if (oriIntroEl) {
         const introTop = introBox.top - sy;
@@ -4386,12 +4386,14 @@
     };
 
     let autoActive = false;
-    let autoRaf = 0;
+    let autoDwellTimer = 0;
     let autoFinishTimer = 0;
+    let stepActive = false;
+    let stepTargetY = null;
+    let activeGlideCleanup = null;
 
     const getScrollY = () => window.scrollY || document.documentElement.scrollTop || 0;
 
-    // Crucial: Force instant scroll update per rAF frame so CSS scroll-behavior: smooth NEVER cancels/freezes auto-scroll
     const setInstantScrollY = (val) => {
       const top = Math.max(0, val);
       try {
@@ -4401,120 +4403,75 @@
       }
     };
 
-    const buildTourMap = () => {
-      const y = getScrollY();
-      const vh = window.innerHeight || 900;
-      const isMobile = window.innerWidth < 768;
-
-      // 1. Tọa độ section #chuyen-dich (Pinned Origami Glider Wipe & 9-Plane Squadron)
-      let cdTop = vh;
-      let pinDist = isMobile ? vh * 0.85 : vh * 2.5;
-      const chuyenDich = document.getElementById('chuyen-dich');
-      if (chuyenDich) {
-        const cdRect = chuyenDich.getBoundingClientRect();
-        cdTop = Math.max(0, cdRect.top + y);
-        pinDist =
-          chuyenDich.offsetHeight > vh
-            ? chuyenDich.offsetHeight - vh
-            : isMobile
-              ? vh * 0.85
-              : vh * 2.5;
+    // Native GPU Compositor-Thread smooth scroll (60/90/120/144Hz sub-pixel smoothness,
+    // zero main-thread rAF scrollTo jitter or integer-pixel snapping)
+    const cancelActiveGlide = (freezePosition) => {
+      if (activeGlideCleanup) {
+        const fn = activeGlideCleanup;
+        activeGlideCleanup = null;
+        fn();
       }
-      const cdEnd = cdTop + pinDist;
+      if (freezePosition) {
+        setInstantScrollY(getScrollY());
+      }
+    };
 
-      // 2. Điểm dừng cuối cùng: căn giữa .closing-cta__box trên màn hình (KHÔNG cuộn xuống Footer)
-      let ctaTargetY = Math.max(0, document.documentElement.scrollHeight - vh * 1.5);
-      const closingCta = document.querySelector('section.closing-cta');
-      if (closingCta) {
-        const box = closingCta.querySelector('.closing-cta__box') || closingCta;
-        const r = box.getBoundingClientRect();
-        ctaTargetY = Math.max(
-          0,
-          Math.round(r.top + y - Math.max(0, (vh - r.height) / 2))
-        );
+    const glideToY = (targetY, onDone) => {
+      cancelActiveGlide(false);
+      const clampedY = Math.max(0, Math.min(getMaxScroll(), Math.round(targetY)));
+
+      if (prefersReducedMotion || Math.abs(getScrollY() - clampedY) <= 3) {
+        setInstantScrollY(clampedY);
+        if (typeof onDone === 'function') onDone();
+        return;
       }
 
-      // 3. Các điểm dừng tạm (Dwell Stops): Mở đầu 4 trụ cột, 4 trụ cột công nghệ & #tac-dong 3 đĩa tròn
-      const dwellStops = [];
-      const oriSection = document.getElementById('cong-nghe');
-      const oriBarPx = oriSection ? parseFloat(getComputedStyle(oriSection).getPropertyValue('--ori-bar')) || 80 : 80;
-      const oriFoldPx = oriSection ? parseFloat(getComputedStyle(oriSection).getPropertyValue('--ori-fold')) || 300 : 300;
-      const oriIntroEl = document.querySelector('#cong-nghe .ori-pillar.ori-intro');
-      if (oriIntroEl) {
-        const ir = oriIntroEl.getBoundingClientRect();
-        const introStopY = Math.round(ir.top + y - oriBarPx + 50);
-        if (introStopY > cdEnd + 20 && introStopY < ctaTargetY - 180) {
-          dwellStops.push({
-            targetY: introStopY,
-            dwellMs: 2450,
-            brakeDist: 280,
-            fastApproach: true,
-            visited: false,
-            onArrive: () => {
-              if (typeof window.__triggerOriIntroDwell === 'function') {
-                window.__triggerOriIntroDwell();
-              }
-            }
-          });
+      let finished = false;
+      let settleTimer = 0;
+      let failsafeTimer = 0;
+
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        cleanup();
+        if (typeof onDone === 'function') onDone();
+      };
+
+      const onScrollCheck = () => {
+        if (Math.abs(getScrollY() - clampedY) <= 3) {
+          finish();
+          return;
         }
+        clearTimeout(settleTimer);
+        settleTimer = setTimeout(() => {
+          if (Math.abs(getScrollY() - clampedY) <= 20) finish();
+        }, 160);
+      };
+
+      const onScrollEnd = () => finish();
+
+      const cleanup = () => {
+        clearTimeout(settleTimer);
+        clearTimeout(failsafeTimer);
+        window.removeEventListener('scroll', onScrollCheck);
+        window.removeEventListener('scrollend', onScrollEnd);
+        if (activeGlideCleanup === cleanup) activeGlideCleanup = null;
+      };
+
+      activeGlideCleanup = cleanup;
+      window.addEventListener('scroll', onScrollCheck, { passive: true });
+      window.addEventListener('scrollend', onScrollEnd, { once: true });
+
+      const dist = Math.abs(getScrollY() - clampedY);
+      const maxWaitMs = Math.min(2200, Math.max(850, Math.round(dist * 0.75 + 450)));
+      failsafeTimer = setTimeout(finish, maxWaitMs);
+
+      try {
+        window.scrollTo({ top: clampedY, left: 0, behavior: 'smooth' });
+      } catch (e) {
+        window.scrollTo(0, clampedY);
+        finish();
       }
-      const pillarEls = document.querySelectorAll('#cong-nghe .ori-pillar[data-sheet]');
-      pillarEls.forEach((el) => {
-        const r = el.getBoundingClientRect();
-        const stopY = Math.round(r.top + y - oriBarPx + oriFoldPx * 0.85);
-        if (stopY > cdEnd + 20 && stopY < ctaTargetY - 180) {
-          dwellStops.push({
-            targetY: stopY,
-            dwellMs: 3500,
-            brakeDist: 280,
-            fastApproach: true,
-            visited: false
-          });
-        }
-      });
-
-      const impactEl = document.getElementById('tac-dong');
-      if (impactEl) {
-        const r = impactEl.getBoundingClientRect();
-        const stopY = Math.round(r.top + y + Math.max(0, (r.height - vh) * (isMobile ? 0.2 : 0.35)));
-        if (stopY > cdEnd + 60 && stopY < ctaTargetY - 180) {
-          dwellStops.push({
-            targetY: stopY,
-            dwellMs: isMobile ? 1600 : 2200,
-            visited: false,
-            onArrive: () => {
-              if (typeof window.__triggerImpactSection === 'function') {
-                window.__triggerImpactSection();
-              }
-            }
-          });
-        }
-      }
-
-      // 4. Các điểm tiêu cự nội dung còn lại để tự động giảm tốc nhẹ
-      const focalSelectors = [
-        '#bang-vang',
-        '#goi-dang-ky',
-        '#hoi-dap #faqAccordion',
-        '#lien-he .contact-layout'
-      ];
-
-      const focalPoints = [];
-      focalSelectors.forEach((sel) => {
-        const el = document.querySelector(sel);
-        if (!el) return;
-        const r = el.getBoundingClientRect();
-        const centerScrollY = r.top + y - Math.max(60, (vh - Math.min(r.height, vh * 0.78)) * 0.45);
-        if (centerScrollY > cdEnd + 80 && centerScrollY < ctaTargetY - 240) {
-          focalPoints.push({
-            targetY: centerScrollY,
-            radius: 200,
-            minSpeed: isMobile ? 175 : 155
-          });
-        }
-      });
-
-      return { cdTop, pinDist, cdEnd, ctaTargetY, dwellStops, focalPoints, isMobile };
     };
 
     const setAutoUi = (on) => {
@@ -4527,125 +4484,108 @@
       autoBtn.title = on ? 'Tạm dừng tự lướt' : 'Tự động lướt trang';
     };
 
-    let stepActive = false;
-    let stepRaf = 0;
-    let stepTargetY = null;
-    let stepOnArrive = null;
-    let stepMap = null;
-    let stepCurY = 0;
-    let stepSpeed = 0;
-    let stepLastNow = 0;
-    let stepDir = 0;
-
-    function stopStep() {
-      if (!stepActive && !stepRaf) return;
+    function stopStep(freezePosition) {
+      if (!stepActive && stepTargetY === null) return;
       stepActive = false;
-      cancelAnimationFrame(stepRaf);
-      stepRaf = 0;
       stepTargetY = null;
-      stepOnArrive = null;
-      stepMap = null;
-      stepDir = 0;
-      stepSpeed = 0;
+      cancelActiveGlide(Boolean(freezePosition));
       prevBtn.classList.remove('is-stepping');
       nextBtn.classList.remove('is-stepping');
-      if (!autoActive) {
-        document.documentElement.removeAttribute('data-auto-scrolling');
-        if (lenisInstance) {
-          try {
-            if (typeof lenisInstance.start === 'function') lenisInstance.start();
-            lenisInstance.scrollTo(getScrollY(), { immediate: true, force: true });
-          } catch (e) {}
-        }
-      }
     }
 
-    const buildSectionStops = () => {
+    const buildSectionStops = (forTour) => {
       const y = getScrollY();
       const vh = window.innerHeight || 900;
       const isMobile = window.innerWidth < 768;
       const maxScroll = getMaxScroll();
       const headerOffset = isMobile ? 68 : 88;
-      const raw = [{ y: 0 }];
+      const raw = [{ y: 0, dwellMs: 1800 }];
 
-      const addStop = (posY, onArrive) => {
+      const addStop = (posY, onArrive, dwellMs) => {
         if (!Number.isFinite(posY)) return;
         raw.push({
           y: Math.max(0, Math.min(maxScroll, Math.round(posY))),
           onArrive,
+          dwellMs: dwellMs || 2400,
         });
       };
 
-      let cdTop = vh;
-      let pinDist = isMobile ? vh * 0.85 : vh * 2.5;
       const chuyenDich = document.getElementById('chuyen-dich');
       if (chuyenDich) {
         const cdRect = chuyenDich.getBoundingClientRect();
-        cdTop = Math.max(0, cdRect.top + y);
-        pinDist =
+        const cdTop = Math.max(0, cdRect.top + y);
+        const pinDist =
           chuyenDich.offsetHeight > vh
             ? chuyenDich.offsetHeight - vh
             : isMobile
               ? vh * 0.85
               : vh * 2.5;
         // Màn 1: Máy bay TO quét qua -> "Chuẩn ma trận 2025"
-        addStop(cdTop + Math.round(pinDist * 0.44));
+        addStop(cdTop + Math.round(pinDist * 0.44), null, 3200);
         // Màn 2: Đội hình 9 máy bay 1-3-5 -> "9 Tia sáng & Gia Sư AI 24/7"
-        addStop(cdTop + Math.round(pinDist * 0.74));
+        addStop(cdTop + Math.round(pinDist * 0.74), null, 3300);
       }
-      const cdEnd = cdTop + pinDist;
 
-      let oriTop = cdEnd;
-      let oriEnd = cdEnd;
       const oriSection = document.getElementById('cong-nghe');
-      if (oriSection) {
-        const or = oriSection.getBoundingClientRect();
-        oriTop = Math.max(0, or.top + y);
-        oriEnd = oriTop + oriSection.offsetHeight;
-      }
       const oriBarPx = oriSection ? parseFloat(getComputedStyle(oriSection).getPropertyValue('--ori-bar')) || 80 : 80;
       const oriFoldPx = oriSection ? parseFloat(getComputedStyle(oriSection).getPropertyValue('--ori-fold')) || 300 : 300;
       const oriIntroEl = document.querySelector('#cong-nghe .ori-pillar.ori-intro');
       if (oriIntroEl) {
         const ir = oriIntroEl.getBoundingClientRect();
-        addStop(ir.top + y - oriBarPx + 50, () => {
-          if (typeof window.__triggerOriIntroDwell === 'function') {
-            window.__triggerOriIntroDwell();
-          }
-        });
+        addStop(
+          ir.top + y - oriBarPx + 50,
+          () => {
+            if (typeof window.__triggerOriIntroDwell === 'function') {
+              window.__triggerOriIntroDwell();
+            }
+          },
+          2900
+        );
       }
 
       document.querySelectorAll('#cong-nghe .ori-pillar[data-sheet]').forEach((el) => {
         const r = el.getBoundingClientRect();
-        addStop(r.top + y - oriBarPx + oriFoldPx * 0.85);
+        const isAi = el.dataset.sheet === 'soccer' || el.dataset.sheet === 'aiBot';
+        addStop(r.top + y - oriBarPx + oriFoldPx * 0.85, null, isAi ? 3000 : 2600);
       });
 
       const impactEl = document.getElementById('tac-dong');
       if (impactEl) {
         const r = impactEl.getBoundingClientRect();
-        addStop(r.top + y + Math.max(0, (r.height - vh) * (isMobile ? 0.18 : 0.28)), () => {
-          if (typeof window.__triggerImpactSection === 'function') {
-            window.__triggerImpactSection();
-          }
-        });
+        addStop(
+          r.top + y + Math.max(0, (r.height - vh) * (isMobile ? 0.18 : 0.28)),
+          () => {
+            if (typeof window.__triggerImpactSection === 'function') {
+              window.__triggerImpactSection();
+            }
+          },
+          3000
+        );
       }
 
-      ['#bang-vang', '#goi-dang-ky', '#tin-tuc', '#hoi-dap', '#lien-he', '#danh-gia'].forEach((sel) => {
+      [
+        ['#bang-vang', 2600],
+        ['#goi-dang-ky', 2800],
+        ['#tin-tuc', 2300],
+        ['#hoi-dap', 2300],
+        ['#lien-he', 2200],
+        ['#danh-gia', 2300],
+      ].forEach(([sel, dwell]) => {
         const el = document.querySelector(sel);
         if (!el) return;
         const r = el.getBoundingClientRect();
-        addStop(r.top + y - headerOffset);
+        addStop(r.top + y - headerOffset, null, dwell);
       });
 
       const closingCta = document.querySelector('section.closing-cta');
       if (closingCta) {
         const box = closingCta.querySelector('.closing-cta__box') || closingCta;
         const r = box.getBoundingClientRect();
-        addStop(r.top + y - Math.max(0, (vh - r.height) / 2));
+        addStop(r.top + y - Math.max(0, (vh - r.height) / 2), null, 1200);
       }
 
-      if (maxScroll > 120) {
-        addStop(maxScroll);
+      if (!forTour && maxScroll > 120) {
+        addStop(maxScroll, null, 1200);
       }
 
       raw.sort((a, b) => a.y - b.y);
@@ -4655,143 +4595,53 @@
           stops.push(raw[i]);
         }
       }
-      return { stops, cdTop, pinDist, cdEnd, oriTop, oriEnd, isMobile };
-    };
-
-    const stepTick = (now) => {
-      if (!stepActive || stepTargetY === null || !stepMap) return;
-      const dt = Math.min(0.05, Math.max(0.001, (now - stepLastNow) / 1000));
-      stepLastNow = now;
-
-      const delta = stepTargetY - stepCurY;
-      const rem = Math.abs(delta);
-      const sign = delta >= 0 ? 1 : -1;
-
-      if (rem <= 2.2) {
-        const arriveFn = stepOnArrive;
-        setInstantScrollY(stepTargetY);
-        if (window.ScrollTrigger) window.ScrollTrigger.update();
-        stopStep();
-        if (typeof arriveFn === 'function') arriveFn();
-        return;
-      }
-
-      let targetSpeed = stepMap.isMobile ? 420 : 520;
-      let speedBlend = 9.0;
-
-      if (rem <= 220) {
-        targetSpeed = Math.max(46, rem * 2.15);
-        speedBlend = 12.0;
-      } else if (stepCurY >= stepMap.cdTop - 30 && stepCurY <= stepMap.cdEnd) {
-        if (sign > 0) {
-          const pCD = Math.max(0, Math.min(1, (stepCurY - stepMap.cdTop) / Math.max(1, stepMap.pinDist)));
-          if (stepMap.isMobile) {
-            targetSpeed = pCD >= 0.78 ? 720 : 255;
-            if (pCD >= 0.78) speedBlend = 12.0;
-          } else if (pCD < 0.04) {
-            targetSpeed = 440;
-          } else if (pCD < 0.16) {
-            targetSpeed = 680;
-          } else if (pCD < 0.50) {
-            targetSpeed = Math.max(185, Math.round((0.34 * stepMap.pinDist) / 2.85));
-          } else if (pCD < 0.57) {
-            targetSpeed = 360;
-          } else if (pCD < 0.78) {
-            targetSpeed = Math.max(155, Math.round((0.21 * stepMap.pinDist) / 2.65));
-          } else {
-            targetSpeed = 760;
-            speedBlend = 12.5;
-          }
-        } else {
-          targetSpeed = stepMap.isMobile ? 440 : 560;
-        }
-      } else if (stepCurY >= stepMap.oriTop - 80 && stepCurY <= stepMap.oriEnd + 40) {
-        targetSpeed = stepMap.isMobile ? 460 : 580;
-      }
-
-      stepSpeed += (targetSpeed - stepSpeed) * (1 - Math.exp(-speedBlend * dt));
-      const move = Math.min(rem, stepSpeed * dt);
-      stepCurY += sign * move;
-
-      setInstantScrollY(stepCurY);
-      if (window.ScrollTrigger) window.ScrollTrigger.update();
-
-      stepRaf = requestAnimationFrame(stepTick);
+      return stops;
     };
 
     const stepSection = (dir) => {
-      if (autoActive) stopAuto(false, true);
-      const map = buildSectionStops();
-      if (!map.stops.length) return;
+      if (autoActive) stopAuto(false, true, false);
+      const stops = buildSectionStops(false);
+      if (!stops.length) return;
       const refY = stepActive && stepTargetY !== null ? stepTargetY : getScrollY();
       let target = null;
       if (dir > 0) {
-        for (let i = 0; i < map.stops.length; i++) {
-          if (map.stops[i].y > refY + 28) {
-            target = map.stops[i];
+        for (let i = 0; i < stops.length; i++) {
+          if (stops[i].y > refY + 28) {
+            target = stops[i];
             break;
           }
         }
       } else {
-        for (let i = map.stops.length - 1; i >= 0; i--) {
-          if (map.stops[i].y < refY - 28) {
-            target = map.stops[i];
+        for (let i = stops.length - 1; i >= 0; i--) {
+          if (stops[i].y < refY - 28) {
+            target = stops[i];
             break;
           }
         }
       }
       if (!target) return;
 
-      if (prefersReducedMotion) {
-        stopStep();
-        setInstantScrollY(target.y);
-        if (window.ScrollTrigger) window.ScrollTrigger.update();
-        if (typeof target.onArrive === 'function') target.onArrive();
-        return;
-      }
-
-      const wasActive = stepActive;
-      stepMap = map;
+      stepActive = true;
       stepTargetY = target.y;
-      stepOnArrive = target.onArrive || null;
-      stepDir = dir;
       prevBtn.classList.toggle('is-stepping', dir < 0);
       nextBtn.classList.toggle('is-stepping', dir > 0);
 
-      if (!wasActive) {
-        document.documentElement.setAttribute('data-auto-scrolling', 'true');
-        document.documentElement.style.scrollBehavior = 'auto';
-        if (lenisInstance && typeof lenisInstance.stop === 'function') {
-          try {
-            lenisInstance.stop();
-          } catch (e) {}
-        }
-        stepActive = true;
-        stepCurY = getScrollY();
-        stepSpeed = 160;
-        stepLastNow = performance.now();
-        stepRaf = requestAnimationFrame(stepTick);
-      } else if (Math.sign(target.y - stepCurY) !== Math.sign(dir)) {
-        stepSpeed = Math.min(stepSpeed, 180);
-      }
+      glideToY(target.y, () => {
+        const arriveFn = target.onArrive;
+        stopStep(false);
+        if (typeof arriveFn === 'function') arriveFn();
+      });
     };
 
-    function stopAuto(finished, silent) {
+    function stopAuto(finished, silent, freezePosition) {
       if (!autoActive) return;
       autoActive = false;
-      cancelAnimationFrame(autoRaf);
+      clearTimeout(autoDwellTimer);
       clearTimeout(autoFinishTimer);
-      autoRaf = 0;
+      autoDwellTimer = 0;
       autoFinishTimer = 0;
-      document.documentElement.removeAttribute('data-auto-scrolling');
+      cancelActiveGlide(Boolean(freezePosition));
       setAutoUi(false);
-
-      if (lenisInstance) {
-        try {
-          if (typeof lenisInstance.start === 'function') lenisInstance.start();
-          lenisInstance.scrollTo(getScrollY(), { immediate: true, force: true });
-        } catch (e) {}
-      }
 
       checkChatState();
       if (!silent) {
@@ -4801,155 +4651,64 @@
 
     const startAuto = () => {
       if (autoActive) return;
-      if (stepActive) stopStep();
+      if (stepActive) stopStep(false);
 
-      document.documentElement.setAttribute('data-auto-scrolling', 'true');
-      document.documentElement.style.scrollBehavior = 'auto';
-
-      if (lenisInstance && typeof lenisInstance.stop === 'function') {
-        try {
-          lenisInstance.stop();
-        } catch (e) {}
-      }
-
-      let tour = buildTourMap();
+      let stops = buildSectionStops(true);
+      if (stops.length < 2) return;
+      const lastStop = stops[stops.length - 1];
       let curY = getScrollY();
 
-      if (curY >= tour.ctaTargetY - 45) {
+      if (curY >= lastStop.y - 45) {
         curY = 0;
         setInstantScrollY(0);
-        if (window.ScrollTrigger) window.ScrollTrigger.update();
-        tour = buildTourMap();
-      } else {
-        // Đánh dấu những điểm dwell đã đi qua trước vị trí hiện tại
-        tour.dwellStops.forEach((ds) => {
-          if (ds.targetY < curY - 20) ds.visited = true;
-        });
+        stops = buildSectionStops(true);
       }
+
+      let startIdx = stops.findIndex((s) => s.y > curY + 32);
+      if (startIdx < 0) startIdx = stops.length - 1;
 
       autoActive = true;
       setAutoUi(true);
       showAppToast('Tự lướt đã bật — chạm hoặc cuộn để dừng.');
 
-      let currentSpeed = 210;
-      let lastNow = performance.now();
-      let pauseUntil = 0;
-
-      const tick = (now) => {
+      const runTourStep = (idx) => {
         if (!autoActive) return;
-        const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000));
-        lastNow = now;
-
-        // Đang trong thời gian dừng tại mỗi Trụ cột công nghệ hoặc Phòng thí nghiệm AI
-        if (now < pauseUntil) {
-          currentSpeed = 0;
-          autoRaf = requestAnimationFrame(tick);
-          return;
-        }
-
-        const rem = tour.ctaTargetY - curY;
-        if (rem <= 1.2) {
-          setInstantScrollY(tour.ctaTargetY);
-          if (window.ScrollTrigger) window.ScrollTrigger.update();
+        if (idx >= stops.length) {
           autoFinishTimer = setTimeout(() => {
-            if (autoActive) stopAuto(true);
+            if (autoActive) stopAuto(true, false, false);
           }, 900);
           return;
         }
-
-        // Kiểm tra điểm dừng tiếp theo (4 trụ cột công nghệ, #tac-dong & #dung-thu)
-        let nextDwell = null;
-        for (let i = 0; i < tour.dwellStops.length; i++) {
-          if (!tour.dwellStops[i].visited) {
-            nextDwell = tour.dwellStops[i];
-            break;
-          }
-        }
-
-        let targetSpeed = tour.isMobile ? 420 : 520;
-        let speedBlend = 9.0;
-        const stopBrakeDist = nextDwell ? (nextDwell.brakeDist || 220) : 220;
-
-        if (nextDwell && nextDwell.targetY - curY <= stopBrakeDist) {
-          const distToStop = nextDwell.targetY - curY;
-          if (distToStop <= 3.5) {
-            // Chạm đúng điểm dừng: khóa vị trí, kích hoạt animation thanh tiến trình / gõ chữ và dừng
-            curY = nextDwell.targetY;
-            nextDwell.visited = true;
-            currentSpeed = 0;
-            pauseUntil = now + nextDwell.dwellMs;
-            setInstantScrollY(curY);
-            if (window.ScrollTrigger) window.ScrollTrigger.update();
-            if (typeof nextDwell.onArrive === 'function') nextDwell.onArrive();
-            autoRaf = requestAnimationFrame(tick);
+        const stop = stops[idx];
+        glideToY(stop.y, () => {
+          if (!autoActive) return;
+          if (typeof stop.onArrive === 'function') stop.onArrive();
+          if (idx >= stops.length - 1) {
+            autoFinishTimer = setTimeout(() => {
+              if (autoActive) stopAuto(true, false, false);
+            }, 900);
             return;
           }
-          // Giảm tốc êm ái khi tiến vào điểm dừng
-          const isFastSlide = Boolean(nextDwell.fastApproach);
-          if (isFastSlide) speedBlend = 15.0;
-          targetSpeed = Math.max(50, distToStop * (isFastSlide ? 2.4 : 2.1));
-        } else if (rem < 420) {
-          targetSpeed = Math.max(42, rem * 1.28);
-        } else if (curY >= tour.cdTop - 30 && curY <= tour.cdEnd) {
-          const pCD = Math.max(0, Math.min(1, (curY - tour.cdTop) / Math.max(1, tour.pinDist)));
-          if (tour.isMobile) {
-            targetSpeed = pCD >= 0.78 ? 780 : 250;
-            if (pCD >= 0.78) speedBlend = 13.0;
-          } else {
-            // Điều tốc chuyên biệt trong section #chuyen-dich trên desktop
-            if (pCD < 0.04) {
-              targetSpeed = 440;
-            } else if (pCD < 0.16) {
-              targetSpeed = 720;
-            } else if (pCD < 0.50) {
-              targetSpeed = Math.max(180, Math.round((0.34 * tour.pinDist) / 2.85));
-            } else if (pCD < 0.57) {
-              targetSpeed = 380;
-            } else if (pCD < 0.78) {
-              targetSpeed = Math.max(150, Math.round((0.21 * tour.pinDist) / 2.65));
-            } else {
-              targetSpeed = 960;
-              speedBlend = 14.0;
-            }
-          }
-        } else if (nextDwell && nextDwell.fastApproach && curY > tour.cdEnd) {
-          targetSpeed = tour.isMobile ? 1280 : 1850;
-          speedBlend = 15.5;
-        } else {
-          for (let i = 0; i < tour.focalPoints.length; i++) {
-            const fp = tour.focalPoints[i];
-            const dist = Math.abs(curY - fp.targetY);
-            if (dist < fp.radius) {
-              const blend = 0.5 * (1 - Math.cos(Math.PI * (dist / fp.radius)));
-              const s = fp.minSpeed + (targetSpeed - fp.minSpeed) * blend;
-              if (s < targetSpeed) targetSpeed = s;
-            }
-          }
-        }
-
-        currentSpeed += (targetSpeed - currentSpeed) * (1 - Math.exp(-speedBlend * dt));
-        curY = Math.min(tour.ctaTargetY, curY + currentSpeed * dt);
-
-        setInstantScrollY(curY);
-        if (window.ScrollTrigger) window.ScrollTrigger.update();
-
-        autoRaf = requestAnimationFrame(tick);
+          autoDwellTimer = setTimeout(() => {
+            if (autoActive) runTourStep(idx + 1);
+          }, stop.dwellMs || 2400);
+        });
       };
 
-      autoRaf = requestAnimationFrame(tick);
+      runTourStep(startIdx);
     };
 
     const heroPlane = document.getElementById('heroShipRig');
     const onHeroPlaneClick = (e) => {
       e.preventDefault();
       e.stopPropagation();
-      if (autoActive) stopAuto(false);
+      if (autoActive) stopAuto(false, false, true);
       else startAuto();
     };
     const onHeroPlaneKey = (e) => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
-        if (autoActive) stopAuto(false);
+        if (autoActive) stopAuto(false, false, true);
         else startAuto();
       }
     };
@@ -5041,18 +4800,15 @@
     const onPrevClick = () => stepSection(-1);
     const onNextClick = () => stepSection(1);
     const onAutoClick = () => {
-      if (stepActive) stopStep();
-      if (autoActive) stopAuto(false);
+      if (stepActive) stopStep(false);
+      if (autoActive) stopAuto(false, false, true);
       else startAuto();
     };
     const onBackClick = () => {
-      if (stepActive) stopStep();
-      stopAuto(false, true);
-      if (lenisInstance) {
-        lenisInstance.scrollTo(0);
-      } else {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      }
+      if (stepActive) stopStep(false);
+      stopAuto(false, true, false);
+      cancelActiveGlide(false);
+      window.scrollTo({ top: 0, behavior: prefersReducedMotion ? 'instant' : 'smooth' });
     };
 
     prevBtn.addEventListener('click', onPrevClick);
@@ -5065,9 +4821,10 @@
         if (dock.contains(e.target)) return;
         if (heroPlane && heroPlane.contains(e.target)) return;
       }
-      if (stepActive) stopStep();
+      const shouldFreeze = Boolean(e && e.type === 'pointerdown');
+      if (stepActive) stopStep(shouldFreeze);
       if (!autoActive) return;
-      stopAuto(false);
+      stopAuto(false, false, shouldFreeze);
     };
     const onKeyInput = (e) => {
       if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' '].includes(e.key)) {
