@@ -13,15 +13,9 @@ html.lenis,
 html.lenis body,
 .lenis.lenis-smooth,
 .lenis.lenis-smooth body {
-  scroll-behavior: auto !important;
-}
-
-html.lenis,
-html.lenis body,
-.lenis.lenis-smooth,
-.lenis.lenis-smooth body {
   height: auto !important;
   min-height: 100% !important;
+  scroll-behavior: auto !important;
 }
 
 .lenis.lenis-smooth [data-lenis-prevent] {
@@ -1685,8 +1679,6 @@ html.preloader-cached body.is-loading .sky-hero__bottom {
   box-shadow:
     0 10px 26px rgba(0, 212, 255, 0.42),
     0 2px 8px rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
   opacity: 0;
   visibility: hidden;
   transform: translate3d(-999px, -999px, 0) translate(-50%, -50%) scale(0.76);
@@ -1868,8 +1860,7 @@ html.preloader-cached body.is-loading .sky-hero__bottom {
   min-height: 48px;
   padding: 12px 20px;
   border-radius: 12px;
-  background: rgba(15, 23, 42, 0.68);
-  backdrop-filter: blur(10px);
+  background: rgba(15, 23, 42, 0.86);
   border: 1px solid rgba(125, 211, 252, 0.34);
   color: #F8FAFC !important;
   font-size: 14px;
@@ -1985,7 +1976,10 @@ html.preloader-cached body.is-loading .sky-hero__bottom {
 .swarm-section,
 .flight-journey-section {
   position: relative;
+  height: 425vh;
+  height: 425dvh;
   min-height: 100vh;
+  overflow: visible;
   background-color: #FFFFFF;
 }
 
@@ -2018,11 +2012,13 @@ html.no-gsap .flight-journey-pin {
 .wipe-pin,
 .swarm-pin,
 .flight-journey-pin {
-  position: relative;
+  position: sticky;
+  top: 0;
   width: 100%;
   height: 100vh;
   height: 100dvh;
   overflow: hidden;
+  contain: layout style paint;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2224,6 +2220,7 @@ html.no-gsap .flight-journey-pin {
   top: var(--ori-bar);
   height: var(--ori-pin-h);
   overflow: hidden;
+  contain: layout style paint;
   background-color: var(--ori-paper);
   background-image: var(--ori-noise);
   box-shadow: var(--ori-pin-shadow);
@@ -2279,7 +2276,6 @@ html.no-gsap .flight-journey-pin {
   left: 0;
   opacity: 0;
   will-change: transform, opacity;
-  filter: drop-shadow(0 8px 14px rgba(15, 23, 42, 0.14));
 }
 
 #cong-nghe .ori-intro-plane-svg {
@@ -2341,7 +2337,7 @@ html.no-gsap .flight-journey-pin {
 }
 
 html.dark #cong-nghe .ori-intro-glider {
-  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.45));
+  filter: none;
 }
 
 html.dark #cong-nghe .ori-intro-wind line {
@@ -2384,9 +2380,8 @@ html.dark #cong-nghe .ori-intro-wind .w2 {
   padding: clamp(12px, 1.35vw, 16px) clamp(12px, 1.35vw, 16px) clamp(8px, 1vw, 12px);
   border-radius: 16px;
   border: 1px solid var(--ori-rule);
-  background: rgba(255, 255, 255, 0.62);
+  background: rgba(255, 255, 255, 0.90);
   box-shadow: 0 10px 26px -18px rgba(15, 23, 42, 0.16);
-  backdrop-filter: blur(8px);
   transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
     border-color 0.28s ease,
     background-color 0.28s ease,
@@ -2404,7 +2399,7 @@ html.dark #cong-nghe .ori-intro-wind .w2 {
 }
 
 html.dark #cong-nghe .ori-mini-card {
-  background: rgba(15, 23, 42, 0.56);
+  background: rgba(15, 23, 42, 0.86);
   border-color: rgba(148, 163, 184, 0.24);
   box-shadow: 0 14px 30px -20px rgba(0, 0, 0, 0.55);
 }
@@ -4263,7 +4258,7 @@ html.dark #cong-nghe .ori-mini-card:focus-visible {
   position: relative;
   background:
     radial-gradient(ellipse at 50% -10%, rgba(0, 184, 221, 0.18) 0%, transparent 70%),
-    linear-gradient(180deg, rgba(15, 23, 42, 0.86) 0%, rgba(8, 13, 24, 0.96) 100%);
+    linear-gradient(180deg, rgba(15, 23, 42, 0.92) 0%, rgba(8, 13, 24, 0.98) 100%);
   border: 1px solid rgba(0, 184, 221, 0.35);
   border-radius: 28px;
   padding: 60px 48px;
@@ -4271,8 +4266,6 @@ html.dark #cong-nghe .ori-mini-card:focus-visible {
     0 24px 64px -12px rgba(0, 0, 0, 0.75),
     0 0 60px -10px rgba(0, 184, 221, 0.3),
     inset 0 1px 0 rgba(255, 255, 255, 0.16);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
   overflow: hidden;
 }
 
@@ -4328,12 +4321,10 @@ html.dark #cong-nghe .ori-mini-card:focus-visible {
   0%, 100% {
     opacity: 1;
     transform: scale(1);
-    box-shadow: 0 0 10px 2px #00B8DD;
   }
   50% {
     opacity: 0.35;
     transform: scale(0.75);
-    box-shadow: 0 0 4px 1px #00B8DD;
   }
 }
 
@@ -4409,7 +4400,7 @@ html.dark #cong-nghe .ori-mini-card:focus-visible {
 .closing-cta__spark-btn .btn-shimmer {
   position: absolute;
   top: -50%;
-  left: -80%;
+  left: 0;
   width: 50%;
   height: 200%;
   background: linear-gradient(
@@ -4420,17 +4411,17 @@ html.dark #cong-nghe .ori-mini-card:focus-visible {
     rgba(255, 255, 255, 0.15) 70%,
     transparent 100%
   );
-  transform: rotate(25deg);
+  transform: translate3d(-180%, 0, 0) rotate(25deg);
   animation: btnShimmerSweep 3.5s infinite;
   pointer-events: none;
 }
 
 @keyframes btnShimmerSweep {
   0% {
-    left: -80%;
+    transform: translate3d(-180%, 0, 0) rotate(25deg);
   }
   30%, 100% {
-    left: 140%;
+    transform: translate3d(380%, 0, 0) rotate(25deg);
   }
 }
 
@@ -4934,7 +4925,17 @@ html.dark #cong-nghe .ori-mini-card:focus-visible {
   background: var(--brand);
   color: #FFFFFF;
   border-color: transparent;
-  animation: autoScrollPulse 1.8s ease-in-out infinite;
+  box-shadow: 0 12px 30px rgba(0, 184, 221, 0.38);
+}
+
+.auto-scroll-btn.is-active::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  border: 2px solid rgba(0, 184, 221, 0.72);
+  pointer-events: none;
+  animation: autoScrollPulse 1.8s ease-out infinite;
 }
 
 .auto-scroll-btn.is-active .auto-scroll-btn__icon--play {
@@ -4946,17 +4947,18 @@ html.dark #cong-nghe .ori-mini-card:focus-visible {
 }
 
 @keyframes autoScrollPulse {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 rgba(0, 184, 221, 0.55), 0 12px 30px rgba(0, 184, 221, 0.38);
+  0% {
+    opacity: 0.72;
+    transform: scale(1);
   }
-  50% {
-    box-shadow: 0 0 0 10px rgba(0, 184, 221, 0), 0 12px 30px rgba(0, 184, 221, 0.38);
+  100% {
+    opacity: 0;
+    transform: scale(1.42);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .auto-scroll-btn.is-active {
+  .auto-scroll-btn.is-active::after {
     animation: none;
   }
 }
@@ -6442,7 +6444,6 @@ html.is-low-end .sky-canvas {
   stroke-width: 3.5;
   stroke-linecap: round;
   stroke-dasharray: 520 700;
-  filter: drop-shadow(0 0 8px rgba(0, 229, 255, 0.6));
 }
 
 .dial-progress--bright {
@@ -6453,7 +6454,6 @@ html.is-low-end .sky-canvas {
 .dial-progress--gold {
   stroke: #fbbf24;
   stroke-dasharray: 490 700;
-  filter: drop-shadow(0 0 8px rgba(251, 191, 36, 0.6));
 }
 
 #tac-dong .impact-dial .impact-stat__val {
@@ -6849,7 +6849,6 @@ html.is-low-end .sky-canvas {
   transition:
     opacity 0.48s cubic-bezier(0.22, 1, 0.36, 1),
     transform 0.54s cubic-bezier(0.22, 1, 0.36, 1),
-    filter 0.44s ease,
     box-shadow 0.35s ease,
     border-color 0.35s ease !important;
 }
@@ -6857,14 +6856,12 @@ html.is-low-end .sky-canvas {
 #tac-dong:not(.is-impact-unlocked) .impact-dial {
   opacity: 0 !important;
   pointer-events: none !important;
-  filter: blur(8px) !important;
   transform: translate3d(0, 38px, 0) scale(0.84) !important;
 }
 
 #tac-dong.is-impact-unlocked .impact-dial {
   opacity: 1 !important;
   pointer-events: auto !important;
-  filter: blur(0px) !important;
   transform: translate3d(0, 0, 0) scale(1) !important;
 }
 
@@ -7897,11 +7894,9 @@ html[data-theme="dark"] .pilot-school--lead {
   gap: 7px;
   padding: 3px 13px;
   border-radius: 99px;
-  background: rgba(255, 255, 255, 0.88);
+  background: rgba(255, 255, 255, 0.94);
   border: 1px solid rgba(0, 184, 221, 0.24);
   box-shadow: 0 4px 16px rgba(0, 184, 221, 0.08);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
   font-size: 12px;
   white-space: nowrap;
   max-width: 95%;
@@ -9422,17 +9417,84 @@ html[data-theme="dark"] .news-visual {
 
 
 /* ==========================================================================
-   HOMEPAGE PERFORMANCE ENGINE: VIEWPORT ANIMATION GATE & CONTAINMENT
-   Pauses off-screen & hidden-tab CSS animations (100% identical visual UX)
+   HOMEPAGE PERFORMANCE ENGINE: TARGETED VIEWPORT ANIMATION GATE & CONTAINMENT
+   Pauses off-screen & hidden-tab infinite CSS animations WITHOUT universal *
+   selectors (zero scroll-boundary Blink style-recalc spikes; 100% identical UX)
    ========================================================================== */
-#schoolify-homepage-root .is-offscreen,
-#schoolify-homepage-root .is-offscreen *,
-#schoolify-homepage-root .is-offscreen *::before,
-#schoolify-homepage-root .is-offscreen *::after,
-#schoolify-homepage-root.is-tab-hidden,
-#schoolify-homepage-root.is-tab-hidden *,
-#schoolify-homepage-root.is-tab-hidden *::before,
-#schoolify-homepage-root.is-tab-hidden *::after {
+#schoolify-homepage-root .is-offscreen .glider-body-float,
+#schoolify-homepage-root .is-offscreen .scroll-marquee__track,
+#schoolify-homepage-root .is-offscreen .ori-intro-wind line,
+#schoolify-homepage-root .is-offscreen .iso-wind-line,
+#schoolify-homepage-root .is-offscreen .iso-express-runner,
+#schoolify-homepage-root .is-offscreen .iso-plane-body,
+#schoolify-homepage-root .is-offscreen .iso-contrails path,
+#schoolify-homepage-root .is-offscreen .iso-sonic-ring,
+#schoolify-homepage-root .is-offscreen .hp-plan__aura,
+#schoolify-homepage-root .is-offscreen .hp-plan__ring,
+#schoolify-homepage-root .is-offscreen .hp-plan__fig,
+#schoolify-homepage-root .is-offscreen .hp-plan__ground,
+#schoolify-homepage-root .is-offscreen .hp-tw,
+#schoolify-homepage-root .is-offscreen .hp-trail,
+#schoolify-homepage-root .is-offscreen .hp-rk-plane,
+#schoolify-homepage-root .is-offscreen .hp-rk-sprout,
+#schoolify-homepage-root .is-offscreen .hp-rs-rocket,
+#schoolify-homepage-root .is-offscreen .hp-rs-flame,
+#schoolify-homepage-root .is-offscreen .hp-puff,
+#schoolify-homepage-root .is-offscreen .hp-sp,
+#schoolify-homepage-root .is-offscreen .hp-badge-pulse,
+#schoolify-homepage-root .is-offscreen .hp-vip-cap,
+#schoolify-homepage-root .is-offscreen .hp-tassel,
+#schoolify-homepage-root .is-offscreen .hp-halo,
+#schoolify-homepage-root .is-offscreen .hp-gem,
+#schoolify-homepage-root .is-offscreen .closing-cta__glow--1,
+#schoolify-homepage-root .is-offscreen .closing-cta__glow--2,
+#schoolify-homepage-root .is-offscreen .closing-cta__light-beam,
+#schoolify-homepage-root .is-offscreen .closing-cta__beacon,
+#schoolify-homepage-root .is-offscreen .closing-cta__spark-btn .btn-shimmer,
+#schoolify-homepage-root .is-offscreen .cyl-avatar-ring,
+#schoolify-homepage-root .is-offscreen .cyl-magic-track-inner,
+#schoolify-homepage-root .is-offscreen .cyl-magic-rotator,
+#schoolify-homepage-root .is-offscreen .cyl-magic-glyph,
+#schoolify-homepage-root .is-offscreen .glider-flight-podium--1,
+#schoolify-homepage-root .is-offscreen .glider-flight-podium--2,
+#schoolify-homepage-root .is-offscreen .glider-flight-podium--3,
+#schoolify-homepage-root.is-tab-hidden .glider-body-float,
+#schoolify-homepage-root.is-tab-hidden .scroll-marquee__track,
+#schoolify-homepage-root.is-tab-hidden .ori-intro-wind line,
+#schoolify-homepage-root.is-tab-hidden .iso-wind-line,
+#schoolify-homepage-root.is-tab-hidden .iso-express-runner,
+#schoolify-homepage-root.is-tab-hidden .iso-plane-body,
+#schoolify-homepage-root.is-tab-hidden .iso-contrails path,
+#schoolify-homepage-root.is-tab-hidden .iso-sonic-ring,
+#schoolify-homepage-root.is-tab-hidden .hp-plan__aura,
+#schoolify-homepage-root.is-tab-hidden .hp-plan__ring,
+#schoolify-homepage-root.is-tab-hidden .hp-plan__fig,
+#schoolify-homepage-root.is-tab-hidden .hp-plan__ground,
+#schoolify-homepage-root.is-tab-hidden .hp-tw,
+#schoolify-homepage-root.is-tab-hidden .hp-trail,
+#schoolify-homepage-root.is-tab-hidden .hp-rk-plane,
+#schoolify-homepage-root.is-tab-hidden .hp-rk-sprout,
+#schoolify-homepage-root.is-tab-hidden .hp-rs-rocket,
+#schoolify-homepage-root.is-tab-hidden .hp-rs-flame,
+#schoolify-homepage-root.is-tab-hidden .hp-puff,
+#schoolify-homepage-root.is-tab-hidden .hp-sp,
+#schoolify-homepage-root.is-tab-hidden .hp-badge-pulse,
+#schoolify-homepage-root.is-tab-hidden .hp-vip-cap,
+#schoolify-homepage-root.is-tab-hidden .hp-tassel,
+#schoolify-homepage-root.is-tab-hidden .hp-halo,
+#schoolify-homepage-root.is-tab-hidden .hp-gem,
+#schoolify-homepage-root.is-tab-hidden .closing-cta__glow--1,
+#schoolify-homepage-root.is-tab-hidden .closing-cta__glow--2,
+#schoolify-homepage-root.is-tab-hidden .closing-cta__light-beam,
+#schoolify-homepage-root.is-tab-hidden .closing-cta__beacon,
+#schoolify-homepage-root.is-tab-hidden .closing-cta__spark-btn .btn-shimmer,
+#schoolify-homepage-root.is-tab-hidden .cyl-avatar-ring,
+#schoolify-homepage-root.is-tab-hidden .cyl-magic-track-inner,
+#schoolify-homepage-root.is-tab-hidden .cyl-magic-rotator,
+#schoolify-homepage-root.is-tab-hidden .cyl-magic-glyph,
+#schoolify-homepage-root.is-tab-hidden .glider-flight-podium--1,
+#schoolify-homepage-root.is-tab-hidden .glider-flight-podium--2,
+#schoolify-homepage-root.is-tab-hidden .glider-flight-podium--3 {
   animation-play-state: paused !important;
 }
 

@@ -145,6 +145,7 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
     };
 
     const onScroll = () => {
+      if (window.innerWidth >= 768) return;
       if (!rafPending) {
         rafPending = true;
         window.requestAnimationFrame(updateHeaderOnScroll);
@@ -347,7 +348,7 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
   React.useEffect(() => {
     let ticking = false;
     let lastState: boolean | null = null;
-    const scrolledClasses = ['bg-white/98', 'dark:bg-slate-950/90', 'backdrop-blur-md', 'border-slate-200/90', 'shadow-md', 'shadow-slate-900/5'];
+    const scrolledClasses = ['bg-white/98', 'dark:bg-slate-950/96', 'border-slate-200/90', 'shadow-md', 'shadow-slate-900/5'];
     const defaultClasses = ['bg-white', 'dark:bg-slate-950', 'border-slate-200/80', 'shadow-xs'];
 
     const applyHeaderScroll = () => {

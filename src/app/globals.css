@@ -42,7 +42,7 @@ html.lenis body,
   scroll-behavior: auto !important;
 }
 
-.lenis.lenis-stopped {
+.lenis.lenis-stopped:not([data-auto-scrolling="true"]) {
   overflow: hidden;
 }
 
