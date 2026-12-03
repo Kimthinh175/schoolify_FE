@@ -41,6 +41,7 @@ import {
   Trash2,
   Edit3,
   ArrowUpDown,
+  StickyNote,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -56,6 +57,7 @@ import { MathRenderer } from '@/components/ui/math-renderer';
 import { cn } from '@/lib/utils';
 import { ReportModal } from '@/components/features/forum/ReportModal';
 import { ForumAskQuestionModal } from '@/components/features/forum/ForumAskQuestionModal';
+import { BookmarkNoteModal } from '@/components/features/forum/BookmarkNoteModal';
 import {
   ForumActionMenu,
   ForumActionMenuItem,
@@ -69,6 +71,8 @@ import {
   canUserManagePost,
   getSavedPostsForUser,
   setSavedPostsForUser,
+  getBookmarkNotesForUser,
+  setBookmarkNotesForUser,
   formatForumPostTimestamp,
 } from '@/services/forum.service';
 
@@ -357,6 +361,12 @@ export default function ForumPage() {
   const [highlightedPostId, setHighlightedPostId] = React.useState<string | null>(null);
   const [likedPosts, setLikedPosts] = React.useState<Record<string, boolean>>({});
   const [savedPostIds, setSavedPostIds] = React.useState<Record<string, boolean>>({});
+  const [bookmarkNotes, setBookmarkNotes] = React.useState<Record<string, string>>({});
+  const [noteModalPost, setNoteModalPost] = React.useState<{
+    id: string;
+    slug?: string;
+    title: string;
+  } | null>(null);
   const [clockNow, setClockNow] = React.useState<number>(() => Date.now());
 
   React.useEffect(() => {
@@ -364,14 +374,31 @@ export default function ForumPage() {
     return () => window.clearInterval(timer);
   }, []);
 
-  // Đồng bộ danh sách bài Đã lưu riêng biệt theo từng tài khoản (chưa đăng nhập -> rỗng)
+  // Đồng bộ danh sách bài Đã lưu & Ghi chú cá nhân riêng biệt tuyệt đối theo đúng tài khoản (chưa đăng nhập -> rỗng)
   React.useEffect(() => {
     if (!loggedInUserId) {
       setSavedPostIds({});
+      setBookmarkNotes({});
+      setNoteModalPost(null);
       setActiveTab((prev) => (prev === 'SAVED' ? 'ALL' : prev));
       return;
     }
+
+    let cancelled = false;
     setSavedPostIds(getSavedPostsForUser(loggedInUserId));
+    setBookmarkNotes(getBookmarkNotesForUser(loggedInUserId));
+
+    forumService.getUserBookmarks().then((res) => {
+      if (cancelled) return;
+      if (res.ok) {
+        setSavedPostIds(res.savedMap);
+        setBookmarkNotes(res.notesMap);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, [loggedInUserId]);
 
   const handleDeletePost = async (postId: string, postTitle?: string) => {
@@ -738,24 +765,81 @@ export default function ForumPage() {
     await forumService.toggleLikePost(postId);
   };
 
-  const toggleSavePost = async (postId: string, e?: React.MouseEvent) => {
+  const toggleSavePost = async (
+    postId: string,
+    e?: React.MouseEvent,
+    postSlug?: string
+  ) => {
     e?.stopPropagation();
     if (!loggedInUserId) {
       toast.error('Vui lòng đăng nhập để lưu bài viết.');
       router.push('/login/student?redirect=/forum');
       return;
     }
-    const nextSaved = !savedPostIds[postId];
+    const currentlySaved = Boolean(
+      savedPostIds[postId] || (postSlug && savedPostIds[postSlug])
+    );
+    const nextSaved = !currentlySaved;
     setSavedPostIds((prev) => {
-      const updated = { ...prev, [postId]: nextSaved };
-      if (!nextSaved) {
+      const updated = { ...prev };
+      if (nextSaved) {
+        updated[postId] = true;
+        if (postSlug) updated[postSlug] = true;
+      } else {
         delete updated[postId];
+        if (postSlug) delete updated[postSlug];
       }
       setSavedPostsForUser(loggedInUserId, updated);
       return updated;
     });
-    toast.success(nextSaved ? 'Đã lưu bài viết vào danh sách của bạn.' : 'Đã bỏ lưu bài viết.');
+    if (!nextSaved) {
+      setBookmarkNotes((prev) => {
+        const updated = { ...prev };
+        delete updated[postId];
+        if (postSlug) delete updated[postSlug];
+        setBookmarkNotesForUser(loggedInUserId, updated);
+        return updated;
+      });
+    }
+    toast.success(
+      nextSaved ? 'Đã lưu bài viết vào danh sách của bạn.' : 'Đã bỏ lưu bài viết.'
+    );
     await forumService.toggleBookmarkPost(postId);
+  };
+
+  const handleOpenNoteModal = (post: ForumPost) => {
+    if (!loggedInUserId) {
+      toast.error('Vui lòng đăng nhập để thêm ghi chú cá nhân.');
+      router.push('/login/student?redirect=/forum');
+      return;
+    }
+    setNoteModalPost({ id: post.id, slug: post.slug, title: post.title });
+  };
+
+  const handleBookmarkNoteSaved = (
+    postId: string,
+    note: string | null,
+    postSlug?: string
+  ) => {
+    if (!loggedInUserId) return;
+    setSavedPostIds((prev) => {
+      const updated = { ...prev, [postId]: true };
+      if (postSlug) updated[postSlug] = true;
+      setSavedPostsForUser(loggedInUserId, updated);
+      return updated;
+    });
+    setBookmarkNotes((prev) => {
+      const updated = { ...prev };
+      if (note && note.trim()) {
+        updated[postId] = note.trim();
+        if (postSlug) updated[postSlug] = note.trim();
+      } else {
+        delete updated[postId];
+        if (postSlug) delete updated[postSlug];
+      }
+      setBookmarkNotesForUser(loggedInUserId, updated);
+      return updated;
+    });
   };
 
   const handlePostCreated = (createdPost: ForumPost) => {
@@ -808,7 +892,9 @@ export default function ForumPage() {
     return {
       ALL: baseMatchedPosts.length,
       SAVED: loggedInUserId
-        ? baseMatchedPosts.filter((p) => Boolean(savedPostIds[p.id] || p.isBookmarked)).length
+        ? baseMatchedPosts.filter((p) =>
+            Boolean(savedPostIds[p.id] || (p.slug && savedPostIds[p.slug]))
+          ).length
         : 0,
     };
   }, [baseMatchedPosts, savedPostIds, loggedInUserId]);
@@ -817,7 +903,10 @@ export default function ForumPage() {
   const filteredPosts = React.useMemo(() => {
     const list = baseMatchedPosts.filter((post) => {
       if (activeTab === 'SAVED') {
-        return Boolean(loggedInUserId && (savedPostIds[post.id] || post.isBookmarked));
+        return Boolean(
+          loggedInUserId &&
+            (savedPostIds[post.id] || (post.slug && savedPostIds[post.slug]))
+        );
       }
       return true;
     });
@@ -1246,7 +1335,13 @@ export default function ForumPage() {
           ) : (
             paginatedPosts.map((post, idx) => {
               const hasLiked = Boolean(likedPosts[post.id] ?? post.isLiked);
-              const isSaved = Boolean(savedPostIds[post.id] ?? post.isBookmarked);
+              const isSaved = Boolean(
+                loggedInUserId &&
+                  (savedPostIds[post.id] || (post.slug && savedPostIds[post.slug]))
+              );
+              const postNote = loggedInUserId
+                ? bookmarkNotes[post.id] || (post.slug ? bookmarkNotes[post.slug] : '') || ''
+                : '';
               const isGlobalTopPost = Boolean(topPostOfMonth && topPostOfMonth.id === post.id);
 
               return (
@@ -1340,7 +1435,14 @@ export default function ForumPage() {
                                   />
                                 ),
                                 active: isSaved,
-                                onClick: () => toggleSavePost(post.id),
+                                onClick: () => toggleSavePost(post.id, undefined, post.slug),
+                              },
+                              {
+                                id: 'note',
+                                label: postNote ? 'Sửa ghi chú cá nhân' : 'Ghi chú cá nhân',
+                                icon: <StickyNote className="w-4 h-4" />,
+                                active: Boolean(postNote),
+                                onClick: () => handleOpenNoteModal(post),
                               },
                             ];
                             if (canEdit) {
@@ -1419,6 +1521,28 @@ export default function ForumPage() {
                           </div>
                         )}
                       </Link>
+
+                      {/* Ghi chú cá nhân riêng tư — CHỈ tài khoản đã lưu bài & tạo ghi chú mới nhìn thấy */}
+                      {Boolean(loggedInUserId && isSaved && postNote) && (
+                        <div className="flex items-start justify-between gap-2.5 rounded-xl bg-amber-50/90 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
+                          <div className="flex items-start gap-2 min-w-0">
+                            <StickyNote className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                            <div className="min-w-0">
+                              <span className="font-bold text-amber-800 dark:text-amber-300">
+                                Ghi chú riêng của bạn:{' '}
+                              </span>
+                              <span className="break-words">{postNote}</span>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenNoteModal(post)}
+                            className="shrink-0 text-[11px] font-bold text-amber-700 dark:text-amber-300 hover:underline cursor-pointer"
+                          >
+                            Sửa
+                          </button>
+                        </div>
+                      )}
 
                       {/* Tags & Engagement metrics */}
                       <div className="pt-2 space-y-2.5 text-xs text-slate-500">
@@ -1597,6 +1721,24 @@ export default function ForumPage() {
         onPostUpdated={handlePostUpdated}
         defaultSubject={selectedSubject !== 'Tất cả' ? selectedSubject : 'Toán Học'}
         defaultGrade={selectedGrade !== 'ALL' ? selectedGrade : 12}
+      />
+
+      {/* Modal Ghi chú cá nhân cho bài viết đã lưu */}
+      <BookmarkNoteModal
+        isOpen={Boolean(loggedInUserId && noteModalPost)}
+        onClose={() => setNoteModalPost(null)}
+        postId={noteModalPost?.id || ''}
+        postTitle={noteModalPost?.title || ''}
+        initialNote={
+          noteModalPost
+            ? bookmarkNotes[noteModalPost.id] ||
+              (noteModalPost.slug ? bookmarkNotes[noteModalPost.slug] : '') ||
+              ''
+            : ''
+        }
+        onSaved={(pid, note) =>
+          handleBookmarkNoteSaved(pid, note, noteModalPost?.slug)
+        }
       />
 
       {/* Modal Báo cáo vi phạm bài viết */}

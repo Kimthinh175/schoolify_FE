@@ -1016,6 +1016,7 @@ export function applyCommentCountOverrides<
 }
 
 const SAVED_POSTS_STORAGE_PREFIX = 'schoolify-forum-saved-post-ids:';
+const BOOKMARK_NOTES_STORAGE_PREFIX = 'schoolify-forum-bookmark-notes:';
 
 export function getSavedPostsForUser(userId?: string | null): Record<string, boolean> {
   if (typeof window === 'undefined' || !userId) return {};
@@ -1041,6 +1042,36 @@ export function setSavedPostsForUser(
     window.localStorage.setItem(
       `${SAVED_POSTS_STORAGE_PREFIX}${userId}`,
       JSON.stringify(savedMap)
+    );
+  } catch {
+    // ignore storage write error
+  }
+}
+
+export function getBookmarkNotesForUser(userId?: string | null): Record<string, string> {
+  if (typeof window === 'undefined' || !userId) return {};
+  try {
+    const raw = window.localStorage.getItem(`${BOOKMARK_NOTES_STORAGE_PREFIX}${userId}`);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    if (parsed && typeof parsed === 'object') {
+      return parsed as Record<string, string>;
+    }
+  } catch {
+    // ignore storage read error
+  }
+  return {};
+}
+
+export function setBookmarkNotesForUser(
+  userId: string | null | undefined,
+  notesMap: Record<string, string>
+): void {
+  if (typeof window === 'undefined' || !userId) return;
+  try {
+    window.localStorage.setItem(
+      `${BOOKMARK_NOTES_STORAGE_PREFIX}${userId}`,
+      JSON.stringify(notesMap)
     );
   } catch {
     // ignore storage write error
@@ -1913,11 +1944,78 @@ export const forumService = {
   },
 
   /**
+   * Lấy danh sách bài đã lưu & ghi chú cá nhân của ĐÚNG tài khoản đang đăng nhập (`GET /api/v1/forum/bookmarks`)
+   */
+  async getUserBookmarks(): Promise<{
+    ok: boolean;
+    savedMap: Record<string, boolean>;
+    notesMap: Record<string, string>;
+  }> {
+    const activeUser = getCurrentAuthSnapshot().user;
+    const uid = activeUser?.id ? String(activeUser.id) : null;
+    if (!uid) {
+      return { ok: true, savedMap: {}, notesMap: {} };
+    }
+
+    try {
+      const res = await fetch('/api/v1/forum/bookmarks', {
+        method: 'GET',
+        headers: getAuthHeaders(false),
+        credentials: 'include',
+        cache: 'no-store',
+      });
+      if (!res.ok) {
+        return {
+          ok: false,
+          savedMap: getSavedPostsForUser(uid),
+          notesMap: getBookmarkNotesForUser(uid),
+        };
+      }
+      const json = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+      const rawItems = Array.isArray(json?.data) ? (json.data as Array<Record<string, unknown>>) : [];
+
+      const savedMap: Record<string, boolean> = {};
+      const notesMap: Record<string, string> = {};
+
+      for (const item of rawItems) {
+        const postObj = (item.post as Record<string, unknown> | undefined) || undefined;
+        const postId = String(item.post_id ?? postObj?.id ?? '').trim();
+        const postSlug = String(item.slug ?? postObj?.slug ?? '').trim();
+        const noteText = typeof item.note === 'string' ? item.note.trim() : '';
+
+        if (postId) {
+          savedMap[postId] = true;
+          if (noteText) notesMap[postId] = noteText;
+        }
+        if (postSlug) {
+          savedMap[postSlug] = true;
+          if (noteText) notesMap[postSlug] = noteText;
+        }
+      }
+
+      setSavedPostsForUser(uid, savedMap);
+      setBookmarkNotesForUser(uid, notesMap);
+
+      return { ok: true, savedMap, notesMap };
+    } catch {
+      return {
+        ok: false,
+        savedMap: getSavedPostsForUser(uid),
+        notesMap: getBookmarkNotesForUser(uid),
+      };
+    }
+  },
+
+  /**
    * Lưu / Bỏ lưu câu hỏi (`POST /api/v1/forum/posts/:id/bookmark`)
    */
-  async toggleBookmarkPost(postId: string): Promise<{
+  async toggleBookmarkPost(
+    postId: string,
+    note?: string
+  ): Promise<{
     ok: boolean;
     isBookmarked?: boolean;
+    note?: string | null;
   }> {
     try {
       const res = await fetch(
@@ -1925,6 +2023,8 @@ export const forumService = {
         {
           method: 'POST',
           headers: getAuthHeaders(true),
+          credentials: 'include',
+          body: JSON.stringify(note !== undefined ? { note } : {}),
         }
       );
       if (!res.ok) return { ok: false };
@@ -1932,10 +2032,57 @@ export const forumService = {
       const dataObj = json?.data as Record<string, unknown> | undefined;
       return {
         ok: true,
-        isBookmarked: Boolean(dataObj?.is_bookmarked ?? dataObj?.isBookmarked),
+        isBookmarked: Boolean(dataObj?.is_bookmarked ?? dataObj?.isBookmarked ?? json?.is_bookmarked),
+        note:
+          typeof dataObj?.note === 'string'
+            ? dataObj.note
+            : typeof json?.note === 'string'
+              ? json.note
+              : null,
       };
     } catch {
       return { ok: false };
+    }
+  },
+
+  /**
+   * Cập nhật ghi chú cá nhân cho bài viết đã lưu (`PATCH /api/v1/forum/posts/:id/bookmark`)
+   */
+  async updateBookmarkNote(
+    postId: string,
+    note: string
+  ): Promise<{
+    ok: boolean;
+    isBookmarked?: boolean;
+    note?: string | null;
+    message?: string;
+  }> {
+    try {
+      const res = await fetch(
+        `/api/v1/forum/posts/${encodeURIComponent(postId)}/bookmark`,
+        {
+          method: 'PATCH',
+          headers: getAuthHeaders(true),
+          credentials: 'include',
+          body: JSON.stringify({ note }),
+        }
+      );
+      const json = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+      if (!res.ok) {
+        return {
+          ok: false,
+          message: String(json?.message || 'Không thể lưu ghi chú cá nhân.'),
+        };
+      }
+      const dataObj = json?.data as Record<string, unknown> | undefined;
+      return {
+        ok: true,
+        isBookmarked: true,
+        note: typeof dataObj?.note === 'string' ? dataObj.note : null,
+        message: String(json?.message || 'Đã lưu ghi chú cá nhân!'),
+      };
+    } catch {
+      return { ok: false, message: 'Lỗi kết nối máy chủ khi lưu ghi chú.' };
     }
   },
 
