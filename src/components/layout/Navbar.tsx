@@ -370,6 +370,8 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
     };
 
     const onScroll = () => {
+      const isScrolled = window.scrollY > 20;
+      if (isScrolled === lastState) return;
       if (!ticking) {
         ticking = true;
         window.requestAnimationFrame(applyHeaderScroll);
