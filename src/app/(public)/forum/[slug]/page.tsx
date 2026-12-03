@@ -621,20 +621,22 @@ export default function ForumDetailPage() {
 
             {/* Ghi chú cá nhân riêng tư — CHỈ tài khoản đã lưu bài & tạo ghi chú mới nhìn thấy */}
             {Boolean(loggedInUserId && isBookmarked && bookmarkNote) && (
-              <div className="flex items-start justify-between gap-3 rounded-xl bg-amber-50/90 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 px-3.5 py-2.5 text-xs sm:text-sm text-amber-900 dark:text-amber-200">
+              <div className="flex items-start justify-between gap-3 rounded-xl bg-[#00B8DD]/[0.06] dark:bg-[#00B8DD]/10 border border-[#00B8DD]/25 border-l-[3px] border-l-[#00B8DD] px-3.5 py-2.5 text-xs sm:text-sm text-slate-700 dark:text-slate-200">
                 <div className="flex items-start gap-2.5 min-w-0">
-                  <StickyNote className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                  <StickyNote className="w-4 h-4 text-[#007D99] dark:text-[#5CE1FF] shrink-0 mt-0.5" />
                   <div className="min-w-0">
-                    <span className="font-bold text-amber-800 dark:text-amber-300">
+                    <span className="font-bold text-[#007D99] dark:text-[#5CE1FF]">
                       Ghi chú riêng của bạn:{' '}
                     </span>
-                    <span className="break-words">{bookmarkNote}</span>
+                    <span className="break-words text-slate-700 dark:text-slate-200">
+                      {bookmarkNote}
+                    </span>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={handleOpenNoteModal}
-                  className="shrink-0 text-xs font-bold text-amber-700 dark:text-amber-300 hover:underline cursor-pointer"
+                  className="shrink-0 text-xs font-bold text-[#007D99] dark:text-[#5CE1FF] hover:text-[#00B8DD] hover:underline cursor-pointer"
                 >
                   Sửa
                 </button>

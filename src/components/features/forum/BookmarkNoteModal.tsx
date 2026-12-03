@@ -87,7 +87,7 @@ export function BookmarkNoteModal({
       maxWidth="md"
       title={
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+          <div className="w-8 h-8 rounded-xl bg-[#00B8DD]/15 text-[#007D99] dark:text-[#5CE1FF] flex items-center justify-center">
             <StickyNote className="w-4 h-4" />
           </div>
           <div>
@@ -100,10 +100,10 @@ export function BookmarkNoteModal({
     >
       <form onSubmit={handleSave} className="space-y-4 py-1 px-0.5 text-xs">
         {/* Quyền riêng tư */}
-        <div className="flex items-start gap-2 p-2.5 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/60 text-amber-800 dark:text-amber-200">
-          <Lock className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+        <div className="flex items-start gap-2 p-2.5 rounded-xl bg-[#00B8DD]/[0.07] dark:bg-[#00B8DD]/10 border border-[#00B8DD]/25 text-slate-700 dark:text-slate-200">
+          <Lock className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[#007D99] dark:text-[#5CE1FF]" />
           <p className="text-[11px] leading-relaxed">
-            Ghi chú và trạng thái lưu bài này là <strong>riêng tư của tài khoản bạn</strong> — người dùng khác sẽ không nhìn thấy.
+            Ghi chú và trạng thái lưu bài này là <strong className="text-[#007D99] dark:text-[#5CE1FF]">riêng tư của tài khoản bạn</strong> — người dùng khác sẽ không nhìn thấy.
           </p>
         </div>
 
@@ -147,7 +147,7 @@ export function BookmarkNoteModal({
                       : chip
                   )
                 }
-                className="px-2 py-1 rounded-lg text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-amber-500/15 hover:text-amber-700 dark:hover:text-amber-300 transition-colors cursor-pointer"
+                className="px-2 py-1 rounded-lg text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-[#00B8DD]/15 hover:text-[#007D99] dark:hover:text-[#5CE1FF] transition-colors cursor-pointer"
               >
                 + {chip}
               </button>
