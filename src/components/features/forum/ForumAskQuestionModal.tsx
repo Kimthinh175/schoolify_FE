@@ -2,25 +2,18 @@
 
 import * as React from 'react';
 import {
-  Sparkles,
   Image as ImageIcon,
   X,
-  Upload,
-  Eye,
   Edit3,
-  Columns,
   AlertCircle,
   CheckCircle2,
   Send,
-  BookOpen,
-  GraduationCap,
-  Tag,
   Sigma,
+  PenLine,
+  Plus,
 } from 'lucide-react';
 import { Dialog } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { MathRenderer } from '@/components/ui/math-renderer';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { useAuthStore } from '@/store/auth.store';
@@ -29,6 +22,18 @@ import {
   ForumPost,
   forumService,
 } from '@/services/forum.service';
+import {
+  LiveKatexEditor,
+  type LiveKatexEditorHandle,
+} from '@/components/features/forum/LiveKatexEditor';
+import {
+  FORUM_TOPICS,
+  FORUM_TOPIC_MAP,
+  type ForumTopicKey,
+  normalizeTagToken,
+  resolveForumPostTopic,
+  isGeneralChatSubject,
+} from '@/components/features/forum/forum-topics';
 
 export interface ForumAskQuestionModalProps {
   isOpen: boolean;
@@ -38,6 +43,8 @@ export interface ForumAskQuestionModalProps {
   onPostUpdated?: (post: ForumPost) => void;
   defaultSubject?: string;
   defaultGrade?: number;
+  defaultTopic?: ForumTopicKey;
+  defaultTitle?: string;
 }
 
 export interface MathToolbarSnippet {
@@ -585,19 +592,45 @@ export const FORUM_LATEX_TOOLBAR_ITEMS: MathToolbarSnippet[] = [
 ];
 
 const SUBJECT_OPTIONS = [
+  'Chuyện chung',
   'Toán Học',
+  'Tin Học',
+  'Ngữ Văn',
+  'Tiếng Anh',
   'Vật Lý',
   'Hóa Học',
-  'Tin Học',
-  'Tiếng Anh',
   'Sinh Học',
-  'Ngữ Văn',
   'Lịch Sử',
   'Địa Lý',
 ];
 
-const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5MB theo đúng yêu cầu Task #11
+const GRADE_OPTIONS = [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
+
+const SUGGESTED_TAGS = [
+  'muathi',
+  'chuyenlop',
+  'onthivao10',
+  'toan12',
+  'tinhoc',
+  'meohoc',
+];
+
+const QUICK_DEFAULT_LATEX: Array<{ id: string; label: string; name: string; latex: string }> = [
+  { id: 'quick-frac', label: 'a/b', name: 'Phân số', latex: '$\\frac{a}{b}$' },
+  { id: 'quick-sqrt', label: '√x', name: 'Căn bậc hai', latex: '$\\sqrt{x}$' },
+  { id: 'quick-int', label: '∫', name: 'Tích phân', latex: '$\\int_a^b f(x)\\,dx$' },
+  {
+    id: 'quick-lim',
+    label: 'lim',
+    name: 'Giới hạn',
+    latex: '$\\lim_{x \\to 0} \\frac{\\sin x}{x} = 1$',
+  },
+  { id: 'quick-big-o', label: 'O(n log n)', name: 'Độ phức tạp', latex: '$O(n \\log n)$' },
+];
+
+const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5MB
 const MAX_IMAGES_COUNT = 4;
+const MAX_TAGS_COUNT = 5;
 
 interface AttachedImageItem {
   id: string;
@@ -607,10 +640,6 @@ interface AttachedImageItem {
   file?: File;
 }
 
-/**
- * Upload ảnh đính kèm qua `forumService.uploadImage(file)` (gửi multipart/form-data sang BE `POST /api/v1/forum/upload` để BE đẩy lên Cloudinary).
- * Nếu BE chưa bật endpoint upload thì tự động fallback sang DataURL để không làm gián đoạn quá trình test trên FE.
- */
 async function uploadForumImageToCloud(item: AttachedImageItem): Promise<string> {
   if (item.file) {
     const uploadRes = await forumService.uploadImage(item.file);
@@ -628,46 +657,71 @@ function formatFileSize(bytes: number): string {
   return `${(kb / 1024).toFixed(2)} MB`;
 }
 
+function parsePendingTags(raw: string): string[] {
+  return (raw || '')
+    .split(/[\s,;]+/)
+    .map((part) => normalizeTagToken(part))
+    .filter(Boolean);
+}
+
 export function ForumAskQuestionModal({
   isOpen,
   onClose,
   onPostCreated,
   editingPost = null,
   onPostUpdated,
-  defaultSubject = 'Toán Học',
+  defaultSubject = 'Chuyện chung',
   defaultGrade = 12,
+  defaultTopic = 'CHAT',
+  defaultTitle = '',
 }: ForumAskQuestionModalProps) {
   const isEditMode = Boolean(editingPost);
   const [title, setTitle] = React.useState('');
+  const [topic, setTopic] = React.useState<ForumTopicKey>(defaultTopic);
   const [subject, setSubject] = React.useState(defaultSubject);
   const [grade, setGrade] = React.useState<number>(defaultGrade);
-  const [chapterName, setChapterName] = React.useState('');
-  const [tagsInput, setTagsInput] = React.useState('');
+  const [tags, setTags] = React.useState<string[]>([]);
+  const [tagDraft, setTagDraft] = React.useState('');
   const [content, setContent] = React.useState('');
-  const [editorMode, setEditorMode] = React.useState<'split' | 'write' | 'preview'>('split');
+  const [showKatexBar, setShowKatexBar] = React.useState(false);
   const [images, setImages] = React.useState<AttachedImageItem[]>([]);
   const [isDraggingOver, setIsDraggingOver] = React.useState(false);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [uploadErrorMsg, setUploadErrorMsg] = React.useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
+  const editorRef = React.useRef<LiveKatexEditorHandle | null>(null);
+  const tagInputRef = React.useRef<HTMLInputElement | null>(null);
+  const fileInputRef = React.useRef<HTMLInputElement | null>(null);
+
   React.useEffect(() => {
     if (!isOpen) return;
     setErrorMsg(null);
     setUploadErrorMsg(null);
+    setTagDraft('');
+
     if (editingPost) {
+      const detectedTopic = resolveForumPostTopic(editingPost);
       setTitle(editingPost.title || '');
+      setTopic(detectedTopic);
       setSubject(
-        SUBJECT_OPTIONS.includes(editingPost.subject)
-          ? editingPost.subject
-          : defaultSubject
+        isGeneralChatSubject(editingPost.subject)
+          ? 'Chuyện chung'
+          : SUBJECT_OPTIONS.includes(editingPost.subject)
+            ? editingPost.subject
+            : 'Chuyện chung'
       );
-      setGrade(Number(editingPost.grade) || defaultGrade);
-      setChapterName(editingPost.chapterName || '');
-      setTagsInput(
-        Array.isArray(editingPost.tags) ? editingPost.tags.join(', ') : ''
+      setGrade(Number(editingPost.grade) || 12);
+      setTags(
+        Array.isArray(editingPost.tags)
+          ? editingPost.tags
+              .map((t) => normalizeTagToken(t) || t.trim().replace(/^#/, ''))
+              .filter(Boolean)
+              .slice(0, MAX_TAGS_COUNT)
+          : []
       );
       setContent(editingPost.content || '');
+      setShowKatexBar(detectedTopic === 'QA' || Boolean(editingPost.hasMath));
       const existingAttachments = Array.isArray(editingPost.attachments)
         ? editingPost.attachments
         : [];
@@ -680,126 +734,150 @@ export function ForumAskQuestionModal({
         }))
       );
     } else {
-      setTitle('');
-      setSubject(defaultSubject);
-      setGrade(defaultGrade);
-      setChapterName('');
-      setTagsInput('');
+      const nextTopic = defaultTopic || 'CHAT';
+      setTitle(defaultTitle || '');
+      setTopic(nextTopic);
+      setSubject(
+        nextTopic === 'QA'
+          ? SUBJECT_OPTIONS.includes(defaultSubject) && defaultSubject !== 'Chuyện chung'
+            ? defaultSubject
+            : 'Toán Học'
+          : 'Chuyện chung'
+      );
+      setGrade(Number(defaultGrade) || 12);
+      setTags(nextTopic === 'QA' ? ['hoibai'] : nextTopic === 'STRESS' ? ['muathi'] : []);
       setContent('');
+      setShowKatexBar(nextTopic === 'QA');
       setImages([]);
     }
-  }, [isOpen, editingPost, defaultSubject, defaultGrade]);
+  }, [isOpen, editingPost, defaultSubject, defaultGrade, defaultTopic, defaultTitle]);
 
-  const textareaRef = React.useRef<HTMLTextAreaElement | null>(null);
-  const titleInputRef = React.useRef<HTMLInputElement | null>(null);
-  const fileInputRef = React.useRef<HTMLInputElement | null>(null);
-  const [activeField, setActiveField] = React.useState<'title' | 'content'>('content');
+  const isChatTopic = topic === 'CHAT';
 
-  // Lọc danh sách công thức thông minh theo đúng Môn học & Khối lớp đang chọn (khối 1-10 hiển thị bộ công thức nền tảng, lớp 11-12 mở rộng dần)
+  // Thanh công thức nhanh theo môn (nếu là Chuyện chung / Tám chuyện thì hiện 5 công thức thông dụng nhất)
   const visibleToolbarItems = React.useMemo(() => {
+    if (isChatTopic || subject === 'Chuyện chung') {
+      return QUICK_DEFAULT_LATEX;
+    }
     const effectiveGrade = Math.max(10, Number(grade || 12));
-    return FORUM_LATEX_TOOLBAR_ITEMS.filter(
+    const matched = FORUM_LATEX_TOOLBAR_ITEMS.filter(
       (item) => item.subjects.includes(subject) && item.minGrade <= effectiveGrade
     );
-  }, [subject, grade]);
+    return matched.length > 0 ? matched.slice(0, 10) : QUICK_DEFAULT_LATEX;
+  }, [isChatTopic, subject, grade]);
 
-  // Chèn công thức LaTeX đúng vào vị trí con trỏ của ô đang chọn (Title hoặc Content)
-  const handleInsertLatex = (snippet: MathToolbarSnippet) => {
-    setErrorMsg(null);
-    if (activeField === 'title' && titleInputRef.current) {
-      const input = titleInputRef.current;
-      const start = input.selectionStart ?? title.length;
-      const end = input.selectionEnd ?? title.length;
-      const cleanLatex = snippet.latex.trim();
-      const nextValue = `${title.slice(0, start)}${cleanLatex}${title.slice(end)}`;
-      setTitle(nextValue);
-      requestAnimationFrame(() => {
-        input.focus();
-        const cursor = start + cleanLatex.length;
-        input.setSelectionRange(cursor, cursor);
-      });
-      return;
-    }
+  const pendingDraftTags = React.useMemo(
+    () => parsePendingTags(tagDraft).filter((t) => !tags.includes(t)),
+    [tagDraft, tags]
+  );
 
-    const textarea = textareaRef.current;
-    if (!textarea) {
-      setContent((prev) => `${prev}${prev ? ' ' : ''}${snippet.latex}`);
-      return;
-    }
+  const displayedTagCount = Math.min(MAX_TAGS_COUNT, tags.length + pendingDraftTags.length);
 
-    const start = textarea.selectionStart ?? content.length;
-    const end = textarea.selectionEnd ?? content.length;
-    const selectedText = content.slice(start, end);
-
-    let insertion = snippet.latex;
-    if (selectedText.trim()) {
-      if (snippet.id === 'math-fraction') {
-        insertion = `$\\frac{${selectedText}}{b}$`;
-      } else if (snippet.id === 'math-sqrt') {
-        insertion = `$\\sqrt{${selectedText}}$`;
-      }
-    }
-
-    const nextContent = `${content.slice(0, start)}${insertion}${content.slice(end)}`;
-    setContent(nextContent);
-
-    requestAnimationFrame(() => {
-      textarea.focus();
-      const nextCursorPos = start + insertion.length;
-      textarea.setSelectionRange(nextCursorPos, nextCursorPos);
-    });
-  };
-
-  // Xử lý kiểm tra và đọc file ảnh đính kèm (<= 5MB)
-  const processFiles = (fileList: FileList | File[]) => {
-    setErrorMsg(null);
-    setUploadErrorMsg(null);
-    const filesArray = Array.from(fileList);
-    if (filesArray.length === 0) return;
-
-    if (images.length + filesArray.length > MAX_IMAGES_COUNT) {
-      const msg = `Chỉ được đính kèm tối đa ${MAX_IMAGES_COUNT} ảnh chụp đề bài hoặc vở nháp.`;
-      setUploadErrorMsg(msg);
-      toast.error(msg);
-      return;
-    }
-
-    for (const file of filesArray) {
-      if (!file.type.startsWith('image/')) {
-        const msg = `Tệp "${file.name}" không phải là định dạng hình ảnh hợp lệ (JPG, PNG, WEBP).`;
-        setUploadErrorMsg(msg);
-        toast.error(msg);
-        continue;
-      }
-
-      if (file.size > MAX_FILE_SIZE_BYTES) {
-        const msg = `Ảnh "${file.name}" có dung lượng ${formatFileSize(
-          file.size
-        )}, vượt quá giới hạn tối đa 5MB cho phép! Vui lòng chọn ảnh nhỏ hơn 5MB.`;
-        setUploadErrorMsg(msg);
-        toast.error(msg);
-        continue;
-      }
-
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        const result = ev.target?.result;
-        if (typeof result === 'string') {
-          setImages((prev) => [
-            ...prev,
-            {
-              id: `img-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-              name: file.name,
-              sizeBytes: file.size,
-              dataUrl: result,
-              file,
-            },
-          ]);
+  const addTagsFromString = React.useCallback((raw: string) => {
+    const parts = parsePendingTags(raw);
+    if (parts.length === 0) return;
+    let hitLimit = false;
+    setTags((prev) => {
+      const next = [...prev];
+      for (const token of parts) {
+        if (next.includes(token)) continue;
+        if (next.length >= MAX_TAGS_COUNT) {
+          hitLimit = true;
+          break;
         }
-      };
-      reader.readAsDataURL(file);
+        next.push(token);
+      }
+      return next;
+    });
+    if (hitLimit) {
+      toast.info(`Tối đa ${MAX_TAGS_COUNT} thẻ từ khóa mỗi bài viết.`);
+    }
+  }, []);
+
+  const commitPendingTagDraft = React.useCallback(() => {
+    if (!tagDraft.trim()) return;
+    addTagsFromString(tagDraft);
+    setTagDraft('');
+  }, [tagDraft, addTagsFromString]);
+
+  const handleTagInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter' || e.key === ',' || e.key === ' ' || e.key === ';') {
+      if (tagDraft.trim()) {
+        e.preventDefault();
+        commitPendingTagDraft();
+      } else if (e.key === ' ' || e.key === ',') {
+        e.preventDefault();
+      }
+    } else if (e.key === 'Tab' && tagDraft.trim()) {
+      commitPendingTagDraft();
+    } else if (e.key === 'Backspace' && !tagDraft && tags.length > 0) {
+      setTags((prev) => prev.slice(0, -1));
     }
   };
+
+  const handleTagInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const val = e.target.value;
+    if (/[\s,;]/.test(val)) {
+      addTagsFromString(val);
+      setTagDraft('');
+    } else {
+      setTagDraft(val);
+    }
+  };
+
+  const handleRemoveTag = (target: string) => {
+    setTags((prev) => prev.filter((t) => t !== target));
+  };
+
+  const processFiles = React.useCallback(
+    (fileList: FileList | File[]) => {
+      setErrorMsg(null);
+      setUploadErrorMsg(null);
+      const filesArray = Array.from(fileList);
+      if (filesArray.length === 0) return;
+
+      if (images.length + filesArray.length > MAX_IMAGES_COUNT) {
+        const msg = `Chỉ được đính kèm tối đa ${MAX_IMAGES_COUNT} ảnh.`;
+        setUploadErrorMsg(msg);
+        toast.error(msg);
+        return;
+      }
+
+      for (const file of filesArray) {
+        if (!file.type.startsWith('image/')) {
+          const msg = `Tệp "${file.name}" không phải định dạng ảnh hợp lệ (JPG, PNG, WEBP).`;
+          setUploadErrorMsg(msg);
+          toast.error(msg);
+          continue;
+        }
+        if (file.size > MAX_FILE_SIZE_BYTES) {
+          const msg = `Ảnh "${file.name}" (${formatFileSize(file.size)}) vượt quá giới hạn 5MB.`;
+          setUploadErrorMsg(msg);
+          toast.error(msg);
+          continue;
+        }
+
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const result = ev.target?.result;
+          if (typeof result === 'string') {
+            setImages((prev) => [
+              ...prev,
+              {
+                id: `img-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+                name: file.name,
+                sizeBytes: file.size,
+                dataUrl: result,
+                file,
+              },
+            ]);
+          }
+        };
+        reader.readAsDataURL(file);
+      }
+    },
+    [images.length]
+  );
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
@@ -816,21 +894,6 @@ export function ForumAskQuestionModal({
     }
   };
 
-  const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
-    const items = e.clipboardData?.items;
-    if (!items) return;
-    const imageFiles: File[] = [];
-    for (let i = 0; i < items.length; i++) {
-      if (items[i].type.startsWith('image/')) {
-        const file = items[i].getAsFile();
-        if (file) imageFiles.push(file);
-      }
-    }
-    if (imageFiles.length > 0) {
-      processFiles(imageFiles);
-    }
-  };
-
   const handleRemoveImage = (id: string) => {
     setImages((prev) => prev.filter((item) => item.id !== id));
   };
@@ -838,8 +901,8 @@ export function ForumAskQuestionModal({
   const resetForm = () => {
     setTitle('');
     setContent('');
-    setChapterName('');
-    setTagsInput('');
+    setTags([]);
+    setTagDraft('');
     setImages([]);
     setErrorMsg(null);
     setUploadErrorMsg(null);
@@ -853,64 +916,75 @@ export function ForumAskQuestionModal({
     const authState = useAuthStore.getState();
     if (!authState.isAuthenticated || !authState.user?.id) {
       const msg = isEditMode
-        ? 'Vui lòng đăng nhập tài khoản để chỉnh sửa bài viết.'
-        : 'Vui lòng đăng nhập tài khoản để đăng câu hỏi trên Diễn đàn.';
+        ? 'Vui lòng đăng nhập để chỉnh sửa bài viết.'
+        : 'Vui lòng đăng nhập để viết bài mới.';
       setErrorMsg(msg);
       toast.error(msg);
       return;
     }
 
-    if (!title.trim() || title.trim().length < 8) {
-      setErrorMsg('Vui lòng nhập tiêu đề câu hỏi rõ ràng (tối thiểu 8 ký tự).');
+    const mergedTags = Array.from(
+      new Set([...tags, ...parsePendingTags(tagDraft)])
+    ).slice(0, MAX_TAGS_COUNT);
+    if (tagDraft.trim()) {
+      setTags(mergedTags);
+      setTagDraft('');
+    }
+
+    if (!title.trim() || title.trim().length < 5) {
+      setErrorMsg('Vui lòng nhập tiêu đề bài viết (tối thiểu 5 ký tự).');
       return;
     }
 
-    if (!content.trim() && images.length === 0) {
-      setErrorMsg('Vui lòng nhập nội dung câu hỏi hoặc đính kèm ảnh chụp đề bài.');
+    if ((!content.trim() || content.trim().length < 10) && images.length === 0) {
+      setErrorMsg('Vui lòng nhập nội dung bài viết (tối thiểu 10 ký tự) hoặc đính kèm ảnh.');
       return;
     }
 
     setIsSubmitting(true);
 
-    // Upload danh sách ảnh lên Cloudinary (hoặc qua Backend API /api/v1/forum/upload)
     const uploadedUrls = await Promise.all(
       images.map((imgItem) => uploadForumImageToCloud(imgItem))
     );
 
-    const parsedTags = tagsInput
-      .split(',')
-      .map((t) => t.trim().replace(/^#/, ''))
-      .filter(Boolean);
+    const topicMeta = FORUM_TOPIC_MAP[topic];
+    const effectiveSubject = isChatTopic ? 'Tám Chuyện' : subject;
+    const effectiveGrade = isChatTopic ? 12 : grade;
+    const finalContent =
+      content.trim().length >= 10
+        ? content.trim()
+        : `${content.trim() || title.trim()} (đính kèm hình ảnh)`;
 
     const finalTags =
-      parsedTags.length > 0
-        ? parsedTags
-        : [subject, `Khối ${grade}`, ...(chapterName.trim() ? [chapterName.trim()] : ['Hỏi bài'])];
+      mergedTags.length > 0
+        ? mergedTags
+        : [
+            topic === 'QA'
+              ? 'hoibai'
+              : topic === 'STRESS'
+                ? 'muathi'
+                : topic === 'SHARE'
+                  ? 'chiase'
+                  : 'tamchuyen',
+          ];
 
     const payload: CreateForumPostPayload = {
       title: title.trim(),
-      content: content.trim(),
-      subject,
-      grade,
-      chapter_name: chapterName.trim() || undefined,
+      content: finalContent,
+      subject: effectiveSubject,
+      grade: effectiveGrade,
+      chapter_name: topicMeta.chapterValue,
       tags: finalTags,
       attachments: uploadedUrls,
     };
 
     if (isEditMode && editingPost) {
       const targetPostId = editingPost.id || editingPost.slug || '';
-      const result = await forumService.updatePost(
-        targetPostId,
-        payload,
-        editingPost
-      );
+      const result = await forumService.updatePost(targetPostId, payload, editingPost);
       setIsSubmitting(false);
 
       if (!result.ok) {
-        setErrorMsg(
-          result.message ||
-            'Không thể cập nhật bài viết. Vui lòng thử lại sau.'
-        );
+        setErrorMsg(result.message || 'Không thể cập nhật bài viết. Vui lòng thử lại sau.');
         return;
       }
 
@@ -928,13 +1002,12 @@ export function ForumAskQuestionModal({
 
     if (!result.ok) {
       setErrorMsg(
-        result.message ||
-          'Không thể gửi câu hỏi lên máy chủ API (/api/v1/forum/posts). Vui lòng kiểm tra kết nối Backend.'
+        result.message || 'Không thể đăng bài viết lên máy chủ. Vui lòng thử lại sau.'
       );
       return;
     }
 
-    toast.success('Đăng câu hỏi thành công!');
+    toast.success('Đã đăng bài vào Góc Tám Chuyện!');
     if (result.post && onPostCreated) {
       onPostCreated(result.post);
     }
@@ -947,413 +1020,391 @@ export function ForumAskQuestionModal({
     <Dialog
       isOpen={isOpen}
       onClose={onClose}
-      maxWidth="4xl"
+      maxWidth="2xl"
+      className="bg-white dark:bg-[#131B27] border-[#E7E1D5] dark:border-slate-800 rounded-3xl"
       title={
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-[#00B8DD]/15 text-[#007D99] dark:text-[#00B8DD] flex items-center justify-center">
-            {isEditMode ? <Edit3 className="w-4 h-4" /> : <Sigma className="w-4 h-4" />}
+          <div className="w-8 h-8 rounded-xl bg-[#00A8CC]/12 text-[#0C7C98] dark:text-[#22C3E6] flex items-center justify-center">
+            {isEditMode ? <Edit3 className="w-4 h-4" /> : <PenLine className="w-4 h-4" />}
           </div>
-          <div>
-            <span className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
-              {isEditMode ? 'Chỉnh Sửa Bài Viết' : 'Đặt Câu Hỏi Thảo Luận Mới'}
-            </span>
-          </div>
+          <span className="text-base sm:text-lg font-extrabold text-[#1D2B3A] dark:text-[#F2EEE6] tracking-tight">
+            {isEditMode ? 'Chỉnh sửa bài viết' : 'Viết bài mới vào Góc Tám Chuyện'}
+          </span>
         </div>
       }
     >
       <form onSubmit={handleSubmit} className="space-y-4 py-1 px-0.5 text-xs">
-        {/* Thông báo lỗi nếu có */}
         {errorMsg && (
-          <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 flex items-start gap-2.5 font-semibold animate-in fade-in">
+          <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 flex items-start gap-2.5 font-semibold">
             <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
             <span>{errorMsg}</span>
           </div>
         )}
 
-        {/* Hàng 1: Chọn Môn học, Khối lớp (10-11-12) & Chương / Chủ đề */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        {/* 1. Tiêu đề bài viết */}
+        <div>
+          <div className="flex items-center justify-between mb-1.5">
+            <label
+              htmlFor="forum-post-title"
+              className="font-bold text-[#475569] dark:text-slate-300 text-[12.5px]"
+            >
+              Tiêu đề bài viết <span className="text-rose-500">*</span>
+            </label>
+            <span className="text-[11px] font-semibold text-[#727E8C] dark:text-slate-400 tabular-nums">
+              {title.length} / 200 ký tự
+            </span>
+          </div>
+          <input
+            id="forum-post-title"
+            type="text"
+            required
+            maxLength={200}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            className="w-full px-3.5 py-2.5 rounded-xl border border-[#E7E1D5] dark:border-slate-700/80 bg-[#FCFBF8] dark:bg-[#17202E] text-[#1D2B3A] dark:text-[#F2EEE6] text-sm font-semibold focus:outline-none focus:border-[#00A8CC] focus:ring-2 focus:ring-[#00A8CC]/20 transition-all"
+          />
+        </div>
+
+        {/* 2. Chủ đề (+ Môn / Khối lớp khi không phải Tám chuyện) */}
+        <div
+          className={cn(
+            'grid gap-3',
+            isChatTopic ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-3'
+          )}
+        >
           <div>
-            <label className="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 mb-1.5">
-              <BookOpen className="w-3.5 h-3.5 text-[#00B8DD]" />
-              <span>Môn Học *</span>
+            <label
+              htmlFor="forum-post-topic"
+              className="block font-bold text-[#475569] dark:text-slate-300 text-[12.5px] mb-1.5"
+            >
+              Chủ đề <span className="text-rose-500">*</span>
             </label>
             <select
-              value={subject}
-              onChange={(e) => setSubject(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white text-xs font-bold focus:outline-none focus:border-[#00B8DD] focus:ring-2 focus:ring-[#00B8DD]/40 cursor-pointer transition-colors"
+              id="forum-post-topic"
+              value={topic}
+              onChange={(e) => {
+                const next = e.target.value as ForumTopicKey;
+                setTopic(next);
+                if (next === 'QA') {
+                  setShowKatexBar(true);
+                  if (subject === 'Chuyện chung') setSubject('Toán Học');
+                }
+              }}
+              className="w-full h-10 px-3 rounded-xl border border-[#E7E1D5] dark:border-slate-700/80 bg-[#FCFBF8] dark:bg-[#17202E] text-[#1D2B3A] dark:text-[#F2EEE6] text-[13px] font-semibold focus:outline-none focus:border-[#00A8CC] focus:ring-2 focus:ring-[#00A8CC]/20 cursor-pointer transition-all"
             >
-              {SUBJECT_OPTIONS.map((s) => (
-                <option key={s} value={s}>
-                  {s}
+              {FORUM_TOPICS.map((t) => (
+                <option key={t.key} value={t.key}>
+                  {t.composerLabel}
                 </option>
               ))}
             </select>
           </div>
 
-          <div>
-            <label className="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 mb-1.5">
-              <GraduationCap className="w-3.5 h-3.5 text-[#00B8DD]" />
-              <span>Khối Lớp *</span>
-            </label>
-            <select
-              value={grade}
-              onChange={(e) => setGrade(Number(e.target.value))}
-              className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white text-xs font-bold focus:outline-none focus:border-[#00B8DD] focus:ring-2 focus:ring-[#00B8DD]/40 cursor-pointer transition-colors"
-            >
-              <option value={12}>Khối 12 (Ôn thi Tốt nghiệp THPT)</option>
-              <option value={11}>Khối 11 (Chương trình GDPT 2018)</option>
-              <option value={10}>Khối 10 (Chương trình GDPT 2018)</option>
-            </select>
-          </div>
+          {!isChatTopic && (
+            <>
+              <div>
+                <label
+                  htmlFor="forum-post-subject"
+                  className="block font-bold text-[#475569] dark:text-slate-300 text-[12.5px] mb-1.5"
+                >
+                  Môn / Lĩnh vực
+                </label>
+                <select
+                  id="forum-post-subject"
+                  value={subject}
+                  onChange={(e) => setSubject(e.target.value)}
+                  className="w-full h-10 px-3 rounded-xl border border-[#E7E1D5] dark:border-slate-700/80 bg-[#FCFBF8] dark:bg-[#17202E] text-[#1D2B3A] dark:text-[#F2EEE6] text-[13px] font-semibold focus:outline-none focus:border-[#00A8CC] focus:ring-2 focus:ring-[#00A8CC]/20 cursor-pointer transition-all"
+                >
+                  {SUBJECT_OPTIONS.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-          <div>
-            <label className="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 mb-1.5">
-              <Tag className="w-3.5 h-3.5 text-[#00B8DD]" />
-              <span>Chuyên đề / Tags (cách bởi dấu phẩy)</span>
-            </label>
-            <input
-              type="text"
-              value={tagsInput}
-              onChange={(e) => setTagsInput(e.target.value)}
-              placeholder="VD: Cực trị hàm số, Tích phân, Oxyz..."
-              className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white text-xs font-medium focus:outline-none focus:border-[#00B8DD] focus:ring-2 focus:ring-[#00B8DD]/40 transition-colors"
-            />
-          </div>
+              <div>
+                <label
+                  htmlFor="forum-post-grade"
+                  className="block font-bold text-[#475569] dark:text-slate-300 text-[12.5px] mb-1.5"
+                >
+                  Khối lớp
+                </label>
+                <select
+                  id="forum-post-grade"
+                  value={grade}
+                  onChange={(e) => setGrade(Number(e.target.value))}
+                  className="w-full h-10 px-3 rounded-xl border border-[#E7E1D5] dark:border-slate-700/80 bg-[#FCFBF8] dark:bg-[#17202E] text-[#1D2B3A] dark:text-[#F2EEE6] text-[13px] font-semibold focus:outline-none focus:border-[#00A8CC] focus:ring-2 focus:ring-[#00A8CC]/20 cursor-pointer transition-all"
+                >
+                  {GRADE_OPTIONS.map((g) => (
+                    <option key={g} value={g}>
+                      Lớp {g}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </>
+          )}
         </div>
 
-        {/* Hàng 2: Tiêu đề câu hỏi */}
+        {/* 3. Thẻ từ khóa (#tag) tương tác chuẩn SEO */}
         <div>
           <div className="flex items-center justify-between mb-1.5">
-            <label className="font-bold text-slate-700 dark:text-slate-300">
-              Tiêu Đề Câu Hỏi * <span className="text-slate-400 font-normal">(Hỗ trợ công thức $...$)</span>
+            <label
+              htmlFor="forum-post-tags"
+              className="font-bold text-[#475569] dark:text-slate-300 text-[12.5px]"
+            >
+              Thẻ từ khóa (#tag) <span className="text-rose-500">*</span>
             </label>
-            <span className="text-[11px] text-slate-400">{title.length}/200</span>
-          </div>
-          <input
-            ref={titleInputRef}
-            type="text"
-            required
-            maxLength={200}
-            value={title}
-            onFocus={() => setActiveField('title')}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="Ví dụ: Tìm m để hàm số $y = x^3 - 3mx^2 + 1$ đồng biến trên khoảng $(0; +\infty)$"
-            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white text-xs sm:text-sm font-semibold focus:outline-none focus:border-[#00B8DD] focus:ring-2 focus:ring-[#00B8DD]/40 transition-colors"
-          />
-        </div>
-
-        {/* ── TASK #12: THANH CÔNG CỤ CHÈN NHANH CÔNG THỨC THEO MÔN HỌC & KHỐI LỚP ── */}
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/90 p-3 space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-[#00B8DD]" />
-              <span className="font-bold text-slate-700 dark:text-slate-200 text-xs">
-                Thanh Công Cụ Chèn Nhanh ({subject} • Tới Khối {grade}):
-              </span>
-              <Badge
-                variant="outline"
-                className="text-[10px] border-[#00B8DD]/40 text-[#007D99] dark:text-[#00B8DD]"
-              >
-                {visibleToolbarItems.length} mẫu công thức phù hợp
-              </Badge>
-            </div>
-
-            {/* Chế độ hiển thị khung soạn thảo & Live Preview */}
-            <div className="flex items-center gap-1 bg-slate-200/70 dark:bg-slate-800 p-0.5 rounded-lg text-[11px]">
-              <button
-                type="button"
-                onClick={() => setEditorMode('split')}
-                className={cn(
-                  'px-2.5 py-1 rounded-md font-bold transition-all cursor-pointer flex items-center gap-1',
-                  editorMode === 'split'
-                    ? 'bg-white dark:bg-slate-900 text-[#007D99] dark:text-[#00B8DD] shadow-xs'
-                    : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
-                )}
-              >
-                <Columns className="w-3 h-3" /> Song song
-              </button>
-              <button
-                type="button"
-                onClick={() => setEditorMode('write')}
-                className={cn(
-                  'px-2.5 py-1 rounded-md font-bold transition-all cursor-pointer flex items-center gap-1',
-                  editorMode === 'write'
-                    ? 'bg-white dark:bg-slate-900 text-[#007D99] dark:text-[#00B8DD] shadow-xs'
-                    : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
-                )}
-              >
-                <Edit3 className="w-3 h-3" /> Chỉ soạn thảo
-              </button>
-              <button
-                type="button"
-                onClick={() => setEditorMode('preview')}
-                className={cn(
-                  'px-2.5 py-1 rounded-md font-bold transition-all cursor-pointer flex items-center gap-1',
-                  editorMode === 'preview'
-                    ? 'bg-white dark:bg-slate-900 text-[#007D99] dark:text-[#00B8DD] shadow-xs'
-                    : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
-                )}
-              >
-                <Eye className="w-3 h-3" /> Xem trước
-              </button>
-            </div>
-          </div>
-
-          {/* Danh sách nút bấm chèn nhanh theo Môn học & Khối lớp */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            {visibleToolbarItems.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                title={`${item.name} (Lớp ${item.minGrade}): ${item.latex}`}
-                onClick={() => handleInsertLatex(item)}
-                className="group inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-[#00B8DD]/10 dark:hover:bg-[#00B8DD]/20 border border-slate-200 dark:border-slate-700 hover:border-[#00B8DD] text-slate-700 dark:text-slate-200 hover:text-[#007D99] dark:hover:text-[#00B8DD] transition-all cursor-pointer shadow-2xs"
-              >
-                <span className="font-mono font-bold text-xs text-[#007D99] dark:text-[#00B8DD]">
-                  {item.label}
-                </span>
-                <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white">
-                  {item.name}
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* ── TASK #11: KHUNG SOẠN THẢO + LIVE KATEX PREVIEW TRỰC TIẾP ── */}
-        <div
-          className={cn(
-            'grid gap-3.5',
-            editorMode === 'split' ? 'grid-cols-1 lg:grid-cols-2' : 'grid-cols-1'
-          )}
-        >
-          {/* Cột Trái: Khung nhập văn bản & mã LaTeX */}
-          {(editorMode === 'split' || editorMode === 'write') && (
-            <div className="space-y-1.5 flex flex-col">
-              <div className="flex items-center justify-between">
-                <label className="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                  <Edit3 className="w-3.5 h-3.5 text-[#00B8DD]" />
-                  <span>Nội Dung Đề Bài &amp; Chỗ Đang Vướng Mắc *</span>
-                </label>
-                <span className="text-[11px] text-slate-400">Hỗ trợ dán ảnh (Ctrl+V)</span>
-              </div>
-              <textarea
-                ref={textareaRef}
-                rows={7}
-                value={content}
-                onFocus={() => setActiveField('content')}
-                onChange={(e) => setContent(e.target.value)}
-                onPaste={handlePaste}
-                placeholder={
-                  'Nhập đề bài hoặc bấm nút trên thanh công cụ để chèn công thức theo đúng môn học và khối lớp...\n\nVí dụ: Giải phương trình $\\sqrt{2x + 1} = x - 1$'
-                }
-                className="w-full flex-1 p-3.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs sm:text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#00B8DD] font-sans resize-y min-h-[170px]"
-              />
-            </div>
-          )}
-
-          {/* Cột Phải: Khung Xem Trước Trực Tiếp (Live KaTeX Preview) */}
-          {(editorMode === 'split' || editorMode === 'preview') && (
-            <div className="space-y-1.5 flex flex-col">
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-[#007D99] dark:text-[#00B8DD] flex items-center gap-1.5">
-                  <Eye className="w-3.5 h-3.5" />
-                  <span>Xem Trước Trực Tiếp (Live KaTeX Preview)</span>
-                </span>
-                <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 text-[10px]">
-                  Render thời gian thực
-                </Badge>
-              </div>
-              <div className="w-full flex-1 p-4 rounded-xl border-2 border-dashed border-[#00B8DD]/35 bg-[#E6F8FC]/20 dark:bg-slate-900/80 min-h-[170px] max-h-[260px] overflow-y-auto space-y-2.5">
-                {title.trim() || content.trim() ? (
-                  <>
-                    {title.trim() && (
-                      <div className="pb-2 border-b border-slate-200/80 dark:border-slate-800">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
-                          Tiêu đề:
-                        </span>
-                        <h4 className="text-sm font-bold text-slate-900 dark:text-white leading-snug">
-                          <MathRenderer text={title} inline />
-                        </h4>
-                      </div>
-                    )}
-                    {content.trim() ? (
-                      <div className="text-xs sm:text-sm text-slate-800 dark:text-slate-200 leading-relaxed whitespace-pre-wrap">
-                        <MathRenderer text={content} />
-                      </div>
-                    ) : (
-                      <p className="text-xs text-slate-400 italic">
-                        Nội dung chi tiết sẽ hiển thị công thức Toán tại đây...
-                      </p>
-                    )}
-                  </>
-                ) : (
-                  <div className="h-full flex flex-col items-center justify-center text-center py-6 text-slate-400 space-y-1.5">
-                    <Sigma className="w-7 h-7 text-[#00B8DD]/50" />
-                    <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                      Khung xem trước công thức ({subject} - Khối {grade})
-                    </p>
-                    <p className="text-[11px] max-w-xs">
-                      Khi em gõ hoặc bấm nút chèn công thức ở bên trái, biểu thức sẽ được render đẹp mắt ngay lập tức tại đây.
-                    </p>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* ── TASK #11: ĐÍNH KÈM ẢNH CHỤP ĐỀ BÀI / VỞ NHÁP (<= 5MB) ── */}
-        <div className="space-y-2.5">
-          <div className="flex items-center justify-between">
-            <label className="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-              <ImageIcon className="w-3.5 h-3.5 text-[#00B8DD]" />
-              <span>Đính Kèm Ảnh Chụp Đề Bài Giấy / Vở Nháp (Tối đa 5MB/ảnh)</span>
-            </label>
-            <span className="text-[11px] font-semibold text-slate-400">
-              Đã chọn {images.length}/{MAX_IMAGES_COUNT} ảnh
+            <span className="text-[11px] font-semibold text-[#727E8C] dark:text-slate-400 tabular-nums">
+              {displayedTagCount} / {MAX_TAGS_COUNT} thẻ
             </span>
           </div>
 
           <div
-            onDragOver={(e) => {
-              e.preventDefault();
-              setIsDraggingOver(true);
-            }}
-            onDragLeave={() => setIsDraggingOver(false)}
-            onDrop={handleDrop}
-            onClick={() => fileInputRef.current?.click()}
-            className={cn(
-              'p-4 rounded-2xl border-2 border-dashed transition-all cursor-pointer flex flex-col sm:flex-row items-center justify-between gap-3',
-              isDraggingOver
-                ? 'border-[#00B8DD] bg-[#00B8DD]/10'
-                : 'border-slate-300 dark:border-slate-700 hover:border-[#00B8DD] bg-slate-50/60 dark:bg-slate-900/50'
-            )}
+            onClick={() => tagInputRef.current?.focus()}
+            className="flex flex-wrap items-center gap-1.5 px-2.5 py-2 min-h-[44px] rounded-xl border border-[#E7E1D5] dark:border-slate-700/80 bg-[#FCFBF8] dark:bg-[#17202E] focus-within:border-[#00A8CC] focus-within:ring-2 focus-within:ring-[#00A8CC]/20 transition-all cursor-text"
           >
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/png,image/jpeg,image/webp,image/gif"
-              multiple
-              className="hidden"
-              onChange={handleFileChange}
-            />
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-[#00B8DD]/15 text-[#007D99] dark:text-[#00B8DD] flex items-center justify-center shrink-0">
-                <Upload className="w-5 h-5" />
-              </div>
-              <div>
-                <p className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                  Bấm để tải ảnh lên hoặc kéo thả ảnh chụp đề bài vào đây
-                </p>
-                <p className="text-[11px] text-slate-500">
-                  Hỗ trợ ảnh JPG, PNG, WEBP rõ nét • Dung lượng tối đa <strong>&lt;= 5MB</strong> mỗi ảnh
-                </p>
-              </div>
-            </div>
+            {tags.map((tag) => (
+              <span
+                key={tag}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#00A8CC]/10 dark:bg-[#22C3E6]/15 border border-[#00A8CC]/25 text-[#0C7C98] dark:text-[#67E0FA] text-xs font-bold"
+              >
+                <span>#{tag}</span>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleRemoveTag(tag);
+                  }}
+                  aria-label={`Xóa tag ${tag}`}
+                  className="opacity-70 hover:opacity-100 cursor-pointer"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            ))}
 
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={(e) => {
-                e.stopPropagation();
-                fileInputRef.current?.click();
-              }}
-              className="rounded-xl text-xs font-bold border-slate-300 dark:border-slate-700 shrink-0"
-            >
-              Chọn Ảnh Đề Bài
-            </Button>
+            <input
+              ref={tagInputRef}
+              id="forum-post-tags"
+              type="text"
+              value={tagDraft}
+              onChange={handleTagInputChange}
+              onKeyDown={handleTagInputKeyDown}
+              onBlur={commitPendingTagDraft}
+              placeholder={
+                tags.length === 0
+                  ? 'Nhập tag rồi Space / Enter (vd: #drama, #muathi)...'
+                  : 'Thêm tag...'
+              }
+              className="flex-1 min-w-[120px] bg-transparent border-none outline-none text-[13px] text-[#1D2B3A] dark:text-[#F2EEE6] placeholder:text-[#727E8C] dark:placeholder:text-slate-500 px-1 py-0.5"
+            />
+
+            {pendingDraftTags.length > 0 && tags.length < MAX_TAGS_COUNT && (
+              <button
+                type="button"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  commitPendingTagDraft();
+                  tagInputRef.current?.focus();
+                }}
+                className="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg bg-[#00A8CC] hover:bg-[#0092B3] text-white text-[11.5px] font-bold cursor-pointer shrink-0 transition-colors"
+              >
+                <Plus className="w-3 h-3" />
+                <span>Thêm</span>
+              </button>
+            )}
           </div>
 
-          {/* Cảnh báo ngay tại khung upload khi chọn ảnh vượt quá 5MB hoặc sai định dạng */}
+          <div className="flex flex-wrap items-center gap-1.5 mt-2">
+            <span className="text-[11px] font-semibold text-[#727E8C] dark:text-slate-400">
+              Gợi ý nhanh:
+            </span>
+            {SUGGESTED_TAGS.map((sug) => {
+              const alreadyAdded = tags.includes(sug);
+              return (
+                <button
+                  key={sug}
+                  type="button"
+                  disabled={alreadyAdded}
+                  onClick={() => addTagsFromString(sug)}
+                  className={cn(
+                    'px-2 py-0.5 rounded-md text-[11px] font-semibold border border-dashed transition-colors cursor-pointer',
+                    alreadyAdded
+                      ? 'border-[#00A8CC]/30 bg-[#00A8CC]/10 text-[#0C7C98] dark:text-[#67E0FA] opacity-60 cursor-default'
+                      : 'border-[#D6CEBE] dark:border-slate-700 bg-white dark:bg-[#131B27] text-[#727E8C] dark:text-slate-400 hover:border-[#00A8CC] hover:text-[#0C7C98] dark:hover:text-[#67E0FA]'
+                  )}
+                >
+                  + #{sug}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* 4. Nội dung bài viết + Live Inline KaTeX Editor */}
+        <div
+          onDragOver={(e) => {
+            e.preventDefault();
+            setIsDraggingOver(true);
+          }}
+          onDragLeave={() => setIsDraggingOver(false)}
+          onDrop={handleDrop}
+          className="space-y-2"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span
+                onClick={() => editorRef.current?.focus()}
+                className="font-bold text-[#475569] dark:text-slate-300 text-[12.5px] cursor-pointer"
+              >
+                Nội dung <span className="text-rose-500">*</span>
+              </span>
+
+              <button
+                type="button"
+                onClick={() => setShowKatexBar((prev) => !prev)}
+                className={cn(
+                  'inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border text-xs font-bold transition-all cursor-pointer',
+                  showKatexBar
+                    ? 'border-[#00A8CC]/35 bg-[#00A8CC]/12 text-[#0C7C98] dark:text-[#67E0FA]'
+                    : 'border-[#E7E1D5] dark:border-slate-700 bg-white dark:bg-[#17202E] text-[#475569] dark:text-slate-300 hover:border-[#00A8CC]/45 hover:text-[#0C7C98]'
+                )}
+              >
+                <Sigma className="w-3.5 h-3.5" />
+                <span>KaTeX</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-[#E7E1D5] dark:border-slate-700 bg-white dark:bg-[#17202E] text-[#475569] dark:text-slate-300 hover:border-[#00A8CC]/45 hover:text-[#0C7C98] dark:hover:text-[#67E0FA] text-xs font-bold transition-all cursor-pointer"
+              >
+                <ImageIcon className="w-3.5 h-3.5" />
+                <span>Đính ảnh</span>
+                {images.length > 0 && (
+                  <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-[#00A8CC]/15 text-[#0C7C98] dark:text-[#67E0FA]">
+                    {images.length}/{MAX_IMAGES_COUNT}
+                  </span>
+                )}
+              </button>
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif"
+                multiple
+                className="hidden"
+                onChange={handleFileChange}
+              />
+            </div>
+
+            <span className="text-[11px] text-[#727E8C] dark:text-slate-500 hidden sm:inline">
+              Hỗ trợ dán ảnh (Ctrl+V) · Kéo thả ảnh (&lt;= 5MB)
+            </span>
+          </div>
+
+          {showKatexBar && (
+            <div className="rounded-xl bg-[#00A8CC]/8 dark:bg-[#22C3E6]/10 border border-[#00A8CC]/25 p-2.5 space-y-2">
+              <p className="text-[11.5px] font-semibold text-[#0C7C98] dark:text-[#67E0FA]">
+                Bấm chèn công thức — nhấn dấu cách để hiện bản hoàn chỉnh, đưa con trỏ quay lại để sửa:
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {visibleToolbarItems.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    title={`${item.name}: ${item.latex}`}
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      editorRef.current?.insertLatex(item.latex);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-[#131B27] border border-[#00A8CC]/25 text-[#0C7C98] dark:text-[#67E0FA] hover:bg-[#00A8CC] hover:text-white text-xs font-bold transition-colors cursor-pointer"
+                  >
+                    <span className="font-mono">{item.label}</span>
+                    <span className="font-semibold opacity-80">{item.name}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <LiveKatexEditor
+            ref={editorRef}
+            value={content}
+            onChange={setContent}
+            onPasteImages={processFiles}
+            className={cn(isDraggingOver && 'border-[#00A8CC] ring-2 ring-[#00A8CC]/25')}
+          />
+
           {uploadErrorMsg && (
-            <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 flex items-center justify-between gap-2 text-xs font-bold animate-in fade-in">
+            <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 flex items-center justify-between gap-2 text-xs font-semibold">
               <div className="flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                <AlertCircle className="w-4 h-4 shrink-0" />
                 <span>{uploadErrorMsg}</span>
               </div>
               <button
                 type="button"
                 onClick={() => setUploadErrorMsg(null)}
-                className="p-1 rounded-lg hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-500 cursor-pointer"
+                className="p-1 rounded-lg hover:bg-rose-100 dark:hover:bg-rose-900/50 cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
             </div>
           )}
 
-          {/* Danh sách preview các ảnh đã đính kèm */}
           {images.length > 0 && (
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
+            <div className="flex flex-wrap gap-2.5 pt-1">
               {images.map((img) => (
                 <div
                   key={img.id}
-                  className="relative group rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-900 p-1.5 flex flex-col gap-1.5"
+                  className="relative w-24 h-18 rounded-xl overflow-hidden border border-[#E7E1D5] dark:border-slate-700 bg-[#F3EFE6] dark:bg-slate-900 shrink-0"
                 >
-                  <div className="relative h-24 w-full rounded-lg overflow-hidden bg-slate-950/10">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={img.dataUrl}
-                      alt={img.name}
-                      className="w-full h-full object-cover"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveImage(img.id)}
-                      className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-rose-600 text-white flex items-center justify-center shadow-md hover:bg-rose-700 transition-colors cursor-pointer"
-                      title="Xóa ảnh này"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                  <div className="px-1 flex items-center justify-between text-[10px] text-slate-500">
-                    <span className="truncate font-semibold max-w-[100px]">{img.name}</span>
-                    <span className="text-emerald-600 dark:text-emerald-400 font-bold shrink-0">
-                      {img.sizeBytes > 0 ? formatFileSize(img.sizeBytes) : 'Đã lưu'}
-                    </span>
-                  </div>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={img.dataUrl}
+                    alt={img.name}
+                    className="w-full h-full object-cover"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveImage(img.id)}
+                    className="absolute top-1 right-1 w-5 h-5 rounded-full bg-slate-900/80 text-white flex items-center justify-center hover:bg-rose-600 transition-colors cursor-pointer"
+                    title="Xóa ảnh"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
                 </div>
               ))}
             </div>
           )}
         </div>
 
-        {/* Footer nút hành động */}
-        <div className="flex items-center justify-between gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
-          <div className="hidden sm:flex items-center gap-1.5 text-[11px] text-slate-500">
-            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-            <span>
-              {isEditMode
-                ? 'Nội dung sau khi lưu sẽ được cập nhật ngay trên Diễn đàn.'
-                : 'Câu hỏi rõ ràng giúp thầy cô và bạn bè giải đáp nhanh gấp 3 lần!'}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2.5 ml-auto">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={onClose}
-              className="rounded-xl border-slate-300 dark:border-slate-700 text-xs font-bold"
-            >
-              Hủy Bỏ
-            </Button>
-            <Button
-              type="submit"
-              isLoading={isSubmitting}
-              leftIcon={
-                isEditMode ? (
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                ) : (
-                  <Send className="w-3.5 h-3.5" />
-                )
-              }
-              className="bg-[#00B8DD] hover:bg-[#009bbd] text-white font-bold rounded-xl text-xs px-5 shadow-md shadow-[#00B8DD]/25"
-            >
-              {isEditMode ? 'Lưu Thay Đổi' : 'Đăng Câu Hỏi Lên Diễn Đàn'}
-            </Button>
-          </div>
+        {/* Footer */}
+        <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#E7E1D5] dark:border-slate-800">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onClose}
+            className="rounded-xl border-[#D6CEBE] dark:border-slate-700 text-xs font-bold"
+          >
+            Hủy
+          </Button>
+          <Button
+            type="submit"
+            isLoading={isSubmitting}
+            leftIcon={
+              isEditMode ? (
+                <CheckCircle2 className="w-3.5 h-3.5" />
+              ) : (
+                <Send className="w-3.5 h-3.5" />
+              )
+            }
+            className="bg-gradient-to-br from-[#00B8DD] to-[#0092B3] hover:opacity-95 text-white font-bold rounded-xl text-xs px-5 shadow-md shadow-[#00A8CC]/25"
+          >
+            {isEditMode ? 'Lưu thay đổi' : 'Đăng bài ngay'}
+          </Button>
         </div>
       </form>
     </Dialog>
