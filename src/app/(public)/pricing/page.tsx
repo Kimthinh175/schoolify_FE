@@ -274,6 +274,13 @@ export default function PricingPage() {
   const [awardedBonus, setAwardedBonus] = React.useState<number>(0);
   const [expandedFaq, setExpandedFaq] = React.useState<number | null>(null);
 
+  // Voucher (nhận từ Cửa hàng đổi quà) cho gói tháng 50K / 100K
+  const [voucherInputs, setVoucherInputs] = React.useState<Record<string, string>>({});
+  const [appliedVouchers, setAppliedVouchers] = React.useState<
+    Record<string, { code: string; discountPct: number; finalPrice: number }>
+  >({});
+  const [checkingVoucherId, setCheckingVoucherId] = React.useState<string | null>(null);
+
   // State cho Máy Tính Tích Lũy Điểm (Calculator)
   const [calcDays, setCalcDays] = React.useState<number>(30);
 
@@ -349,6 +356,39 @@ export default function PricingPage() {
     }, 1500);
   };
 
+  const handleApplyVoucher = async (pkg: StudentPackage) => {
+    const code = (voucherInputs[pkg.id] || '').trim();
+    if (!code) {
+      toast.error('Vui lòng nhập mã voucher.');
+      return;
+    }
+    if (!user?.id) {
+      toast.error('Vui lòng đăng nhập để dùng voucher.');
+      return;
+    }
+    setCheckingVoucherId(pkg.id);
+    const res = await catalogService.validateVoucher(code, pkg.priceMonthly);
+    setCheckingVoucherId(null);
+    if (res.ok && res.data) {
+      const d = res.data;
+      setAppliedVouchers((prev) => ({
+        ...prev,
+        [pkg.id]: { code: d.code, discountPct: d.discountPct, finalPrice: d.finalPrice },
+      }));
+      toast.success(`Đã áp dụng voucher giảm ${d.discountPct}%.`);
+    } else {
+      toast.error(res.message || 'Voucher không hợp lệ.');
+    }
+  };
+
+  const removeVoucher = (pkgId: string) => {
+    setAppliedVouchers((prev) => {
+      const next = { ...prev };
+      delete next[pkgId];
+      return next;
+    });
+  };
+
   const handleSelectStudentPlan = async (pkg: StudentPackage) => {
     if (pkg.priceMonthly === 0) {
       toast.info('Bạn đang sử dụng gói Tân Binh Miễn Phí của Schoolify!');
@@ -362,6 +402,7 @@ export default function PricingPage() {
 
     const amount = isYearly ? pkg.priceYearly * 12 : pkg.priceMonthly;
     const packageName = `${pkg.name} (${isYearly ? '1 Năm' : '1 Tháng'})`;
+    const voucher = !isYearly ? appliedVouchers[pkg.id] : undefined;
 
     try {
       const res = await catalogService.createPayosPaymentLink({
@@ -370,6 +411,7 @@ export default function PricingPage() {
         packageName,
         amount,
         billingCycle: isYearly ? 'YEARLY' : 'MONTHLY',
+        voucherCode: voucher?.code,
         cancelUrl: typeof window !== 'undefined' ? `${window.location.origin}/pricing` : undefined,
         returnUrl: typeof window !== 'undefined' ? `${window.location.origin}/pricing` : undefined,
       });
@@ -377,9 +419,23 @@ export default function PricingPage() {
       if (res?.order?.id) {
         setActiveOrderId(res.order.id);
       }
-      if (res?.payos) {
+      if (!res) {
+        toast.error(
+          voucher
+            ? 'Không thể áp dụng voucher này. Vui lòng kiểm tra lại mã hoặc bỏ voucher.'
+            : 'Không thể tạo link thanh toán PayOS. Vui lòng thử lại sau.'
+        );
+        return;
+      }
+      if (res.payos) {
         setPayosData(res.payos);
-        startPolling(res.payos.orderCode, pkg);
+        // Voucher giảm 100%: gói đã được kích hoạt ngay, không cần quét QR
+        if (voucher && (res.payos as { status?: string }).status === 'PAID') {
+          removeVoucher(pkg.id);
+          onPaymentSuccess(pkg, (res as { bonusPointsAwarded?: number }).bonusPointsAwarded);
+        } else {
+          startPolling(res.payos.orderCode, pkg);
+        }
       }
     } catch (err) {
       console.error('Failed to create PayOS link:', err);
@@ -468,6 +524,7 @@ export default function PricingPage() {
           const isPopular = pkg.isPopular;
           const isVip = pkg.isVip;
           const price = isYearly ? pkg.priceYearly : pkg.priceMonthly;
+          const appliedVoucher = !isYearly && pkg.priceMonthly > 0 ? appliedVouchers[pkg.id] : undefined;
 
           return (
             <motion.div
@@ -536,15 +593,21 @@ export default function PricingPage() {
                           isVip ? 'text-white' : 'text-slate-900 dark:text-white'
                         )}
                       >
-                        {price === 0 ? 'Miễn Phí' : formatMoney(price)}
-                      </span>
+                         {price === 0 ? 'Miễn Phí' : formatMoney(appliedVoucher ? appliedVoucher.finalPrice : price)}
+                       </span>
                       {price > 0 && (
                         <span className={cn('text-xs font-medium', isVip ? 'text-white/85' : 'text-slate-500')}>
                           / tháng
                         </span>
                       )}
                     </div>
-                    {price > 0 && isYearly && (
+                     {appliedVoucher && (
+                       <p className={cn('text-[11px] font-semibold mt-1.5', isVip ? 'text-white/95' : 'text-[#007D99] dark:text-[#00B8DD]')}>
+                         <span className="line-through opacity-70 mr-1.5">{formatMoney(price)}</span>
+                         Voucher giảm {appliedVoucher.discountPct}%
+                       </p>
+                     )}
+                     {price > 0 && isYearly && (
                       <p className={cn('text-[11px] font-semibold mt-1.5', isVip ? 'text-white/95' : 'text-[#007D99] dark:text-[#00B8DD]')}>
                         Thanh toán {formatMoney(price * 12)}/năm • Tiết kiệm 20%
                       </p>
@@ -585,9 +648,74 @@ export default function PricingPage() {
                   </ul>
                 </div>
 
-                {/* CTA Button */}
-                <Button
-                  onClick={() => handleSelectStudentPlan(pkg)}
+                 {/* Ô nhập voucher (chỉ gói trả phí) */}
+                 {pkg.priceMonthly > 0 && (
+                   <div className="mb-3">
+                     {isYearly ? (
+                       <p className={cn('text-[11px]', isVip ? 'text-white/80' : 'text-slate-500 dark:text-slate-400')}>
+                         Voucher chỉ áp dụng khi chọn gói theo tháng.
+                       </p>
+                     ) : appliedVoucher ? (
+                       <div
+                         className={cn(
+                           'flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-semibold',
+                           isVip ? 'bg-white/15 text-white' : 'bg-[#00B8DD]/10 text-[#007D99] dark:text-[#00B8DD]'
+                         )}
+                       >
+                         <span className="flex items-center gap-1.5 min-w-0">
+                           <Check className="w-3.5 h-3.5 shrink-0" />
+                           <span className="truncate font-mono">{appliedVoucher.code}</span>
+                         </span>
+                         <button
+                           type="button"
+                           onClick={() => removeVoucher(pkg.id)}
+                           className="shrink-0 underline underline-offset-2 opacity-80 hover:opacity-100 cursor-pointer"
+                         >
+                           Gỡ
+                         </button>
+                       </div>
+                     ) : (
+                       <form
+                         className="flex items-center gap-2"
+                         onSubmit={(e) => {
+                           e.preventDefault();
+                           handleApplyVoucher(pkg);
+                         }}
+                       >
+                         <input
+                           type="text"
+                           value={voucherInputs[pkg.id] || ''}
+                           onChange={(e) => setVoucherInputs((prev) => ({ ...prev, [pkg.id]: e.target.value }))}
+                           placeholder="Nhập mã voucher"
+                           aria-label={`Mã voucher cho ${pkg.name}`}
+                           autoComplete="off"
+                           className={cn(
+                             'flex-1 min-w-0 h-9 rounded-xl px-3 text-xs font-mono uppercase tracking-wide outline-none border transition-colors',
+                             isVip
+                               ? 'bg-white/15 border-white/30 text-white placeholder:text-white/70 placeholder:normal-case placeholder:font-sans focus:border-white'
+                               : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 placeholder:normal-case placeholder:font-sans focus:border-[#00B8DD]'
+                           )}
+                         />
+                         <button
+                           type="submit"
+                           disabled={checkingVoucherId === pkg.id}
+                           className={cn(
+                             'h-9 px-3.5 rounded-xl text-xs font-bold shrink-0 transition-colors cursor-pointer disabled:opacity-60',
+                             isVip
+                               ? 'bg-white/20 hover:bg-white/30 text-white'
+                               : 'bg-slate-100 dark:bg-slate-800 hover:bg-[#00B8DD]/10 hover:text-[#007D99] text-slate-700 dark:text-slate-200'
+                           )}
+                         >
+                           {checkingVoucherId === pkg.id ? '...' : 'Áp dụng'}
+                         </button>
+                       </form>
+                     )}
+                   </div>
+                 )}
+
+                 {/* CTA Button */}
+                 <Button
+                   onClick={() => handleSelectStudentPlan(pkg)}
                   variant={isPopular ? 'primary' : 'outline'}
                   className={cn(
                     'w-full justify-center h-11 text-sm font-bold rounded-xl cursor-pointer transition-all',
