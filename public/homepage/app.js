@@ -100,9 +100,31 @@
     return () => scrollImmediateSubs.delete(fn);
   };
 
+  // Defer offscreen DOM/layout mutations (e.g. async API renders & ResizeObservers)
+  // while scrolling is active so cold-load fetches NEVER cause 130ms+ layout stalls mid-glide.
+  const idleDeferredTasks = [];
+  function runWhenNotScrolling(fn) {
+    if (!isHomepageActive || typeof fn !== 'function') return;
+    if (typeof window === 'undefined' || !window.__hpScrolling) {
+      fn();
+      return;
+    }
+    idleDeferredTasks.push(fn);
+  }
+  function flushIdleDeferredTasks() {
+    if (!idleDeferredTasks.length) return;
+    const tasks = idleDeferredTasks.splice(0, idleDeferredTasks.length);
+    for (let i = 0; i < tasks.length; i++) {
+      try {
+        if (isHomepageActive) tasks[i]();
+      } catch (_) {}
+    }
+  }
+
   function destroyHomepage() {
     if (!isHomepageActive && !(typeof window !== 'undefined' && window.__schoolifyHomepageRunning)) return;
     isHomepageActive = false;
+    idleDeferredTasks.length = 0;
     if (typeof window !== 'undefined') {
       window.__schoolifyHomepageRunning = false;
     }
@@ -3716,13 +3738,24 @@
       measureAll();
       allSheets.forEach((s) => { s.last = NaN; });
     };
-    const onLoad = () => { measureAll(); allSheets.forEach((s) => { s.last = NaN; }); };
+    let oriRemeasureQueued = false;
+    const scheduleOriRemeasure = () => {
+      if (!isHomepageActive || oriRemeasureQueued) return;
+      oriRemeasureQueued = true;
+      runWhenNotScrolling(() => {
+        oriRemeasureQueued = false;
+        if (!isHomepageActive) return;
+        measureAll();
+        allSheets.forEach((s) => { s.last = NaN; });
+      });
+    };
+    const onLoad = () => { scheduleOriRemeasure(); };
     window.addEventListener('resize', onResize, { passive: true });
     window.addEventListener('load', onLoad, { passive: true });
     if (typeof window.ScrollTrigger !== 'undefined') {
       window.ScrollTrigger.addEventListener('refresh', onLoad);
     }
-    const bodyRo = new ResizeObserver(() => measureAll());
+    const bodyRo = new ResizeObserver(() => scheduleOriRemeasure());
     bodyRo.observe(document.body);
     const themeObs = new MutationObserver(() => {
       allSheets.forEach((s) => { s.resize(); s.last = NaN; });
@@ -3730,9 +3763,7 @@
     themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme'] });
     if (document.fonts && document.fonts.ready) {
       document.fonts.ready.then(() => {
-        if (!isHomepageActive) return;
-        measureAll();
-        allSheets.forEach((s) => { s.last = NaN; });
+        scheduleOriRemeasure();
       }).catch(() => {});
     }
 
@@ -4161,8 +4192,10 @@
         while (liveTop.length < 3) {
           liveTop.push(FALLBACK_TOP3[liveTop.length]);
         }
-        currentTop3 = liveTop;
-        renderTop3(currentTop3, hasAnimatedCountUp);
+        runWhenNotScrolling(() => {
+          currentTop3 = liveTop;
+          renderTop3(currentTop3, hasAnimatedCountUp);
+        });
       })
       .catch(() => {});
   }
@@ -4503,62 +4536,95 @@
       document.documentElement.scrollTop = top;
     };
 
-    // Calibrate true hardware refresh rate (60/75/90/120/144/165/240Hz) AFTER initial page load settles
-    // using 25th-percentile of 12 frames so startup hydration/canvas draw spikes NEVER corrupt displayHz
+    // Single VSync-timestamped smooth glide engine state (declared before Hz calibration)
+    let glideActive = false;
+    let glideCurY = 0;
+    let glideTargetY = 0;
+    let glideSpeed = 0;
+    let glideBaseSpeed = 480;
+    let glideCruiseSpeed = 480;
+    let glideLastVsync = 0;
+    let glideLastWrittenY = -1;
+    let glideOnDone = null;
+    let glideRaf = 0;
+    let glideLiveSamples = [];
+    let glideFastStreak = 0;
+    let scrollTriggerMaxY = 0;
+
+    // Calibrate true hardware refresh rate (60/75/90/120/144/165/180/240Hz) immediately AND
+    // self-heal from live VSync timestamps during glide so clicking Auto-Scroll right after Ctrl+F5
+    // NEVER gets stuck on hardcoded 60Hz or clamps high-Hz frames!
     let displayHz = 60;
     let nominalDt = 1 / 60;
+    let hzCalibrated = false;
     let calRaf = 0;
-    let calDelayTimer = setTimeout(() => {
+    let calRecheckTimer = 0;
+    const STD_HZ = [60, 75, 90, 120, 144, 165, 180, 240];
+
+    const snapSpeedToHz = (speedPx) => {
+      const stepCss = Math.max(1, Math.round(speedPx / displayHz));
+      return stepCss * displayHz;
+    };
+
+    const detectHzFromSamples = (rawSamples) => {
+      const sorted = rawSamples.slice().sort((a, b) => a - b);
+      const fastMs = sorted[Math.floor(sorted.length * 0.25)] || 16.667;
+      const rawHz = 1000 / fastMs;
+      let best = Math.max(60, Math.min(240, Math.round(rawHz)));
+      for (let i = 0; i < STD_HZ.length; i++) {
+        if (Math.abs(rawHz - STD_HZ[i]) / STD_HZ[i] < 0.08) {
+          best = STD_HZ[i];
+          break;
+        }
+      }
+      return best;
+    };
+
+    const applyDetectedHz = (best) => {
+      const changed = best !== displayHz || !hzCalibrated;
+      displayHz = best;
+      nominalDt = 1 / best;
+      hzCalibrated = true;
+      if (changed && glideActive && glideBaseSpeed > 0) {
+        const nextCruise = snapSpeedToHz(glideBaseSpeed);
+        if (glideSpeed >= glideCruiseSpeed * 0.92) {
+          glideSpeed = nextCruise;
+        }
+        glideCruiseSpeed = nextCruise;
+      }
+    };
+
+    const runHzCalibration = (targetSamples) => {
       if (!isHomepageActive) return;
+      if (calRaf) {
+        cancelAnimationFrame(calRaf);
+        calRaf = 0;
+      }
       const samples = [];
       let prev = 0;
       const sample = (now) => {
+        calRaf = 0;
         if (!isHomepageActive) return;
         if (prev > 0) {
           const d = now - prev;
           if (d >= 3.5 && d <= 22) samples.push(d);
         }
         prev = now;
-        if (samples.length < 12) {
+        if (samples.length < targetSamples) {
           calRaf = requestAnimationFrame(sample);
           return;
         }
-        samples.sort((a, b) => a - b);
-        const fastMs = samples[Math.floor(samples.length * 0.25)] || 16.667;
-        const rawHz = 1000 / fastMs;
-        const stdHz = [60, 75, 90, 120, 144, 165, 240];
-        let best = Math.max(60, Math.min(240, Math.round(rawHz)));
-        for (let i = 0; i < stdHz.length; i++) {
-          if (Math.abs(rawHz - stdHz[i]) / stdHz[i] < 0.08) {
-            best = stdHz[i];
-            break;
-          }
-        }
-        displayHz = best;
-        nominalDt = 1 / best;
+        applyDetectedHz(detectHzFromSamples(samples));
       };
       calRaf = requestAnimationFrame(sample);
-    }, 1200);
-
-    // Snap cruise speed to an exact INTEGER CSS px/frame for current displayHz so every VSync moves
-    // an identical pixel step (zero fractional-pixel judder at 125%/150% DPI or 144Hz!)
-    const snapSpeedToHz = (speedPx) => {
-      const stepCss = Math.max(1, Math.round(speedPx / displayHz));
-      return stepCss * displayHz;
     };
 
-    // Single VSync-timestamped smooth glide engine driven directly by requestAnimationFrame
-    // (uses browser VSync timestamp instead of jittery wall-clock performance.now())
-    let glideActive = false;
-    let glideCurY = 0;
-    let glideTargetY = 0;
-    let glideSpeed = 0;
-    let glideCruiseSpeed = 480;
-    let glideLastVsync = 0;
-    let glideLastWrittenY = -1;
-    let glideOnDone = null;
-    let glideRaf = 0;
-    let scrollTriggerMaxY = 0;
+    // Immediate fast lock (~50-100ms) + post-settle confirmation pass at 1200ms
+    runHzCalibration(6);
+    calRecheckTimer = setTimeout(() => {
+      if (!isHomepageActive || glideActive) return;
+      runHzCalibration(10);
+    }, 1200);
 
     const refreshScrollTriggerBound = () => {
       const impactEl = document.getElementById('tac-dong');
@@ -4588,12 +4654,39 @@
       glideRaf = 0;
       if (!glideActive || !isHomepageActive) return;
 
-      const rawDt = glideLastVsync ? (vsyncNow - glideLastVsync) / 1000 : nominalDt;
+      const rawMs = glideLastVsync ? vsyncNow - glideLastVsync : 0;
       glideLastVsync = vsyncNow;
-      // Lock normal VSync ticks to exact nominalDt (identical integer px/frame at native Hz),
-      // and clamp any dropped-frame catch-up to <= 20ms so a GPU hiccup never causes a jarring teleport!
-      const dt =
-        rawDt >= nominalDt * 0.65 && rawDt <= nominalDt * 1.35
+
+      // Live VSync self-calibration: handles instant Auto-Scroll clicks right after Ctrl+F5
+      // AND auto-corrects upward if startup frame drops under-estimated a 120/144/165Hz monitor.
+      if (rawMs >= 3.5 && rawMs <= 22) {
+        if (!hzCalibrated) {
+          glideLiveSamples.push(rawMs);
+          if (glideLiveSamples.length >= 6) {
+            applyDetectedHz(detectHzFromSamples(glideLiveSamples));
+            glideLiveSamples.length = 0;
+          }
+        } else if (rawMs < nominalDt * 1000 * 0.72) {
+          glideFastStreak++;
+          glideLiveSamples.push(rawMs);
+          if (glideFastStreak >= 4) {
+            applyDetectedHz(detectHzFromSamples(glideLiveSamples));
+            glideFastStreak = 0;
+            glideLiveSamples.length = 0;
+          }
+        } else {
+          glideFastStreak = 0;
+          if (glideLiveSamples.length) glideLiveSamples.length = 0;
+        }
+      }
+
+      const rawDt = rawMs > 0 ? rawMs / 1000 : nominalDt;
+      // Before Hz locks, trust the raw hardware VSync timestamp directly (never clamp 144/165Hz up to 8.33ms!).
+      // Once locked, snap normal VSync ticks to exact nominalDt for identical integer px/frame steps,
+      // and clamp dropped-frame catch-up to <= 20ms so a GPU hiccup never teleports.
+      const dt = !hzCalibrated
+        ? Math.min(0.02, Math.max(0.0035, rawDt))
+        : rawDt >= nominalDt * 0.65 && rawDt <= nominalDt * 1.35
           ? nominalDt
           : Math.min(0.02, Math.max(nominalDt * 0.5, rawDt));
 
@@ -4660,12 +4753,14 @@
         return;
       }
 
-      const exactSpeed = snapSpeedToHz(baseSpeedPx || 480);
+      const baseSpeed = baseSpeedPx || 480;
+      const exactSpeed = snapSpeedToHz(baseSpeed);
 
       if (glideActive && preserveMomentum) {
         const prevDir = Math.sign(glideTargetY - glideCurY);
         const nextDir = Math.sign(clampedY - glideCurY);
         glideTargetY = clampedY;
+        glideBaseSpeed = baseSpeed;
         glideCruiseSpeed = exactSpeed;
         glideOnDone = onDone || null;
         if (prevDir !== 0 && nextDir !== 0 && prevDir !== nextDir) {
@@ -4679,10 +4774,13 @@
       glideActive = true;
       glideCurY = getScrollY();
       glideTargetY = clampedY;
+      glideBaseSpeed = baseSpeed;
       glideCruiseSpeed = exactSpeed;
       glideSpeed = Math.min(exactSpeed, Math.max(displayHz * 2, exactSpeed * 0.28));
       glideLastVsync = 0;
       glideLastWrittenY = Math.round(glideCurY);
+      glideLiveSamples.length = 0;
+      glideFastStreak = 0;
       glideOnDone = onDone || null;
       glideRaf = requestAnimationFrame(glideTick);
     };
@@ -4873,6 +4971,8 @@
       if (autoActive) return;
       if (stepActive) stopStep();
 
+      recalcMaxScroll();
+      refreshScrollTriggerBound();
       let stops = buildSectionStops(true);
       if (stops.length < 2) return;
       const lastStop = stops[stops.length - 1];
@@ -4889,6 +4989,7 @@
 
       autoActive = true;
       setAutoUi(true);
+      if (typeof window.__hpPauseForScroll === 'function') window.__hpPauseForScroll();
       showAppToast('Tự lướt đã bật — chạm hoặc cuộn để dừng.');
 
       const runTourStep = (idx) => {
@@ -5065,10 +5166,16 @@
       onScroll();
     };
     let dockRo = null;
+    let dockRecalcQueued = false;
     if (typeof ResizeObserver !== 'undefined' && document.body) {
       dockRo = new ResizeObserver(() => {
-        recalcMaxScroll();
-        refreshScrollTriggerBound();
+        if (dockRecalcQueued) return;
+        dockRecalcQueued = true;
+        runWhenNotScrolling(() => {
+          dockRecalcQueued = false;
+          recalcMaxScroll();
+          refreshScrollTriggerBound();
+        });
       });
       dockRo.observe(document.body);
     }
@@ -5087,7 +5194,7 @@
     checkChatState();
 
     addCleanup(() => {
-      clearTimeout(calDelayTimer);
+      clearTimeout(calRecheckTimer);
       if (calRaf) cancelAnimationFrame(calRaf);
       stopStep();
       stopAuto(false, true);
@@ -5480,8 +5587,10 @@
           `;
         }).join('');
 
-        newsGrid.innerHTML = cardsHtml;
-        bindSpotlightAndFilters();
+        runWhenNotScrolling(() => {
+          newsGrid.innerHTML = cardsHtml;
+          bindSpotlightAndFilters();
+        });
       } catch (err) {
         console.warn('[News CMS] Gracefully fallback to baseline pre-rendered news cards:', err);
       }
@@ -5737,18 +5846,24 @@
         });
         const json = await res.json().catch(() => null);
         if (!res.ok || !json?.success || !json?.data) {
+          runWhenNotScrolling(() => {
+            renderSummary({ totalReviews: 0, averageRating: 0 });
+            renderReviewsGrid([]);
+            renderComposer(null);
+          });
+          return;
+        }
+        runWhenNotScrolling(() => {
+          renderSummary(json.data.summary);
+          renderReviewsGrid(json.data.items);
+          renderComposer(json.data.myEligibility || null);
+        });
+      } catch (_) {
+        runWhenNotScrolling(() => {
           renderSummary({ totalReviews: 0, averageRating: 0 });
           renderReviewsGrid([]);
           renderComposer(null);
-          return;
-        }
-        renderSummary(json.data.summary);
-        renderReviewsGrid(json.data.items);
-        renderComposer(json.data.myEligibility || null);
-      } catch (_) {
-        renderSummary({ totalReviews: 0, averageRating: 0 });
-        renderReviewsGrid([]);
-        renderComposer(null);
+        });
       }
     };
 
@@ -6082,15 +6197,19 @@
       }
     };
 
-    // Initial scan once after layout/styles settle (outside scroll)
-    const initScanTimer = setTimeout(() => {
+    // Scan immediately on next rAF (no 550ms blind spot on Ctrl+F5!) + confirmation pass at 600ms
+    let scannedOnce = false;
+    const scanAll = () => {
       if (!isHomepageActive) return;
+      scannedOnce = true;
       for (let i = 0; i < sections.length; i++) {
         const s = sections[i];
         scanSection(s);
-        if (!visible.has(s)) pauseEl(s);
+        if (!visible.has(s) || scrolling) pauseEl(s);
       }
-    }, 550);
+    };
+    const initScanRaf = requestAnimationFrame(scanAll);
+    const initScanTimer = setTimeout(() => runWhenNotScrolling(scanAll), 600);
 
     let io = null;
     if ('IntersectionObserver' in window && sections.length) {
@@ -6100,7 +6219,8 @@
             const el = entries[i].target;
             if (entries[i].isIntersecting) {
               visible.add(el);
-              resumeEl(el);
+              if (!scrolling) resumeEl(el);
+              else pauseEl(el);
             } else {
               visible.delete(el);
               pauseEl(el);
@@ -6119,8 +6239,10 @@
       scrolling = false;
       window.__hpScrolling = false;
       visible.forEach(resumeEl);
+      flushIdleDeferredTasks();
     };
     const onScroll = () => {
+      if (!scannedOnce) scanAll();
       if (!scrolling) {
         scrolling = true;
         window.__hpScrolling = true;
@@ -6129,13 +6251,16 @@
       if (idleTimer) clearTimeout(idleTimer);
       idleTimer = setTimeout(endScroll, 650);
     };
+    window.__hpPauseForScroll = onScroll;
     const unsubGovScroll = subscribeScrollImmediate(onScroll);
 
     addCleanup(() => {
+      cancelAnimationFrame(initScanRaf);
       clearTimeout(initScanTimer);
       unsubGovScroll();
       if (idleTimer) clearTimeout(idleTimer);
       if (io) io.disconnect();
+      delete window.__hpPauseForScroll;
       window.__hpScrolling = false;
       sections.forEach(resumeEl);
       cache.clear();
