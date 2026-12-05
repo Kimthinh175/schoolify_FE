@@ -1157,6 +1157,9 @@ html.preloader-cached body.is-loading .sky-hero__bottom {
   border-radius: 50%;
   background: #10B981;
   box-shadow: 0 0 6px #10B981;
+}
+
+.menu-drawer.is-open .badge-dot {
   animation: dotBlink 0.6s infinite alternate;
 }
 
@@ -1598,6 +1601,8 @@ html.preloader-cached body.is-loading .sky-hero__bottom {
     radial-gradient(circle at 50% 42%, #111827 0%, #090D16 58%, #05070D 100%);
   color: #FFFFFF;
   overflow: hidden;
+  isolation: isolate;
+  contain: layout style paint;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
@@ -1708,6 +1713,9 @@ html.preloader-cached body.is-loading .sky-hero__bottom {
   border-radius: 50%;
   background: #00D4FF;
   box-shadow: 0 0 10px #00D4FF;
+}
+
+.hero-plane-cursor.is-visible .hero-plane-cursor__dot {
   animation: heroCursorPulse 1.3s ease-in-out infinite;
 }
 
@@ -5240,6 +5248,18 @@ body,
   will-change: transform;
 }
 
+@keyframes scrollProgressFill {
+  from { transform: translate3d(-100%, 0, 0); }
+  to { transform: translate3d(0%, 0, 0); }
+}
+
+@supports (animation-timeline: scroll()) {
+  .scroll-progress__fill {
+    animation: scrollProgressFill linear both;
+    animation-timeline: scroll(root block);
+  }
+}
+
 .scroll-progress__plane {
   position: absolute;
   right: -9px;
@@ -5496,10 +5516,14 @@ body,
   margin-top: 7px;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  min-width: 166px;
   padding: 4px 12px;
   border-radius: 999px;
   font-size: 12px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  contain: layout style;
   color: var(--cyl-accent);
   background: color-mix(in srgb, var(--cyl-tint) 11%, #ffffff);
   border: 1px solid color-mix(in srgb, var(--cyl-tint) 32%, var(--line));
@@ -6512,6 +6536,9 @@ html.is-low-end .sky-canvas {
   z-index: 2;
   font-size: clamp(2.4rem, 3.3vw, 3.05rem) !important;
   font-weight: 700 !important;
+  font-variant-numeric: tabular-nums;
+  contain: layout style;
+  min-width: 2.2ch;
   line-height: 1 !important;
   color: #ffffff !important;
   margin-bottom: 4px !important;
@@ -6683,14 +6710,13 @@ html.is-low-end .sky-canvas {
       LOWERED HORIZON GLIDER (#tac-dong), AND 1:1 AI REMEDIATION (#dung-thu)
    ========================================================================== */
 
-/* 1. Word-by-word reading highlight in #chuyen-dich (pure GPU opacity/transform, zero per-word blur) */
+/* 1. Word-by-word reading highlight in #chuyen-dich (pure GPU opacity/transform, zero per-word blur/text-shadow repaint) */
 .cd-word {
   display: inline-block;
   transition:
     opacity 0.15s cubic-bezier(0.22, 1, 0.36, 1),
     transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
-    color 0.15s ease,
-    text-shadow 0.16s ease;
+    color 0.15s ease;
 }
 
 .cd-word.is-dim {
@@ -6700,17 +6726,17 @@ html.is-low-end .sky-canvas {
 
 .cd-word.is-active-word {
   opacity: 1;
-  color: #ffffff !important;
+  color: #00B8DD !important;
   transform: translate3d(0, -3px, 0) scale(1.05);
-  text-shadow:
-    0 0 28px rgba(0, 229, 255, 0.95),
-    0 0 10px rgba(255, 255, 255, 0.65);
+}
+
+:is(html[data-theme="dark"], html.dark) .cd-word.is-active-word {
+  color: #5CE1FF !important;
 }
 
 .cd-word.is-lit {
   opacity: 1;
   transform: translate3d(0, 0, 0) scale(1);
-  text-shadow: 0 0 14px rgba(0, 212, 255, 0.3);
 }
 
 /* 2. Typewriter Caret for #tac-dong dials */
@@ -6839,8 +6865,7 @@ html.is-low-end .sky-canvas {
   transition:
     opacity 0.15s cubic-bezier(0.22, 1, 0.36, 1),
     transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
-    color 0.15s ease,
-    text-shadow 0.16s ease;
+    color 0.15s ease;
 }
 
 .swarm-word.is-dim {
@@ -6851,8 +6876,11 @@ html.is-low-end .sky-canvas {
 .swarm-word.is-active-word {
   opacity: 1;
   transform: translate3d(0, -4px, 0) scale(1.06);
+  color: #00B8DD;
+}
+
+:is(html[data-theme="dark"], html.dark) .swarm-word.is-active-word {
   color: #38bdf8;
-  text-shadow: 0 0 24px rgba(56, 189, 248, 0.78);
 }
 
 .swarm-word.is-lit {
@@ -9582,6 +9610,19 @@ html[data-auto-scrolling="true"] #schoolify-homepage-root .closing-cta__glow--2,
 html[data-auto-scrolling="true"] #schoolify-homepage-root .closing-cta__light-beam,
 html[data-auto-scrolling="true"] #schoolify-homepage-root .closing-cta__spark-btn .btn-shimmer {
   animation-play-state: paused !important;
+}
+
+#chuyen-dich,
+#cong-nghe {
+  isolation: isolate;
+}
+
+[data-pricing-count] {
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+  min-width: 1.8ch;
+  text-align: center;
+  contain: layout style;
 }
 
 #bang-vang,
