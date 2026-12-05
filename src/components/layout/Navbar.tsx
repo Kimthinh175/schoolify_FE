@@ -681,6 +681,7 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
                 <Link
                   key={item.href}
                   href={item.href}
+                  prefetch={false}
                   className={cn(
                     'relative py-2.5 px-2 lg:px-3 text-xs lg:text-sm font-semibold transition-colors whitespace-nowrap shrink-0',
                     isActive
@@ -760,6 +761,7 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
                           <Link
                             key={item.href}
                             href={item.href}
+                            prefetch={false}
                             role="menuitem"
                             onClick={() => setMoreMenuOpen(false)}
                             className={cn(

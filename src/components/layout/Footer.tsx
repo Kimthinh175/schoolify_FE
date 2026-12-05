@@ -115,6 +115,7 @@ export function Footer() {
                 <Link
                   key={label}
                   href={href}
+                  prefetch={false}
                   aria-label={label}
                   className="h-8 w-8 rounded-lg flex items-center justify-center border border-slate-800 bg-slate-800/60 text-slate-400 hover:text-white hover:border-[#00B8DD] hover:bg-[#00B8DD]/15 transition-all cursor-pointer"
                 >
@@ -135,6 +136,7 @@ export function Footer() {
                 <li key={item.label}>
                   <Link
                     href={item.href}
+                    prefetch={false}
                     className="text-slate-400 hover:text-white transition-colors block py-0.5"
                   >
                     {item.label}
@@ -155,6 +157,7 @@ export function Footer() {
                 <li key={item.label}>
                   <Link
                     href={item.href}
+                    prefetch={false}
                     className="text-slate-400 hover:text-white transition-colors block py-0.5"
                   >
                     {item.label}
@@ -175,6 +178,7 @@ export function Footer() {
                 <li key={item.href}>
                   <Link
                     href={item.href}
+                    prefetch={false}
                     className="text-slate-400 hover:text-white transition-colors block py-0.5"
                   >
                     {item.label}
@@ -195,6 +199,7 @@ export function Footer() {
                 <li key={item.label}>
                   <Link
                     href={item.href}
+                    prefetch={false}
                     className="text-slate-400 hover:text-white transition-colors block py-0.5"
                   >
                     {item.label}
