@@ -3827,6 +3827,7 @@ html.dark #cong-nghe .ori-mini-card:focus-visible {
   width: min(100%, 300px);
   aspect-ratio: 240 / 196;
   opacity: 0;
+  will-change: transform, opacity;
 }
 
 .hp-plan--rush .hp-plan__art {
@@ -3836,8 +3837,8 @@ html.dark #cong-nghe .ori-mini-card:focus-visible {
 
 .hp-plans.is-in .hp-plan__art {
   opacity: 1;
-  animation: hpArtIn 1.2s cubic-bezier(0.2, 0.9, 0.25, 1.12) backwards;
-  animation-delay: calc(var(--i, 0) * 0.2s);
+  animation: hpArtIn 0.72s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 0.14s);
 }
 
 .hp-plan__aura {
@@ -4183,9 +4184,8 @@ html.dark #cong-nghe .ori-mini-card:focus-visible {
 #hpBnVip .s1 { stop-color: #F2A20C; }
 
 @keyframes hpArtIn {
-  0% { opacity: 0; transform: translateY(64px) scale(0.5) rotate(-9deg); }
-  60% { opacity: 1; }
-  100% { opacity: 1; transform: translateY(0) scale(1) rotate(0deg); }
+  0% { opacity: 0; transform: translate3d(0, 28px, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 @keyframes hpFloaty { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-12px); } }
 @keyframes hpGroundPulse { 0%, 100% { transform: translateX(-50%) scaleX(1); opacity: 1; } 50% { transform: translateX(-50%) scaleX(0.74); opacity: 0.55; } }
@@ -4989,6 +4989,7 @@ html.dark #cong-nghe .ori-mini-card:focus-visible {
   border-radius: inherit;
   border: 2px solid rgba(0, 184, 221, 0.72);
   pointer-events: none;
+  will-change: transform, opacity;
   animation: autoScrollPulse 1.8s ease-out infinite;
 }
 
@@ -5288,8 +5289,8 @@ body,
     linear-gradient(180deg, #F3FCFF 0%, #FFFFFF 100%);
   border: 1.5px solid rgba(0, 184, 221, 0.28);
   color: var(--fg);
-  box-shadow: 0 22px 54px rgba(0, 184, 221, 0.08);
-  overflow: hidden;
+  box-shadow: 0 12px 28px rgba(0, 184, 221, 0.08);
+  overflow: clip;
 }
 
 @media (min-width: 768px) {
@@ -5415,7 +5416,8 @@ body,
   align-items: center;
   margin-bottom: 12px;
   opacity: 0;
-  transform: translateY(18px);
+  transform: translate3d(0, 18px, 0);
+  will-change: transform, opacity;
   transition: opacity 0.55s ease, transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -5549,12 +5551,12 @@ body,
   display: flex;
   flex-direction: column;
   transform-origin: bottom center;
-  transform: scaleY(0.18) translateY(24px);
+  transform: scaleY(0.18) translate3d(0, 24px, 0);
   opacity: 0;
+  will-change: transform, opacity;
   transition:
     transform 0.8s cubic-bezier(0.22, 1.18, 0.36, 1),
-    opacity 0.4s ease,
-    filter 0.3s ease;
+    opacity 0.4s ease;
 }
 
 .champ-arena.is-visible .cyl-podium--3 .cyl-column { opacity: 1; transform: scaleY(1) translateY(0); transition-delay: 0.1s; }
@@ -5703,6 +5705,7 @@ body,
   opacity: 0;
   z-index: 2;
   pointer-events: none;
+  will-change: transform, opacity;
   transition: opacity 0.7s ease 0.15s, transform 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.15s;
 }
 
