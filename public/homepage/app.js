@@ -2807,8 +2807,12 @@
         this.poseKey = NaN; this.M = null; this.V3 = null; this.angles = null; this.c3 = [0, 0, 0];
         this.q = 1; this.vis = false;
         this.top = 0; this.height = 0; this.w = 0; this.h = 0;
+        this._ready = false;
         this.resize();
-        this._ro = new ResizeObserver(() => { this.resize(); this.last = NaN; });
+        this._ready = true;
+        this._ro = new ResizeObserver(() => {
+          this.resize();
+        });
         this._ro.observe(this.canvas);
       }
 
@@ -2842,15 +2846,28 @@
         const dpr = Math.min(1.25, window.devicePixelRatio || 1) * this.q;
         const cw = this.canvas.clientWidth || (this.isMini ? 120 : 280);
         const ch = this.canvas.clientHeight || (this.isMini ? 84 : cw);
-        this.w = cw; this.h = ch;
-        this.canvas.width = Math.round(cw * dpr); this.canvas.height = Math.round(ch * dpr);
-        this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const pw = Math.round(cw * dpr);
+        const ph = Math.round(ch * dpr);
         const isDark = document.documentElement.classList.contains('dark') || document.documentElement.getAttribute('data-theme') === 'dark';
+        const sizeChanged = this.canvas.width !== pw || this.canvas.height !== ph;
+        const themeChanged = this._isDark !== isDark;
+        if (!sizeChanged && !themeChanged && this.shadow) return;
+        this.w = cw; this.h = ch;
+        if (sizeChanged) {
+          this.canvas.width = pw;
+          this.canvas.height = ph;
+        }
+        this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         this._isDark = isDark;
         const g = this.ctx.createRadialGradient(cw / 2, ch * 0.92, 2, cw / 2, ch * 0.92, Math.min(cw, ch) * 0.34);
         g.addColorStop(0, isDark ? 'rgba(0,0,0,0.44)' : 'rgba(28,43,58,0.22)');
         g.addColorStop(1, 'rgba(0,0,0,0)');
         this.shadow = g;
+        this.last = NaN;
+        if (this._ready) {
+          this.draw();
+          this.last = this.isAiBot ? this.floatTime : this.spin;
+        }
       }
 
       measure() {
@@ -3170,7 +3187,7 @@
         ctx.clearRect(0, 0, w, h);
         const n = net.faces.length;
         const ez = ease(this.cur);
-        const isDark = document.documentElement.classList.contains('dark') || document.documentElement.getAttribute('data-theme') === 'dark';
+        const isDark = Boolean(this._isDark);
         const mini = this.isMini;
 
         // Mặt luôn hướng thẳng màn hình (yaw = 0), chỉ di chuyển bay bổng lên xuống!
@@ -3803,17 +3820,18 @@
           for (let mi = 0; mi < miniSheets.length; mi++) {
             const m = miniSheets[mi];
             m.cur = 1;
-            const minStep = m._hover ? 0 : 33;
+            const needsInitDraw = Number.isNaN(m.last);
+            const minStep = needsInitDraw || m._hover ? 0 : (window.__hpScrolling ? 32 : 15);
             if (m.isAiBot) {
               if (!reduce) m.stepAiTimers(dt * (m._hover ? 1.35 : 1.0));
-              if (!window.__hpScrolling && (!minStep || now - (m._lastDraw || 0) >= minStep)) {
+              if (needsInitDraw || !minStep || now - (m._lastDraw || 0) >= minStep) {
                 const mKey = reduce ? 1 : m.floatTime;
-                if (mKey !== m.last) { m.draw(); m.last = mKey; m._lastDraw = now; }
+                if (needsInitDraw || mKey !== m.last) { m.draw(); m.last = mKey; m._lastDraw = now; }
               }
             } else {
               if (!reduce) m.spin += dt * (m._hover ? 1.45 : 0.42);
-              if (!window.__hpScrolling && (!minStep || now - (m._lastDraw || 0) >= minStep)) {
-                if (m.spin !== m.last) { m.draw(); m.last = m.spin; m._lastDraw = now; }
+              if (needsInitDraw || !minStep || now - (m._lastDraw || 0) >= minStep) {
+                if (needsInitDraw || m.spin !== m.last) { m.draw(); m.last = m.spin; m._lastDraw = now; }
               }
             }
           }
@@ -3879,9 +3897,15 @@
 
         const isSettled = s.cur > 0.985 && Math.abs(tgt - s.cur) < 0.002;
         const isCoveredByNext = isSettled && nextTop < vh * 0.72;
-        // Perf: cap large Origami canvas draws to ~30fps (30ms) even while folding on 120Hz displays,
-        // and skip pure idle spin/float redraws while scrolling; always draw when settling on final pose.
-        const drawDue = !s._lastIdleDraw || now - s._lastIdleDraw >= 30 || (isSettled && !s._wasSettled);
+        const needsInitDraw = Number.isNaN(s.last);
+        // Full native smooth 60-120fps rotation when viewing (!__hpScrolling);
+        // smooth ~60fps (15ms) while actively unfolding during scroll, and never leave blank.
+        const drawDue =
+          needsInitDraw ||
+          !window.__hpScrolling ||
+          !s._lastIdleDraw ||
+          now - s._lastIdleDraw >= 15 ||
+          (isSettled && !s._wasSettled);
         s._wasSettled = isSettled;
 
         if (s.isAiBot) {
@@ -3893,16 +3917,16 @@
           }
           if (!reduce) s.stepAiTimers(dt);
           if (isCoveredByNext) continue;
-          if ((!isSettled || !window.__hpScrolling) && drawDue) {
+          if ((needsInitDraw || !isSettled || !window.__hpScrolling) && drawDue) {
             const key = s.cur + (reduce ? 0 : s.floatTime) + s.emotionIdx * 13;
-            if (key !== s.last) { s.draw(); s.last = key; s._lastIdleDraw = now; drewSheet = s; }
+            if (needsInitDraw || key !== s.last) { s.draw(); s.last = key; s._lastIdleDraw = now; drewSheet = s; }
           }
         } else {
           if (!reduce && s.cur > 0.985) s.spin += dt * 0.5; else s.spin *= decay;
           if (isCoveredByNext) continue;
-          if ((!isSettled || !window.__hpScrolling) && drawDue) {
+          if ((needsInitDraw || !isSettled || !window.__hpScrolling) && drawDue) {
             const key = s.cur + s.spin * 7;
-            if (key !== s.last) { s.draw(); s.last = key; s._lastIdleDraw = now; drewSheet = s; }
+            if (needsInitDraw || key !== s.last) { s.draw(); s.last = key; s._lastIdleDraw = now; drewSheet = s; }
           }
         }
       }
@@ -3928,13 +3952,24 @@
         (entries) => {
           oriInView = Boolean(entries[0] && entries[0].isIntersecting);
           if (oriInView) {
+            // Pre-render all 4 mini shapes & 4 pillar shapes as soon as user reaches section above (#chuyen-dich)
+            for (let i = 0; i < allSheets.length; i++) {
+              const sh = allSheets[i];
+              if (Number.isNaN(sh.last)) {
+                sh.resize();
+                if (Number.isNaN(sh.last)) {
+                  sh.draw();
+                  sh.last = sh.isAiBot ? sh.floatTime : sh.spin;
+                }
+              }
+            }
             ensureOriRaf();
           } else if (oriRaf) {
             cancelAnimationFrame(oriRaf);
             oriRaf = 0;
           }
         },
-        { rootMargin: '0px', threshold: 0 }
+        { rootMargin: '1200px 0px 200px 0px', threshold: 0 }
       );
       oriSectionObs.observe(root);
     } else {
@@ -4706,6 +4741,7 @@
         glideLastVsync = 0;
         glideLastWrittenY = -1;
         detachGlideLoop();
+        if (typeof window.__hpResumeAfterGlide === 'function') window.__hpResumeAfterGlide();
         if (typeof doneFn === 'function') doneFn();
         return;
       }
@@ -4810,7 +4846,7 @@
       const isMobile = window.innerWidth < 768;
       const maxScroll = getMaxScroll();
       const headerOffset = isMobile ? 68 : 88;
-      const raw = [{ y: 0, speed: 540, dwellMs: 1600 }];
+      const raw = [{ y: 0, speed: 540, dwellMs: 1000 }];
 
       const addStop = (posY, onArrive, speed, dwellMs) => {
         if (!Number.isFinite(posY)) return;
@@ -4818,7 +4854,7 @@
           y: Math.max(0, Math.min(maxScroll, Math.round(posY))),
           onArrive,
           speed: speed || (isMobile ? 420 : 480),
-          dwellMs: dwellMs || 2400,
+          dwellMs: dwellMs || 1000,
         });
       };
 
@@ -4833,9 +4869,9 @@
               ? vh * 0.85
               : vh * 2.5;
         // Màn 1: Máy bay TO quét qua êm ái -> "Chuẩn ma trận 2025"
-        addStop(cdTop + Math.round(pinDist * 0.44), null, isMobile ? 300 : 360, 2700);
+        addStop(cdTop + Math.round(pinDist * 0.44), null, isMobile ? 300 : 360, 1000);
         // Màn 2: Đội hình 9 máy bay 1-3-5 -> "9 Tia sáng & Gia Sư AI 24/7"
-        addStop(cdTop + Math.round(pinDist * 0.74), null, isMobile ? 300 : 300, 2900);
+        addStop(cdTop + Math.round(pinDist * 0.74), null, isMobile ? 300 : 300, 1000);
       }
 
       const oriSection = document.getElementById('cong-nghe');
@@ -4852,14 +4888,13 @@
             }
           },
           isMobile ? 480 : 600,
-          2500
+          1000
         );
       }
 
       document.querySelectorAll('#cong-nghe .ori-pillar[data-sheet]').forEach((el) => {
         const r = el.getBoundingClientRect();
-        const isAi = el.dataset.sheet === 'soccer' || el.dataset.sheet === 'aiBot';
-        addStop(r.top + y - oriBarPx + oriFoldPx * 0.85, null, isMobile ? 440 : 540, isAi ? 2900 : 2500);
+        addStop(r.top + y - oriBarPx + oriFoldPx * 0.85, null, isMobile ? 440 : 540, 1000);
       });
 
       const impactEl = document.getElementById('tac-dong');
@@ -4873,7 +4908,7 @@
             }
           },
           isMobile ? 420 : 540,
-          2500
+          1000
         );
       }
 
@@ -4882,7 +4917,7 @@
           const el = document.querySelector(sel);
           if (!el) return;
           const r = el.getBoundingClientRect();
-          addStop(r.top + y - headerOffset, null, isMobile ? 420 : 480, 2200);
+          addStop(r.top + y - headerOffset, null, isMobile ? 420 : 480, 1000);
         });
       }
 
@@ -5015,7 +5050,7 @@
             }
             autoDwellTimer = setTimeout(() => {
               if (autoActive) runTourStep(idx + 1);
-            }, stop.dwellMs || 2400);
+            }, stop.dwellMs || 1000);
           },
           false
         );
@@ -6252,6 +6287,13 @@
       idleTimer = setTimeout(endScroll, 650);
     };
     window.__hpPauseForScroll = onScroll;
+    window.__hpResumeAfterGlide = () => {
+      if (idleTimer) {
+        clearTimeout(idleTimer);
+        idleTimer = 0;
+      }
+      if (scrolling) endScroll();
+    };
     const unsubGovScroll = subscribeScrollImmediate(onScroll);
 
     addCleanup(() => {
@@ -6261,6 +6303,7 @@
       if (idleTimer) clearTimeout(idleTimer);
       if (io) io.disconnect();
       delete window.__hpPauseForScroll;
+      delete window.__hpResumeAfterGlide;
       window.__hpScrolling = false;
       sections.forEach(resumeEl);
       cache.clear();
