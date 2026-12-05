@@ -4,9 +4,9 @@ import * as React from 'react';
 import { HOMEPAGE_FINAL_HTML } from '@/components/features/home/homepage-final-html';
 import { HomePageSkeletonOverlay } from '@/components/skeletons/home-skeleton';
 
-const DESKTOP_CSS_HREF = '/homepage/styles.css?v=20261205_desktop_v25';
+const DESKTOP_CSS_HREF = '/homepage/styles.css?v=20261205_desktop_v26';
 const MOBILE_CSS_HREF = '/homepage/mobile.css?v=20261203_mobile_v13';
-const DESKTOP_APP_JS = '/homepage/app.js?v=20261205_desktop_v25';
+const DESKTOP_APP_JS = '/homepage/app.js?v=20261205_desktop_v26';
 const MOBILE_APP_JS = '/homepage/mobile.js?v=20261203_mobile_v13';
 
 const scriptPromises = new Map<string, Promise<void>>();
