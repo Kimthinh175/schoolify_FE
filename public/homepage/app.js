@@ -4846,7 +4846,7 @@
       const isMobile = window.innerWidth < 768;
       const maxScroll = getMaxScroll();
       const headerOffset = isMobile ? 68 : 88;
-      const raw = [{ y: 0, speed: 540, dwellMs: 1000 }];
+      const raw = [{ y: 0, speed: 540, dwellMs: 1600 }];
 
       const addStop = (posY, onArrive, speed, dwellMs) => {
         if (!Number.isFinite(posY)) return;
@@ -4854,7 +4854,7 @@
           y: Math.max(0, Math.min(maxScroll, Math.round(posY))),
           onArrive,
           speed: speed || (isMobile ? 420 : 480),
-          dwellMs: dwellMs || 1000,
+          dwellMs: dwellMs || 2400,
         });
       };
 
@@ -4868,9 +4868,9 @@
             : isMobile
               ? vh * 0.85
               : vh * 2.5;
-        // Màn 1: Máy bay TO quét qua êm ái -> "Chuẩn ma trận 2025"
+        // Màn 1: Máy bay TO quét qua êm ái -> "Chuẩn ma trận 2025" (chờ 1s)
         addStop(cdTop + Math.round(pinDist * 0.44), null, isMobile ? 300 : 360, 1000);
-        // Màn 2: Đội hình 9 máy bay 1-3-5 -> "9 Tia sáng & Gia Sư AI 24/7"
+        // Màn 2: Đội hình 9 máy bay 1-3-5 -> "9 Tia sáng & Gia Sư AI 24/7" (chờ 1s)
         addStop(cdTop + Math.round(pinDist * 0.74), null, isMobile ? 300 : 300, 1000);
       }
 
@@ -4888,13 +4888,14 @@
             }
           },
           isMobile ? 480 : 600,
-          1000
+          2500
         );
       }
 
       document.querySelectorAll('#cong-nghe .ori-pillar[data-sheet]').forEach((el) => {
         const r = el.getBoundingClientRect();
-        addStop(r.top + y - oriBarPx + oriFoldPx * 0.85, null, isMobile ? 440 : 540, 1000);
+        const isAi = el.dataset.sheet === 'soccer' || el.dataset.sheet === 'aiBot';
+        addStop(r.top + y - oriBarPx + oriFoldPx * 0.85, null, isMobile ? 440 : 540, isAi ? 2900 : 2500);
       });
 
       const impactEl = document.getElementById('tac-dong');
@@ -4908,7 +4909,7 @@
             }
           },
           isMobile ? 420 : 540,
-          1000
+          2500
         );
       }
 
@@ -4917,7 +4918,7 @@
           const el = document.querySelector(sel);
           if (!el) return;
           const r = el.getBoundingClientRect();
-          addStop(r.top + y - headerOffset, null, isMobile ? 420 : 480, 1000);
+          addStop(r.top + y - headerOffset, null, isMobile ? 420 : 480, 2200);
         });
       }
 
@@ -5050,7 +5051,7 @@
             }
             autoDwellTimer = setTimeout(() => {
               if (autoActive) runTourStep(idx + 1);
-            }, stop.dwellMs || 1000);
+            }, stop.dwellMs || 2400);
           },
           false
         );
