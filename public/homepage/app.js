@@ -5901,9 +5901,7 @@
     if (!rootEl) return;
 
     const targets = Array.from(
-      rootEl.querySelectorAll(
-        '#hero, #cong-nghe, #tac-dong, #bang-vang, #goi-dang-ky, section.closing-cta'
-      )
+      rootEl.querySelectorAll('section')
     );
 
     let obs = null;
