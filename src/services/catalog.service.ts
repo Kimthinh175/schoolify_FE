@@ -446,8 +446,20 @@ export const catalogService = {
   },
 
   /** Lấy danh sách vật phẩm Cửa hàng Đổi quà từ PostgreSQL (`GET /api/v1/catalog/store-items`) */
-  async getStoreItems(): Promise<any[]> {
+  async getStoreItems(personalized = false): Promise<any[]> {
     try {
+      // Đã đăng nhập: lấy bản kèm trạng thái sở hữu + điều kiện voucher; lỗi/401 thì rơi về bản công khai
+      if (personalized) {
+        const me = await fetch('/api/v1/catalog/store-items/me', {
+          method: 'GET',
+          credentials: 'include',
+          cache: 'no-store',
+        }).catch(() => null);
+        if (me?.ok) {
+          const meJson = await me.json();
+          if (Array.isArray(meJson?.data)) return meJson.data;
+        }
+      }
       const res = await fetch('/api/v1/catalog/store-items', {
         method: 'GET',
         cache: 'no-store',
@@ -471,6 +483,23 @@ export const catalogService = {
     });
     const json = await res.json();
     return { ok: res.ok, status: res.status, ...json };
+  },
+
+  /** Trang bị / gỡ khung avatar đã sở hữu (`POST /api/v1/catalog/inventory/equip-frame`), frame = null để gỡ */
+  async equipAvatarFrame(frame: string | null): Promise<{ ok: boolean; message?: string; equippedAvatarFrame: string | null }> {
+    try {
+      const res = await fetch('/api/v1/catalog/inventory/equip-frame', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ frame }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) return { ok: false, message: json?.message, equippedAvatarFrame: null };
+      return { ok: true, message: json?.message, equippedAvatarFrame: json?.data?.equippedAvatarFrame ?? null };
+    } catch {
+      return { ok: false, message: 'Không thể kết nối máy chủ', equippedAvatarFrame: null };
+    }
   },
 
   /** Lấy danh sách quà trong Túi đồ học sinh từ PostgreSQL (`GET /api/v1/catalog/inventory`) */
