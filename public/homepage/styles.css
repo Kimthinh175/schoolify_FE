@@ -2460,6 +2460,7 @@ html.dark #cong-nghe .ori-mini-card:focus-visible {
   width: 100%;
   height: 100%;
   display: block;
+  will-change: transform;
 }
 
 #cong-nghe .ori-intro .ori-cap {
@@ -2556,6 +2557,7 @@ html.dark #cong-nghe .ori-mini-card:focus-visible {
   width: 100%;
   height: auto;
   max-width: min(660px, calc(var(--ori-pin-h) - 2 * clamp(10px, 2.4vh, 28px)));
+  will-change: transform;
 }
 
 /* Màn hình dọc / hẹp: tờ giấy ở trên, chữ ở dưới, luôn 1 nội dung trọn vẹn */

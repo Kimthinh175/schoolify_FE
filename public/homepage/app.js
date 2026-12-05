@@ -2644,12 +2644,14 @@
 
     const fitCache = new Map();
     function fitSize(ctx, txt, size, maxW, weight) {
-      const key = txt + '|' + weight + '|' + size.toFixed(2) + '|' + maxW.toFixed(2);
+      const sPx = Math.max(6, Math.round(size));
+      const wBucket = Math.max(8, Math.round(maxW / 4) * 4);
+      const key = txt + '|' + weight + '|' + sPx + '|' + wBucket;
       let v = fitCache.get(key);
       if (v === undefined) {
-        ctx.font = `${weight} ${size}px ${FONT}`;
+        ctx.font = `${weight} ${sPx}px ${FONT}`;
         const w = ctx.measureText(txt).width;
-        v = w > maxW ? (size * maxW) / w : size;
+        v = w > maxW ? Math.max(6, Math.round((sPx * maxW) / w)) : sPx;
         fitCache.set(key, v);
       }
       return v;
@@ -2661,7 +2663,7 @@
         const ink = isHolo ? '#0a3647' : '#e3faff';
         const soft = isHolo ? 'rgba(10,54,71,0.76)' : 'rgba(148,236,255,0.78)';
         const maxW = r * 1.72;
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'bevel';
         const s1 = fitSize(ctx, L.big, r * 0.70, maxW, 800);
         ctx.font = `800 ${s1}px ${FONT}`; ctx.fillStyle = ink; ctx.fillText(L.big, 0, L.small ? -r * 0.14 : 0);
         if (L.small) {
@@ -2674,7 +2676,7 @@
       const ink = dark ? '#ffffff' : '#1c2b3a';
       const soft = dark ? 'rgba(255,255,255,0.8)' : 'rgba(28,43,58,0.74)';
       const maxW = r * 1.7;
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'bevel';
       const small = (txt, y) => {
         const s = fitSize(ctx, txt, r * 0.25, maxW, 700);
         ctx.font = `700 ${s}px ${FONT}`; ctx.fillStyle = soft; ctx.fillText(txt, 0, y);
@@ -2685,24 +2687,26 @@
         if (L.small) small(L.small, r * 0.54);
       } else if (L.type === 'bubbles') {
         const gap = r * 0.42, rad = r * 0.15, y = -r * 0.1;
+        const bFontPx = Math.max(6, Math.round(rad * 1.15));
         for (let k = 0; k < L.n; k++) {
           const x = (k - (L.n - 1) / 2) * gap, on = L.on.includes(k);
           ctx.beginPath();
           if (L.box) ctx.rect(x - rad, y - rad, rad * 2, rad * 2); else ctx.arc(x, y, rad, 0, Math.PI * 2);
           ctx.fillStyle = on ? accent : 'rgba(255,255,255,0.7)'; ctx.fill();
           ctx.lineWidth = r * 0.04; ctx.strokeStyle = ink; ctx.stroke();
-          ctx.font = `800 ${rad * 1.15}px ${FONT}`; ctx.fillStyle = on ? '#ffffff' : ink;
+          ctx.font = `800 ${bFontPx}px ${FONT}`; ctx.fillStyle = on ? '#ffffff' : ink;
           ctx.fillText(L.box ? (on ? '✓' : '') : 'ABCD'[k], x, y + rad * 0.06);
         }
         small(L.small, r * 0.52);
       } else if (L.type === 'ts') {
         const w = r * 0.5;
+        const tFontPx = Math.max(6, Math.round(w * 0.66));
         for (let q = 0; q < 2; q++) {
           const ch = q ? 'S' : 'Đ', x = q ? r * 0.36 : -r * 0.36, on = q === 0;
           ctx.beginPath(); ctx.rect(x - w / 2, -r * 0.1 - w / 2, w, w);
           ctx.fillStyle = on ? accent : 'rgba(255,255,255,0.7)'; ctx.fill();
           ctx.lineWidth = r * 0.04; ctx.strokeStyle = ink; ctx.stroke();
-          ctx.font = `800 ${w * 0.66}px ${FONT}`; ctx.fillStyle = on ? '#ffffff' : ink; ctx.fillText(ch, x, -r * 0.1 + w * 0.04);
+          ctx.font = `800 ${tFontPx}px ${FONT}`; ctx.fillStyle = on ? '#ffffff' : ink; ctx.fillText(ch, x, -r * 0.1 + w * 0.04);
         }
         small(L.small, r * 0.5);
       } else if (L.type === 'diamond') {
@@ -2878,6 +2882,7 @@
       updatePose() {
         if (this.poseKey === this.cur) return;
         this.poseKey = this.cur;
+        this._closedOrder = null;
         const net = this.net, foldT = this.cur;
         this.angles = net.faces.map((f, i) => (i === net.root ? 0 : ease(clamp((foldT - this.starts[i]) / this.win)) * f.fold));
         this.M = pose(net, this.angles);
@@ -3289,8 +3294,14 @@
           activeIndices.push(i);
         }
 
-        const order = ez > 0.04 ? sortFacesNewell(activeIndices, zs, pts2D, C3, camD) : activeIndices.sort((a, b) => zs[b] - zs[a]);
-        ctx.lineJoin = 'round';
+        let order;
+        if (closedSolid && this._closedOrder) {
+          order = this._closedOrder;
+        } else {
+          order = ez > 0.04 ? sortFacesNewell(activeIndices, zs, pts2D, C3, camD) : activeIndices.sort((a, b) => zs[b] - zs[a]);
+          if (closedSolid) this._closedOrder = order;
+        }
+        ctx.lineJoin = 'bevel';
 
         for (let oi = 0; oi < order.length; oi++) {
           const i = order[oi];
@@ -3372,9 +3383,8 @@
             if (al > 0.02 && s > 0) {
               ctx.save();
               ctx.translate(pc[0], pc[1]);
-              ctx.scale(s, s);
               ctx.globalAlpha *= al;
-              drawLabel(ctx, L, rr, f.tone, this.accent);
+              drawLabel(ctx, L, rr * s, f.tone, this.accent);
               ctx.restore();
             }
           }
@@ -3572,7 +3582,8 @@
         const order = Array.from({ length: n }, (_, i) => i).sort((a, b) => zs[b] - zs[a]);
         const acc = this.accent;
         const isDarkTheme = Boolean(this._isDark);
-        ctx.lineJoin = 'round';
+        const closedSolid = ez > 0.992;
+        ctx.lineJoin = 'bevel';
 
         for (let oi = 0; oi < n; oi++) {
           const i = order[oi];
@@ -3584,6 +3595,7 @@
             area += x1 * y2 - x2 * y1;
           }
           const front = area > 0;
+          if (closedSolid && !front) continue;
           const a = C3[i][0], b = C3[i][1], c = C3[i][2];
           let nx = (b[1]-a[1])*(c[2]-a[2]) - (b[2]-a[2])*(c[1]-a[1]);
           let ny = (b[2]-a[2])*(c[0]-a[0]) - (b[0]-a[0])*(c[2]-a[2]);
@@ -3641,9 +3653,8 @@
             if (al > 0.02 && s > 0) {
               ctx.save();
               ctx.translate(pc[0], pc[1]);
-              ctx.scale(s, s);
               ctx.globalAlpha = al;
-              drawLabel(ctx, L, rr, f.tone, acc);
+              drawLabel(ctx, L, rr * s, f.tone, acc);
               ctx.restore();
             }
           }
@@ -3784,12 +3795,12 @@
       }).catch(() => {});
     }
 
-    let lastT = performance.now(), animFrames = 0, slowFrames = 0;
+    let lastT = 0, animFrames = 0, slowFrames = 0, miniTickParity = 0;
     let oriRaf = 0, oriDisposed = false;
     let gliderFlightState = 'idle', gliderFlightStart = 0, gliderLastKey = '';
     const ensureOriRaf = () => {
       if (oriDisposed || !oriInView || document.hidden || oriRaf) return;
-      lastT = performance.now();
+      lastT = 0;
       oriRaf = requestAnimationFrame(frame);
     };
     window.__triggerOriIntroDwell = () => {
@@ -3805,7 +3816,9 @@
       if (oriDisposed || !oriInView || document.hidden) {
         return;
       }
-      const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+      const dt = lastT ? Math.min(0.05, Math.max(0.004, (now - lastT) / 1000)) : 1 / 60;
+      lastT = now;
+      miniTickParity ^= 1;
       let drewSheet = null;
       const sy = window.scrollY, vh = cachedOriVh, vw = cachedOriVw;
       const kS = 1 - Math.exp(-dt * 14), decay = Math.exp(-dt * 9);
@@ -3817,20 +3830,24 @@
         const introVisible = introBottom > BAR && introTop < vh && firstNextTop > BAR + 2;
 
         if (introVisible) {
+          // On high-Hz (>=90Hz) displays, stagger 2 mini canvases per VSync (60 FPS locked per card,
+          // halves GPU canvas flushes per frame so CrGpuMain NEVER saturates); hovered card draws every VSync.
+          const isHighHz = (window.__hpDisplayHz || 60) >= 90;
           for (let mi = 0; mi < miniSheets.length; mi++) {
             const m = miniSheets[mi];
             m.cur = 1;
             const needsInitDraw = Number.isNaN(m.last);
-            const minStep = needsInitDraw || m._hover ? 0 : (window.__hpScrolling ? 32 : 15);
+            const staggerAllow = !isHighHz || m._hover || (mi & 1) === miniTickParity;
+            const minStep = needsInitDraw || m._hover ? 0 : (window.__hpScrolling ? 32 : 0);
             if (m.isAiBot) {
               if (!reduce) m.stepAiTimers(dt * (m._hover ? 1.35 : 1.0));
-              if (needsInitDraw || !minStep || now - (m._lastDraw || 0) >= minStep) {
+              if (needsInitDraw || (staggerAllow && (!minStep || now - (m._lastDraw || 0) >= minStep))) {
                 const mKey = reduce ? 1 : m.floatTime;
                 if (needsInitDraw || mKey !== m.last) { m.draw(); m.last = mKey; m._lastDraw = now; }
               }
             } else {
               if (!reduce) m.spin += dt * (m._hover ? 1.45 : 0.42);
-              if (needsInitDraw || !minStep || now - (m._lastDraw || 0) >= minStep) {
+              if (needsInitDraw || (staggerAllow && (!minStep || now - (m._lastDraw || 0) >= minStep))) {
                 if (needsInitDraw || m.spin !== m.last) { m.draw(); m.last = m.spin; m._lastDraw = now; }
               }
             }
@@ -4620,6 +4637,7 @@
       displayHz = best;
       nominalDt = 1 / best;
       hzCalibrated = true;
+      window.__hpDisplayHz = best;
       if (changed && glideActive && glideBaseSpeed > 0) {
         const nextCruise = snapSpeedToHz(glideBaseSpeed);
         if (glideSpeed >= glideCruiseSpeed * 0.92) {
