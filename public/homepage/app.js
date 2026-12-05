@@ -438,7 +438,7 @@
           rafId = requestAnimationFrame(render);
           activeCanvasRaf = rafId;
         }
-      }, 150);
+      }, 500);
     };
 
     const unsubHeroPause = subscribeScrollImmediate(onScrollPause);
@@ -1901,7 +1901,7 @@
             const dur = 1100;
             const startT = performance.now();
             if (arc) {
-              arc.style.transition = `stroke-dasharray ${dur}ms cubic-bezier(0.22, 1, 0.36, 1)`;
+              arc.style.transition = 'none';
               arc.style.strokeDasharray = `${targetArc} 700`;
             }
             if (titleEl && titleEl.dataset.fullText) {
@@ -1915,11 +1915,16 @@
               }, 320);
             }
             if (countEl) {
+              let lastValStr = countEl.textContent;
               const tickVal = (tNow) => {
                 if (!impactSection._isImpactUnlocked) return;
                 const p = Math.min(1, (tNow - startT) / dur);
                 const eased = 1 - Math.pow(1 - p, 3);
-                countEl.textContent = String(Math.round(targetNum * eased));
+                const nextStr = String(Math.round(targetNum * eased));
+                if (nextStr !== lastValStr) {
+                  lastValStr = nextStr;
+                  countEl.textContent = nextStr;
+                }
                 if (p < 1) requestAnimationFrame(tickVal);
               };
               requestAnimationFrame(tickVal);
@@ -3898,7 +3903,7 @@
             oriRaf = 0;
           }
         },
-        { rootMargin: '120px 0px', threshold: 0 }
+        { rootMargin: '0px', threshold: 0 }
       );
       oriSectionObs.observe(root);
     } else {
@@ -4065,13 +4070,19 @@
         const dur = 760;
         const startT = performance.now();
         const isDecimal = !Number.isInteger(target);
+        let lastStr = el.textContent;
         const step = (now) => {
           const p = Math.min(1, (now - startT) / dur);
           const eased = 1 - Math.pow(1 - p, 3);
           const cur = target * eased;
-          el.textContent = `${isDecimal ? cur.toFixed(1) : Math.round(cur)} Ngọc Tri Thức`;
+          const nextStr = p < 1
+            ? `${isDecimal ? cur.toFixed(1) : Math.round(cur)} Ngọc Tri Thức`
+            : `${formatGems(target)} Ngọc Tri Thức`;
+          if (nextStr !== lastStr) {
+            lastStr = nextStr;
+            el.textContent = nextStr;
+          }
           if (p < 1) requestAnimationFrame(step);
-          else el.textContent = `${formatGems(target)} Ngọc Tri Thức`;
         };
         requestAnimationFrame(step);
       }, delayMs);
@@ -4289,13 +4300,20 @@
       );
     };
 
+    const supportsScrollTimeline =
+      typeof CSS !== 'undefined' &&
+      typeof CSS.supports === 'function' &&
+      CSS.supports('animation-timeline: scroll()');
+
     const renderProgress = (scrollYVal) => {
       rafPending = false;
       const scrollTop = typeof scrollYVal === 'number'
         ? scrollYVal
         : (window.scrollY || document.documentElement.scrollTop || 0);
-      const pct = Math.max(0, Math.min(100, (scrollTop / cachedDocHeight) * 100));
-      progressFill.style.transform = `translate3d(${(pct - 100).toFixed(2)}%, 0, 0)`;
+      if (!supportsScrollTimeline) {
+        const pct = Math.max(0, Math.min(100, (scrollTop / cachedDocHeight) * 100));
+        progressFill.style.transform = `translate3d(${(pct - 100).toFixed(2)}%, 0, 0)`;
+      }
       const isActive = scrollTop > 12;
       if (isActive !== lastActive) {
         lastActive = isActive;
@@ -5784,10 +5802,15 @@
 
     const countTo = (el, to, dur, delay) => {
       const t0 = performance.now() + delay;
+      let lastStr = el.textContent;
       const step = (now) => {
         if (!isHomepageActive) return;
         const p = Math.min(1, Math.max(0, (now - t0) / dur));
-        el.textContent = String(Math.round(to * (1 - Math.pow(1 - p, 3))));
+        const nextStr = String(Math.round(to * (1 - Math.pow(1 - p, 3))));
+        if (nextStr !== lastStr) {
+          lastStr = nextStr;
+          el.textContent = nextStr;
+        }
         if (p < 1) {
           rafs.push(requestAnimationFrame(step));
         }
@@ -6078,7 +6101,7 @@
       for (let i = 0; i < sections.length; i++) {
         const s = sections[i];
         scanSection(s);
-        if (!visible.has(s) || scrolling) pauseEl(s);
+        if (!visible.has(s)) pauseEl(s);
       }
     }, 550);
 
@@ -6090,7 +6113,7 @@
             const el = entries[i].target;
             if (entries[i].isIntersecting) {
               visible.add(el);
-              if (!scrolling) resumeEl(el);
+              resumeEl(el);
             } else {
               visible.delete(el);
               pauseEl(el);
@@ -6102,6 +6125,8 @@
       sections.forEach((el) => io.observe(el));
     }
 
+    // Pause visible loops ONCE when scrolling starts, and wait 650ms of idle before resuming
+    // (longer than normal 200-400ms mouse-wheel cadence so it NEVER thrashes pause/play on wheel notches!)
     const endScroll = () => {
       idleTimer = 0;
       scrolling = false;
@@ -6115,7 +6140,7 @@
         visible.forEach(pauseEl);
       }
       if (idleTimer) clearTimeout(idleTimer);
-      idleTimer = setTimeout(endScroll, 180);
+      idleTimer = setTimeout(endScroll, 650);
     };
     const unsubGovScroll = subscribeScrollImmediate(onScroll);
 
