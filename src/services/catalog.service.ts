@@ -274,6 +274,8 @@ export const catalogService = {
     packageName?: string;
     amount?: number;
     billingCycle?: string;
+    /** Mã voucher nhận từ Cửa hàng đổi quà (chỉ gói tháng 50K / 100K) */
+    voucherCode?: string;
     cancelUrl?: string;
     returnUrl?: string;
   }): Promise<CreatePayosOrderResult | null> {
@@ -289,6 +291,33 @@ export const catalogService = {
     } catch (err) {
       console.warn('[catalogService.createPayosPaymentLink] Failed:', err);
       return null;
+    }
+  },
+
+  /** Kiểm tra voucher ở ô nhập mã trang gói đăng ký (`POST /api/v1/catalog/vouchers/validate`) */
+  async validateVoucher(
+    code: string,
+    packagePrice: number
+  ): Promise<{
+    ok: boolean;
+    message?: string;
+    data?: { code: string; name: string; discountPct: number; originalPrice: number; finalPrice: number };
+  }> {
+    try {
+      const res = await fetch('/api/v1/catalog/vouchers/validate', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code, packagePrice }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = Array.isArray(json?.message) ? json.message.join(', ') : json?.message;
+        return { ok: false, message: msg || 'Voucher không hợp lệ' };
+      }
+      return { ok: true, data: json?.data };
+    } catch {
+      return { ok: false, message: 'Không thể kết nối máy chủ' };
     }
   },
 

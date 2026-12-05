@@ -78,7 +78,7 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
 
   const [pointsMenuOpen, setPointsMenuOpen] = React.useState(false);
   const pointsMenuTimeoutRef = React.useRef<NodeJS.Timeout | null>(null);
-  const [checkedInToday, setCheckedInToday] = React.useState(false);
+  const autoCheckinGuardRef = React.useRef<Set<string>>(new Set());
 
   const headerRef = React.useRef<HTMLElement | null>(null);
   const headerRowRef = React.useRef<HTMLDivElement | null>(null);
@@ -266,12 +266,20 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
         if (balanceData.activePackage) {
           setActivePackage(balanceData.activePackage);
         }
-        const todayKey = new Date().toISOString().slice(0, 10);
-        const claimedManualKey = `schoolify_checkin_${user.id}_${todayKey}`;
-        if (typeof window !== 'undefined' && localStorage.getItem(claimedManualKey) === '1') {
-          setCheckedInToday(true);
-        } else {
-          setCheckedInToday(Boolean(balanceData.alreadyClaimedToday));
+        // Tự động điểm danh mỗi ngày khi học sinh vào web (BE idempotent theo ngày VN)
+        if (!balanceData.alreadyClaimedToday && normalizedRole !== 'SUPER_ADMIN' && normalizedRole !== 'ADMIN') {
+          const vnDay = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+          const guardKey = `${user.id}_${vnDay}`;
+          if (!autoCheckinGuardRef.current.has(guardKey)) {
+            autoCheckinGuardRef.current.add(guardKey);
+            const res = await examPointsService
+              .claimDailyPoints({ userId: user.id, forceReset: false })
+              .catch(() => null);
+            if (res?.success && res?.data?.claimed) {
+              if (typeof res.data.diamonds === 'number') setDiamondsBalance(res.data.diamonds);
+              toast.success('Đã tự động điểm danh hôm nay', { description: '+1 Ngọc Tri Thức' });
+            }
+          }
         }
       }
     } finally {
@@ -320,30 +328,6 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
       window.removeEventListener('tokens-updated', handleTokensUpdated);
     };
   }, [isAuthenticated, user?.id, loadPointsFromBackend]);
-
-  const handleCheckin = async (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (checkedInToday) return;
-    try {
-      const res = await examPointsService.claimDailyPoints({
-        userId: user?.id,
-        forceReset: true,
-      });
-      if (res?.success && res?.data) {
-        setCheckedInToday(true);
-        setTokenBalance(res.data.currentPoints);
-        const todayKey = new Date().toISOString().slice(0, 10);
-        localStorage.setItem(`schoolify_checkin_${user?.id || 'guest'}_${todayKey}`, '1');
-        toast.success('Điểm danh thành công!', {
-          description: res.message || `Số dư Tia Sáng: ${res.data.currentPoints} tia.`,
-        });
-        loadPointsFromBackend();
-      }
-    } catch {
-      toast.error('Không thể điểm danh lúc này. Vui lòng thử lại.');
-    }
-  };
 
   React.useEffect(() => {
     let ticking = false;
@@ -975,29 +959,6 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
                               </div>
                               <p className="text-[10px] text-cyan-700/70 dark:text-cyan-400/70">Tích lũy vĩnh viễn</p>
                             </div>
-                          </div>
-
-                          {/* Điểm danh */}
-                          <div className="mt-2 flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/60">
-                            <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">Điểm danh hôm nay</span>
-                            <button
-                              onClick={handleCheckin}
-                              disabled={checkedInToday}
-                              className={cn(
-                                'inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold shrink-0 transition-all',
-                                checkedInToday
-                                  ? 'bg-transparent text-slate-400 dark:text-slate-500 cursor-default'
-                                  : 'bg-[#00B8DD] hover:bg-[#009bbd] text-white cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00B8DD] focus-visible:ring-offset-2'
-                              )}
-                            >
-                              {checkedInToday ? (
-                                '✓ Đã nhận'
-                              ) : (
-                                <>
-                                  +9 <TiaSangIcon className="w-3.5 h-3.5" flat />
-                                </>
-                              )}
-                            </button>
                           </div>
 
                           {/* Footer: gói hiện tại & liên kết */}
