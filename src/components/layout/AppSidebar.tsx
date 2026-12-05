@@ -121,19 +121,19 @@ const NAV_ITEMS: NavItem[] = [
 
   // STUDENT (Người Luyện Thi & Quản Lý Cá Nhân)
   {
-    label: 'Cổng Luyện Thi K-12',
+    label: 'Hồ Sơ Năng Lực',
     href: '/student/practice',
     icon: <Sparkles className="w-5 h-5" />,
     roles: ['STUDENT'],
   },
   {
-    label: 'Tài Khoản Cá Nhân',
+    label: 'Thông Tin Cá Nhân',
     href: '/student',
     icon: <User className="w-5 h-5" />,
     roles: ['STUDENT'],
   },
   {
-    label: 'Lịch Sử Luyện Đề & Điểm',
+    label: 'Lịch Sử Luyện Đề',
     href: '/student/exams',
     icon: <Award className="w-5 h-5" />,
     roles: ['STUDENT'],
@@ -145,19 +145,19 @@ const NAV_ITEMS: NavItem[] = [
     roles: ['STUDENT'],
   },
   {
-    label: 'Thành Tựu & Huy Hiệu',
+    label: 'Thành Tựu & Danh Hiệu',
     href: '/student/achievements',
     icon: <Trophy className="w-5 h-5" />,
     roles: ['STUDENT'],
   },
   {
-    label: 'Cửa Hàng Đổi Quà',
+    label: 'Cửa Hàng',
     href: '/student/rewards',
     icon: <ShoppingBag className="w-5 h-5" />,
     roles: ['STUDENT'],
   },
   {
-    label: 'Túi Đồ & Phần Thưởng',
+    label: 'Túi Đồ',
     href: '/student/inventory',
     icon: <Gift className="w-5 h-5" />,
     roles: ['STUDENT'],
