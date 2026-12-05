@@ -9550,11 +9550,3 @@ section.closing-cta {
 .closing-cta__box {
   contain: layout style paint;
 }
-
-/* Perf: pause every CSS animation inside a section far outside the viewport (class set by initViewportAnimationGate) */
-#schoolify-homepage-root section.is-offscreen,
-#schoolify-homepage-root section.is-offscreen *,
-#schoolify-homepage-root section.is-offscreen *::before,
-#schoolify-homepage-root section.is-offscreen *::after {
-  animation-play-state: paused !important;
-}
