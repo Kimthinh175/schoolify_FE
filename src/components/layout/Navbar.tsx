@@ -19,6 +19,8 @@ import {
   User,
   Award,
   Trophy,
+  ShoppingBag,
+  Gift,
   CreditCard,
   ChevronDown,
 } from 'lucide-react';
@@ -1088,36 +1090,67 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
                           ) : (
                             <>
                               <Link
-                                href="/luyen-thi"
+                                href="/student/practice"
+                                prefetch={false}
                                 onClick={() => setUserMenuOpen(false)}
                                 className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-cyan-50 dark:bg-cyan-950/50 text-[#007D99] dark:text-[#00B8DD] hover:bg-cyan-100 dark:hover:bg-cyan-900/60 transition-colors font-bold mb-1"
                               >
                                 <Sparkles className="w-4 h-4 text-[#00B8DD]" />
-                                <span>Vào Luyện Thi Ngay 🚀</span>
+                                <span>Hồ Sơ Năng Lực</span>
                               </Link>
                               <Link
                                 href="/student"
+                                prefetch={false}
                                 onClick={() => setUserMenuOpen(false)}
                                 className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-primary transition-colors font-medium"
                               >
                                 <User className="w-4 h-4 text-primary" />
-                                <span>Quản Lý Tài Khoản Cá Nhân</span>
+                                <span>Thông Tin Cá Nhân</span>
                               </Link>
                               <Link
                                 href="/student/exams"
+                                prefetch={false}
                                 onClick={() => setUserMenuOpen(false)}
                                 className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-primary transition-colors font-medium"
                               >
                                 <Award className="w-4 h-4 text-amber-500" />
-                                <span>Lịch Sử Luyện Thi &amp; Điểm Số</span>
+                                <span>Lịch Sử Luyện Đề</span>
+                              </Link>
+                              <Link
+                                href="/leaderboard"
+                                prefetch={false}
+                                onClick={() => setUserMenuOpen(false)}
+                                className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-primary transition-colors font-medium"
+                              >
+                                <Award className="w-4 h-4 text-sky-500" />
+                                <span>Bảng Xếp Hạng</span>
                               </Link>
                               <Link
                                 href="/student/achievements"
+                                prefetch={false}
                                 onClick={() => setUserMenuOpen(false)}
                                 className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-primary transition-colors font-medium"
                               >
                                 <Trophy className="w-4 h-4 text-[#00B8DD]" />
-                                <span>Thành Tựu &amp; Huy Hiệu</span>
+                                <span>Thành Tựu &amp; Danh Hiệu</span>
+                              </Link>
+                              <Link
+                                href="/student/rewards"
+                                prefetch={false}
+                                onClick={() => setUserMenuOpen(false)}
+                                className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-primary transition-colors font-medium"
+                              >
+                                <ShoppingBag className="w-4 h-4 text-emerald-500" />
+                                <span>Cửa Hàng</span>
+                              </Link>
+                              <Link
+                                href="/student/inventory"
+                                prefetch={false}
+                                onClick={() => setUserMenuOpen(false)}
+                                className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-primary transition-colors font-medium"
+                              >
+                                <Gift className="w-4 h-4 text-violet-500" />
+                                <span>Túi Đồ</span>
                               </Link>
                             </>
                           )}
