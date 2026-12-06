@@ -1274,10 +1274,10 @@ export function LevelSelectionModal({
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2 flex-wrap">
                           <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
-                            Chưa rõ con nên bắt đầu từ đâu? Làm bài chẩn đoán nhanh 15 phút
+                            Chưa rõ nên bắt đầu từ đâu? Làm bài đánh giá năng lực 25 phút
                           </h4>
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-300/80 dark:border-emerald-800">
-                            10 câu xếp lớp
+                            20 câu · 4 mức Bloom
                           </span>
                         </div>
                         <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
@@ -1706,11 +1706,11 @@ export function LevelSelectionModal({
               {isAssessmentMode && (
                 <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                   <div className="text-xs text-slate-500">
-                    Đang chọn: <strong className="text-slate-900 dark:text-white font-semibold">Lớp {selectedGrade}</strong> (10 câu trắc nghiệm • 15 phút)
+                    Đang chọn: <strong className="text-slate-900 dark:text-white font-semibold">Lớp {selectedGrade}</strong> (20 câu · 4 mức Bloom · 25 phút)
                   </div>
                   <Button
                     onClick={() => {
-                      const targetUrl = `/student/practice/exam-room?subject=${subject.slug}&level=assessment&grade=${selectedGrade}&chapter=1&format=quiz&duration=15&count=10&mode=diagnostic`;
+                      const targetUrl = `/student/practice/exam-room?subject=${subject.slug}&level=assessment&grade=${selectedGrade}&chapter=1&format=quiz&duration=25&quizCount=20&count=20&practiceMode=ASSESSMENT`;
                       void verifyPointsAndStartExam(targetUrl, 'BASIC', 'Kiểm Tra Năng Lực');
                     }}
                     className="bg-slate-900 hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100 text-white font-semibold gap-1.5 rounded-xl text-xs sm:text-sm"
@@ -2096,7 +2096,7 @@ export function LevelSelectionModal({
           setDiagnosticModal((prev) => ({ ...prev, isOpen: false, pendingStart: null }));
           onClose();
           router.push(
-            `/student/practice/exam-room?subject=${subject?.slug || 'toan-hoc'}&level=assessment&grade=${gradeNum}&format=quiz&duration=15&quizCount=10&count=10&practiceMode=ASSESSMENT`
+            `/student/practice/exam-room?subject=${subject?.slug || 'toan-hoc'}&level=assessment&grade=${gradeNum}&chapter=1&format=quiz&duration=25&quizCount=20&count=20&practiceMode=ASSESSMENT`
           );
         }}
         onSkipAndContinue={() => {

@@ -110,6 +110,7 @@ interface ChapterConstellationProps {
   onStartPractice: (payload: StartChapterPracticePayload) => void;
   onRequestAuth?: () => void;
   onGradeChange?: (grade: 10 | 11 | 12) => void;
+  onRetakeDiagnostic?: (grade: 10 | 11 | 12) => void;
   /** 'page': phủ kín khung cha, 'embedded': bo góc, nằm trong một trang có nội dung khác */
   variant?: 'page' | 'embedded';
   className?: string;
@@ -145,6 +146,7 @@ export function ChapterConstellation({
   onStartPractice,
   onRequestAuth,
   onGradeChange,
+  onRetakeDiagnostic,
   variant = 'page',
   className,
 }: ChapterConstellationProps) {
@@ -924,6 +926,18 @@ export function ChapterConstellation({
               </ul>
             )}
           </div>
+          {onRetakeDiagnostic && roadmap?.diagnosticStatus?.inheritedFromGrade ? (
+            <button
+              type="button"
+              onClick={() => onRetakeDiagnostic(selectedGrade)}
+              title={`Làm bài đánh giá năng lực riêng cho Lớp ${selectedGrade} (20 câu · 25 phút · Miễn phí)`}
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[#00B8DD]/35 bg-[#00B8DD]/10 px-3 text-[11px] font-semibold text-[#5CE1FF] backdrop-blur-md hover:bg-[#00B8DD]/20 hover:text-white transition-colors cursor-pointer"
+            >
+              {roadmap.diagnosticStatus.diagnosticCompleted
+                ? `Kế thừa từ Lớp ${roadmap.diagnosticStatus.inheritedFromGrade} · Đánh giá riêng Lớp ${selectedGrade}`
+                : `Đánh giá riêng Lớp ${selectedGrade}`}
+            </button>
+          ) : null}
         </div>
 
         <h1 className="mt-1 text-[28px] font-extrabold leading-[1.1] tracking-tight text-white md:text-[34px]">

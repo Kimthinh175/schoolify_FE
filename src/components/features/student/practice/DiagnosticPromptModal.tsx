@@ -94,7 +94,7 @@ export function DiagnosticPromptModal({
               <span>Số lượng</span>
             </div>
             <div className="mt-1 text-sm sm:text-base font-black text-slate-900 dark:text-white">
-              10 câu hỏi
+              20 câu hỏi
             </div>
           </div>
 
@@ -104,7 +104,7 @@ export function DiagnosticPromptModal({
               <span>Thời gian</span>
             </div>
             <div className="mt-1 text-sm sm:text-base font-black text-slate-900 dark:text-white">
-              15 phút
+              25 phút
             </div>
           </div>
 
@@ -133,8 +133,8 @@ export function DiagnosticPromptModal({
             rightIcon={<ArrowRight className="w-4 h-4" />}
           >
             {isInactiveReturn
-              ? 'Làm Lại Bài Đánh Giá Năng Lực Ngay (15 phút)'
-              : 'Làm Bài Đánh Giá Năng Lực Ngay (Khuyên dùng)'}
+              ? 'Làm Lại Bài Đánh Giá Năng Lực Ngay (25 phút)'
+              : 'Làm Bài Đánh Giá Năng Lực Ngay (20 câu · 25 phút)'}
           </Button>
 
           <button

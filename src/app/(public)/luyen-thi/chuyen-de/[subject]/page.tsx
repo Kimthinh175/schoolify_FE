@@ -113,7 +113,8 @@ export default function ChuyenDeSubjectPage() {
   const [diagnosticGate, setDiagnosticGate] = React.useState<{
     isOpen: boolean;
     grade: 10 | 11 | 12;
-  }>({ isOpen: false, grade: 12 });
+    optional?: boolean;
+  }>({ isOpen: false, grade: 12, optional: false });
   const [gateRefreshNonce, setGateRefreshNonce] = React.useState(0);
 
   const [requireLoginOpen, setRequireLoginOpen] = React.useState(false);
@@ -391,6 +392,7 @@ export default function ChuyenDeSubjectPage() {
               initialTrack={legacyTrack}
               initialLevel={legacyLevel}
               onGradeChange={(g) => setActiveGradeOverride(g)}
+              onRetakeDiagnostic={(g) => setDiagnosticGate({ isOpen: true, grade: g, optional: true })}
               onRequestAuth={() => {
                 setGatedLevelName('Lưu tiến độ lộ trình chuyên đề');
                 setPendingReturnUrl(window.location.pathname);
@@ -407,7 +409,13 @@ export default function ChuyenDeSubjectPage() {
         subjectSlug={fullSubjectSlug}
         subjectName={displaySubjectName}
         grade={diagnosticGate.grade}
-        onClose={() => router.push('/luyen-thi')}
+        onClose={() => {
+          if (diagnosticGate.optional) {
+            setDiagnosticGate((prev) => ({ ...prev, isOpen: false, optional: false }));
+          } else {
+            router.push('/luyen-thi');
+          }
+        }}
         onReadyToEnterExam={(examUrl) => {
           router.push(examUrl);
         }}
@@ -482,7 +490,7 @@ export default function ChuyenDeSubjectPage() {
           const gradeNum = diagnosticModal.grade || 12;
           setDiagnosticModal((prev) => ({ ...prev, isOpen: false, pendingPayload: null }));
           router.push(
-            `/student/practice/exam-room?subject=${isSupportedSubject ? fullSubjectSlug : 'toan-hoc'}&level=assessment&grade=${gradeNum}&chapter=1&format=quiz&duration=15&quizCount=12&count=12&practiceMode=ASSESSMENT`,
+            `/student/practice/exam-room?subject=${isSupportedSubject ? fullSubjectSlug : 'toan-hoc'}&level=assessment&grade=${gradeNum}&chapter=1&format=quiz&duration=25&quizCount=20&count=20&practiceMode=ASSESSMENT`,
           );
         }}
         onSkipAndContinue={() => {
