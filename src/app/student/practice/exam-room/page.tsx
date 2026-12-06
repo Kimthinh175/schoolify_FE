@@ -1524,6 +1524,7 @@ function StandardExamRoomContent() {
             NHAN_BIET: { correct: 0, total: 0 },
             THONG_HIEU: { correct: 0, total: 0 },
             VAN_DUNG: { correct: 0, total: 0 },
+            VAN_DUNG_CAO: { correct: 0, total: 0 },
           };
 
           for (const qr of examResult.questionResults) {
@@ -1536,12 +1537,20 @@ function StandardExamRoomContent() {
             trackAgg[tr].total += 1;
             if (qr.isCorrect) trackAgg[tr].correct += 1;
 
+            const rawBl = String(qAny.bloomLevel || '').toUpperCase();
             const bl =
-              qr.question.difficulty === 'EASY'
-                ? 'NHAN_BIET'
-                : qr.question.difficulty === 'HARD' || qr.question.difficulty === 'VERY_HARD'
-                  ? 'VAN_DUNG'
-                  : 'THONG_HIEU';
+              rawBl === 'NHAN_BIET' ||
+              rawBl === 'THONG_HIEU' ||
+              rawBl === 'VAN_DUNG' ||
+              rawBl === 'VAN_DUNG_CAO'
+                ? rawBl
+                : qr.question.difficulty === 'EASY'
+                  ? 'NHAN_BIET'
+                  : qr.question.difficulty === 'VERY_HARD'
+                    ? 'VAN_DUNG_CAO'
+                    : qr.question.difficulty === 'HARD'
+                      ? 'VAN_DUNG'
+                      : 'THONG_HIEU';
             bloomAgg[bl].total += 1;
             if (qr.isCorrect) bloomAgg[bl].correct += 1;
           }
