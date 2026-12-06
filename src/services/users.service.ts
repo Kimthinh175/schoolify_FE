@@ -197,19 +197,16 @@ export const usersService = {
       package_expires_at?: string;
     }
   ): Promise<AdminUserItem | null> {
-    saveLocalProfileMetadata(id, {
-      ...(payload.date_of_birth !== undefined ? { date_of_birth: payload.date_of_birth } : {}),
-      ...(payload.school_name !== undefined ? { school_name: payload.school_name } : {}),
-      ...(payload.province !== undefined ? { province: payload.province } : {}),
-      ...(payload.bio !== undefined ? { bio: payload.bio } : {}),
-      ...(payload.equipped_frame !== undefined ? { equipped_frame: payload.equipped_frame } : {}),
-    });
+    const requestPayload = {
+      ...payload,
+      date_of_birth: payload.date_of_birth ? payload.date_of_birth : undefined,
+    };
 
     const res = await fetch(`/api/v1/users/${encodeURIComponent(id)}`, {
       method: 'PATCH',
       headers: getAuthHeaders(true),
       credentials: 'include',
-      body: JSON.stringify(payload),
+      body: JSON.stringify(requestPayload),
     });
     const json = await res.json().catch(() => null);
     if (!res.ok) {
@@ -218,6 +215,16 @@ export const usersService = {
         : json?.message || `Cập nhật hồ sơ thất bại (${res.status})`;
       throw new Error(msg);
     }
+
+    // Chỉ cập nhật metadata local sau khi BE lưu thành công
+    saveLocalProfileMetadata(id, {
+      ...(payload.date_of_birth !== undefined ? { date_of_birth: payload.date_of_birth } : {}),
+      ...(payload.school_name !== undefined ? { school_name: payload.school_name } : {}),
+      ...(payload.province !== undefined ? { province: payload.province } : {}),
+      ...(payload.bio !== undefined ? { bio: payload.bio } : {}),
+      ...(payload.equipped_frame !== undefined ? { equipped_frame: payload.equipped_frame } : {}),
+    });
+
     return json?.user || null;
   },
 

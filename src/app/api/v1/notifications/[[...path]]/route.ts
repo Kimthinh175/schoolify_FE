@@ -13,6 +13,7 @@ function buildHeaders(req: NextRequest): Record<string, string> {
     'cookie',
     'authorization',
     'x-user-id',
+    'x-user-role',
     'x-school-id',
     'user-agent',
     'accept-language',

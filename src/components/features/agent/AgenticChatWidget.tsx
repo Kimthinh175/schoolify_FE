@@ -1886,7 +1886,7 @@ const INITIAL_CHAT_TURNS = 5;
                                       className="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 font-semibold text-[11px] flex items-center gap-1 transition-all cursor-pointer"
                                     >
                                       <Compass className="w-3 h-3" />
-                                      <span>Luyện đề nhận +5 💎</span>
+                                      <span>Săn Ngọc từ Đề Khó &amp; Thành Tựu</span>
                                     </button>
                                     <button
                                       type="button"

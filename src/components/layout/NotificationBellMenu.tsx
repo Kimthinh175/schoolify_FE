@@ -1,9 +1,11 @@
 'use client';
 
 import * as React from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import {
   Bell,
+  BellOff,
   CheckCheck,
   Trash2,
   CheckCircle2,
@@ -13,16 +15,20 @@ import {
   BookOpen,
   Sparkles,
   MessageSquare,
-  X,
   RefreshCw,
   Search,
   Maximize2,
   ExternalLink,
+  MoreVertical,
+  Flag,
+  Send,
 } from 'lucide-react';
-import { useSonner } from 'sonner';
+import { useSonner, toast } from 'sonner';
 import {
   useNotificationsStore,
   isAdminOnlyNotification,
+  NOTIFICATION_CATEGORY_META,
+  resolveNotificationLink,
   type AppNotificationItem,
   type AppNotificationType,
   type NotificationCategory,
@@ -32,6 +38,13 @@ import { Dialog } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+
+const REPORT_ISSUE_PRESETS = [
+  'Nhấn vào thông báo bị chuyển sai trang / mục',
+  'Nội dung thông báo bị lặp hoặc sai số liệu',
+  'Thông báo hiển thị sai danh mục hoặc lỗi giao diện',
+  'Sự cố khác liên quan tới thông báo này',
+];
 
 function extractSonnerText(value: unknown): string {
   if (typeof value === 'string') return value;
@@ -84,9 +97,16 @@ function isTransientValidationToast(title: string): boolean {
     lower.startsWith('không đủ quyền') ||
     lower.startsWith('không tìm thấy tài khoản') ||
     lower.startsWith('đã chọn ảnh') ||
+    lower.startsWith('đã tải ảnh') ||
     lower.startsWith('đã sao chép') ||
     lower.startsWith('đã gửi thông báo') ||
     lower.startsWith('đã phát thông báo') ||
+    lower.startsWith('đã gửi báo cáo sự cố') ||
+    lower.startsWith('đã tắt thông báo') ||
+    lower.startsWith('đã bật lại thông báo') ||
+    lower.startsWith('đã xóa thông báo') ||
+    lower.startsWith('đã tạo xong đề mới') ||
+    lower.includes('đang chuyển bạn sang phòng thi') ||
     lower.startsWith('đã cập nhật điểm thành công') ||
     lower.startsWith('đã mở khóa tài khoản') ||
     lower.startsWith('đã khóa tài khoản') ||
@@ -144,6 +164,20 @@ function NotificationTypeBadge({
   type: AppNotificationItem['type'];
   category?: NotificationCategory;
 }) {
+  if (type === 'error') {
+    return (
+      <span className="w-8 h-8 rounded-xl bg-rose-500/12 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+        <AlertCircle className="w-4 h-4" />
+      </span>
+    );
+  }
+  if (type === 'warning') {
+    return (
+      <span className="w-8 h-8 rounded-xl bg-amber-500/12 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+        <AlertTriangle className="w-4 h-4" />
+      </span>
+    );
+  }
   if (category === 'LEARNING') {
     return (
       <span className="w-8 h-8 rounded-xl bg-[#00B8DD]/12 text-[#009BBD] dark:text-[#5CE1FF] flex items-center justify-center shrink-0">
@@ -173,20 +207,6 @@ function NotificationTypeBadge({
       </span>
     );
   }
-  if (type === 'warning') {
-    return (
-      <span className="w-8 h-8 rounded-xl bg-amber-500/12 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-        <AlertTriangle className="w-4 h-4" />
-      </span>
-    );
-  }
-  if (type === 'error') {
-    return (
-      <span className="w-8 h-8 rounded-xl bg-rose-500/12 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
-        <AlertCircle className="w-4 h-4" />
-      </span>
-    );
-  }
   return (
     <span className="w-8 h-8 rounded-xl bg-[#00B8DD]/12 text-[#009BBD] dark:text-[#5CE1FF] flex items-center justify-center shrink-0">
       <Info className="w-4 h-4" />
@@ -194,31 +214,167 @@ function NotificationTypeBadge({
   );
 }
 
-const CATEGORY_LABEL_MAP: Record<NotificationCategory, { label: string; badgeClass: string }> = {
-  LEARNING: {
-    label: 'Học tập & Lộ trình',
-    badgeClass: 'bg-[#00B8DD]/10 text-[#007D99] dark:text-[#5CE1FF]',
-  },
-  REWARD: {
-    label: 'Điểm & Đổi thưởng',
-    badgeClass: 'bg-amber-500/12 text-amber-700 dark:text-amber-300',
-  },
-  COMMUNITY: {
-    label: 'Diễn đàn & Hỏi đáp',
-    badgeClass: 'bg-indigo-500/12 text-indigo-700 dark:text-indigo-300',
-  },
-  SYSTEM: {
-    label: 'Hệ thống',
-    badgeClass: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400',
-  },
-};
-
-function getCategoryMeta(cat?: string): { label: string; badgeClass: string; category: NotificationCategory } {
-  if (cat && cat in CATEGORY_LABEL_MAP) {
+function getCategoryMeta(cat?: string): {
+  label: string;
+  muteLabel: string;
+  badgeClass: string;
+  category: NotificationCategory;
+} {
+  if (cat && cat in NOTIFICATION_CATEGORY_META) {
     const validCat = cat as NotificationCategory;
-    return { ...CATEGORY_LABEL_MAP[validCat], category: validCat };
+    return { ...NOTIFICATION_CATEGORY_META[validCat], category: validCat };
   }
-  return { ...CATEGORY_LABEL_MAP.SYSTEM, category: 'SYSTEM' };
+  return { ...NOTIFICATION_CATEGORY_META.SYSTEM, category: 'SYSTEM' };
+}
+
+/**
+ * Menu 3 chấm cuối mỗi thông báo:
+ * 1. Xóa thông báo này
+ * 2. Tắt thông báo về <nhóm liên quan>
+ * 3. Báo cáo sự cố cho đội ngũ phụ trách thông báo
+ */
+function NotificationActionMenu({
+  item,
+  isOpen,
+  onToggle,
+  onClose,
+  onDelete,
+  onMuteCategory,
+  onReport,
+}: {
+  item: AppNotificationItem;
+  isOpen: boolean;
+  onToggle: () => void;
+  onClose: () => void;
+  onDelete: () => void;
+  onMuteCategory: (cat: NotificationCategory) => void;
+  onReport: () => void;
+}) {
+  const catMeta = getCategoryMeta(item.category);
+  const category = catMeta.category;
+  const triggerRef = React.useRef<HTMLButtonElement>(null);
+  const [coords, setCoords] = React.useState<{ top: number; left: number; openUpward: boolean } | null>(null);
+
+  React.useLayoutEffect(() => {
+    if (!isOpen || !triggerRef.current || typeof window === 'undefined') return;
+    const updatePosition = () => {
+      const rect = triggerRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const menuWidth = 256;
+      const estimatedHeight = 164;
+      const openUpward = rect.bottom + estimatedHeight + 12 > window.innerHeight && rect.top > estimatedHeight;
+      const rawLeft = rect.right - menuWidth;
+      const left = Math.max(12, Math.min(rawLeft, window.innerWidth - menuWidth - 12));
+      const top = openUpward ? Math.max(12, rect.top - 6) : Math.min(window.innerHeight - 12, rect.bottom + 6);
+      setCoords({ top, left, openUpward });
+    };
+
+    updatePosition();
+    const handleOutsideClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (triggerRef.current?.contains(target)) return;
+      if (target?.closest?.('[data-notif-action-menu]')) return;
+      onClose();
+    };
+    const handleScrollOrResize = () => onClose();
+
+    document.addEventListener('mousedown', handleOutsideClick);
+    window.addEventListener('resize', handleScrollOrResize);
+    window.addEventListener('scroll', handleScrollOrResize, true);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      window.removeEventListener('resize', handleScrollOrResize);
+      window.removeEventListener('scroll', handleScrollOrResize, true);
+    };
+  }, [isOpen, onClose]);
+
+  const menuPortal =
+    isOpen && coords && typeof document !== 'undefined'
+      ? createPortal(
+          <div
+            role="menu"
+            data-notif-action-menu="true"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              position: 'fixed',
+              top: coords.top,
+              left: coords.left,
+              transform: coords.openUpward ? 'translateY(-100%)' : undefined,
+            }}
+            className="w-64 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl shadow-slate-900/15 dark:shadow-black/60 p-1.5 z-[1005] text-left"
+          >
+            <button
+              type="button"
+              role="menuitem"
+              onClick={(e) => {
+                e.stopPropagation();
+                onClose();
+                onDelete();
+              }}
+              className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer text-left"
+            >
+              <Trash2 className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+              <span>Xóa thông báo này</span>
+            </button>
+
+            <button
+              type="button"
+              role="menuitem"
+              onClick={(e) => {
+                e.stopPropagation();
+                onClose();
+                onMuteCategory(category);
+              }}
+              className="w-full flex items-start gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer text-left"
+            >
+              <BellOff className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
+              <span className="leading-snug">{catMeta.muteLabel}</span>
+            </button>
+
+            <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+
+            <button
+              type="button"
+              role="menuitem"
+              onClick={(e) => {
+                e.stopPropagation();
+                onClose();
+                onReport();
+              }}
+              className="w-full flex items-start gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer text-left"
+            >
+              <Flag className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+              <span className="leading-snug">Báo cáo sự cố cho đội ngũ phụ trách</span>
+            </button>
+          </div>,
+          document.body
+        )
+      : null;
+
+  return (
+    <div className="relative shrink-0" onClick={(e) => e.stopPropagation()}>
+      <button
+        ref={triggerRef}
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          onToggle();
+        }}
+        aria-label="Tùy chọn thông báo"
+        aria-expanded={isOpen}
+        title="Tùy chọn thông báo"
+        className={cn(
+          'w-7 h-7 rounded-lg inline-flex items-center justify-center transition-colors cursor-pointer',
+          isOpen
+            ? 'bg-[#00B8DD]/12 text-[#007D99] dark:text-[#00B8DD]'
+            : 'text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:text-slate-200 dark:hover:bg-slate-800'
+        )}
+      >
+        <MoreVertical className="w-4 h-4" />
+      </button>
+      {menuPortal}
+    </div>
+  );
 }
 
 type FilterTabId = 'ALL' | 'UNREAD' | 'LEARNING' | 'REWARD' | 'COMMUNITY' | 'SYSTEM';
@@ -231,6 +387,14 @@ export function NotificationBellMenu() {
   const [isCenterModalOpen, setIsCenterModalOpen] = React.useState(false);
   const [centerSearchQuery, setCenterSearchQuery] = React.useState('');
   const [centerCategoryFilter, setCenterCategoryFilter] = React.useState<FilterTabId>('ALL');
+  const [openMenuId, setOpenMenuId] = React.useState<string | null>(null);
+
+  // Modal Báo cáo sự cố thông báo
+  const [reportTarget, setReportTarget] = React.useState<AppNotificationItem | null>(null);
+  const [reportIssueType, setReportIssueType] = React.useState<string>(REPORT_ISSUE_PRESETS[0]);
+  const [reportDetails, setReportDetails] = React.useState<string>('');
+  const [isSubmittingReport, setIsSubmittingReport] = React.useState<boolean>(false);
+
   const isMounted = React.useSyncExternalStore(
     emptySubscribe,
     () => true,
@@ -245,6 +409,7 @@ export function NotificationBellMenu() {
     isAuthenticated && (normalizedRole === 'SUPER_ADMIN' || normalizedRole === 'ADMIN');
 
   const rawItems = useNotificationsStore((s) => s.items);
+  const mutedCategories = useNotificationsStore((s) => s.mutedCategories);
   const items = React.useMemo(() => {
     if (!isAuthenticated) return [];
     return rawItems.filter((it) => isAdminUser || !isAdminOnlyNotification(it));
@@ -254,6 +419,9 @@ export function NotificationBellMenu() {
   const hydrate = useNotificationsStore((s) => s.hydrate);
   const rehydrateFromStorage = useNotificationsStore((s) => s.rehydrateFromStorage);
   const syncFromBackend = useNotificationsStore((s) => s.syncFromBackend);
+  const muteCategory = useNotificationsStore((s) => s.muteCategory);
+  const unmuteCategory = useNotificationsStore((s) => s.unmuteCategory);
+  const reportNotificationIssue = useNotificationsStore((s) => s.reportNotificationIssue);
   const markAsRead = useNotificationsStore((s) => s.markAsRead);
   const markAllAsRead = useNotificationsStore((s) => s.markAllAsRead);
   const removeNotification = useNotificationsStore((s) => s.removeNotification);
@@ -261,43 +429,94 @@ export function NotificationBellMenu() {
 
   const handleItemClick = (item: AppNotificationItem) => {
     markAsRead(item.id);
-    if (item.link) {
-      setIsOpen(false);
-      setIsCenterModalOpen(false);
+    setOpenMenuId(null);
+    setIsOpen(false);
+    setIsCenterModalOpen(false);
+    const destination = resolveNotificationLink(item, isAdminUser);
 
-      if (typeof window !== 'undefined') {
-        try {
-          const url = new URL(item.link, window.location.origin);
-          const postSlug =
-            url.searchParams.get('post') ||
-            (url.pathname.startsWith('/forum/') ? url.pathname.replace('/forum/', '') : null);
+    if (typeof window !== 'undefined') {
+      try {
+        const url = new URL(destination, window.location.origin);
+        const postSlug =
+          url.searchParams.get('post') ||
+          (url.pathname.startsWith('/forum/') ? url.pathname.replace('/forum/', '') : null);
 
-          if (postSlug && window.location.pathname === '/forum') {
-            if (url.hash) {
-              window.location.hash = url.hash;
-            }
+        if (postSlug && window.location.pathname === '/forum') {
+          if (url.hash) {
+            window.location.hash = url.hash;
+          }
+          window.dispatchEvent(
+            new CustomEvent('schoolify:open-forum-post', {
+              detail: { postSlug, hash: url.hash },
+            })
+          );
+        }
+
+        if (url.pathname === '/admin/forum') {
+          const targetTab = url.searchParams.get('tab') || 'REPORTS';
+          const reportId = url.searchParams.get('reportId') || undefined;
+          if (targetTab === 'REPORTS' || targetTab === 'POSTS') {
             window.dispatchEvent(
-              new CustomEvent('schoolify:open-forum-post', {
-                detail: { postSlug, hash: url.hash },
+              new CustomEvent('schoolify:admin-forum-open-tab', {
+                detail: { tab: targetTab, reportId },
               })
             );
           }
+        }
+      } catch {}
+    }
 
-          if (url.pathname === '/admin/forum') {
-            const targetTab = url.searchParams.get('tab') || 'REPORTS';
-            const reportId = url.searchParams.get('reportId') || undefined;
-            if (targetTab === 'REPORTS' || targetTab === 'POSTS') {
-              window.dispatchEvent(
-                new CustomEvent('schoolify:admin-forum-open-tab', {
-                  detail: { tab: targetTab, reportId },
-                })
-              );
-            }
-          }
-        } catch {}
+    router.push(destination);
+  };
+
+  const handleMuteCategoryAction = async (category: NotificationCategory) => {
+    const label = NOTIFICATION_CATEGORY_META[category]?.label || category;
+    await muteCategory(category);
+    toast.success(`Đã tắt thông báo nhóm "${label}"`, {
+      description: 'Bạn có thể bật lại bất kỳ lúc nào trong bảng Thông báo.',
+    });
+  };
+
+  const handleUnmuteCategoryAction = async (category: NotificationCategory) => {
+    const label = NOTIFICATION_CATEGORY_META[category]?.label || category;
+    await unmuteCategory(category);
+    toast.success(`Đã bật lại thông báo nhóm "${label}"`);
+  };
+
+  const openReportDialog = (item: AppNotificationItem) => {
+    setIsOpen(false);
+    setOpenMenuId(null);
+    setReportTarget(item);
+    setReportIssueType(REPORT_ISSUE_PRESETS[0]);
+    setReportDetails('');
+  };
+
+  const handleSubmitReport = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reportTarget) return;
+    setIsSubmittingReport(true);
+    try {
+      const catMeta = getCategoryMeta(reportTarget.category);
+      const result = await reportNotificationIssue({
+        notificationId: reportTarget.id,
+        notificationTitle: reportTarget.title,
+        notificationMessage: reportTarget.message || reportTarget.description,
+        notificationCategory: catMeta.category,
+        issueType: reportIssueType,
+        details: reportDetails.trim(),
+      });
+      if (result.ok) {
+        toast.success('Đã gửi báo cáo sự cố thông báo!', {
+          description: result.message,
+        });
+        setReportTarget(null);
+      } else {
+        toast.error('Gửi báo cáo sự cố thất bại', {
+          description: result.message,
+        });
       }
-
-      router.push(item.link);
+    } finally {
+      setIsSubmittingReport(false);
     }
   };
 
@@ -371,12 +590,18 @@ export function NotificationBellMenu() {
     if (!isOpen || !isAuthenticated) return;
     syncFromBackend();
     const handleOutside = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest?.('[data-notif-action-menu]')) return;
+      if (containerRef.current && !containerRef.current.contains(target)) {
         setIsOpen(false);
+        setOpenMenuId(null);
       }
     };
     const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setIsOpen(false);
+      if (e.key === 'Escape') {
+        setOpenMenuId(null);
+        setIsOpen(false);
+      }
     };
     document.addEventListener('mousedown', handleOutside);
     window.addEventListener('keydown', handleEsc);
@@ -386,23 +611,36 @@ export function NotificationBellMenu() {
     };
   }, [isOpen, isAuthenticated, syncFromBackend]);
 
-  const unreadCount = isMounted ? items.filter((it) => !it.read).length : 0;
+  // Lọc bỏ các nhóm thông báo người dùng đã chủ động tắt (vẫn giữ lỗi, cảnh báo kiểm duyệt và báo cáo Admin)
+  const visibleItems = React.useMemo(() => {
+    if (mutedCategories.length === 0) return items;
+    const mutedSet = new Set(mutedCategories);
+    return items.filter(
+      (it) =>
+        it.type === 'error' ||
+        it.type === 'warning' ||
+        isAdminOnlyNotification(it) ||
+        !mutedSet.has(getCategoryMeta(it.category).category)
+    );
+  }, [items, mutedCategories]);
+
+  const unreadCount = isMounted ? visibleItems.filter((it) => !it.read).length : 0;
 
   const filteredItems = React.useMemo(() => {
     switch (activeTab) {
       case 'UNREAD':
-        return items.filter((it) => !it.read);
+        return visibleItems.filter((it) => !it.read);
       case 'LEARNING':
-        return items.filter((it) => it.category === 'LEARNING');
+        return visibleItems.filter((it) => it.category === 'LEARNING');
       case 'REWARD':
-        return items.filter((it) => it.category === 'REWARD');
+        return visibleItems.filter((it) => it.category === 'REWARD');
       default:
-        return items;
+        return visibleItems;
     }
-  }, [items, activeTab]);
+  }, [visibleItems, activeTab]);
 
   const filterTabs: Array<{ id: FilterTabId; label: string; count?: number }> = [
-    { id: 'ALL', label: 'Tất cả', count: items.length },
+    { id: 'ALL', label: 'Tất cả', count: visibleItems.length },
     { id: 'UNREAD', label: 'Chưa đọc', count: unreadCount },
     { id: 'LEARNING', label: 'Học tập' },
     { id: 'REWARD', label: 'Điểm & Quà' },
@@ -412,7 +650,10 @@ export function NotificationBellMenu() {
     <div ref={containerRef} className="relative">
       <button
         type="button"
-        onClick={() => setIsOpen((prev) => !prev)}
+        onClick={() => {
+          setOpenMenuId(null);
+          setIsOpen((prev) => !prev);
+        }}
         data-testid="navbar-notification-bell"
         aria-label={`Thông báo${unreadCount > 0 ? ` (${unreadCount} chưa đọc)` : ''}`}
         aria-expanded={isOpen}
@@ -476,7 +717,7 @@ export function NotificationBellMenu() {
                   <span>Đọc tất cả</span>
                 </button>
               )}
-              {items.length > 0 && (
+              {visibleItems.length > 0 && (
                 <button
                   type="button"
                   onClick={clearAll}
@@ -498,7 +739,10 @@ export function NotificationBellMenu() {
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => setActiveTab(tab.id)}
+                  onClick={() => {
+                    setOpenMenuId(null);
+                    setActiveTab(tab.id);
+                  }}
                   className={cn(
                     'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[11px] font-semibold transition-all cursor-pointer shrink-0',
                     active
@@ -524,12 +768,35 @@ export function NotificationBellMenu() {
             })}
           </div>
 
+          {/* Dải báo nhóm thông báo đang tắt (nếu có) -> cho phép bật lại 1 chạm */}
+          {mutedCategories.length > 0 && (
+            <div className="px-3.5 py-2 bg-slate-50 dark:bg-slate-950/80 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-1.5 text-[11px]">
+              <span className="inline-flex items-center gap-1 text-slate-500 font-medium">
+                <BellOff className="w-3 h-3 text-amber-500" />
+                Đang tắt:
+              </span>
+              {mutedCategories.map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => void handleUnmuteCategoryAction(cat)}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-[#00B8DD] hover:text-[#007D99] transition-colors cursor-pointer"
+                  title="Bấm để bật lại nhóm thông báo này"
+                >
+                  <span>{NOTIFICATION_CATEGORY_META[cat]?.label || cat}</span>
+                  <span className="text-[#00B8DD] font-bold">Bật lại</span>
+                </button>
+              ))}
+            </div>
+          )}
+
           {/* Notification Items List */}
           <div
             data-lenis-prevent=""
             data-lenis-prevent-wheel=""
             data-lenis-prevent-touch=""
-            className="max-h-[min(380px,62dvh)] overflow-y-auto overscroll-contain divide-y divide-slate-100 dark:divide-slate-800/80"
+            onWheel={(e) => e.stopPropagation()}
+            className="max-h-[min(390px,62dvh)] overflow-y-auto overscroll-contain divide-y divide-slate-100 dark:divide-slate-800/80"
           >
             {filteredItems.length === 0 ? (
               <div className="py-10 px-4 text-center space-y-2">
@@ -549,24 +816,19 @@ export function NotificationBellMenu() {
               filteredItems.map((item) => {
                 const bodyText = item.message || item.description;
                 const catMeta = getCategoryMeta(item.category);
+                const menuKey = `drop:${item.id}`;
 
                 return (
                   <div
                     key={item.id}
                     className={cn(
-                      'group relative w-full text-left px-4 py-3 flex items-start gap-3 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/60',
+                      'group relative w-full text-left px-3.5 py-3 flex items-start gap-2.5 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/60',
                       !item.read && 'bg-[#00B8DD]/[0.04] dark:bg-[#00B8DD]/[0.07]'
                     )}
                   >
                     <button
                       type="button"
-                      onClick={() => {
-                        markAsRead(item.id);
-                        if (item.link) {
-                          setIsOpen(false);
-                          router.push(item.link);
-                        }
-                      }}
+                      onClick={() => handleItemClick(item)}
                       className="flex items-start gap-3 flex-1 min-w-0 text-left cursor-pointer"
                     >
                       <NotificationTypeBadge type={item.type} category={catMeta.category} />
@@ -574,7 +836,7 @@ export function NotificationBellMenu() {
                         <div className="flex items-start justify-between gap-2">
                           <p
                             className={cn(
-                              'text-xs leading-snug break-words pr-4',
+                              'text-xs leading-snug break-words',
                               !item.read
                                 ? 'font-bold text-slate-900 dark:text-white'
                                 : 'font-medium text-slate-700 dark:text-slate-300'
@@ -609,18 +871,19 @@ export function NotificationBellMenu() {
                       </div>
                     </button>
 
-                    {/* Nút xóa riêng từng thông báo */}
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
+                    {/* Dấu 3 chấm tùy chọn cuối mỗi thông báo */}
+                    <NotificationActionMenu
+                      item={item}
+                      isOpen={openMenuId === menuKey}
+                      onToggle={() => setOpenMenuId((prev) => (prev === menuKey ? null : menuKey))}
+                      onClose={() => setOpenMenuId(null)}
+                      onDelete={() => {
                         removeNotification(item.id);
+                        toast.success('Đã xóa thông báo này');
                       }}
-                      title="Xóa thông báo này"
-                      className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-all cursor-pointer shrink-0"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
+                      onMuteCategory={(cat) => void handleMuteCategoryAction(cat)}
+                      onReport={() => openReportDialog(item)}
+                    />
                   </div>
                 );
               })
@@ -630,12 +893,13 @@ export function NotificationBellMenu() {
           {/* Footer: Mở Trung Tâm Thông Báo (Xem tất cả & Tìm kiếm) */}
           <div className="px-3.5 py-2.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/80 flex items-center justify-between">
             <span className="text-[11px] text-slate-400 dark:text-slate-500">
-              Tổng cộng {items.length} thông báo
+              Tổng cộng {visibleItems.length} thông báo
             </span>
             <button
               type="button"
               onClick={() => {
                 setIsOpen(false);
+                setOpenMenuId(null);
                 setIsCenterModalOpen(true);
                 if (isAuthenticated) {
                   syncFromBackend();
@@ -653,7 +917,10 @@ export function NotificationBellMenu() {
       {/* ── MODAL TRUNG TÂM THÔNG BÁO (PORTAL RA BODY, CUỘN MƯỢT & KHÔNG LỖI CẮT KHUNG) ── */}
       <Dialog
         isOpen={isCenterModalOpen}
-        onClose={() => setIsCenterModalOpen(false)}
+        onClose={() => {
+          setOpenMenuId(null);
+          setIsCenterModalOpen(false);
+        }}
         maxWidth="2xl"
         containerClassName="z-[999]"
         className="h-[85dvh] sm:h-[82dvh] max-h-[760px]"
@@ -673,11 +940,11 @@ export function NotificationBellMenu() {
             </div>
           </div>
         }
-        description="Tra cứu, lọc theo chuyên mục và quản lý toàn bộ thông báo tài khoản của bạn."
+        description="Nhấn vào bất kỳ thông báo nào để mở đúng mục tương ứng, hoặc bấm dấu 3 chấm để xóa, tắt loại thông báo hay báo cáo sự cố."
       >
         {(() => {
           const q = centerSearchQuery.trim().toLowerCase();
-          const filteredCenterList = items.filter((it) => {
+          const filteredCenterList = visibleItems.filter((it) => {
             if (centerCategoryFilter === 'UNREAD' && it.read) return false;
             if (
               centerCategoryFilter !== 'ALL' &&
@@ -699,7 +966,7 @@ export function NotificationBellMenu() {
           const hasCenterFilter = centerSearchQuery.trim() !== '' || centerCategoryFilter !== 'ALL';
 
           const centerTabs: Array<{ id: FilterTabId; label: string; count?: number }> = [
-            { id: 'ALL', label: 'Tất cả', count: items.length },
+            { id: 'ALL', label: 'Tất cả', count: visibleItems.length },
             { id: 'UNREAD', label: 'Chưa đọc', count: unreadCount },
             { id: 'LEARNING', label: 'Học tập' },
             { id: 'REWARD', label: 'Điểm & Quà' },
@@ -745,7 +1012,7 @@ export function NotificationBellMenu() {
                         <span>Đọc tất cả</span>
                       </Button>
                     )}
-                    {items.length > 0 && (
+                    {visibleItems.length > 0 && (
                       <Button
                         type="button"
                         variant="ghost"
@@ -768,7 +1035,10 @@ export function NotificationBellMenu() {
                       <button
                         key={tab.id}
                         type="button"
-                        onClick={() => setCenterCategoryFilter(tab.id)}
+                        onClick={() => {
+                          setOpenMenuId(null);
+                          setCenterCategoryFilter(tab.id);
+                        }}
                         className={cn(
                           'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer shrink-0',
                           active
@@ -793,6 +1063,27 @@ export function NotificationBellMenu() {
                     );
                   })}
                 </div>
+
+                {/* Thanh bật lại các nhóm thông báo đang tắt */}
+                {mutedCategories.length > 0 && (
+                  <div className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center gap-2 text-xs">
+                    <span className="inline-flex items-center gap-1 text-slate-500 font-medium">
+                      <BellOff className="w-3.5 h-3.5 text-amber-500" />
+                      Đang tắt thông báo:
+                    </span>
+                    {mutedCategories.map((cat) => (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => void handleUnmuteCategoryAction(cat)}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-[#00B8DD] transition-colors cursor-pointer"
+                      >
+                        <span>{NOTIFICATION_CATEGORY_META[cat]?.label || cat}</span>
+                        <span className="text-[#00B8DD] font-bold">Bật lại</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* Vùng danh sách cuộn độc lập duy nhất (overscroll-contain, flex-1 min-h-0) */}
@@ -800,6 +1091,7 @@ export function NotificationBellMenu() {
                 data-lenis-prevent=""
                 data-lenis-prevent-wheel=""
                 data-lenis-prevent-touch=""
+                onWheel={(e) => e.stopPropagation()}
                 className="flex-1 min-h-0 overflow-y-auto overscroll-contain divide-y divide-slate-100 dark:divide-slate-800/80 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-950"
               >
                 {filteredCenterList.length === 0 ? (
@@ -836,6 +1128,7 @@ export function NotificationBellMenu() {
                   filteredCenterList.map((item) => {
                     const bodyText = item.message || item.description;
                     const catMeta = getCategoryMeta(item.category);
+                    const menuKey = `center:${item.id}`;
 
                     return (
                       <div
@@ -889,18 +1182,16 @@ export function NotificationBellMenu() {
                         </button>
 
                         <div className="flex items-center gap-1 shrink-0">
-                          {item.link && (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              onClick={() => handleItemClick(item)}
-                              className="h-8 px-2.5 rounded-xl text-[11px] font-semibold border-slate-200 dark:border-slate-700 hover:border-[#00B8DD] hover:text-[#00B8DD] gap-1 cursor-pointer"
-                            >
-                              <span className="hidden sm:inline">Xem</span>
-                              <ExternalLink className="w-3 h-3" />
-                            </Button>
-                          )}
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleItemClick(item)}
+                            className="h-8 px-2.5 rounded-xl text-[11px] font-semibold border-slate-200 dark:border-slate-700 hover:border-[#00B8DD] hover:text-[#00B8DD] gap-1 cursor-pointer"
+                          >
+                            <span className="hidden sm:inline">Mở mục</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </Button>
                           {!item.read && (
                             <Button
                               type="button"
@@ -913,16 +1204,20 @@ export function NotificationBellMenu() {
                               <CheckCircle2 className="w-3.5 h-3.5" />
                             </Button>
                           )}
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => removeNotification(item.id)}
-                            className="h-8 w-8 p-0 rounded-xl text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
-                            title="Xóa thông báo"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </Button>
+                          <NotificationActionMenu
+                            item={item}
+                            isOpen={openMenuId === menuKey}
+                            onToggle={() =>
+                              setOpenMenuId((prev) => (prev === menuKey ? null : menuKey))
+                            }
+                            onClose={() => setOpenMenuId(null)}
+                            onDelete={() => {
+                              removeNotification(item.id);
+                              toast.success('Đã xóa thông báo này');
+                            }}
+                            onMuteCategory={(cat) => void handleMuteCategoryAction(cat)}
+                            onReport={() => openReportDialog(item)}
+                          />
                         </div>
                       </div>
                     );
@@ -934,15 +1229,112 @@ export function NotificationBellMenu() {
               <div className="shrink-0 pt-2 pb-1 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
                 <span>
                   Hiển thị <strong className="text-slate-800 dark:text-slate-200">{filteredCenterList.length}</strong> /{' '}
-                  {items.length} thông báo
+                  {visibleItems.length} thông báo
                 </span>
                 <span className="hidden sm:inline text-slate-400">
-                  Nhấn vào thông báo để xem chi tiết hoặc đánh dấu đã đọc
+                  Nhấn vào thông báo để đi tới đúng mục liên quan
                 </span>
               </div>
             </div>
           );
         })()}
+      </Dialog>
+
+      {/* ── MODAL BÁO CÁO SỰ CỐ THÔNG BÁO CHO ĐỘI NGŨ PHỤ TRÁCH ── */}
+      <Dialog
+        isOpen={Boolean(reportTarget)}
+        onClose={() => setReportTarget(null)}
+        maxWidth="lg"
+        containerClassName="z-[1002]"
+        title={
+          <div className="flex items-center gap-2.5">
+            <span className="w-8 h-8 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-200/80 dark:border-rose-900/50 inline-flex items-center justify-center shrink-0">
+              <Flag className="w-4 h-4" />
+            </span>
+            <span>Báo Cáo Sự Cố Thông Báo</span>
+          </div>
+        }
+        description="Gửi phản hồi chi tiết cho đội ngũ phụ trách thông báo Schoolify để kiểm tra và khắc phục nhanh."
+      >
+        {reportTarget && (
+          <form onSubmit={handleSubmitReport} className="space-y-4 text-xs">
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                Thông báo gặp sự cố
+              </span>
+              <p className="font-bold text-slate-900 dark:text-white">{reportTarget.title}</p>
+              {(reportTarget.message || reportTarget.description) && (
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                  {reportTarget.message || reportTarget.description}
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <label className="block font-bold text-slate-800 dark:text-slate-200">
+                Chọn loại sự cố bạn gặp phải
+              </label>
+              <div className="grid grid-cols-1 gap-1.5">
+                {REPORT_ISSUE_PRESETS.map((preset) => {
+                  const selected = reportIssueType === preset;
+                  return (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setReportIssueType(preset)}
+                      className={cn(
+                        'w-full text-left px-3 py-2 rounded-xl border text-xs font-medium transition-all cursor-pointer',
+                        selected
+                          ? 'bg-[#00B8DD]/10 border-[#00B8DD] text-[#007D99] dark:text-[#00B8DD] font-semibold'
+                          : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-[#00B8DD]/50'
+                      )}
+                    >
+                      {preset}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="notif-report-details"
+                className="block font-bold text-slate-800 dark:text-slate-200"
+              >
+                Mô tả thêm (tùy chọn)
+              </label>
+              <textarea
+                id="notif-report-details"
+                rows={3}
+                value={reportDetails}
+                onChange={(e) => setReportDetails(e.target.value)}
+                placeholder="Ví dụ: Bấm vào thông báo đổi quà nhưng không mở trang Túi đồ, hoặc thông báo bị gửi lặp 2 lần..."
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#00B8DD] focus:ring-2 focus:ring-[#00B8DD]/20"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setReportTarget(null)}
+                className="h-9 px-4 rounded-xl text-xs font-semibold cursor-pointer"
+              >
+                Hủy
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                disabled={isSubmittingReport}
+                className="h-9 px-4 rounded-xl text-xs font-semibold bg-[#00B8DD] hover:bg-[#009bbd] text-white gap-1.5 cursor-pointer"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>{isSubmittingReport ? 'Đang gửi...' : 'Gửi báo cáo sự cố'}</span>
+              </Button>
+            </div>
+          </form>
+        )}
       </Dialog>
     </div>
   );
