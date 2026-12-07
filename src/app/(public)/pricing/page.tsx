@@ -261,6 +261,76 @@ function VietQRVector({ code }: { code: string }) {
 
 export default function PricingPage() {
   const [isYearly, setIsYearly] = React.useState(false);
+  const [studentPackages, setStudentPackages] = React.useState<StudentPackage[]>(STUDENT_PACKAGES);
+
+  // Tải danh sách gói cước thật từ PostgreSQL để đồng bộ mọi chỉnh sửa từ /admin/packages
+  React.useEffect(() => {
+    let active = true;
+    (async () => {
+      const dbPackages = await catalogService.getPackages();
+      if (!active || !Array.isArray(dbPackages) || dbPackages.length === 0) return;
+
+      const visible = dbPackages
+        .filter((p) => p.is_active !== false)
+        .sort((a, b) => Number(a.price || 0) - Number(b.price || 0));
+
+      if (visible.length === 0) return;
+
+      const mapped: StudentPackage[] = visible.map((p) => {
+        const priceNum = Math.max(0, Number(p.price || 0));
+        const nameLower = String(p.name || '').toLowerCase();
+        const isFree = priceNum === 0;
+        const isVip = !isFree && (nameLower.includes('vip') || nameLower.includes('thủ khoa'));
+        const isPopular = !isFree && !isVip;
+
+        const fallbackTemplate = isFree
+          ? STUDENT_PACKAGES[0]
+          : isVip
+          ? STUDENT_PACKAGES[2]
+          : STUDENT_PACKAGES[1];
+
+        const featuresUnknown: unknown = p.features;
+        const rawFeatures: string[] = Array.isArray(featuresUnknown)
+          ? featuresUnknown.map((f) => String(f)).filter(Boolean)
+          : typeof featuresUnknown === 'string' && featuresUnknown.trim()
+          ? featuresUnknown.split('\n').map((f: string) => f.trim()).filter(Boolean)
+          : [];
+
+        const mappedFeatures =
+          rawFeatures.length > 0
+            ? rawFeatures.map((text) => ({
+                text,
+                highlight: text.toLowerCase().includes('bao gồm toàn bộ'),
+              }))
+            : fallbackTemplate.features;
+
+        return {
+          id: p.id,
+          name: p.name || fallbackTemplate.name,
+          badge: fallbackTemplate.badge,
+          tagline: p.description || fallbackTemplate.tagline,
+          priceMonthly: priceNum,
+          priceYearly: isFree ? 0 : Math.round(priceNum * 0.8),
+          dailyTiaSang: fallbackTemplate.dailyTiaSang,
+          dailyPoints: fallbackTemplate.dailyPoints,
+          gemCap: fallbackTemplate.gemCap,
+          isPopular,
+          isVip,
+          features: mappedFeatures,
+          ctaText: isFree
+            ? 'Bắt Đầu Miễn Phí'
+            : isVip
+            ? `Trở Thành ${p.name || 'Thủ Khoa VIP'}`
+            : `Nâng Cấp ${p.name || 'Gói Bứt Phá'}`,
+        };
+      });
+
+      setStudentPackages(mapped);
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // State Modal thanh toán & Cổng PayOS
   const { user } = useAuthStore();
@@ -408,6 +478,7 @@ export default function PricingPage() {
       const res = await catalogService.createPayosPaymentLink({
         userId: user?.id,
         email: user?.email,
+        packageId: !pkg.id.startsWith('student-') ? pkg.id : undefined,
         packageName,
         amount,
         billingCycle: isYearly ? 'YEARLY' : 'MONTHLY',
@@ -520,7 +591,7 @@ export default function PricingPage() {
           A. GRID 3 GÓI HỌC SINH — ĐỒNG NHẤT 100% VỚI TRANG CHỦ
       ======================================================== */}
       <div className="mt-10 grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
-        {STUDENT_PACKAGES.map((pkg) => {
+        {studentPackages.map((pkg) => {
           const isPopular = pkg.isPopular;
           const isVip = pkg.isVip;
           const price = isYearly ? pkg.priceYearly : pkg.priceMonthly;
@@ -775,31 +846,43 @@ export default function PricingPage() {
         </div>
 
         <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="p-5 rounded-xl bg-white dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-4">
-            <div>
-              <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Gói Bứt Phá (50.000đ/tháng)</p>
-              <p className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white mt-1">
-                {(calcDays * 18).toLocaleString()}{' '}
-                <TiaSangIcon className="inline-block w-[0.95em] h-[0.95em] align-[-0.14em]" />
-              </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                18 Tia Sáng/ngày • Tích lũy +5 <NgocIcon className="inline-block w-[1.05em] h-[1.05em] align-[-0.16em]" flat />/ngày (giới hạn trên <strong>50 Ngọc</strong>)
-              </p>
-            </div>
-          </div>
+          {(() => {
+            const proPkg = studentPackages.find((p) => p.isPopular) || STUDENT_PACKAGES[1];
+            const vipPkg = studentPackages.find((p) => p.isVip) || STUDENT_PACKAGES[2];
+            return (
+              <>
+                <div className="p-5 rounded-xl bg-white dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-4">
+                  <div>
+                    <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                      {proPkg.name} ({formatMoney(proPkg.priceMonthly)}/tháng)
+                    </p>
+                    <p className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white mt-1">
+                      {(calcDays * proPkg.dailyTiaSang).toLocaleString()}{' '}
+                      <TiaSangIcon className="inline-block w-[0.95em] h-[0.95em] align-[-0.14em]" />
+                    </p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                      {proPkg.dailyTiaSang} Tia Sáng/ngày • Tích lũy +{proPkg.dailyPoints} <NgocIcon className="inline-block w-[1.05em] h-[1.05em] align-[-0.16em]" flat />/ngày (giới hạn trên <strong>{proPkg.gemCap} Ngọc</strong>)
+                    </p>
+                  </div>
+                </div>
 
-          <div className="p-5 rounded-xl bg-[linear-gradient(155deg,#00B8DD_0%,#0095B6_60%,#007999_100%)] text-white shadow-md shadow-[#00B8DD]/20 flex items-center justify-between gap-4">
-            <div>
-              <p className="text-xs font-semibold text-white/90">Gói Thủ Khoa VIP (100.000đ/tháng)</p>
-              <p className="text-2xl sm:text-3xl font-black text-white mt-1">
-                {(calcDays * 29).toLocaleString()}{' '}
-                <TiaSangIcon className="inline-block w-[0.95em] h-[0.95em] align-[-0.14em]" />
-              </p>
-              <p className="text-xs text-white/85 mt-1">
-                29 Tia Sáng/ngày • Tích lũy +10 <NgocIcon className="inline-block w-[1.05em] h-[1.05em] align-[-0.16em]" flat />/ngày (giới hạn trên <strong>100 Ngọc</strong>)
-              </p>
-            </div>
-          </div>
+                <div className="p-5 rounded-xl bg-[linear-gradient(155deg,#00B8DD_0%,#0095B6_60%,#007999_100%)] text-white shadow-md shadow-[#00B8DD]/20 flex items-center justify-between gap-4">
+                  <div>
+                    <p className="text-xs font-semibold text-white/90">
+                      {vipPkg.name} ({formatMoney(vipPkg.priceMonthly)}/tháng)
+                    </p>
+                    <p className="text-2xl sm:text-3xl font-black text-white mt-1">
+                      {(calcDays * vipPkg.dailyTiaSang).toLocaleString()}{' '}
+                      <TiaSangIcon className="inline-block w-[0.95em] h-[0.95em] align-[-0.14em]" />
+                    </p>
+                    <p className="text-xs text-white/85 mt-1">
+                      {vipPkg.dailyTiaSang} Tia Sáng/ngày • Tích lũy +{vipPkg.dailyPoints} <NgocIcon className="inline-block w-[1.05em] h-[1.05em] align-[-0.16em]" flat />/ngày (giới hạn trên <strong>{vipPkg.gemCap} Ngọc</strong>)
+                    </p>
+                  </div>
+                </div>
+              </>
+            );
+          })()}
         </div>
       </div>
 
