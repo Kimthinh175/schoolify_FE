@@ -1,8 +1,8 @@
 'use client';
 
 import * as React from 'react';
-import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import type { ConfirmationResult } from 'firebase/auth';
 import { AuthCardSkeleton } from '@/components/skeletons/page-skeletons';
 import {
   GraduationCap,
@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   CheckCircle2,
   AlertCircle,
+  Loader2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -22,6 +23,15 @@ import { useAuthStore } from '@/store/auth.store';
 import { GoogleLoginButton } from '@/components/features/auth/GoogleLoginButton';
 import { toast } from 'sonner';
 import { initAuthPopupSession, notifyAuthSuccessAndKillPopup } from '@/lib/auth-popup';
+import {
+  getFirebaseWebConfig,
+  sendFirebaseSmsOtp,
+  confirmFirebaseSmsOtp,
+  clearFirebaseRecaptcha,
+  mapFirebasePhoneError,
+} from '@/lib/firebase-auth';
+
+const RECAPTCHA_CONTAINER_ID = 'firebase-recaptcha-container';
 
 function StudentLoginForm() {
   const router = useRouter();
@@ -35,18 +45,33 @@ function StudentLoginForm() {
 
   const { login } = useAuthStore();
 
-  // OTP state
-  const [phone, setPhone] = React.useState('0987654321');
+  // Firebase Phone Auth state
+  const [phone, setPhone] = React.useState('');
+  const [sentPhoneDisplay, setSentPhoneDisplay] = React.useState<string | null>(null);
   const [otpCode, setOtpCode] = React.useState('');
   const [otpSent, setOtpSent] = React.useState(false);
-  const [devOtpHint, setDevOtpHint] = React.useState<string | null>(null);
   const [countdown, setCountdown] = React.useState(0);
+  const [firebaseReady, setFirebaseReady] = React.useState<boolean | null>(null);
+  const [isSendingOtp, setIsSendingOtp] = React.useState(false);
+  const confirmationRef = React.useRef<ConfirmationResult | null>(null);
 
   const [isLoading, setIsLoading] = React.useState(false);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     initAuthPopupSession();
+    let mounted = true;
+    getFirebaseWebConfig()
+      .then((cfg) => {
+        if (mounted) setFirebaseReady(Boolean(cfg));
+      })
+      .catch(() => {
+        if (mounted) setFirebaseReady(false);
+      });
+    return () => {
+      mounted = false;
+      clearFirebaseRecaptcha(RECAPTCHA_CONTAINER_ID);
+    };
   }, []);
 
   React.useEffect(() => {
@@ -56,73 +81,88 @@ function StudentLoginForm() {
     }
   }, [countdown]);
 
+  const handlePhoneChange = (value: string) => {
+    setPhone(value);
+    if (otpSent) {
+      setOtpSent(false);
+      setOtpCode('');
+      setSentPhoneDisplay(null);
+      confirmationRef.current = null;
+    }
+  };
+
   const handleSendOtp = async () => {
     if (!phone.trim()) {
-      setErrorMsg('Vui lòng nhập số điện thoại để nhận mã OTP.');
+      setErrorMsg('Vui lòng nhập số điện thoại để nhận mã SMS OTP.');
       return;
     }
     setErrorMsg(null);
+    setIsSendingOtp(true);
     try {
-      const res = await fetch('/api/v1/auth/send-otp', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone: phone.trim() }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        const msg = data?.message || 'Không thể gửi mã OTP.';
-        setErrorMsg(msg);
-        toast.error('Gửi OTP thất bại', { description: msg });
-        return;
-      }
-      const receivedDevOtp = typeof data?.devOtp === 'string' && data.devOtp.trim() ? data.devOtp.trim() : null;
+      const { confirmationResult, localPhone } = await sendFirebaseSmsOtp(
+        phone,
+        RECAPTCHA_CONTAINER_ID,
+      );
+      confirmationRef.current = confirmationResult;
+      setSentPhoneDisplay(localPhone);
       setOtpSent(true);
       setOtpCode('');
-      setDevOtpHint(receivedDevOtp);
       setCountdown(60);
-      toast.success(
-        receivedDevOtp ? `Mã OTP của bạn: ${receivedDevOtp}` : 'Đã gửi mã OTP!',
-        {
-          description: receivedDevOtp
-            ? `Nhập mã ${receivedDevOtp} vào ô bên dưới để đăng nhập (hiệu lực 5 phút).`
-            : 'Vui lòng kiểm tra tin nhắn điện thoại và nhập mã 6 chữ số.',
-          duration: receivedDevOtp ? 15000 : 5000,
-        }
-      );
+      toast.success('Đã gửi mã SMS OTP!', {
+        description: `Mã xác thực 6 chữ số đã được Google Firebase gửi tới số ${localPhone}.`,
+        duration: 6000,
+      });
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Lỗi kết nối khi gửi OTP.');
+      const msg = mapFirebasePhoneError(err);
+      setErrorMsg(msg);
+      toast.error('Gửi SMS OTP thất bại', { description: msg });
+    } finally {
+      setIsSendingOtp(false);
     }
   };
 
   const handleOtpLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!otpSent) {
+      if (phone.trim() && countdown === 0 && !isSendingOtp && firebaseReady !== false) {
+        await handleSendOtp();
+      }
+      return;
+    }
     setErrorMsg(null);
+    if (!confirmationRef.current) {
+      setErrorMsg('Phiên OTP đã hết hạn. Vui lòng bấm "Gửi mã OTP" để nhận mã mới.');
+      return;
+    }
     if (!otpCode.trim()) {
-      setErrorMsg('Vui lòng nhập mã OTP 6 chữ số.');
+      setErrorMsg('Vui lòng nhập mã OTP 6 chữ số từ tin nhắn SMS.');
       return;
     }
     setIsLoading(true);
     try {
+      // 1. Xác thực mã SMS 6 số trực tiếp với Google Firebase -> lấy ID Token có chữ ký RS256
+      const { idToken } = await confirmFirebaseSmsOtp(confirmationRef.current, otpCode);
+
       if (typeof document !== 'undefined') {
         document.cookie = 'access_token=; path=/; max-age=0; SameSite=Lax';
       }
-      const res = await fetch('/api/v1/auth/verify-otp', {
+
+      // 2. Gửi Firebase ID Token về BE để kiểm tra chữ ký X.509 của Google & cấp HttpOnly JWT Cookie
+      const res = await fetch('/api/v1/auth/firebase-phone', {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          phone: phone.trim(),
-          otp: otpCode.trim(),
-        }),
+        body: JSON.stringify({ idToken }),
       });
       const data = await res.json();
       if (!res.ok || !data?.user) {
-        const msg = data?.message || 'Mã OTP không chính xác hoặc đã hết hạn.';
+        const msg = data?.message || 'Xác thực phiên đăng nhập thất bại.';
         setErrorMsg(msg);
-        toast.error('Xác thực OTP thất bại', { description: msg });
+        toast.error('Đăng nhập OTP thất bại', { description: msg });
         return;
       }
 
+      confirmationRef.current = null;
       login(data.user, data.accessToken || '', 'STUDENT');
 
       // Nếu đang trong subtab/popup: phát tín hiệu về tab cha và KILL ngay lập tức!
@@ -133,14 +173,16 @@ function StudentLoginForm() {
       });
       if (killed) return;
 
-      toast.success('Xác thực OTP thành công!', {
+      toast.success('Xác thực SMS OTP thành công!', {
         id: 'schoolify-auth-success',
         description: `Chào mừng ${data.user.fullname} đến với Schoolify!`,
       });
 
       router.push(returnUrl);
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Không thể kết nối đến máy chủ.');
+      const msg = mapFirebasePhoneError(err);
+      setErrorMsg(msg);
+      toast.error('Xác thực OTP thất bại', { description: msg });
     } finally {
       setIsLoading(false);
     }
@@ -176,7 +218,7 @@ function StudentLoginForm() {
               Đăng Nhập Người Luyện Thi
             </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              Đăng nhập an toàn không cần mật khẩu qua Google hoặc mã OTP
+              Đăng nhập an toàn không cần mật khẩu qua Google hoặc SMS OTP
             </p>
           </div>
         </div>
@@ -195,7 +237,7 @@ function StudentLoginForm() {
               <div className="w-full border-t border-slate-200 dark:border-slate-800" />
             </div>
             <span className="relative px-3 bg-white dark:bg-slate-900 text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-              Hoặc đăng nhập bằng mã OTP
+              Hoặc đăng nhập bằng SMS OTP
             </span>
           </div>
         </div>
@@ -207,19 +249,26 @@ function StudentLoginForm() {
           </div>
         )}
 
-        {/* Primary Action 2: Phone OTP Form */}
+        {/* Primary Action 2: Firebase Real SMS Phone OTP Form */}
         <form onSubmit={handleOtpLogin} className="space-y-4">
           <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5 flex items-center gap-1.5">
-              <MessageSquare className="w-3.5 h-3.5 text-emerald-500" />
-              <span>Số Điện Thoại Của Bạn</span>
-            </label>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                <MessageSquare className="w-3.5 h-3.5 text-emerald-500" />
+                <span>Số Điện Thoại Của Bạn</span>
+              </label>
+              {firebaseReady && (
+                <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                  Firebase SMS Auth
+                </span>
+              )}
+            </div>
             <div className="flex gap-2">
               <Input
                 type="tel"
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="Nhập số điện thoại (VD: 0987654321)"
+                onChange={(e) => handlePhoneChange(e.target.value)}
+                placeholder="Nhập SĐT (VD: 0987654321)"
                 leftIcon={<Phone className="w-4 h-4 text-emerald-500" />}
                 className="bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white font-mono flex-1"
                 required
@@ -227,64 +276,67 @@ function StudentLoginForm() {
               <button
                 type="button"
                 onClick={handleSendOtp}
-                disabled={countdown > 0 || !phone.trim()}
-                className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 active:bg-emerald-700 text-white font-bold text-xs transition-all disabled:opacity-50 shrink-0 cursor-pointer shadow-xs"
+                disabled={countdown > 0 || isSendingOtp || !phone.trim() || firebaseReady === false}
+                className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 active:bg-emerald-700 text-white font-bold text-xs transition-all disabled:opacity-50 shrink-0 cursor-pointer shadow-xs inline-flex items-center gap-1.5"
               >
-                {countdown > 0 ? `${countdown}s` : otpSent ? 'Gửi lại' : 'Gửi mã OTP'}
+                {isSendingOtp ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Đang gửi</span>
+                  </>
+                ) : countdown > 0 ? (
+                  `${countdown}s`
+                ) : otpSent ? (
+                  'Gửi lại'
+                ) : (
+                  'Gửi mã OTP'
+                )}
               </button>
             </div>
           </div>
 
+          {/* Invisible reCAPTCHA anchor required by Google Firebase Phone Auth */}
+          <div id={RECAPTCHA_CONTAINER_ID} />
+
           {otpSent ? (
             <div className="space-y-2 animate-in fade-in duration-200">
-              {devOtpHint && (
-                <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 flex items-center justify-between gap-2 text-xs">
-                  <div className="text-emerald-800 dark:text-emerald-200">
-                    Mã OTP test:{' '}
-                    <span className="font-mono font-black tracking-widest text-sm text-emerald-700 dark:text-emerald-300">
-                      {devOtpHint}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setOtpCode(devOtpHint)}
-                    className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer transition-colors"
-                  >
-                    Điền nhanh
-                  </button>
-                </div>
-              )}
               <div className="flex items-center justify-between text-xs">
                 <label className="font-bold text-slate-700 dark:text-slate-300">
-                  Nhập Mã OTP (6 Chữ Số)
+                  Nhập Mã SMS OTP (6 Chữ Số)
                 </label>
                 <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1">
                   <CheckCircle2 className="w-3 h-3" />
-                  {devOtpHint ? 'Mã OTP đã sẵn sàng' : 'Đã gửi qua tin nhắn'}
+                  Đã gửi tới {sentPhoneDisplay || phone}
                 </span>
               </div>
               <Input
                 type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
                 maxLength={6}
                 value={otpCode}
-                onChange={(e) => setOtpCode(e.target.value)}
-                placeholder="Nhập 6 chữ số OTP"
+                onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder="Nhập 6 chữ số từ tin nhắn SMS"
                 leftIcon={<ShieldCheck className="w-4 h-4 text-emerald-500" />}
                 className="bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white font-mono text-center tracking-widest text-base font-bold"
                 required
                 autoFocus
               />
             </div>
+          ) : firebaseReady === false ? (
+            <p className="text-[11px] text-amber-600 dark:text-amber-400">
+              * Tính năng SMS OTP đang chờ cấu hình khóa Google Firebase trên máy chủ. Bạn có thể dùng nút Đăng nhập Google ở trên.
+            </p>
           ) : (
             <p className="text-[11px] text-slate-400 dark:text-slate-500 italic">
-              * Bấm &quot;Gửi mã OTP&quot; để nhận mã số đăng nhập bảo mật gửi tới số điện thoại của bạn.
+              * Bấm &quot;Gửi mã OTP&quot; để nhận tin nhắn SMS chứa mã xác thực 6 chữ số từ Google Firebase.
             </p>
           )}
 
           <Button
             type="submit"
             isLoading={isLoading}
-            disabled={!otpSent}
+            disabled={!otpSent || otpCode.length < 6}
             className="w-full justify-center h-11 bg-emerald-500 hover:bg-emerald-600 active:bg-emerald-700 text-white font-black text-sm shadow-md shadow-emerald-500/20 transition-all cursor-pointer"
             rightIcon={<ArrowRight className="w-4 h-4" />}
           >
@@ -295,7 +347,7 @@ function StudentLoginForm() {
         {/* Footer */}
         <div className="text-center text-xs text-slate-500 pt-2 border-t border-slate-100 dark:border-slate-800/80 space-y-1.5">
           <p className="text-[11px] text-slate-400">
-            Hệ thống đăng nhập tự động kích hoạt tài khoản ngay lần đầu xác thực OTP / Google.
+            Hệ thống đăng nhập tự động kích hoạt tài khoản ngay lần đầu xác thực SMS OTP / Google.
           </p>
         </div>
       </Card>

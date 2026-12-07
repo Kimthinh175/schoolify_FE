@@ -118,6 +118,16 @@ export async function POST(
 
     return res;
   } catch (error: any) {
+    if (subPath === 'firebase-phone') {
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'Không thể kết nối đến máy chủ xác thực Schoolify. Vui lòng thử lại sau.',
+        },
+        { status: 503 },
+      );
+    }
+
     // Fallback sang Local Demo Auth khi Backend (port 3005) chưa bật
     if (subPath === 'send-otp') {
       return NextResponse.json({
