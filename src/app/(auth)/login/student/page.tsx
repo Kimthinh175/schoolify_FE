@@ -366,27 +366,8 @@ function StudentLoginForm() {
               Đăng Nhập Người Luyện Thi
             </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              Đăng nhập an toàn không cần mật khẩu qua Google hoặc SMS OTP
+              Đăng nhập an toàn không cần mật khẩu qua SMS OTP hoặc Google
             </p>
-          </div>
-        </div>
-
-        {/* Primary Action 1: Google Login */}
-        <div className="space-y-3">
-          <GoogleLoginButton
-            role="STUDENT"
-            returnUrl={returnUrl}
-            label="Tiếp tục bằng tài khoản Google (Gmail)"
-          />
-
-          {/* Divider */}
-          <div className="relative flex items-center justify-center my-3">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-slate-200 dark:border-slate-800" />
-            </div>
-            <span className="relative px-3 bg-white dark:bg-slate-900 text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-              Hoặc đăng nhập bằng SMS OTP
-            </span>
           </div>
         </div>
 
@@ -397,7 +378,7 @@ function StudentLoginForm() {
           </div>
         )}
 
-        {/* Primary Action 2: Firebase Real SMS Phone OTP Form */}
+        {/* Primary Action 1: SMS Phone OTP Form */}
         <form onSubmit={handleOtpLogin} className="space-y-4">
           <div>
             <div className="flex items-center justify-between mb-1.5">
@@ -405,11 +386,6 @@ function StudentLoginForm() {
                 <MessageSquare className="w-3.5 h-3.5 text-emerald-500" />
                 <span>Số Điện Thoại Của Bạn</span>
               </label>
-              {firebaseReady && (
-                <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
-                  Firebase SMS Auth
-                </span>
-              )}
             </div>
             <div className="flex gap-2">
               <Input
@@ -486,13 +462,9 @@ function StudentLoginForm() {
             </div>
           ) : firebaseReady === false ? (
             <p className="text-[11px] text-amber-600 dark:text-amber-400">
-              * Tính năng SMS OTP đang chờ cấu hình khóa Google Firebase trên máy chủ. Bạn có thể dùng nút Đăng nhập Google ở trên.
+              * Tính năng SMS OTP đang tạm gián đoạn. Bạn có thể dùng nút Đăng nhập Google ở dưới.
             </p>
-          ) : (
-            <p className="text-[11px] text-slate-400 dark:text-slate-500 italic">
-              * Bấm &quot;Gửi mã OTP&quot; để nhận tin nhắn SMS chứa mã xác thực 6 chữ số từ Google Firebase.
-            </p>
-          )}
+          ) : null}
 
           <Button
             type="submit"
@@ -504,6 +476,25 @@ function StudentLoginForm() {
             Xác Thực OTP &amp; Đăng Nhập
           </Button>
         </form>
+
+        {/* Primary Action 2: Google Login */}
+        <div className="space-y-3">
+          {/* Divider */}
+          <div className="relative flex items-center justify-center my-1">
+            <div className="absolute inset-0 flex items-center">
+              <div className="w-full border-t border-slate-200 dark:border-slate-800" />
+            </div>
+            <span className="relative px-3 bg-white dark:bg-slate-900 text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
+              Hoặc đăng nhập bằng Google
+            </span>
+          </div>
+
+          <GoogleLoginButton
+            role="STUDENT"
+            returnUrl={returnUrl}
+            label="Tiếp tục bằng tài khoản Google (Gmail)"
+          />
+        </div>
 
         {/* Footer */}
         <div className="text-center text-xs text-slate-500 pt-2 border-t border-slate-100 dark:border-slate-800/80 space-y-1.5">
