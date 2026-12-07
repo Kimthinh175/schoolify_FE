@@ -37,7 +37,7 @@ export function AppHeader({ onOpenMobileSidebar }: { onOpenMobileSidebar: () => 
   };
 
   return (
-    <header className="sticky top-0 z-40 flex h-16 min-h-[64px] shrink-0 w-full items-center justify-between border-b border-slate-200/80 bg-white/95 px-4 sm:px-6 backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-950/95">
+    <header className="sticky top-0 z-[990] flex h-16 min-h-[64px] shrink-0 w-full items-center justify-between border-b border-slate-200/80 bg-white/95 px-4 sm:px-6 backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-950/95">
       {/* Left: Mobile hamburger */}
       <div className="flex items-center gap-3">
         <button
@@ -48,24 +48,30 @@ export function AppHeader({ onOpenMobileSidebar }: { onOpenMobileSidebar: () => 
         </button>
       </div>
 
-      {/* Right Controls: Theme Toggle + Notifications + Profile */}
+      {/* Right Controls: Chat AI + Theme Toggle + Notifications + Profile */}
       <div className="flex items-center gap-3">
-        <ChatHeaderButton />
-
-        <ThemeToggle />
-
-        <NotificationBellMenu />
-
         {!isMounted ? (
-          <div className="flex items-center gap-2.5 py-1.5 px-2.5 rounded-xl animate-pulse">
-            <div className="w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-800 shrink-0" />
-            <div className="hidden lg:flex flex-col gap-1 text-left">
-              <div className="w-20 h-3 rounded bg-slate-200 dark:bg-slate-800" />
-              <div className="w-28 h-2.5 rounded bg-slate-200 dark:bg-slate-800" />
+          <div className="flex items-center gap-3" aria-busy="true" aria-label="Đang tải thanh công cụ...">
+            <div className="h-9 w-9 rounded-full border border-slate-200/80 dark:border-slate-800 sk-bone sk-bone--brand shrink-0" />
+            <div className="h-9 w-9 rounded-full border border-slate-200/80 dark:border-slate-800 sk-bone shrink-0" />
+            <div className="h-9 w-9 rounded-full border border-slate-200/80 dark:border-slate-800 sk-bone shrink-0" />
+            <div className="flex items-center gap-2.5 py-1.5 px-2.5 rounded-xl">
+              <div className="w-8 h-8 rounded-full sk-bone shrink-0" />
+              <div className="hidden lg:flex flex-col gap-1.5 text-left">
+                <div className="w-20 h-3 rounded sk-bone" />
+                <div className="w-28 h-2.5 rounded sk-bone" />
+              </div>
             </div>
           </div>
         ) : (
-          <DropdownMenu
+          <>
+            <ChatHeaderButton />
+
+            <ThemeToggle />
+
+            <NotificationBellMenu />
+
+            <DropdownMenu
             align="right"
             trigger={
               <div className="flex items-center gap-2.5 py-1.5 px-2.5 rounded-xl hover:bg-slate-100/80 dark:hover:bg-slate-800/60 transition-colors">
@@ -107,6 +113,7 @@ export function AppHeader({ onOpenMobileSidebar }: { onOpenMobileSidebar: () => 
               Đăng xuất
             </DropdownMenuItem>
           </DropdownMenu>
+          </>
         )}
       </div>
     </header>

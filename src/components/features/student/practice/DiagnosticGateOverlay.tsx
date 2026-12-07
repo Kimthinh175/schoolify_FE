@@ -363,7 +363,7 @@ export function DiagnosticGateOverlay({
     }
     if (mode === 'GATE') {
       router.prefetch(
-        `/student/practice/exam-room?subject=${subjectSlug}&level=assessment&grade=${grade}&chapter=1&format=quiz&duration=15&quizCount=12&count=12&practiceMode=ASSESSMENT`,
+        `/student/practice/exam-room?subject=${subjectSlug}&level=assessment&grade=${grade}&chapter=1&format=quiz&duration=25&quizCount=20&count=20&practiceMode=ASSESSMENT`,
       );
     }
     const prevHtmlOverflow = document.documentElement.style.overflow;
@@ -544,8 +544,8 @@ export function DiagnosticGateOverlay({
 
     let examRoomUrl = '';
     if (mode === 'GATE' && liveExam) {
-      const computedExamId = `exam-${subjectSlug}-assessment-g${grade}-ch1-quiz-topic-all-12`;
-      examRoomUrl = `/student/practice/exam-room?subject=${subjectSlug}&level=assessment&grade=${grade}&chapter=1&format=quiz&duration=15&quizCount=12&count=12&practiceMode=ASSESSMENT`;
+      const computedExamId = `exam-${subjectSlug}-assessment-standard-ffall-g${grade}-ch1-quiz-assessment-all-20`;
+      examRoomUrl = `/student/practice/exam-room?subject=${subjectSlug}&level=assessment&grade=${grade}&chapter=1&format=quiz&duration=25&quizCount=20&count=20&practiceMode=ASSESSMENT`;
       try {
         sessionStorage.setItem(`schoolify_preloaded_exam_${computedExamId}`, JSON.stringify(liveExam));
         sessionStorage.setItem(`schoolify_started_pts_${computedExamId}`, '1');
@@ -730,14 +730,14 @@ export function DiagnosticGateOverlay({
     resetVisualState();
     requestStartedAtRef.current = Date.now();
 
-    // 1. Gọi API sinh đề Đánh giá năng lực 12 câu / 15 phút thật song song với animation
+    // 1. Gọi API sinh đề Đánh giá năng lực 20 câu / 25 phút (4 mức Bloom · 3 định dạng GDPT 2018) song song với animation
     const examPromise = studentExamsService
       .generateMatrixExam({
         subjectSlug,
         grade,
         chapterId: 1,
-        totalQuestions: 12,
-        durationMinutes: 15,
+        totalQuestions: 20,
+        durationMinutes: 25,
         practiceMode: 'ASSESSMENT',
         level: 'ASSESSMENT',
         format: 'QUIZ',
@@ -979,8 +979,12 @@ export function DiagnosticGateOverlay({
                 <SchoolifyRobot size="xl" emotion="happy" />
 
                 <h1 id="diagnostic-gate-heading" className={styles.headline}>
-                  Làm ngay 1 bài test để đánh giá năng lực của bạn nhé!
+                  Làm ngay bài đánh giá năng lực 20 câu để định vị lộ trình chuẩn xác nhé!
                 </h1>
+
+                <p className="text-xs sm:text-sm text-slate-300/90 font-medium tracking-tight max-w-md text-center -mt-1">
+                  25 phút · 4 mức Bloom (NB → VDC) · Trắc nghiệm, Đúng/Sai &amp; Trả lời ngắn · Miễn phí
+                </p>
 
                 <div className={styles.ctaHaloWrap}>
                   <button type="button" onClick={handleStart} className={styles.startBtn}>

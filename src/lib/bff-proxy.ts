@@ -84,6 +84,21 @@ export async function proxyToBackend(
     }
   }
 
+  if (resourcePrefix === 'reviews' && method === 'GET' && subPath === '') {
+    return NextResponse.json(
+      {
+        success: true,
+        source: 'fallback',
+        data: {
+          summary: { totalReviews: 0, averageRating: 0 },
+          items: [],
+          myEligibility: null,
+        },
+      },
+      { status: 200 },
+    );
+  }
+
   return NextResponse.json(
     {
       success: false,

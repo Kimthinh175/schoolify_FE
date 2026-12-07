@@ -45,7 +45,7 @@ import { catalogService, PayOSLinkData } from '@/services/catalog.service';
 import { useAuthStore } from '@/store/auth.store';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
-import { NgocIcon } from '@/components/ui/point-icons';
+import { NgocIcon, TiaSangIcon } from '@/components/ui/point-icons';
 
 // Gói cước dành riêng cho học sinh
 interface StudentPackage {
@@ -55,8 +55,9 @@ interface StudentPackage {
   tagline: string;
   priceMonthly: number;
   priceYearly: number; // Giá tương đương / tháng khi đóng cả năm
-  dailyPoints: number; // Số điểm thưởng cộng mỗi ngày
-  yearlyBonusTokens?: number; // Quà tặng Ngọc Tri Thức khi kích hoạt gói năm
+  dailyTiaSang: number; // Tia Sáng cấp mỗi ngày
+  dailyPoints: number; // Số Ngọc Tri Thức cộng mỗi ngày
+  gemCap: number; // Giới hạn trên tích lũy Ngọc Tri Thức từ gói
   isPopular?: boolean;
   isVip?: boolean;
   features: {
@@ -76,7 +77,9 @@ const STUDENT_PACKAGES: StudentPackage[] = [
     tagline: 'Làm quen phương pháp luyện đề ma trận & cày Ngọc Tri Thức miễn phí từ bài thi.',
     priceMonthly: 0,
     priceYearly: 0,
+    dailyTiaSang: 9,
     dailyPoints: 0,
+    gemCap: 0,
     features: [
       { text: '9 Tia Sáng / ngày để tạo & làm đề (reset 00:00)', isPoints: true },
       { text: 'Đề Cơ bản & Trung bình tốn 3/4 Tia Sáng', isPoints: true },
@@ -91,16 +94,17 @@ const STUDENT_PACKAGES: StudentPackage[] = [
     id: 'student-pro',
     name: 'Gói Bứt Phá',
     badge: 'Phổ biến nhất • Bứt phá 8+',
-    tagline: 'Luyện thi Toán – Tin chuyên sâu hàng ngày, bứt tốc vững chắc từ 6–7 lên 8–9 điểm.',
+    tagline: 'Luyện thi chuyên sâu hàng ngày, bứt tốc vững chắc từ 6–7 lên 8–9 điểm.',
     priceMonthly: 50000,
     priceYearly: 40000,
+    dailyTiaSang: 18,
     dailyPoints: 5,
-    yearlyBonusTokens: 200,
+    gemCap: 50,
     isPopular: true,
     features: [
       { text: 'Bao gồm toàn bộ quyền lợi của gói Tân Binh (Miễn Phí)', highlight: true },
       { text: 'Tổng 18 Tia Sáng / ngày (+9 Tia Sáng cộng thêm mỗi ngày)', isPoints: true },
-      { text: 'Tích lũy tự động +5 Ngọc Tri Thức / ngày (150 Ngọc/tháng)', isPoints: true },
+      { text: 'Tích lũy tự động +5 Ngọc Tri Thức / ngày (giới hạn trên 50 Ngọc)', isPoints: true },
       { text: 'Mở khóa Gia Sư AI 24/7 & Sinh đề thi ma trận 2025', isAi: true },
     ],
     ctaText: 'Nâng Cấp Gói Bứt Phá',
@@ -112,13 +116,14 @@ const STUDENT_PACKAGES: StudentPackage[] = [
     tagline: 'Chinh phục câu Vận dụng cao, ĐGNL ĐHQG, ĐGTD Bách Khoa & kỳ thi Học sinh giỏi.',
     priceMonthly: 100000,
     priceYearly: 80000,
+    dailyTiaSang: 29,
     dailyPoints: 10,
-    yearlyBonusTokens: 500,
+    gemCap: 100,
     isVip: true,
     features: [
       { text: 'Bao gồm toàn bộ quyền lợi của gói Tân Binh & Gói Bứt Phá', highlight: true },
       { text: 'Tổng 29 Tia Sáng / ngày (+20 Tia Sáng thêm — luyện thả ga)', isPoints: true },
-      { text: 'Tích lũy tự động +10 Ngọc Tri Thức / ngày (300 Ngọc/tháng)', isPoints: true },
+      { text: 'Tích lũy tự động +10 Ngọc Tri Thức / ngày (giới hạn trên 100 Ngọc)', isPoints: true },
       { text: 'AI Suy Luận Sâu (Deep-Reasoning giải câu VDC & mẹo Casio)', isAi: true },
     ],
     ctaText: 'Trở Thành Thủ Khoa VIP',
@@ -137,9 +142,10 @@ const COMPARISON_ROWS = [
       { title: 'Thưởng làm đề Dễ/TB đạt 10đ', free: '+2 Tia Sáng', pro: '+2 Tia Sáng', vip: '+2 Tia Sáng' },
       { title: 'Thưởng cấp Khó đạt 8.5đ – 9.9đ', free: '+1 Ngọc Tri Thức', pro: '+1 Ngọc Tri Thức', vip: '+1 Ngọc Tri Thức' },
       { title: 'Thưởng cấp Khó đạt 10đ', free: '+2 Ngọc Tri Thức', pro: '+2 Ngọc Tri Thức', vip: '+2 Ngọc Tri Thức' },
-      { title: 'Ngọc Tri Thức cộng tự động mỗi ngày', free: '—', pro: '+5 Ngọc / ngày (150/tháng)', vip: '+10 Ngọc / ngày (300/tháng)' },
+      { title: 'Ngọc Tri Thức cộng tự động mỗi ngày', free: '—', pro: '+5 Ngọc / ngày (trần 50 Ngọc)', vip: '+10 Ngọc / ngày (trần 100 Ngọc)' },
+      { title: 'Ngọc từ đề thi, điểm danh, thành tựu & BXH', free: '✓ Không giới hạn trần gói', pro: '✓ Không giới hạn trần gói', vip: '✓ Không giới hạn trần gói' },
       { title: 'Đổi quà trong Cửa Hàng Ngọc Tri Thức', free: '✓ Tự do đổi quà', pro: '✓ Tự do đổi quà', vip: '✓ Tự do đổi quà' },
-      { title: 'Thưởng thêm khi thanh toán theo Năm', free: '—', pro: '+200 Ngọc ngay', vip: '+500 Ngọc ngay' },
+      { title: 'Ưu đãi khi thanh toán theo Năm', free: '—', pro: 'Tiết kiệm 20% (480k/năm)', vip: 'Tiết kiệm 20% (960k/năm)' },
     ],
   },
   {
@@ -159,8 +165,8 @@ const FAQS = [
     a: 'Mỗi ngày vào lúc 00:00 hệ thống tự động cấp Tia Sáng để bạn làm đề (9 Tia Sáng với gói Tân Binh, 18 với Bứt Phá và 29 với Thủ Khoa VIP). Đề Cơ bản & Trung bình tốn 3/4 Tia Sáng. Khi làm đạt từ 8.5đ đến 9.9đ bạn được thưởng +1 Tia Sáng, đạt 10 điểm được thưởng +2 Tia Sáng.',
   },
   {
-    q: 'Ngọc Tri Thức tích lũy như thế nào và dùng để làm gì?',
-    a: 'Tất cả người dùng (kể cả gói Miễn Phí) đều có thể nhận Ngọc Tri Thức khi làm đề cấp Khó đạt ≥ 8.5đ (+1 Ngọc) hoặc 10đ (+2 Ngọc). Gói Bứt Phá và Thủ Khoa VIP được cộng thêm tự động +5 đến +10 Ngọc mỗi ngày. Bạn có thể tự do dùng Ngọc để đổi quà trong Cửa Hàng Ngọc Tri Thức.',
+    q: 'Ngọc Tri Thức tích lũy như thế nào và giới hạn trên hoạt động ra sao?',
+    a: 'Gói Bứt Phá (50k) tự động cộng +5 Ngọc/ngày với giới hạn trên 50 Ngọc; Gói Thủ Khoa VIP (100k) cộng +10 Ngọc/ngày với giới hạn trên 100 Ngọc (nếu cộng thêm vượt trần thì hệ thống chỉ cộng tròn chạm 50 hoặc 100, ví dụ đang có 47 Ngọc ở gói 50k sẽ được cộng +3 để tròn 50). Giới hạn trên này CHỈ áp dụng cho nguồn +Ngọc hàng ngày của gói — Ngọc bạn cày từ làm đề đạt điểm cao, điểm danh, thành tựu và BXH vẫn được cộng bình thường và có thể vượt trần.',
   },
   {
     q: 'Gói Miễn Phí có dùng được Gia Sư AI không?',
@@ -168,7 +174,7 @@ const FAQS = [
   },
   {
     q: 'Thanh toán theo Năm có lợi ích gì so với theo Tháng?',
-    a: 'Khi chọn thanh toán theo Năm, bạn được giảm ngay 20% chi phí và nhận thêm quà tặng +200 Ngọc (Gói Bứt Phá) hoặc +500 Ngọc (Gói Thủ Khoa VIP) cộng thẳng vào tài khoản ngay sau khi kích hoạt.',
+    a: 'Khi chọn thanh toán theo Năm, bạn được giảm ngay 20% chi phí so với đóng từng tháng và duy trì liên tục toàn bộ quyền lợi Tia Sáng, tích lũy Ngọc hằng ngày và Gia Sư AI trong suốt 365 ngày.',
   },
 ];
 
@@ -268,6 +274,13 @@ export default function PricingPage() {
   const [awardedBonus, setAwardedBonus] = React.useState<number>(0);
   const [expandedFaq, setExpandedFaq] = React.useState<number | null>(null);
 
+  // Voucher (nhận từ Cửa hàng đổi quà) cho gói tháng 50K / 100K
+  const [voucherInputs, setVoucherInputs] = React.useState<Record<string, string>>({});
+  const [appliedVouchers, setAppliedVouchers] = React.useState<
+    Record<string, { code: string; discountPct: number; finalPrice: number }>
+  >({});
+  const [checkingVoucherId, setCheckingVoucherId] = React.useState<string | null>(null);
+
   // State cho Máy Tính Tích Lũy Điểm (Calculator)
   const [calcDays, setCalcDays] = React.useState<number>(30);
 
@@ -302,20 +315,13 @@ export default function PricingPage() {
     pointsAwarded?: number
   ) => {
     setIsPaidSuccess(true);
-    let bonusGems = pointsAwarded || 0;
+    const bonusGems = Number(pointsAwarded || 0);
     if (studentPkg) {
-      if (!bonusGems) {
-        if (studentPkg.id === 'student-pro') {
-          bonusGems = isYearly ? 500 : 50;
-        } else if (studentPkg.id === 'student-vip') {
-          bonusGems = isYearly ? 1000 : 150;
-        }
-      }
-
       try {
-        const currentBalance = Number(localStorage.getItem('schoolify_user_tokens') || '9');
-        const newBalance = currentBalance + bonusGems;
-        localStorage.setItem('schoolify_user_tokens', String(newBalance));
+        if (bonusGems > 0) {
+          const currentBalance = Number(localStorage.getItem('schoolify_user_tokens') || '0');
+          localStorage.setItem('schoolify_user_tokens', String(currentBalance + bonusGems));
+        }
         localStorage.setItem('schoolify_active_package', studentPkg.id);
         window.dispatchEvent(new Event('tokens-updated'));
         setAwardedBonus(bonusGems);
@@ -324,7 +330,7 @@ export default function PricingPage() {
       }
 
       toast.success(
-        `Chúc mừng! Bạn đã nâng cấp thành công gói ${studentPkg.name}. Đã cộng +${bonusGems} 💎 vào ví!`,
+        `Chúc mừng! Bạn đã nâng cấp thành công ${studentPkg.name}. Đã kích hoạt ${studentPkg.dailyTiaSang} Tia Sáng/ngày và tích lũy +${studentPkg.dailyPoints} Ngọc/ngày (tối đa ${studentPkg.gemCap} Ngọc)!`,
         { duration: 5000 }
       );
     }
@@ -350,6 +356,39 @@ export default function PricingPage() {
     }, 1500);
   };
 
+  const handleApplyVoucher = async (pkg: StudentPackage) => {
+    const code = (voucherInputs[pkg.id] || '').trim();
+    if (!code) {
+      toast.error('Vui lòng nhập mã voucher.');
+      return;
+    }
+    if (!user?.id) {
+      toast.error('Vui lòng đăng nhập để dùng voucher.');
+      return;
+    }
+    setCheckingVoucherId(pkg.id);
+    const res = await catalogService.validateVoucher(code, pkg.priceMonthly);
+    setCheckingVoucherId(null);
+    if (res.ok && res.data) {
+      const d = res.data;
+      setAppliedVouchers((prev) => ({
+        ...prev,
+        [pkg.id]: { code: d.code, discountPct: d.discountPct, finalPrice: d.finalPrice },
+      }));
+      toast.success(`Đã áp dụng voucher giảm ${d.discountPct}%.`);
+    } else {
+      toast.error(res.message || 'Voucher không hợp lệ.');
+    }
+  };
+
+  const removeVoucher = (pkgId: string) => {
+    setAppliedVouchers((prev) => {
+      const next = { ...prev };
+      delete next[pkgId];
+      return next;
+    });
+  };
+
   const handleSelectStudentPlan = async (pkg: StudentPackage) => {
     if (pkg.priceMonthly === 0) {
       toast.info('Bạn đang sử dụng gói Tân Binh Miễn Phí của Schoolify!');
@@ -363,6 +402,7 @@ export default function PricingPage() {
 
     const amount = isYearly ? pkg.priceYearly * 12 : pkg.priceMonthly;
     const packageName = `${pkg.name} (${isYearly ? '1 Năm' : '1 Tháng'})`;
+    const voucher = !isYearly ? appliedVouchers[pkg.id] : undefined;
 
     try {
       const res = await catalogService.createPayosPaymentLink({
@@ -371,6 +411,7 @@ export default function PricingPage() {
         packageName,
         amount,
         billingCycle: isYearly ? 'YEARLY' : 'MONTHLY',
+        voucherCode: voucher?.code,
         cancelUrl: typeof window !== 'undefined' ? `${window.location.origin}/pricing` : undefined,
         returnUrl: typeof window !== 'undefined' ? `${window.location.origin}/pricing` : undefined,
       });
@@ -378,9 +419,23 @@ export default function PricingPage() {
       if (res?.order?.id) {
         setActiveOrderId(res.order.id);
       }
-      if (res?.payos) {
+      if (!res) {
+        toast.error(
+          voucher
+            ? 'Không thể áp dụng voucher này. Vui lòng kiểm tra lại mã hoặc bỏ voucher.'
+            : 'Không thể tạo link thanh toán PayOS. Vui lòng thử lại sau.'
+        );
+        return;
+      }
+      if (res.payos) {
         setPayosData(res.payos);
-        startPolling(res.payos.orderCode, pkg);
+        // Voucher giảm 100%: gói đã được kích hoạt ngay, không cần quét QR
+        if (voucher && (res.payos as { status?: string }).status === 'PAID') {
+          removeVoucher(pkg.id);
+          onPaymentSuccess(pkg, (res as { bonusPointsAwarded?: number }).bonusPointsAwarded);
+        } else {
+          startPolling(res.payos.orderCode, pkg);
+        }
       }
     } catch (err) {
       console.error('Failed to create PayOS link:', err);
@@ -418,10 +473,10 @@ export default function PricingPage() {
       {/* Header đồng nhất với Trang chủ */}
       <div className="text-center max-w-4xl mx-auto space-y-3">
         <span className="inline-block text-xs font-bold uppercase tracking-widest text-[#007D99] dark:text-[#00B8DD]">
-          Đặc quyền Học viên &amp; Ngọc Tri Thức
+          Gói học &amp; Đặc quyền
         </span>
         <h1 className="text-2xl sm:text-3xl lg:text-[34px] font-extrabold tracking-tight text-slate-900 dark:text-white text-balance leading-tight">
-          Nâng cấp năng lượng Tia Sáng &amp; Gia Sư AI&nbsp;24/7
+          Học miễn phí mỗi ngày, mở khoá các gói đăng ký ưu đãi khác
         </h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 text-balance max-w-3xl mx-auto">
           Chọn gói luyện thi phù hợp mục tiêu điểm số. Mọi gói trả phí đều bao gồm trọn vẹn quyền lợi của gói Miễn&nbsp;Phí.
@@ -469,6 +524,7 @@ export default function PricingPage() {
           const isPopular = pkg.isPopular;
           const isVip = pkg.isVip;
           const price = isYearly ? pkg.priceYearly : pkg.priceMonthly;
+          const appliedVoucher = !isYearly && pkg.priceMonthly > 0 ? appliedVouchers[pkg.id] : undefined;
 
           return (
             <motion.div
@@ -537,18 +593,23 @@ export default function PricingPage() {
                           isVip ? 'text-white' : 'text-slate-900 dark:text-white'
                         )}
                       >
-                        {price === 0 ? 'Miễn Phí' : formatMoney(price)}
-                      </span>
+                         {price === 0 ? 'Miễn Phí' : formatMoney(appliedVoucher ? appliedVoucher.finalPrice : price)}
+                       </span>
                       {price > 0 && (
                         <span className={cn('text-xs font-medium', isVip ? 'text-white/85' : 'text-slate-500')}>
                           / tháng
                         </span>
                       )}
                     </div>
-                    {price > 0 && isYearly && (
+                     {appliedVoucher && (
+                       <p className={cn('text-[11px] font-semibold mt-1.5', isVip ? 'text-white/95' : 'text-[#007D99] dark:text-[#00B8DD]')}>
+                         <span className="line-through opacity-70 mr-1.5">{formatMoney(price)}</span>
+                         Voucher giảm {appliedVoucher.discountPct}%
+                       </p>
+                     )}
+                     {price > 0 && isYearly && (
                       <p className={cn('text-[11px] font-semibold mt-1.5', isVip ? 'text-white/95' : 'text-[#007D99] dark:text-[#00B8DD]')}>
-                        Thanh toán {formatMoney(price * 12)}/năm • Tặng thêm {pkg.yearlyBonusTokens}{' '}
-                        <NgocIcon className="inline-block w-[1.1em] h-[1.1em] align-[-0.18em]" flat />
+                        Thanh toán {formatMoney(price * 12)}/năm • Tiết kiệm 20%
                       </p>
                     )}
                   </div>
@@ -587,9 +648,74 @@ export default function PricingPage() {
                   </ul>
                 </div>
 
-                {/* CTA Button */}
-                <Button
-                  onClick={() => handleSelectStudentPlan(pkg)}
+                 {/* Ô nhập voucher (chỉ gói trả phí) */}
+                 {pkg.priceMonthly > 0 && (
+                   <div className="mb-3">
+                     {isYearly ? (
+                       <p className={cn('text-[11px]', isVip ? 'text-white/80' : 'text-slate-500 dark:text-slate-400')}>
+                         Voucher chỉ áp dụng khi chọn gói theo tháng.
+                       </p>
+                     ) : appliedVoucher ? (
+                       <div
+                         className={cn(
+                           'flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-semibold',
+                           isVip ? 'bg-white/15 text-white' : 'bg-[#00B8DD]/10 text-[#007D99] dark:text-[#00B8DD]'
+                         )}
+                       >
+                         <span className="flex items-center gap-1.5 min-w-0">
+                           <Check className="w-3.5 h-3.5 shrink-0" />
+                           <span className="truncate font-mono">{appliedVoucher.code}</span>
+                         </span>
+                         <button
+                           type="button"
+                           onClick={() => removeVoucher(pkg.id)}
+                           className="shrink-0 underline underline-offset-2 opacity-80 hover:opacity-100 cursor-pointer"
+                         >
+                           Gỡ
+                         </button>
+                       </div>
+                     ) : (
+                       <form
+                         className="flex items-center gap-2"
+                         onSubmit={(e) => {
+                           e.preventDefault();
+                           handleApplyVoucher(pkg);
+                         }}
+                       >
+                         <input
+                           type="text"
+                           value={voucherInputs[pkg.id] || ''}
+                           onChange={(e) => setVoucherInputs((prev) => ({ ...prev, [pkg.id]: e.target.value }))}
+                           placeholder="Nhập mã voucher"
+                           aria-label={`Mã voucher cho ${pkg.name}`}
+                           autoComplete="off"
+                           className={cn(
+                             'flex-1 min-w-0 h-9 rounded-xl px-3 text-xs font-mono uppercase tracking-wide outline-none border transition-colors',
+                             isVip
+                               ? 'bg-white/15 border-white/30 text-white placeholder:text-white/70 placeholder:normal-case placeholder:font-sans focus:border-white'
+                               : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 placeholder:normal-case placeholder:font-sans focus:border-[#00B8DD]'
+                           )}
+                         />
+                         <button
+                           type="submit"
+                           disabled={checkingVoucherId === pkg.id}
+                           className={cn(
+                             'h-9 px-3.5 rounded-xl text-xs font-bold shrink-0 transition-colors cursor-pointer disabled:opacity-60',
+                             isVip
+                               ? 'bg-white/20 hover:bg-white/30 text-white'
+                               : 'bg-slate-100 dark:bg-slate-800 hover:bg-[#00B8DD]/10 hover:text-[#007D99] text-slate-700 dark:text-slate-200'
+                           )}
+                         >
+                           {checkingVoucherId === pkg.id ? '...' : 'Áp dụng'}
+                         </button>
+                       </form>
+                     )}
+                   </div>
+                 )}
+
+                 {/* CTA Button */}
+                 <Button
+                   onClick={() => handleSelectStudentPlan(pkg)}
                   variant={isPopular ? 'primary' : 'outline'}
                   className={cn(
                     'w-full justify-center h-11 text-sm font-bold rounded-xl cursor-pointer transition-all',
@@ -610,17 +736,17 @@ export default function PricingPage() {
       </div>
 
       {/* ========================================================
-          B. TÍNH ĐIỂM THƯỞNG TÍCH LŨY (ĐƠN GIẢN, CHUẨN MÀU CHỦ ĐẠO)
+          B. ƯỚC TÍNH NĂNG LƯỢNG TIA SÁNG & TRẦN NGỌC TRI THỨC
       ======================================================== */}
       <div className="mt-16 rounded-2xl bg-gradient-to-br from-[#F0FBFE] via-white to-[#E6F8FC] dark:from-slate-900 dark:via-slate-900 dark:to-slate-900 p-6 sm:p-8 border border-[#00B8DD]/25 shadow-sm">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-[#00B8DD]/15 dark:border-slate-800">
           <div>
             <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#007D99] dark:text-[#00B8DD] mb-1">
               <Calculator className="w-3.5 h-3.5" />
-              <span>Tính nhanh Ngọc Tri Thức tích lũy</span>
+              <span>Tính nhanh năng lượng luyện đề &amp; hạn mức Ngọc</span>
             </span>
             <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white">
-              Ước tính Ngọc Tri Thức nhận tự động theo thời gian
+              Tổng Tia Sáng &amp; giới hạn tích lũy Ngọc theo gói
             </h2>
           </div>
 
@@ -653,11 +779,11 @@ export default function PricingPage() {
             <div>
               <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Gói Bứt Phá (50.000đ/tháng)</p>
               <p className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white mt-1">
-                +{(calcDays * 5 + (calcDays >= 365 ? 200 : 0)).toLocaleString()}{' '}
-                <NgocIcon className="inline-block w-[0.95em] h-[0.95em] align-[-0.14em]" flat />
+                {(calcDays * 18).toLocaleString()}{' '}
+                <TiaSangIcon className="inline-block w-[0.95em] h-[0.95em] align-[-0.14em]" />
               </p>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                +5 Ngọc/ngày {calcDays >= 365 ? '+ 200 Ngọc thưởng gói năm' : ''} • 18 Tia Sáng/ngày
+                18 Tia Sáng/ngày • Tích lũy +5 <NgocIcon className="inline-block w-[1.05em] h-[1.05em] align-[-0.16em]" flat />/ngày (giới hạn trên <strong>50 Ngọc</strong>)
               </p>
             </div>
           </div>
@@ -666,11 +792,11 @@ export default function PricingPage() {
             <div>
               <p className="text-xs font-semibold text-white/90">Gói Thủ Khoa VIP (100.000đ/tháng)</p>
               <p className="text-2xl sm:text-3xl font-black text-white mt-1">
-                +{(calcDays * 10 + (calcDays >= 365 ? 500 : 0)).toLocaleString()}{' '}
-                <NgocIcon className="inline-block w-[0.95em] h-[0.95em] align-[-0.14em]" flat />
+                {(calcDays * 29).toLocaleString()}{' '}
+                <TiaSangIcon className="inline-block w-[0.95em] h-[0.95em] align-[-0.14em]" />
               </p>
               <p className="text-xs text-white/85 mt-1">
-                +10 Ngọc/ngày {calcDays >= 365 ? '+ 500 Ngọc thưởng gói năm' : ''} • 29 Tia Sáng/ngày
+                29 Tia Sáng/ngày • Tích lũy +10 <NgocIcon className="inline-block w-[1.05em] h-[1.05em] align-[-0.16em]" flat />/ngày (giới hạn trên <strong>100 Ngọc</strong>)
               </p>
             </div>
           </div>
@@ -905,9 +1031,11 @@ export default function PricingPage() {
                 {selectedStudentPkg && (
                   <div className="flex justify-between items-center text-emerald-600 dark:text-emerald-400 font-bold bg-emerald-50 dark:bg-emerald-950/40 p-2 rounded-lg">
                     <span className="flex items-center gap-1">
-                      <NgocIcon className="w-3.5 h-3.5" /> Điểm thưởng nhận ngay:
+                      <NgocIcon className="w-3.5 h-3.5" /> Quyền lợi hằng ngày:
                     </span>
-                    <span>+{isYearly ? (selectedStudentPkg.yearlyBonusTokens || 500) : selectedStudentPkg.dailyPoints} <NgocIcon className="inline-block w-[1.1em] h-[1.1em] align-[-0.18em]" flat /></span>
+                    <span>
+                      {selectedStudentPkg.dailyTiaSang} Tia Sáng • +{selectedStudentPkg.dailyPoints} <NgocIcon className="inline-block w-[1.1em] h-[1.1em] align-[-0.18em]" flat /> (tối đa {selectedStudentPkg.gemCap})
+                    </span>
                   </div>
                 )}
 
@@ -994,7 +1122,7 @@ export default function PricingPage() {
               )}
 
               {/* Nút phụ kiểm tra thủ công nếu mạng ngân hàng chậm */}
-              <div className="text-center pt-0.5">
+              <div className="text-center pt-0.5 space-y-2">
                 <button
                   type="button"
                   onClick={handleConfirmPayment}
@@ -1002,6 +1130,36 @@ export default function PricingPage() {
                 >
                   Đã chuyển khoản xong nhưng chưa thấy cập nhật? Bấm để kiểm tra ngay
                 </button>
+                <p className="text-[11px] text-slate-400 dark:text-slate-500 leading-relaxed">
+                  Giao dịch tuân thủ{' '}
+                  <a
+                    href="/chinh-sach/chinh-sach-gia"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[#007D99] dark:text-[#00B8DD] hover:underline"
+                  >
+                    Chính sách giá
+                  </a>
+                  ,{' '}
+                  <a
+                    href="/chinh-sach/thanh-toan"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[#007D99] dark:text-[#00B8DD] hover:underline"
+                  >
+                    Thanh toán
+                  </a>{' '}
+                  và{' '}
+                  <a
+                    href="/chinh-sach/cham-dut-dich-vu-va-hoan-tien"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[#007D99] dark:text-[#00B8DD] hover:underline"
+                  >
+                    Hoàn tiền
+                  </a>
+                  .
+                </p>
               </div>
             </>
           ) : (
@@ -1014,6 +1172,11 @@ export default function PricingPage() {
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm leading-relaxed">
                 Tài khoản của bạn đã được nâng cấp lên <strong>{selectedStudentPkg?.name}</strong>.
+                {selectedStudentPkg && (
+                  <span className="block mt-1 text-emerald-600 dark:text-emerald-400 font-bold">
+                    Đã kích hoạt {selectedStudentPkg.dailyTiaSang} Tia Sáng/ngày và tích lũy +{selectedStudentPkg.dailyPoints} <NgocIcon className="inline-block w-[1.1em] h-[1.1em] align-[-0.18em]" flat />/ngày (tối đa {selectedStudentPkg.gemCap} Ngọc)!
+                  </span>
+                )}
                 {awardedBonus > 0 && (
                   <span className="block mt-1 text-emerald-600 dark:text-emerald-400 font-bold">
                     Đã cộng trực tiếp +{awardedBonus} <NgocIcon className="inline-block w-[1.1em] h-[1.1em] align-[-0.18em]" flat /> vào Ví Điểm của bạn!

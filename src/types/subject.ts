@@ -6,6 +6,13 @@ export type PracticeLevel =
   | 'NATIONAL_EXCELLENT'   // 5. HSG Quốc Gia / Olympic
   | 'ASSESSMENT';           // 6. Đánh giá năng lực
 
+export type ExamTrackType =
+  | 'STANDARD'
+  | 'DGNL_PRACTICE'
+  | 'DGNL_TEST'
+  | 'GRADUATION_REVIEW'
+  | 'GRADUATION_EXAM';
+
 export interface LevelDetail {
   id: PracticeLevel;
   name: string;

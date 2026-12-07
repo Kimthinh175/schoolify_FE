@@ -1,4 +1,13 @@
-export type StoreItemType = 'VOUCHER' | 'BADGE' | 'THEME' | 'OTHER';
+export type StoreItemType = 'VOUCHER' | 'BADGE' | 'THEME' | 'OTHER' | 'FRAME';
+export type StoreItemGroup = 'REAL' | 'VOUCHER' | 'VIRTUAL';
+
+export interface VoucherCondition {
+  key: string;
+  label: string;
+  done: boolean;
+  progress?: number;
+  target?: number;
+}
 export type ItemStatus = 'ACTIVE' | 'SOLDOUT';
 
 export interface StoreItem {
@@ -12,6 +21,14 @@ export interface StoreItem {
   quantity_available: number;
   status: ItemStatus;
   discount_value_pct?: number;
+  package_price?: number;
+  slug?: string | null;
+  group?: StoreItemGroup;
+  /** Slug khung avatar (chỉ với type FRAME). */
+  frame?: string | null;
+  owned?: boolean;
+  conditions?: VoucherCondition[];
+  conditions_met?: boolean;
   created_at: string;
 }
 

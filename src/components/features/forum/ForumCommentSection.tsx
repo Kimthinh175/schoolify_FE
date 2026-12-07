@@ -1,6 +1,8 @@
 'use client';
 
 import * as React from 'react';
+import Link from 'next/link';
+import { toast } from 'sonner';
 import {
   ThumbsUp,
   MessageSquare,
@@ -17,7 +19,13 @@ import {
   Clock,
   HelpCircle,
   Lock,
+  LogIn,
   Trash2,
+  Flag,
+  Loader2,
+  AlertCircle,
+  Calendar,
+  ZoomIn,
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -25,6 +33,21 @@ import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { MathRenderer } from '@/components/ui/math-renderer';
 import { cn } from '@/lib/utils';
+import { useNotificationsStore } from '@/store/notifications.store';
+import { useAuthStore } from '@/store/auth.store';
+import {
+  notifyUnlockedAchievements,
+  UnlockedAchievementPayload,
+} from '@/services/achievements.service';
+import { formatForumPostTimestamp } from '@/services/forum.service';
+import { ReportModal } from './ReportModal';
+import { ForumActionMenu, ForumActionMenuItem } from './ForumActionMenu';
+import { savePostCommentCountOverride } from '@/services/forum.service';
+import {
+  AchievementBadgeIcon,
+  ForumCornerAchievementBadge,
+  type AuthorAchievementBadge,
+} from '@/components/achievements/AchievementBadgeIcon';
 
 export type ForumReactionType = 'LIKE' | 'HELPFUL' | 'LOVE' | 'HAHA';
 
@@ -34,6 +57,8 @@ export interface ForumCommentAuthor {
   avatar?: string;
   role: string;
   grade?: string;
+  badgeTitle?: string | null;
+  achievementBadge?: AuthorAchievementBadge | null;
 }
 
 export interface ForumReplyItem {
@@ -46,7 +71,9 @@ export interface ForumReplyItem {
   content: string;
   attachments?: string[] | null;
   timeAgo: string;
+  createdAt?: string;
   likesCount: number;
+  viewsCount?: number;
   isLiked?: boolean;
 }
 
@@ -59,7 +86,9 @@ export interface ForumCommentItem {
   content: string;
   attachments?: string[] | null;
   timeAgo: string;
+  createdAt?: string;
   likesCount: number;
+  viewsCount?: number;
   isLiked?: boolean;
   isAccepted?: boolean;
   replies?: ForumReplyItem[];
@@ -69,9 +98,13 @@ export interface ForumCommentSectionProps {
   postId: string;
   postSlug?: string;
   postTitle?: string;
+  postAuthorId?: string;
   className?: string;
   initialComments?: ForumCommentItem[];
   isLocked?: boolean;
+  isLoggedIn?: boolean;
+  currentUser?: { id?: string; name?: string; role?: string } | null;
+  isGlobalTopPostOfMonth?: boolean;
 }
 
 // Các mẫu công thức toán học nhanh để học sinh chèn vào lời giải KaTeX
@@ -90,16 +123,216 @@ const QUICK_MATH_SNIPPETS = [
 export function ForumCommentSection({
   postId,
   postSlug,
+  postTitle,
+  postAuthorId,
   className,
   initialComments,
   isLocked = false,
+  currentUser,
+  isGlobalTopPostOfMonth = false,
 }: ForumCommentSectionProps) {
-  const [comments, setComments] = React.useState<ForumCommentItem[]>(
-    initialComments && initialComments.length > 0 ? initialComments : []
+  const { user: authUser, token: authToken, currentRole, isAuthenticated } = useAuthStore();
+  const isLoggedIn = Boolean(isAuthenticated && authUser?.id);
+  const currentUserId = currentUser?.id || authUser?.id || 'seed-student-01';
+  const currentUserName = currentUser?.name || authUser?.fullname || 'Bạn (Học Sinh)';
+
+  const buildAuthHeaders = (): Record<string, string> => {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (authToken) {
+      headers.Authorization = `Bearer ${authToken}`;
+    }
+    if (isAuthenticated && authUser?.id) {
+      headers['x-user-id'] = authUser.id;
+    }
+    return headers;
+  };
+
+  const [postAuthorIdState, setPostAuthorIdState] = React.useState<string | undefined>(postAuthorId);
+  const [commentError, setCommentError] = React.useState<string | null>(null);
+  const [clockNow, setClockNow] = React.useState<number>(() => Date.now());
+
+  React.useEffect(() => {
+    const timer = window.setInterval(() => setClockNow(Date.now()), 30000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  React.useEffect(() => {
+    if (postAuthorId) {
+      setPostAuthorIdState(postAuthorId);
+    }
+  }, [postAuthorId]);
+
+  const isPrivileged =
+    (currentRole as string) === 'SUPER_ADMIN' ||
+    (currentRole as string) === 'TEACHER' ||
+    (currentRole as string) === 'PRINCIPAL' ||
+    (currentRole as string) === 'HEAD_OF_DEPARTMENT' ||
+    (authUser as any)?.role === 'SUPER_ADMIN' ||
+    (authUser as any)?.role === 'ADMIN' ||
+    (authUser as any)?.role === 'TEACHER';
+
+  // Cấu hình tháng và bộ lọc thời gian để xét Top Lời Giải (+10 Ngọc)
+  const currentSysDate = React.useMemo(() => new Date(), []);
+  const currentMonthNum = currentSysDate.getMonth() + 1;
+  const currentYearNum = currentSysDate.getFullYear();
+  const currentMonthLabel = `Tháng ${currentMonthNum}/${currentYearNum}`;
+
+  // Bộ lọc tháng để xét Top 1: 'CURRENT' (Tháng này), 'PREVIOUS' (Tháng trước), 'ALL' (Tất cả)
+  const [rankingMonth, setRankingMonth] = React.useState<'CURRENT' | 'PREVIOUS' | 'ALL'>('CURRENT');
+
+  const activeMonthLabel = React.useMemo(() => {
+    if (rankingMonth === 'CURRENT') return currentMonthLabel;
+    if (rankingMonth === 'PREVIOUS') {
+      const prevM = currentMonthNum === 1 ? 12 : currentMonthNum - 1;
+      const prevY = currentMonthNum === 1 ? currentYearNum - 1 : currentYearNum;
+      return `Tháng ${prevM}/${prevY}`;
+    }
+    return 'Tất cả các tháng';
+  }, [rankingMonth, currentMonthLabel, currentMonthNum, currentYearNum]);
+
+  // Kiểm tra một bình luận có thuộc tháng đang xét không
+  const isCommentInSelectedMonth = React.useCallback(
+    (c: ForumCommentItem, filter: 'CURRENT' | 'PREVIOUS' | 'ALL') => {
+      if (filter === 'ALL') return true;
+      if (!c.createdAt) return true; // Mặc định là tháng hiện tại nếu chưa gắn mốc
+      const d = new Date(c.createdAt);
+      if (isNaN(d.getTime())) return true;
+      const m = d.getMonth() + 1;
+      const y = d.getFullYear();
+      if (filter === 'CURRENT') {
+        return m === currentMonthNum && y === currentYearNum;
+      }
+      if (filter === 'PREVIOUS') {
+        const prevM = currentMonthNum === 1 ? 12 : currentMonthNum - 1;
+        const prevY = currentMonthNum === 1 ? currentYearNum - 1 : currentYearNum;
+        return m === prevM && y === prevY;
+      }
+      return true;
+    },
+    [currentMonthNum, currentYearNum]
   );
-  const [lockedByApi, setLockedByApi] = React.useState(false);
-  const isLockedState = isLocked || lockedByApi;
-  const [apiSuccessMessage, setApiSuccessMessage] = React.useState<string | null>(null);
+
+  // Tính điểm tương tác: Tổng lượt like và lượt comment (phản hồi)
+  const getCommentInteractions = React.useCallback((c: ForumCommentItem) => {
+    const likes = c.likesCount || 0;
+    const commentsCount = c.replies?.length || 0;
+    const totalScore = likes * 2 + commentsCount * 3;
+    return { likes, commentsCount, totalScore };
+  }, []);
+
+  const [highlightedCommentId, setHighlightedCommentId] = React.useState<string | null>(null);
+
+  const [comments, setComments] = React.useState<ForumCommentItem[]>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const rawKey =
+          (postSlug && localStorage.getItem(`schoolify_forum_comments_${postSlug}`)) ||
+          (postId && localStorage.getItem(`schoolify_forum_comments_${postId}`));
+        if (rawKey) {
+          const parsed = JSON.parse(rawKey);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            return parsed;
+          }
+        }
+      } catch {}
+    }
+    return initialComments && initialComments.length > 0 ? initialComments : [];
+  });
+
+  // Luôn đồng bộ khi initialComments thay đổi (khi mở bất kỳ câu nào trong 20 câu seed)
+  React.useEffect(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const rawKey =
+          (postSlug && localStorage.getItem(`schoolify_forum_comments_${postSlug}`)) ||
+          (postId && localStorage.getItem(`schoolify_forum_comments_${postId}`));
+        if (rawKey) {
+          const parsed = JSON.parse(rawKey);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setComments(parsed);
+            return;
+          }
+        }
+      } catch {}
+    }
+    if (initialComments && initialComments.length > 0) {
+      setComments(initialComments);
+    }
+  }, [initialComments, postId, postSlug]);
+
+  const updateAndPersistComments = React.useCallback(
+    (updater: (prev: ForumCommentItem[]) => ForumCommentItem[]) => {
+      setComments((prev) => {
+        const next = updater(prev);
+        if (typeof window !== 'undefined') {
+          try {
+            const raw = JSON.stringify(next);
+            if (postSlug) {
+              localStorage.setItem(`schoolify_forum_comments_${postSlug}`, raw);
+            }
+            if (postId) {
+              localStorage.setItem(`schoolify_forum_comments_${postId}`, raw);
+            }
+            const totalCount = next.reduce((sum, c) => sum + 1 + (c.replies?.length || 0), 0);
+            savePostCommentCountOverride(postId, postSlug, totalCount);
+          } catch {}
+        }
+        return next;
+      });
+    },
+    [postId, postSlug]
+  );
+
+  const hasScrolledHashRef = React.useRef(false);
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const checkHashAndScroll = () => {
+      if (hasScrolledHashRef.current) return;
+      const hash = window.location.hash;
+      if (hash && hash.length > 1) {
+        const rawTarget = hash.replace(/^#/, '');
+        const targetCommentId = rawTarget.replace(/^comment-/, '');
+
+        const candidates = [
+          rawTarget,
+          `comment-${rawTarget}`,
+          targetCommentId,
+          `comment-${targetCommentId}`,
+        ];
+
+        let foundEl: HTMLElement | null = null;
+        for (const cid of candidates) {
+          const el = document.getElementById(cid);
+          if (el) {
+            foundEl = el;
+            setHighlightedCommentId(targetCommentId);
+            break;
+          }
+        }
+
+        if (foundEl) {
+          hasScrolledHashRef.current = true;
+          setTimeout(() => {
+            foundEl?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }, 300);
+          setTimeout(() => setHighlightedCommentId(null), 3000);
+        }
+      }
+    };
+
+    checkHashAndScroll();
+    window.addEventListener('hashchange', checkHashAndScroll);
+    window.addEventListener('schoolify:open-forum-post', checkHashAndScroll);
+    return () => {
+      window.removeEventListener('hashchange', checkHashAndScroll);
+      window.removeEventListener('schoolify:open-forum-post', checkHashAndScroll);
+    };
+  }, [postId, postSlug]);
+
+  const [lockedByApi, setLockedByApi] = React.useState<boolean | null>(null);
+  const isLockedState = lockedByApi !== null ? lockedByApi : isLocked;
   const [content, setContent] = React.useState('');
   const [activeTab, setActiveTab] = React.useState<'write' | 'preview'>('write');
   const [attachedImages, setAttachedImages] = React.useState<string[]>([]);
@@ -107,27 +340,83 @@ export function ForumCommentSection({
   const [replyContent, setReplyContent] = React.useState('');
   const [replyImages, setReplyImages] = React.useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const [replyActiveTab, setReplyActiveTab] = React.useState<'write' | 'preview'>('write');
+  const [isUploadingImage, setIsUploadingImage] = React.useState(false);
+  const [isUploadingReplyImage, setIsUploadingReplyImage] = React.useState(false);
+  const [uploadProgressText, setUploadProgressText] = React.useState<string | null>(null);
 
+  const addNotification = useNotificationsStore((s) => s.addNotification);
+
+  // Modal báo cáo vi phạm
+  const [isReportModalOpen, setIsReportModalOpen] = React.useState(false);
+  const [reportTarget, setReportTarget] = React.useState<{
+    type: 'POST' | 'COMMENT';
+    id: string;
+    title?: string;
+    authorId?: string;
+  }>({ type: 'COMMENT', id: '' });
+
+  const handleOpenReport = (
+    type: 'POST' | 'COMMENT',
+    id: string,
+    title?: string,
+    authorId?: string
+  ) => {
+    setReportTarget({ type, id, title, authorId });
+    setIsReportModalOpen(true);
+  };
+
+  const [selectedCommentZoomImage, setSelectedCommentZoomImage] = React.useState<string | null>(null);
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
   const replyFileInputRef = React.useRef<HTMLInputElement | null>(null);
   const textareaRef = React.useRef<HTMLTextAreaElement | null>(null);
 
-  // Thử tải dữ liệu bình luận từ API Backend (Stack ngày 14/11)
+  // Thử tải dữ liệu bình luận từ API Backend
   React.useEffect(() => {
     let isMounted = true;
     async function fetchComments() {
+      let savedLocalComments: ForumCommentItem[] = [];
+      if (typeof window !== 'undefined') {
+        try {
+          const rawKey =
+            (postSlug && localStorage.getItem(`schoolify_forum_comments_${postSlug}`)) ||
+            (postId && localStorage.getItem(`schoolify_forum_comments_${postId}`));
+          if (rawKey) {
+            const parsed = JSON.parse(rawKey);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              savedLocalComments = parsed;
+              if (isMounted) setComments(savedLocalComments);
+            }
+          }
+        } catch {}
+      }
+
       try {
         const idOrSlug = postSlug || postId;
         const res = await fetch(
-          `/api/v1/forum/posts/${idOrSlug}/comments?sort=best`
+          `/api/v1/forum/posts/${encodeURIComponent(idOrSlug)}/comments?sort=best`
         );
-        if (!res.ok) return;
+        if (!res.ok) {
+          return;
+        }
         const json = await res.json();
         if (json?.data?.post?.is_locked !== undefined && isMounted) {
           setLockedByApi(Boolean(json.data.post.is_locked));
         }
-        if (json?.data?.items && Array.isArray(json.data.items) && json.data.items.length > 0) {
+        if (json?.data?.post?.author_id) {
+          setPostAuthorIdState(json.data.post.author_id);
+        }
+        if (json?.data?.items && Array.isArray(json.data.items)) {
           if (!isMounted) return;
+          if (json.data.items.length === 0) {
+            if (savedLocalComments.length > 0) {
+              setComments(savedLocalComments);
+            } else if (!initialComments || initialComments.length === 0) {
+              setComments([]);
+            }
+            return;
+          }
+
           const mapped: ForumCommentItem[] = json.data.items.map((item: Record<string, unknown>) => {
             const rawAuthor = (item.author as Record<string, unknown>) || {};
             const rawReaction = (item.reaction_summary as Record<string, unknown>) || {};
@@ -141,6 +430,7 @@ export function ForumCommentSection({
               parentId: item.parent_id ? String(item.parent_id) : null,
               depth: (item.depth === 2 ? 2 : 1) as 1 | 2,
               author: {
+                id: rawAuthor.id ? String(rawAuthor.id) : undefined,
                 name: String(rawAuthor.fullname || rawAuthor.name || 'Thành viên Schoolify'),
                 avatar: (rawAuthor.avatar_url || rawAuthor.avatar) as string | undefined,
                 role:
@@ -151,11 +441,20 @@ export function ForumCommentSection({
                   rawAuthor.role === 'TEACHER'
                     ? 'Tổ Chuyên Môn'
                     : String(rawAuthor.grade || 'Lớp 12'),
+                badgeTitle:
+                  ((rawAuthor.student_profile as Record<string, unknown>)?.equipped_frame as string | undefined) ||
+                  ((rawAuthor.badge_title || rawAuthor.badgeTitle) as string | undefined) ||
+                  null,
+                achievementBadge:
+                  ((rawAuthor.achievement_badge ||
+                    rawAuthor.achievementBadge ||
+                    null) as AuthorAchievementBadge | null),
               },
               content: String(item.content || ''),
               attachments: Array.isArray(item.attachments)
                 ? (item.attachments as string[])
                 : null,
+              createdAt: (item.created_at || item.createdAt) as string | undefined,
               timeAgo: String(item.timeAgo || 'Gần đây'),
               likesCount: Number(
                 item.likes_count ?? item.likesCount ?? rawReaction.total ?? 0
@@ -176,6 +475,7 @@ export function ForumCommentSection({
                     | string
                     | undefined,
                   author: {
+                    id: rAuthor.id ? String(rAuthor.id) : undefined,
                     name: String(rAuthor.fullname || rAuthor.name || 'Học sinh'),
                     avatar: (rAuthor.avatar_url || rAuthor.avatar) as string | undefined,
                     role:
@@ -183,11 +483,20 @@ export function ForumCommentSection({
                         ? 'Giáo viên'
                         : String(rAuthor.role || 'Học sinh'),
                     grade: String(rAuthor.grade || 'Lớp 12'),
+                    badgeTitle:
+                      ((rAuthor.student_profile as Record<string, unknown>)?.equipped_frame as string | undefined) ||
+                      ((rAuthor.badge_title || rAuthor.badgeTitle) as string | undefined) ||
+                      null,
+                    achievementBadge:
+                      ((rAuthor.achievement_badge ||
+                        rAuthor.achievementBadge ||
+                        null) as AuthorAchievementBadge | null),
                   },
                   content: String(r.content || ''),
                   attachments: Array.isArray(r.attachments)
                     ? (r.attachments as string[])
                     : null,
+                  createdAt: (r.created_at || r.createdAt) as string | undefined,
                   timeAgo: String(r.timeAgo || 'Gần đây'),
                   likesCount: Number(r.likes_count ?? r.likesCount ?? 0),
                   isLiked: Boolean(r.isLiked),
@@ -195,10 +504,22 @@ export function ForumCommentSection({
               }),
             };
           });
-          setComments(mapped);
+          setComments((prev) => {
+            const base = savedLocalComments.length > 0 ? savedLocalComments : prev;
+            const merged = [...base];
+            for (const m of mapped) {
+              const idx = merged.findIndex((c) => c.id === m.id);
+              if (idx >= 0) {
+                merged[idx] = { ...m, ...merged[idx] };
+              } else {
+                merged.push(m);
+              }
+            }
+            return merged;
+          });
         }
       } catch {
-        // Fallback giữ nguyên initialComments
+        // Fallback giữ nguyên savedLocalComments
       }
     }
 
@@ -220,8 +541,8 @@ export function ForumCommentSection({
     }
   };
 
-  // Xử lý chọn ảnh từ máy (chụp vở bài giải <= 5MB)
-  const handleImageUpload = (
+  // Xử lý chọn ảnh từ máy (chụp vở bài giải <= 5MB) và tải lên lưu trữ
+  const handleImageUpload = async (
     e: React.ChangeEvent<HTMLInputElement>,
     isReply = false
   ) => {
@@ -229,26 +550,71 @@ export function ForumCommentSection({
     if (!files || files.length === 0) return;
 
     const MAX_BYTES = 5 * 1024 * 1024; // 5MB
-    Array.from(files).forEach((file) => {
+    const fileList = Array.from(files).filter((file) => {
       if (file.size > MAX_BYTES) {
         alert(`Ảnh "${file.name}" vượt quá dung lượng tối đa 5MB cho phép!`);
-        return;
+        return false;
       }
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        const result = event.target?.result as string;
-        if (result) {
-          if (isReply) {
-            setReplyImages((prev) => [...prev, result]);
-          } else {
-            setAttachedImages((prev) => [...prev, result]);
-          }
-        }
-      };
-      reader.readAsDataURL(file);
+      return true;
     });
 
     e.target.value = '';
+    if (fileList.length === 0) return;
+
+    if (isReply) {
+      setIsUploadingReplyImage(true);
+    } else {
+      setIsUploadingImage(true);
+      setUploadProgressText(`Đang tải ${fileList.length} ảnh lên...`);
+    }
+
+    try {
+      for (let i = 0; i < fileList.length; i++) {
+        const file = fileList[i];
+        if (!isReply) {
+          setUploadProgressText(`Đang tải ảnh ${i + 1}/${fileList.length}...`);
+        }
+
+        const formData = new FormData();
+        formData.append('file', file);
+
+        const res = await fetch('/api/v1/upload/cloudinary', {
+          method: 'POST',
+          body: formData,
+        });
+
+        const json = await res.json().catch(() => null);
+
+        if (json?.success && json?.url) {
+          const cloudinaryUrl = json.url;
+          if (isReply) {
+            setReplyImages((prev) => [...prev, cloudinaryUrl]);
+          } else {
+            setAttachedImages((prev) => [...prev, cloudinaryUrl]);
+          }
+        } else {
+          // Fallback FileReader an toàn nếu gặp sự cố mạng
+          const fallbackData = await new Promise<string>((resolve) => {
+            const reader = new FileReader();
+            reader.onload = (ev) => resolve(ev.target?.result as string);
+            reader.readAsDataURL(file);
+          });
+          if (fallbackData) {
+            if (isReply) {
+              setReplyImages((prev) => [...prev, fallbackData]);
+            } else {
+              setAttachedImages((prev) => [...prev, fallbackData]);
+            }
+          }
+        }
+      }
+    } catch {
+      // offline fallback
+    } finally {
+      setIsUploadingImage(false);
+      setIsUploadingReplyImage(false);
+      setUploadProgressText(null);
+    }
   };
 
   const handleRemoveImage = (index: number, isReply = false) => {
@@ -259,61 +625,133 @@ export function ForumCommentSection({
     }
   };
 
-  // Toggle Hữu ích (Like/ThumbsUp) cho lời giải cấp 1
-  const handleToggleLike = (commentId: string) => {
-    setComments((prev) =>
-      prev.map((c) => {
-        if (c.id === commentId) {
-          const nextIsLiked = !c.isLiked;
-          return {
-            ...c,
-            isLiked: nextIsLiked,
-            likesCount: nextIsLiked ? c.likesCount + 1 : Math.max(0, c.likesCount - 1),
-          };
-        }
-        return c;
-      })
-    );
+  // Toggle Hữu ích (ThumbsUp) cho lời giải cấp 1 (gọi API thật kèm JWT)
+  const handleToggleLike = async (commentId: string) => {
+    if (!isLoggedIn) {
+      toast.error('Vui lòng đăng nhập tài khoản để đánh dấu Hữu ích!');
+      return;
+    }
+
+    const applyToggle = () => {
+      updateAndPersistComments((prev) =>
+        prev.map((c) => {
+          if (c.id === commentId) {
+            const nextIsLiked = !c.isLiked;
+            return {
+              ...c,
+              isLiked: nextIsLiked,
+              likesCount: nextIsLiked ? c.likesCount + 1 : Math.max(0, c.likesCount - 1),
+            };
+          }
+          return c;
+        })
+      );
+    };
+
+    applyToggle();
+
+    try {
+      const res = await fetch('/api/v1/forum/reactions/toggle', {
+        method: 'POST',
+        headers: buildAuthHeaders(),
+        credentials: 'include',
+        body: JSON.stringify({
+          targetType: 'COMMENT',
+          targetId: commentId,
+          userId: currentUserId,
+        }),
+      });
+      if (!res.ok) {
+        applyToggle();
+        const errJson = await res.json().catch(() => null);
+        toast.error(errJson?.message || 'Không thể cập nhật trạng thái Hữu ích.');
+      }
+    } catch {
+      applyToggle();
+      toast.error('Lỗi kết nối máy chủ khi thả Hữu ích.');
+    }
   };
 
-  // Toggle Hữu ích cho phản hồi cấp 2
-  const handleToggleReplyLike = (rootCommentId: string, replyId: string) => {
-    setComments((prev) =>
-      prev.map((c) => {
-        if (c.id === rootCommentId && c.replies) {
-          return {
-            ...c,
-            replies: c.replies.map((r) => {
-              if (r.id === replyId) {
-                const nextIsLiked = !r.isLiked;
-                return {
-                  ...r,
-                  isLiked: nextIsLiked,
-                  likesCount: nextIsLiked ? r.likesCount + 1 : Math.max(0, r.likesCount - 1),
-                };
-              }
-              return r;
-            }),
-          };
-        }
-        return c;
-      })
-    );
+  // Toggle Hữu ích cho phản hồi cấp 2 (gọi API thật kèm JWT)
+  const handleToggleReplyLike = async (rootCommentId: string, replyId: string) => {
+    if (!isLoggedIn) {
+      toast.error('Vui lòng đăng nhập tài khoản để đánh dấu Hữu ích!');
+      return;
+    }
+
+    const applyToggle = () => {
+      updateAndPersistComments((prev) =>
+        prev.map((c) => {
+          if (c.id === rootCommentId && c.replies) {
+            return {
+              ...c,
+              replies: c.replies.map((r) => {
+                if (r.id === replyId) {
+                  const nextIsLiked = !r.isLiked;
+                  return {
+                    ...r,
+                    isLiked: nextIsLiked,
+                    likesCount: nextIsLiked ? r.likesCount + 1 : Math.max(0, r.likesCount - 1),
+                  };
+                }
+                return r;
+              }),
+            };
+          }
+          return c;
+        })
+      );
+    };
+
+    applyToggle();
+
+    try {
+      const res = await fetch('/api/v1/forum/reactions/toggle', {
+        method: 'POST',
+        headers: buildAuthHeaders(),
+        credentials: 'include',
+        body: JSON.stringify({
+          targetType: 'COMMENT',
+          targetId: replyId,
+          userId: currentUserId,
+        }),
+      });
+      if (!res.ok) {
+        applyToggle();
+        const errJson = await res.json().catch(() => null);
+        toast.error(errJson?.message || 'Không thể cập nhật trạng thái Hữu ích.');
+      }
+    } catch {
+      applyToggle();
+      toast.error('Lỗi kết nối máy chủ khi thả Hữu ích.');
+    }
   };
 
-  // Xóa bình luận / phản hồi an toàn (Stack #16)
+  // Xóa bình luận / phản hồi an toàn (gọi API thật kèm JWT và kiểm tra quyền)
   const handleDeleteComment = async (commentId: string, parentId?: string | null) => {
+    if (!isLoggedIn) {
+      toast.error('Vui lòng đăng nhập tài khoản để xóa bình luận!');
+      return;
+    }
     if (!confirm('Bạn có chắc chắn muốn xóa bình luận / lời giải này không?')) return;
     try {
-      await fetch(`/api/v1/forum/comments/${commentId}`, {
+      const res = await fetch(`/api/v1/forum/comments/${encodeURIComponent(commentId)}`, {
         method: 'DELETE',
+        headers: buildAuthHeaders(),
+        credentials: 'include',
       });
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => null);
+        toast.error(errJson?.message || 'Bạn không có quyền xóa bình luận này.');
+        return;
+      }
     } catch {
-      // offline fallback
+      toast.error('Không thể kết nối máy chủ để xóa bình luận.');
+      return;
     }
 
     if (parentId) {
-      setComments((prev) =>
+      updateAndPersistComments((prev) =>
         prev.map((c) => {
           if (c.id === parentId && c.replies) {
             return {
@@ -325,18 +763,35 @@ export function ForumCommentSection({
         })
       );
     } else {
-      setComments((prev) => prev.filter((c) => c.id !== commentId));
+      updateAndPersistComments((prev) => prev.filter((c) => c.id !== commentId));
     }
+    toast.success('Đã xóa bình luận thành công.');
   };
 
-  // Gửi lời giải mới (Cấp 1) - Stack #16: Gửi API kèm cập nhật comments_count & bắn Notification
+  // Gửi lời giải mới (Cấp 1): Gửi API kèm cập nhật comments_count & bắn Notification
   const handleSubmitComment = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!content.trim() && attachedImages.length === 0) return;
+
+    if (!isLoggedIn) {
+      toast.error('Vui lòng đăng nhập tài khoản để gửi lời giải hoặc bình luận!');
+      return;
+    }
+
     if (isLockedState) {
       alert('Bài viết này đã bị Quản trị viên khóa bình luận (is_locked = true).');
       return;
     }
+
+    const trimmed = content.trim();
+    const hasAttachments = attachedImages.length > 0;
+
+    if (!hasAttachments) {
+      if (!trimmed) {
+        setCommentError('Vui lòng nhập nội dung bình luận hoặc đính kèm ảnh.');
+        return;
+      }
+    }
+    setCommentError(null);
 
     setIsSubmitting(true);
     let createdCommentId = `user-cmt-${Date.now()}`;
@@ -347,15 +802,19 @@ export function ForumCommentSection({
         `/api/v1/forum/posts/${idOrSlug}/comments`,
         {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: buildAuthHeaders(),
+          credentials: 'include',
           body: JSON.stringify({
-            content: content.trim(),
+            content: trimmed,
             attachments: attachedImages.length > 0 ? attachedImages : undefined,
           }),
         }
       );
 
       const json = await res.json().catch(() => null);
+
+      let createdAuthorBadge: AuthorAchievementBadge | null = null;
+      let createdAuthorBadgeTitle: string | null = null;
 
       if (!res.ok) {
         if (res.status === 403) {
@@ -366,52 +825,129 @@ export function ForumCommentSection({
           setLockedByApi(true);
           setIsSubmitting(false);
           return;
+        } else if (res.status === 400 && json?.message) {
+          setCommentError(json.message);
+          setIsSubmitting(false);
+          return;
         }
       } else if (json?.data?.comment?.id) {
         createdCommentId = json.data.comment.id;
-        setApiSuccessMessage(
-          'Đã thêm lời giải thành công & tự động cập nhật số lượng thảo luận!'
-        );
-        setTimeout(() => setApiSuccessMessage(null), 4000);
+        createdAuthorBadge =
+          (json.data.comment.author?.achievement_badge as AuthorAchievementBadge | null) ||
+          null;
+        createdAuthorBadgeTitle =
+          (json.data.comment.author?.badge_title as string | null) ||
+          createdAuthorBadge?.badgeTitle ||
+          null;
+        if (Array.isArray(json?.data?.unlockedAchievements) && json.data.unlockedAchievements.length > 0) {
+          notifyUnlockedAchievements(json.data.unlockedAchievements as UnlockedAchievementPayload[]);
+        }
       }
+
+      const newComment: ForumCommentItem = {
+        id: createdCommentId,
+        postId,
+        parentId: null,
+        depth: 1,
+        author: {
+          id: currentUserId,
+          name: currentUserName,
+          avatar:
+            authUser?.avatar_url ||
+            'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120&auto=format&fit=crop&q=80',
+          role: (currentRole as string) === 'TEACHER' ? 'Giáo viên' : 'Học sinh',
+          grade: 'Lớp 12',
+          badgeTitle: createdAuthorBadgeTitle,
+          achievementBadge: createdAuthorBadge,
+        },
+        content: trimmed,
+        attachments: attachedImages.length > 0 ? [...attachedImages] : null,
+        timeAgo: 'Vừa xong',
+        createdAt: new Date().toISOString(),
+        likesCount: 1,
+        isLiked: true,
+        isAccepted: false,
+        replies: [],
+      };
+      updateAndPersistComments((prev) => [newComment, ...prev]);
     } catch {
-      // Offline fallback
+      const newComment: ForumCommentItem = {
+        id: createdCommentId,
+        postId,
+        parentId: null,
+        depth: 1,
+        author: {
+          id: currentUserId,
+          name: currentUserName,
+          avatar:
+            authUser?.avatar_url ||
+            'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120&auto=format&fit=crop&q=80',
+          role: (currentRole as string) === 'TEACHER' ? 'Giáo viên' : 'Học sinh',
+          grade: 'Lớp 12',
+        },
+        content: trimmed,
+        attachments: attachedImages.length > 0 ? [...attachedImages] : null,
+        timeAgo: 'Vừa xong',
+        createdAt: new Date().toISOString(),
+        likesCount: 1,
+        isLiked: true,
+        isAccepted: false,
+        replies: [],
+      };
+      updateAndPersistComments((prev) => [newComment, ...prev]);
     }
-
-    const newComment: ForumCommentItem = {
-      id: createdCommentId,
-      postId,
-      parentId: null,
-      depth: 1,
-      author: {
-        id: 'seed-student-01',
-        name: 'Bạn (Học Sinh)',
-        avatar:
-          'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120&auto=format&fit=crop&q=80',
-        role: 'Học sinh',
-        grade: 'Lớp 12',
-      },
-      content: content.trim(),
-      attachments: attachedImages.length > 0 ? [...attachedImages] : null,
-      timeAgo: 'Vừa xong',
-      likesCount: 1,
-      isLiked: true,
-      isAccepted: false,
-      replies: [],
-    };
-
-    setComments((prev) => [newComment, ...prev]);
     setContent('');
     setAttachedImages([]);
     setActiveTab('write');
     setIsSubmitting(false);
+
+    // Kích hoạt viền sáng nổi bật và tự động cuộn tới lời giải vừa đăng
+    setHighlightedCommentId(createdCommentId);
+    setTimeout(() => {
+      const el =
+        document.getElementById(`comment-${createdCommentId}`) ||
+        document.getElementById(createdCommentId);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }, 250);
+    setTimeout(() => setHighlightedCommentId(null), 5000);
+
+    const targetSlugOrId = postSlug || postId;
+    addNotification({
+      id: `notif-cmt-${Date.now()}`,
+      type: 'info',
+      title: '💬 Bạn vừa gửi lời giải mới',
+      description: `Đã gửi lời giải cho bài viết "${postTitle || 'Hỏi đáp diễn đàn'}".`,
+      link: `/forum?post=${targetSlugOrId}#comment-${createdCommentId}`,
+      category: 'COMMUNITY',
+    });
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent('schoolify:forum-comment-added', {
+          detail: { postId, postSlug, commentId: createdCommentId },
+        })
+      );
+    }
   };
 
-  // Gửi phản hồi lồng cấp 2 - Stack #16: Gửi API kèm cập nhật replies_count & bắn Notification
+  // Gửi phản hồi lồng cấp 2: Gửi API kèm cập nhật replies_count & bắn Notification
   const handleSubmitReply = async (rootCommentId: string, replyToName: string) => {
-    if (!replyContent.trim() && replyImages.length === 0) return;
+    if (!isLoggedIn) {
+      toast.error('Vui lòng đăng nhập tài khoản để trả lời bình luận!');
+      return;
+    }
+
     if (isLockedState) {
       alert('Bài viết này đã bị Quản trị viên khóa bình luận (is_locked = true).');
+      return;
+    }
+
+    const trimmedReply = replyContent.trim();
+    const hasReplyImages = replyImages.length > 0;
+    if (!hasReplyImages && !trimmedReply) {
+      toast.error('Vui lòng nhập nội dung phản hồi thảo luận.');
       return;
     }
 
@@ -423,9 +959,10 @@ export function ForumCommentSection({
         `/api/v1/forum/posts/${idOrSlug}/comments`,
         {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: buildAuthHeaders(),
+          credentials: 'include',
           body: JSON.stringify({
-            content: replyContent.trim(),
+            content: trimmedReply,
             parentId: rootCommentId,
             attachments: replyImages.length > 0 ? replyImages : undefined,
           }),
@@ -433,6 +970,9 @@ export function ForumCommentSection({
       );
 
       const json = await res.json().catch(() => null);
+
+      let replyAuthorBadge: AuthorAchievementBadge | null = null;
+      let replyAuthorBadgeTitle: string | null = null;
 
       if (!res.ok) {
         if (res.status === 403) {
@@ -442,67 +982,163 @@ export function ForumCommentSection({
           );
           setLockedByApi(true);
           return;
+        } else if (json?.message) {
+          alert(json.message);
+          return;
         }
       } else if (json?.data?.comment?.id) {
         createdReplyId = json.data.comment.id;
-        setApiSuccessMessage(
-          'Đã gửi phản hồi cấp 2 & bắn Notification tới người nhận!'
-        );
-        setTimeout(() => setApiSuccessMessage(null), 4000);
-      }
-    } catch {
-      // Offline fallback
-    }
-
-    const newReply: ForumReplyItem = {
-      id: createdReplyId,
-      postId,
-      parentId: rootCommentId,
-      depth: 2,
-      replyToUserName: replyToName,
-      author: {
-        id: 'seed-student-01',
-        name: 'Bạn (Học Sinh)',
-        avatar:
-          'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120&auto=format&fit=crop&q=80',
-        role: 'Học sinh',
-        grade: 'Lớp 12',
-      },
-      content: replyContent.trim(),
-      attachments: replyImages.length > 0 ? [...replyImages] : null,
-      timeAgo: 'Vừa xong',
-      likesCount: 0,
-      isLiked: false,
-    };
-
-    setComments((prev) =>
-      prev.map((c) => {
-        if (c.id === rootCommentId) {
-          return {
-            ...c,
-            replies: [...(c.replies || []), newReply],
-          };
+        replyAuthorBadge =
+          (json.data.comment.author?.achievement_badge as AuthorAchievementBadge | null) ||
+          null;
+        replyAuthorBadgeTitle =
+          (json.data.comment.author?.badge_title as string | null) ||
+          replyAuthorBadge?.badgeTitle ||
+          null;
+        if (Array.isArray(json?.data?.unlockedAchievements) && json.data.unlockedAchievements.length > 0) {
+          notifyUnlockedAchievements(json.data.unlockedAchievements as UnlockedAchievementPayload[]);
         }
-        return c;
-      })
-    );
+      }
+
+      const newReply: ForumReplyItem = {
+        id: createdReplyId,
+        postId,
+        parentId: rootCommentId,
+        depth: 2,
+        replyToUserName: replyToName,
+        author: {
+          id: currentUserId,
+          name: currentUserName,
+          avatar:
+            authUser?.avatar_url ||
+            'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120&auto=format&fit=crop&q=80',
+          role: (currentRole as string) === 'TEACHER' ? 'Giáo viên' : 'Học sinh',
+          grade: 'Lớp 12',
+          badgeTitle: replyAuthorBadgeTitle,
+          achievementBadge: replyAuthorBadge,
+        },
+        content: replyContent.trim(),
+        attachments: replyImages.length > 0 ? [...replyImages] : null,
+        timeAgo: 'Vừa xong',
+        createdAt: new Date().toISOString(),
+        likesCount: 0,
+        isLiked: false,
+      };
+      updateAndPersistComments((prev) =>
+        prev.map((c) =>
+          c.id === rootCommentId ? { ...c, replies: [...(c.replies || []), newReply] } : c
+        )
+      );
+    } catch {
+      const newReply: ForumReplyItem = {
+        id: createdReplyId,
+        postId,
+        parentId: rootCommentId,
+        depth: 2,
+        replyToUserName: replyToName,
+        author: {
+          id: currentUserId,
+          name: currentUserName,
+          avatar:
+            authUser?.avatar_url ||
+            'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120&auto=format&fit=crop&q=80',
+          role: (currentRole as string) === 'TEACHER' ? 'Giáo viên' : 'Học sinh',
+          grade: 'Lớp 12',
+        },
+        content: replyContent.trim(),
+        attachments: replyImages.length > 0 ? [...replyImages] : null,
+        timeAgo: 'Vừa xong',
+        createdAt: new Date().toISOString(),
+        likesCount: 0,
+        isLiked: false,
+      };
+      updateAndPersistComments((prev) =>
+        prev.map((c) =>
+          c.id === rootCommentId ? { ...c, replies: [...(c.replies || []), newReply] } : c
+        )
+      );
+    }
 
     setReplyingToId(null);
     setReplyContent('');
     setReplyImages([]);
+    setReplyActiveTab('write');
+
+    // Kích hoạt viền sáng nổi bật và tự động cuộn tới phản hồi vừa gửi
+    setHighlightedCommentId(createdReplyId);
+    setTimeout(() => {
+      const el =
+        document.getElementById(`comment-${createdReplyId}`) ||
+        document.getElementById(createdReplyId);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }, 250);
+    setTimeout(() => setHighlightedCommentId(null), 5000);
+
+    const targetSlugOrId = postSlug || postId;
+    addNotification({
+      id: `notif-reply-${Date.now()}`,
+      type: 'info',
+      title: `💬 Có phản hồi mới cho ${replyToName}`,
+      description: `Đã gửi câu trả lời cấp 2 trong bài "${postTitle || 'Hỏi đáp diễn đàn'}".`,
+      link: `/forum?post=${targetSlugOrId}#comment-${createdReplyId}`,
+      category: 'COMMUNITY',
+    });
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent('schoolify:forum-comment-added', {
+          detail: { postId, postSlug, commentId: createdReplyId },
+        })
+      );
+    }
   };
 
-  // Sắp xếp: Luôn đưa Lời giải được công nhận (isAccepted = true) lên trên cùng
+  // Xác định Lời giải / Bình luận Top 1 trong tháng (nhiều lượt like và lượt comment nhất) để tặng 10 Ngọc
+  const topComment = React.useMemo(() => {
+    if (!comments || comments.length === 0) return null;
+    const monthPool = comments.filter((c) => isCommentInSelectedMonth(c, rankingMonth));
+    if (monthPool.length === 0) return null;
+
+    const candidates = monthPool.filter(
+      (c) => (c.likesCount || 0) >= 2 || (c.replies?.length || 0) >= 1
+    );
+    if (candidates.length === 0) return null;
+    const pool = candidates;
+
+    return [...pool].sort((a, b) => {
+      const scoreA = getCommentInteractions(a);
+      const scoreB = getCommentInteractions(b);
+      if (scoreB.totalScore !== scoreA.totalScore) {
+        return scoreB.totalScore - scoreA.totalScore;
+      }
+      if (scoreB.likes !== scoreA.likes) {
+        return scoreB.likes - scoreA.likes;
+      }
+      return scoreB.commentsCount - scoreA.commentsCount;
+    })[0];
+  }, [comments, rankingMonth, isCommentInSelectedMonth, getCommentInteractions]);
+
+  // Sắp xếp: Luôn đưa Bình luận Top 1 lên trên cùng nếu là bài viết Top 1
   const sortedComments = React.useMemo(() => {
     return [...comments].sort((a, b) => {
-      if (a.isAccepted !== b.isAccepted) {
-        return a.isAccepted ? -1 : 1;
+      if (isGlobalTopPostOfMonth) {
+        const isTopA = topComment?.id === a.id;
+        const isTopB = topComment?.id === b.id;
+        if (isTopA !== isTopB) {
+          return isTopA ? -1 : 1;
+        }
       }
-      return 0;
+      const scoreA = getCommentInteractions(a).totalScore;
+      const scoreB = getCommentInteractions(b).totalScore;
+      if (scoreB !== scoreA) {
+        return scoreB - scoreA;
+      }
+      return (b.likesCount || 0) - (a.likesCount || 0);
     });
-  }, [comments]);
+  }, [comments, topComment, getCommentInteractions, isGlobalTopPostOfMonth]);
 
-  const acceptedComment = sortedComments.find((c) => c.isAccepted);
   const totalCommentsCount = comments.reduce(
     (acc, curr) => acc + 1 + (curr.replies?.length || 0),
     0
@@ -517,38 +1153,19 @@ export function ForumCommentSection({
             <MessageSquare className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <span>Lời Giải &amp; Thảo Luận</span>
-              <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                {totalCommentsCount}
-              </span>
+            <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+              Lời Giải &amp; Thảo Luận
             </h3>
             <p className="text-xs text-slate-500">
               Cộng đồng K-12 hỗ trợ giải bài tập chi tiết bằng công thức Toán KaTeX
             </p>
           </div>
         </div>
-
-        {acceptedComment && (
-          <Badge
-            variant="success"
-            className="self-start sm:self-auto bg-emerald-50 dark:bg-emerald-950/60 text-[#10B981] border-[#10B981]/40 font-bold px-3 py-1 text-xs"
-            icon={<CheckCircle2 className="w-3.5 h-3.5 text-[#10B981]" />}
-          >
-            Đã có lời giải chuẩn xác
-          </Badge>
-        )}
       </div>
 
-      {/* Thông báo thao tác thành công (Stack #16) */}
-      {apiSuccessMessage && (
-        <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200 text-xs sm:text-sm font-semibold flex items-center gap-2.5 animate-in fade-in">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-          <span>{apiSuccessMessage}</span>
-        </div>
-      )}
 
-      {/* ── STACK #16 & #12: XỬ LÝ KHÓA BÌNH LUẬN AN TOÀN HOẶC KHUNG VIẾT LỜI GIẢI ── */}
+
+      {/* ── XỬ LÝ KHÓA BÌNH LUẬN AN TOÀN HOẶC KHUNG VIẾT LỜI GIẢI ── */}
       {isLockedState ? (
         <Card className="p-4 sm:p-5 rounded-2xl border-2 border-amber-300/80 dark:border-amber-700/60 bg-amber-50/70 dark:bg-amber-950/30 shadow-sm flex items-start gap-3.5">
           <div className="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0 mt-0.5">
@@ -557,7 +1174,7 @@ export function ForumCommentSection({
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <h4 className="text-sm font-bold text-amber-950 dark:text-amber-200">
-                Bài thảo luận đã bị Admin khóa bình luận (is_locked = true)
+                Bài thảo luận đã bị Quản trị viên khóa bình luận
               </h4>
               <Badge variant="outline" className="border-amber-400 text-amber-800 dark:text-amber-300 text-[10px] font-bold">
                 Đã khóa an toàn
@@ -567,6 +1184,29 @@ export function ForumCommentSection({
               Quản trị viên đã đóng bài đăng này. Mọi thao tác gửi lời giải mới hoặc trả lời bình luận tạm thời bị chặn để đảm bảo an toàn nội dung.
             </p>
           </div>
+        </Card>
+      ) : !isLoggedIn ? (
+        <Card className="p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/70 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#00B8DD]/10 text-[#007D99] dark:text-[#00B8DD] flex items-center justify-center shrink-0">
+              <LogIn className="w-5 h-5" />
+            </div>
+            <div className="space-y-1">
+              <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                Đăng nhập để gửi lời giải &amp; tham gia thảo luận
+              </h4>
+              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                Bạn vẫn có thể đọc toàn bộ lời giải bên dưới. Hãy đăng nhập tài khoản để bình luận, trả lời và tích điểm mở khóa thành tựu nhé!
+              </p>
+            </div>
+          </div>
+          <Link
+            href={`/login/student?redirect=${encodeURIComponent(`/forum/${postSlug || postId}`)}`}
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#00B8DD] hover:bg-[#009bbd] text-white text-xs font-bold shadow-sm transition-colors shrink-0"
+          >
+            <LogIn className="w-3.5 h-3.5" />
+            <span>Đăng nhập ngay</span>
+          </Link>
         </Card>
       ) : (
         <Card className="p-4 sm:p-5 rounded-2xl border-2 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm space-y-4">
@@ -633,7 +1273,10 @@ export function ForumCommentSection({
                 ref={textareaRef}
                 rows={4}
                 value={content}
-                onChange={(e) => setContent(e.target.value)}
+                onChange={(e) => {
+                  setContent(e.target.value);
+                  if (commentError) setCommentError(null);
+                }}
                 placeholder="Nhập lời giải chi tiết của bạn tại đây... Dùng $...$ cho công thức toán inline hoặc $$...$$ cho khối công thức riêng..."
                 className="w-full p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950 text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00B8DD] transition-all font-sans leading-relaxed"
               />
@@ -647,6 +1290,14 @@ export function ForumCommentSection({
                   Chưa có nội dung. Chuyển sang tab &quot;Soạn thảo&quot; để gõ lời giải và công thức KaTeX...
                 </span>
               )}
+            </div>
+          )}
+
+          {/* Trạng thái đang tải ảnh lên */}
+          {isUploadingImage && (
+            <div className="flex items-center gap-2 p-2.5 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-[#00B8DD]/30 text-xs text-[#007D99] dark:text-[#00B8DD] font-semibold animate-pulse">
+              <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+              <span>{uploadProgressText || 'Đang tải ảnh lên...'}</span>
             </div>
           )}
 
@@ -677,6 +1328,14 @@ export function ForumCommentSection({
             </div>
           )}
 
+          {/* Cảnh báo lỗi nội dung nếu chưa đạt chất lượng / spam */}
+          {commentError && (
+            <div className="flex items-center gap-2 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-xs text-amber-800 dark:text-amber-300 font-medium animate-in fade-in">
+              <AlertCircle className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
+              <span>{commentError}</span>
+            </div>
+          )}
+
           {/* Footer nút hành động: Tải ảnh & Gửi lời giải */}
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
             <div>
@@ -692,11 +1351,15 @@ export function ForumCommentSection({
                 type="button"
                 variant="outline"
                 size="sm"
+                disabled={isUploadingImage}
+                isLoading={isUploadingImage}
                 onClick={() => fileInputRef.current?.click()}
                 leftIcon={<ImageIcon className="w-3.5 h-3.5 text-[#007D99] dark:text-[#00B8DD]" />}
                 className="rounded-xl text-xs font-semibold border-slate-200 dark:border-slate-700 hover:border-[#00B8DD]"
               >
-                Đính kèm ảnh bài giải ({attachedImages.length})
+                {isUploadingImage
+                  ? 'Đang tải ảnh lên...'
+                  : `Đính kèm ảnh (${attachedImages.length})`}
               </Button>
             </div>
 
@@ -714,7 +1377,7 @@ export function ForumCommentSection({
       </Card>
       )}
 
-      {/* ── STACK #11: DANH SÁCH LỜI GIẢI PHÂN CẤP 2 CẤP & KHUNG NỔI BẬT LỜI GIẢI ĐƯỢC CÔNG NHẬN (#10B981) ── */}
+      {/* ── DANH SÁCH LỜI GIẢI PHÂN CẤP 2 CẤP & KHUNG NỔI BẬT LỜI GIẢI ĐƯỢC CÔNG NHẬN (#10B981) ── */}
       <div className="space-y-5">
         {sortedComments.length === 0 ? (
           <div className="p-8 text-center rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50">
@@ -725,25 +1388,42 @@ export function ForumCommentSection({
           </div>
         ) : (
           sortedComments.map((rootCmt) => {
-            const isAccepted = Boolean(rootCmt.isAccepted);
+            const isTopComment = Boolean(topComment && topComment.id === rootCmt.id);
+            const isCommentAuthor = Boolean(
+              (rootCmt.author.id && rootCmt.author.id === currentUserId) ||
+              rootCmt.author.name === currentUserName ||
+              (currentUserName === 'Bạn (Học Sinh)' && rootCmt.author.name === 'Bạn (Học Sinh)')
+            );
+            const domId = rootCmt.id.startsWith('comment-') ? rootCmt.id : `comment-${rootCmt.id}`;
+            const isHighlighted =
+              highlightedCommentId === rootCmt.id ||
+              highlightedCommentId === domId ||
+              (rootCmt.id.startsWith('comment-') && highlightedCommentId === rootCmt.id.replace('comment-', ''));
 
             return (
               <div key={rootCmt.id} className="space-y-3">
                 {/* ── THẺ LỜI GIẢI CẤP 1 (GỐC) ── */}
                 <Card
+                  id={domId}
                   className={cn(
-                    'p-5 sm:p-6 rounded-2xl transition-all relative overflow-hidden',
-                    // STACK #11: Khung nổi bật Lời giải được công nhận có viền xanh ngọc lục bảo #10B981
-                    isAccepted
-                      ? 'border-2 border-[#10B981] bg-gradient-to-br from-emerald-50/70 via-white to-emerald-50/30 dark:from-emerald-950/30 dark:via-slate-900 dark:to-emerald-950/20 shadow-lg shadow-emerald-500/10'
-                      : 'border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700'
+                    'p-5 sm:p-6 rounded-2xl transition-all relative border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700',
+                    isHighlighted &&
+                      'ring-4 ring-[#00B8DD] border-[#00B8DD] shadow-xl animate-pulse scale-[1.005]'
                   )}
                 >
-                  {/* STACK #11: Huy hiệu xác thực Lời giải được công nhận */}
-                  {isAccepted && (
-                    <div className="mb-4 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-[#10B981] text-white shadow-md shadow-emerald-600/20">
-                      <ShieldCheck className="w-4 h-4" />
-                      <span>LỜI GIẢI ĐÃ ĐƯỢC CÔNG NHẬN (BEST ANSWER)</span>
+                  {/* Huy hiệu thành tựu người bình luận sở hữu ở góc trên cùng bên trái */}
+                  <ForumCornerAchievementBadge badge={rootCmt.author.achievementBadge} />
+
+                  {/* Huy hiệu xác thực Bình luận Top 1 ở góc trái trên (màu xanh) - CHỈ hiển thị trong bài viết Top 1 */}
+                  {isGlobalTopPostOfMonth && isTopComment && (
+                    <div
+                      className={cn(
+                        'absolute -top-2.5 z-10 w-8 h-8 rounded-2xl bg-gradient-to-br from-[#00B8DD] to-[#007D99] text-white flex items-center justify-center font-bold shadow-md shadow-[#00B8DD]/35 ring-2 ring-white dark:ring-slate-900',
+                        rootCmt.author.achievementBadge ? 'left-7' : '-left-2.5'
+                      )}
+                      title="Bình luận Top 1 nhiều Like & Bình luận nhất của bài viết (+2 Ngọc Tri Thức)"
+                    >
+                      <Award className="w-4 h-4 fill-white" />
                     </div>
                   )}
 
@@ -754,36 +1434,86 @@ export function ForumCommentSection({
                         src={rootCmt.author.avatar}
                         alt={rootCmt.author.name}
                         size="md"
-                        className={cn(isAccepted && 'ring-2 ring-[#10B981]')}
                       />
                       <div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-1.5 flex-wrap">
                           <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
                             {rootCmt.author.name}
                           </h4>
-                          <span
-                            className={cn(
-                              'text-[10px] font-bold px-2 py-0.5 rounded-full',
-                              rootCmt.author.role.includes('Giáo viên')
-                                ? 'bg-[#00B8DD]/15 text-[#007D99] dark:text-[#00B8DD]'
-                                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                            )}
-                          >
-                            {rootCmt.author.role}
-                          </span>
+                          {(rootCmt.author.achievementBadge || rootCmt.author.badgeTitle) && (
+                            <span className="inline-flex items-center gap-1 text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-[#00B8DD]/10 text-[#007D99] dark:text-[#5CE1FF] border border-[#00B8DD]/30 shadow-xs">
+                              {rootCmt.author.achievementBadge ? (
+                                <AchievementBadgeIcon
+                                  code={rootCmt.author.achievementBadge.code}
+                                  icon={rootCmt.author.achievementBadge.icon}
+                                  size={13}
+                                />
+                              ) : (
+                                '👑'
+                              )}
+                              <span>
+                                {rootCmt.author.achievementBadge?.badgeTitle ||
+                                  rootCmt.author.badgeTitle ||
+                                  rootCmt.author.achievementBadge?.title}
+                              </span>
+                            </span>
+                          )}
                         </div>
-                        <span className="text-[10px] text-slate-400 flex items-center gap-1 mt-0.5">
-                          <Clock className="w-3 h-3" />
-                          {rootCmt.timeAgo}
-                        </span>
+                        {(() => {
+                          const ts = formatForumPostTimestamp(rootCmt, clockNow);
+                          return (
+                            <span
+                              className="text-[10px] text-slate-400 flex items-center gap-1 mt-0.5"
+                              title={ts.exactTooltip}
+                            >
+                              <Clock className="w-3 h-3" />
+                              {ts.label}
+                            </span>
+                          );
+                        })()}
                       </div>
                     </div>
 
-                    {isAccepted && (
-                      <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-bold text-[#10B981]">
-                        <Award className="w-4 h-4 text-[#10B981]" /> Huy hiệu kiểm định
-                      </span>
-                    )}
+                    {(() => {
+                      const canDeleteRoot = Boolean(
+                        isAuthenticated &&
+                          authUser?.id &&
+                          (authUser.role === 'SUPER_ADMIN' ||
+                            (authUser.role as string) === 'ADMIN' ||
+                            (rootCmt.author.id &&
+                              String(rootCmt.author.id) === String(authUser.id)))
+                      );
+                      const commentMenuItems: ForumActionMenuItem[] = [];
+                      if (canDeleteRoot) {
+                        commentMenuItems.push({
+                          id: 'delete-comment',
+                          label: 'Xóa bình luận',
+                          icon: <Trash2 className="w-4 h-4" />,
+                          danger: true,
+                          onClick: () => handleDeleteComment(rootCmt.id),
+                        });
+                      }
+                      commentMenuItems.push({
+                        id: 'report-comment',
+                        label: 'Báo cáo bình luận',
+                        icon: <Flag className="w-4 h-4" />,
+                        dividerBefore: canDeleteRoot,
+                        onClick: () =>
+                          handleOpenReport(
+                            'COMMENT',
+                            rootCmt.id,
+                            rootCmt.content,
+                            rootCmt.author?.id
+                          ),
+                      });
+                      return (
+                        <ForumActionMenu
+                          items={commentMenuItems}
+                          buttonSize="sm"
+                          ariaLabel="Tùy chọn bình luận"
+                        />
+                      );
+                    })()}
                   </div>
 
                   {/* Nội dung lời giải (hỗ trợ KaTeX bằng MathRenderer) */}
@@ -793,32 +1523,38 @@ export function ForumCommentSection({
 
                   {/* Ảnh đính kèm (nếu có) */}
                   {rootCmt.attachments && rootCmt.attachments.length > 0 && (
-                    <div className="flex flex-wrap gap-2.5 pt-3">
+                    <div className="flex flex-wrap gap-3 pt-3">
                       {rootCmt.attachments.map((img, i) => (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
+                        <div
                           key={i}
-                          src={img}
-                          alt="Ảnh bài giải đính kèm"
-                          className="max-h-56 rounded-xl border border-slate-200 dark:border-slate-700 object-contain shadow-xs"
-                        />
+                          onClick={() => setSelectedCommentZoomImage(img)}
+                          className="group relative rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950/60 cursor-zoom-in hover:border-[#00B8DD]/60 shadow-xs transition-all"
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={img}
+                            alt="Ảnh bài giải đính kèm"
+                            className="max-h-72 sm:max-h-80 w-auto object-contain transition-transform duration-300 group-hover:scale-[1.02]"
+                          />
+                          <div className="absolute bottom-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity bg-black/75 text-white p-1 rounded-md">
+                            <ZoomIn className="w-3.5 h-3.5" />
+                          </div>
+                        </div>
                       ))}
                     </div>
                   )}
 
-                  {/* Footer tương tác: Nút Hữu ích (Like) & Nút Trả lời */}
+                  {/* Footer tương tác: Nút Hữu ích (Like), Số bình luận & Lượt xem */}
                   <div className="flex items-center justify-between gap-3 pt-4 border-t border-slate-100 dark:border-slate-800/80 mt-4">
-                    <div className="flex items-center gap-2">
-                      {/* STACK #11: Nút Hữu ích (Like/ThumbsUp) với bộ đếm */}
+                    <div className="flex flex-wrap items-center gap-2">
+                      {/* Nút Hữu ích (Like/ThumbsUp) với bộ đếm */}
                       <button
                         type="button"
                         onClick={() => handleToggleLike(rootCmt.id)}
                         className={cn(
                           'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border',
                           rootCmt.isLiked
-                            ? isAccepted
-                              ? 'bg-emerald-500 text-white border-emerald-500 shadow-sm'
-                              : 'bg-[#00B8DD] text-white border-[#00B8DD] shadow-sm'
+                            ? 'bg-[#00B8DD] text-white border-[#00B8DD] shadow-sm'
                             : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-[#00B8DD]/15 hover:text-[#007D99] hover:border-[#00B8DD]/30 dark:hover:text-[#00B8DD]'
                         )}
                       >
@@ -826,8 +1562,14 @@ export function ForumCommentSection({
                         <span>Hữu ích ({rootCmt.likesCount})</span>
                       </button>
 
-                      {/* Nút phản hồi mở form Cấp 2 (chỉ hiện khi chưa khóa) */}
-                      {!isLockedState && (
+                      {/* Số lượng bình luận phản hồi */}
+                      <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60">
+                        <MessageSquare className="w-3.5 h-3.5 text-slate-400" />
+                        <span>{rootCmt.replies?.length || 0} bình luận</span>
+                      </div>
+
+                      {/* Nút phản hồi mở form Cấp 2 (chỉ hiện khi đã đăng nhập và bài chưa khóa) */}
+                      {isLoggedIn && !isLockedState && (
                         <button
                           type="button"
                           onClick={() =>
@@ -838,35 +1580,16 @@ export function ForumCommentSection({
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                         >
                           <CornerDownRight className="w-3.5 h-3.5 text-slate-400" />
-                          <span>Trả lời ({rootCmt.replies?.length || 0})</span>
-                        </button>
-                      )}
-
-                      {/* Nút Xóa bình luận cấp 1 (Stack #16) */}
-                      {(rootCmt.author.id === 'seed-student-01' ||
-                        rootCmt.author.id === 'me' ||
-                        rootCmt.id.startsWith('user-cmt')) && (
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteComment(rootCmt.id)}
-                          title="Xóa bình luận này"
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                          <span className="hidden sm:inline">Xóa</span>
+                          <span>Trả lời</span>
                         </button>
                       )}
                     </div>
-
-                    <span className="text-[11px] text-slate-400">
-                      Cấp 1 • Lời giải chính
-                    </span>
                   </div>
                 </Card>
 
                 {/* ── FORM TRẢ LỜI LỒNG CẤP 2 (KHI BẤM NÚT TRẢ LỜI) ── */}
                 {replyingToId === rootCmt.id && (
-                  <Card className="ml-6 sm:ml-12 p-4 rounded-xl border border-[#00B8DD]/40 bg-slate-50/80 dark:bg-slate-850/80 space-y-3 shadow-xs">
+                  <Card className="ml-2.5 sm:ml-10 p-3 sm:p-4 rounded-xl border border-[#00B8DD]/40 bg-slate-50/80 dark:bg-slate-850/80 space-y-3 shadow-xs max-w-full overflow-hidden">
                     <div className="flex items-center justify-between gap-2 border-b border-slate-200/60 dark:border-slate-700/60 pb-2">
                       <span className="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
                         <CornerDownRight className="w-3.5 h-3.5 text-[#007D99] dark:text-[#00B8DD]" />
@@ -903,6 +1626,14 @@ export function ForumCommentSection({
                       className="w-full p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00B8DD]"
                     />
 
+                    {/* Trạng thái tải ảnh phản hồi */}
+                    {isUploadingReplyImage && (
+                      <div className="flex items-center gap-2 p-2 rounded-lg bg-sky-50 dark:bg-sky-950/40 border border-[#00B8DD]/30 text-[11px] text-[#007D99] dark:text-[#00B8DD] font-semibold animate-pulse">
+                        <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                        <span>Đang tải ảnh lên...</span>
+                      </div>
+                    )}
+
                     {replyImages.length > 0 && (
                       <div className="flex flex-wrap gap-2 pt-1">
                         {replyImages.map((img, i) => (
@@ -933,11 +1664,13 @@ export function ForumCommentSection({
                         type="button"
                         variant="ghost"
                         size="sm"
+                        disabled={isUploadingReplyImage}
+                        isLoading={isUploadingReplyImage}
                         onClick={() => replyFileInputRef.current?.click()}
                         leftIcon={<ImageIcon className="w-3.5 h-3.5 text-slate-500" />}
                         className="text-xs text-slate-500 hover:text-slate-800 dark:hover:text-white"
                       >
-                        Đính kèm ảnh
+                        {isUploadingReplyImage ? 'Đang tải lên...' : 'Đính kèm ảnh'}
                       </Button>
 
                       <div className="flex items-center gap-2">
@@ -963,14 +1696,31 @@ export function ForumCommentSection({
                   </Card>
                 )}
 
-                {/* ── STACK #11: DANH SÁCH BÌNH LUẬN PHẢN HỒI LỒNG CẤP 2 (NESTED REPLIES) ── */}
+                {/* ── DANH SÁCH BÌNH LUẬN PHẢN HỒI LỒNG CẤP 2 (NESTED REPLIES) ── */}
                 {rootCmt.replies && rootCmt.replies.length > 0 && (
-                  <div className="ml-6 sm:ml-12 pl-4 border-l-2 border-[#00B8DD]/30 dark:border-[#00B8DD]/20 space-y-3 pt-1">
-                    {rootCmt.replies.map((reply) => (
-                      <Card
-                        key={reply.id}
-                        className="p-3.5 sm:p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/70 space-y-2 hover:border-slate-300 dark:hover:border-slate-700 transition-all"
-                      >
+                  <div className="ml-2.5 sm:ml-10 pl-2 sm:pl-4 border-l-2 border-[#00B8DD]/30 dark:border-[#00B8DD]/20 space-y-3 pt-1 max-w-full overflow-hidden">
+                    {rootCmt.replies.map((reply) => {
+                      const replyDomId = reply.id.startsWith('comment-') ? reply.id : `comment-${reply.id}`;
+                      const isReplyHighlighted =
+                        highlightedCommentId === reply.id ||
+                        highlightedCommentId === replyDomId ||
+                        (reply.id.startsWith('comment-') && highlightedCommentId === reply.id.replace('comment-', ''));
+
+                      return (
+                        <Card
+                          id={replyDomId}
+                          key={reply.id}
+                          className={cn(
+                            'p-3.5 sm:p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/70 space-y-2 hover:border-slate-300 dark:hover:border-slate-700 transition-all relative',
+                            isReplyHighlighted &&
+                              'ring-4 ring-[#00B8DD] border-[#00B8DD] shadow-xl animate-pulse scale-[1.005]'
+                          )}
+                        >
+                        {/* Huy hiệu thành tựu người trả lời sở hữu ở góc trên cùng bên trái */}
+                        <ForumCornerAchievementBadge
+                          badge={reply.author.achievementBadge}
+                          compact
+                        />
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2.5">
                             <Avatar
@@ -983,20 +1733,80 @@ export function ForumCommentSection({
                                 <h5 className="text-xs font-bold text-slate-900 dark:text-white">
                                   {reply.author.name}
                                 </h5>
-                                <span className="text-[10px] px-1.5 py-0.2 rounded bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold">
-                                  {reply.author.role}
-                                </span>
+                                {(reply.author.achievementBadge || reply.author.badgeTitle) && (
+                                  <span className="inline-flex items-center gap-1 text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-[#00B8DD]/10 text-[#007D99] dark:text-[#5CE1FF] border border-[#00B8DD]/30 shadow-xs">
+                                    {reply.author.achievementBadge ? (
+                                      <AchievementBadgeIcon
+                                        code={reply.author.achievementBadge.code}
+                                        icon={reply.author.achievementBadge.icon}
+                                        size={12}
+                                      />
+                                    ) : (
+                                      '👑'
+                                    )}
+                                    <span>
+                                      {reply.author.achievementBadge?.badgeTitle ||
+                                        reply.author.badgeTitle ||
+                                        reply.author.achievementBadge?.title}
+                                    </span>
+                                  </span>
+                                )}
                               </div>
-                              <span className="text-[10px] text-slate-400 flex items-center gap-1">
-                                <Clock className="w-3 h-3" />
-                                {reply.timeAgo}
-                              </span>
+                              {(() => {
+                                const ts = formatForumPostTimestamp(reply, clockNow);
+                                return (
+                                  <span
+                                    className="text-[10px] text-slate-400 flex items-center gap-1"
+                                    title={ts.exactTooltip}
+                                  >
+                                    <Clock className="w-3 h-3" />
+                                    {ts.label}
+                                  </span>
+                                );
+                              })()}
                             </div>
                           </div>
 
-                          <span className="text-[10px] text-slate-400 font-medium">
-                            Cấp 2 • Thảo luận
-                          </span>
+                          {(() => {
+                            const canDeleteReply = Boolean(
+                              isAuthenticated &&
+                                authUser?.id &&
+                                (authUser.role === 'SUPER_ADMIN' ||
+                                  (authUser.role as string) === 'ADMIN' ||
+                                  (reply.author.id &&
+                                    String(reply.author.id) === String(authUser.id)))
+                            );
+                            const replyMenuItems: ForumActionMenuItem[] = [];
+                            if (canDeleteReply) {
+                              replyMenuItems.push({
+                                id: 'delete-reply',
+                                label: 'Xóa bình luận',
+                                icon: <Trash2 className="w-4 h-4" />,
+                                danger: true,
+                                onClick: () => handleDeleteComment(reply.id, rootCmt.id),
+                              });
+                            }
+                            replyMenuItems.push({
+                              id: 'report-reply',
+                              label: 'Báo cáo bình luận',
+                              icon: <Flag className="w-4 h-4" />,
+                              dividerBefore: canDeleteReply,
+                              onClick: () =>
+                                handleOpenReport(
+                                  'COMMENT',
+                                  reply.id,
+                                  reply.content,
+                                  reply.author?.id
+                                ),
+                            });
+                            return (
+                              <ForumActionMenu
+                                items={replyMenuItems}
+                                buttonSize="sm"
+                                ariaLabel="Tùy chọn phản hồi"
+                              />
+                            );
+                          })()}
                         </div>
 
                         {/* Nội dung phản hồi có @mention và MathRenderer */}
@@ -1011,50 +1821,46 @@ export function ForumCommentSection({
 
                         {/* Ảnh đính kèm cấp 2 */}
                         {reply.attachments && reply.attachments.length > 0 && (
-                          <div className="flex flex-wrap gap-2 pt-1 pl-1">
+                          <div className="flex flex-wrap gap-2.5 pt-1 pl-1">
                             {reply.attachments.map((img, i) => (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img
+                              <div
                                 key={i}
-                                src={img}
-                                alt="Ảnh đính kèm thảo luận"
-                                className="max-h-40 rounded-lg border border-slate-200 dark:border-slate-700 object-contain"
-                              />
+                                onClick={() => setSelectedCommentZoomImage(img)}
+                                className="group relative rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950/60 cursor-zoom-in hover:border-[#00B8DD]/60 shadow-xs transition-all"
+                              >
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                  src={img}
+                                  alt="Ảnh đính kèm thảo luận"
+                                  className="max-h-56 w-auto object-contain transition-transform duration-300 group-hover:scale-[1.02]"
+                                />
+                                <div className="absolute bottom-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity bg-black/75 text-white p-0.5 rounded">
+                                  <ZoomIn className="w-3 h-3" />
+                                </div>
+                              </div>
                             ))}
                           </div>
                         )}
 
-                        {/* Nút Hữu ích cấp 2 */}
+                        {/* Nút Hữu ích cấp 2 & Lượt xem */}
                         <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-200/50 dark:border-slate-800/50">
-                          <button
-                            type="button"
-                            onClick={() => handleToggleReplyLike(rootCmt.id, reply.id)}
-                            className={cn(
-                              'inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer',
-                              reply.isLiked
-                                ? 'bg-[#00B8DD]/15 text-[#007D99] dark:text-[#00B8DD] font-bold'
-                                : 'text-slate-500 hover:bg-[#00B8DD]/15 hover:text-[#007D99] dark:hover:text-[#00B8DD]'
-                            )}
-                          >
-                            <ThumbsUp className="w-3 h-3" />
-                            <span>Hữu ích ({reply.likesCount})</span>
-                          </button>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleReplyLike(rootCmt.id, reply.id)}
+                              className={cn(
+                                'inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer',
+                                reply.isLiked
+                                  ? 'bg-[#00B8DD]/15 text-[#007D99] dark:text-[#00B8DD] font-bold'
+                                  : 'text-slate-500 hover:bg-[#00B8DD]/15 hover:text-[#007D99] dark:hover:text-[#00B8DD]'
+                              )}
+                            >
+                              <ThumbsUp className="w-3 h-3" />
+                              <span>Hữu ích ({reply.likesCount})</span>
+                            </button>
+                          </div>
 
                           <div className="flex items-center gap-2.5">
-                            {(reply.author.id === 'seed-student-01' ||
-                              reply.author.id === 'me' ||
-                              reply.id.startsWith('reply-')) && (
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteComment(reply.id, rootCmt.id)}
-                                title="Xóa phản hồi này"
-                                className="inline-flex items-center gap-1 text-[11px] text-rose-500 hover:text-rose-700 transition-colors cursor-pointer"
-                              >
-                                <Trash2 className="w-3 h-3" />
-                                <span>Xóa</span>
-                              </button>
-                            )}
-
                             {!isLockedState && (
                               <button
                                 type="button"
@@ -1070,7 +1876,8 @@ export function ForumCommentSection({
                           </div>
                         </div>
                       </Card>
-                    ))}
+                    );
+                  })}
                   </div>
                 )}
               </div>
@@ -1078,6 +1885,48 @@ export function ForumCommentSection({
           })
         )}
       </div>
+
+      {/* Modal Báo cáo vi phạm quy tắc cộng đồng */}
+      <ReportModal
+        isOpen={isReportModalOpen}
+        onClose={() => setIsReportModalOpen(false)}
+        targetType={reportTarget.type}
+        targetId={reportTarget.id}
+        targetTitle={reportTarget.title}
+        targetAuthorId={reportTarget.authorId}
+        postSlug={postSlug || postId}
+        onSuccess={(msg) => {
+          toast.success(msg);
+        }}
+      />
+
+      {/* Lightbox xem ảnh đính kèm của bình luận */}
+      {selectedCommentZoomImage && (
+        <div
+          className="fixed inset-0 z-[110] bg-black/85 backdrop-blur-md flex items-center justify-center p-4 select-none animate-in fade-in duration-200"
+          onClick={() => setSelectedCommentZoomImage(null)}
+        >
+          <button
+            type="button"
+            onClick={() => setSelectedCommentZoomImage(null)}
+            title="Đóng (ESC)"
+            className="absolute top-4 right-4 sm:top-6 sm:right-6 w-10 h-10 rounded-full bg-rose-500/80 hover:bg-rose-600 text-white flex items-center justify-center backdrop-blur-sm transition-all shadow-lg"
+          >
+            <X className="w-5 h-5" />
+          </button>
+          <div
+            className="relative max-w-[95vw] max-h-[92vh] overflow-auto flex items-center justify-center"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={selectedCommentZoomImage}
+              alt="Ảnh bài giải phóng to"
+              className="max-w-full max-h-[88vh] object-contain rounded-xl shadow-2xl"
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

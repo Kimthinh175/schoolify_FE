@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 
 const BE_BASE_URL = process.env.NEXT_PUBLIC_BE_URL || process.env.BE_URL || 'http://localhost:3005';
 
-export const LOCAL_FALLBACK_USERS = [
+const LOCAL_FALLBACK_USERS = [
   {
     id: 'usr-student-local-01',
     fullname: 'Huấn Nguyễn (Học Sinh Luyện Thi)',
@@ -176,7 +176,7 @@ export async function POST(req: NextRequest) {
             ? 'Hội Đồng Giảng Viên Schoolify'
             : 'Học Sinh Toàn Quốc',
       status: true,
-      points: 100,
+      points: 0,
       examPoints: 9,
       gradeLevel: body?.grade_level || 'Lớp 12',
       created_at: new Date().toISOString(),

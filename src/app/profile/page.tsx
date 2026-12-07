@@ -23,7 +23,7 @@ import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Avatar } from '@/components/ui/avatar';
-import { useAuthStore } from '@/store/auth.store';
+import { useAuthStore, notifyProfileUpdated } from '@/store/auth.store';
 import {
   usersService,
   getLocalProfileMetadata,
@@ -175,12 +175,12 @@ export default function ProfileSettingsPage() {
         phone: phone.trim() || undefined,
         avatar_url: avatarUrl.trim() || undefined,
         grade_level: gradeLevel,
-        province: address.trim() || undefined,
-        bio: bio.trim() || undefined,
+        province: address.trim(),
+        bio: bio.trim(),
       });
 
       const currentSp = (user as any)?.student_profile || {};
-      updateUser({
+      const nextPatch = {
         fullname: updated?.fullname || fullname.trim(),
         phone: updated?.phone ?? (phone.trim() || undefined),
         avatar_url: updated?.avatar_url ?? (avatarUrl.trim() || undefined),
@@ -189,12 +189,14 @@ export default function ProfileSettingsPage() {
               student_profile: {
                 ...currentSp,
                 grade_level: updated?.gradeLevel || gradeLevel,
-                province: address.trim() || currentSp.province || null,
-                bio: bio.trim() || currentSp.bio || null,
+                province: address.trim() || null,
+                bio: bio.trim() || null,
               },
             }
           : {}),
-      } as any);
+      };
+      updateUser(nextPatch as any);
+      notifyProfileUpdated(nextPatch as any);
       await fetchMe().catch(() => {});
 
       setSavedSuccess(true);

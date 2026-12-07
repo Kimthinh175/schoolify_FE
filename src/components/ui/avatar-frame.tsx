@@ -2,6 +2,8 @@
 
 import * as React from 'react';
 import { cn } from '@/lib/utils';
+import { useAuthStore } from '@/store/auth.store';
+import { getStoreAvatarFrame, STORE_FRAME_AVATAR_OVERSCAN } from '@/lib/avatar-frames';
 
 export type AvatarFrameTier = 'DEFAULT' | 'FREE' | 'STUDENT_50K' | '50K' | 'STUDENT_100K' | '100K' | 'VIP';
 
@@ -9,6 +11,11 @@ export interface AvatarFrameProps extends React.HTMLAttributes<HTMLDivElement> {
   tier?: AvatarFrameTier | string;
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';
   showBadge?: boolean;
+  /**
+   * Khung avatar mua ở Cửa hàng (slug). Bỏ trống = dùng khung đã trang bị của người đang đăng nhập;
+   * truyền `null` để tắt. Chỉ hiển thị từ cỡ lg trở lên (cỡ nhỏ vẫn dùng viền theo gói).
+   */
+  storeFrame?: string | null;
   children: React.ReactNode;
 }
 
@@ -104,10 +111,13 @@ export function AvatarFrame({
   tier = 'DEFAULT',
   size = 'md',
   showBadge = true,
+  storeFrame,
   children,
   className,
   ...props
 }: AvatarFrameProps) {
+  const equippedFrame = useAuthStore((s) => s.user?.equippedAvatarFrame ?? s.user?.equipped_avatar_frame ?? null);
+  const storeFrameDef = size === 'xs' || size === 'sm' || size === 'md' ? null : getStoreAvatarFrame(storeFrame === undefined ? equippedFrame : storeFrame);
   const normalizedTier = normalizeTier(tier);
 
   // Kích thước chuẩn tỉ lệ cho viền, đệm trong và micro-badge
@@ -149,6 +159,27 @@ export function AvatarFrame({
       iconSize: 'w-3.5 h-3.5',
     },
   }[size];
+
+  if (storeFrameDef) {
+    // Khung Cửa hàng: avatar nằm trong lỗ, ảnh khung phóng to quanh avatar (không ảnh hưởng layout)
+    const scale = 1 / (storeFrameDef.hole * STORE_FRAME_AVATAR_OVERSCAN);
+    return (
+      <div className={cn('relative inline-grid shrink-0 place-items-center', className)} {...props}>
+        <div className="col-start-1 row-start-1 relative rounded-full overflow-hidden flex items-center justify-center">
+          {children}
+        </div>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={storeFrameDef.src}
+          alt=""
+          aria-hidden="true"
+          draggable={false}
+          className="col-start-1 row-start-1 z-10 h-full w-full max-w-none select-none pointer-events-none"
+          style={{ transform: `scale(${scale})` }}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className={cn('relative inline-flex items-center justify-center shrink-0', className)} {...props}>

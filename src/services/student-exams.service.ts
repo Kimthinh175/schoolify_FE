@@ -1,13 +1,16 @@
+import { toast } from 'sonner';
 import { demoDb } from '@/lib/demo-db';
+import { useNotificationsStore } from '@/store/notifications.store';
 import {
   PracticeExamPackage,
   ExamQuestion,
   getPracticeExam,
+  getSystemQuestionBank,
   getChaptersBySubject,
   MATH_GRADE_12_CHAPTERS,
   ExamFormat,
 } from '@/services/mock/practice-flow-data';
-import { PracticeLevel } from '@/types/subject';
+import { ExamTrackType, PracticeLevel } from '@/types/subject';
 import { permuteQuestionChoicesGuaranteedShift } from '@/services/mock/question-matrix-engine';
 
 export interface GenerateExamOptions {
@@ -17,6 +20,8 @@ export interface GenerateExamOptions {
   totalQuestions?: number;
   durationMinutes?: number;
   practiceMode?: 'TOPIC' | 'MOCK_EXAM' | 'ASSESSMENT';
+  examTrack?: ExamTrackType;
+  questionFormatFilter?: 'ALL' | 'SINGLE_CHOICE' | 'TRUE_FALSE' | 'SHORT_ANSWER';
   targetDifficulty?: string;
   topicTagFilter?: string;
   level?: PracticeLevel | 'ASSESSMENT';
@@ -209,6 +214,8 @@ export const studentExamsService = {
       totalQuestions = 10,
       durationMinutes = 45,
       practiceMode = 'TOPIC',
+      examTrack = 'STANDARD',
+      questionFormatFilter = 'ALL',
       targetDifficulty,
       topicTagFilter,
       level = 'BASIC',
@@ -235,9 +242,11 @@ export const studentExamsService = {
           totalQuestions: Number(totalQuestions),
           durationMinutes: Number(durationMinutes),
           practiceMode,
+          examTrack,
+          questionFormatFilter,
           targetDifficulty: targetDifficulty === 'ALL' ? undefined : targetDifficulty,
           topicTag: topicTagFilter === 'ALL' ? undefined : topicTagFilter,
-          level,
+          level: examTrack !== 'STANDARD' ? examTrack : level,
           useDiamonds,
           isRetake,
           shuffleAnswers,
@@ -349,6 +358,8 @@ export const studentExamsService = {
               title: q.title || `Câu ${idx + 1} (${q.cognitiveTag || difficulty})`,
               content: q.content || '',
               score: Number(q.points || 0.25),
+              partIndex: q.partIndex,
+              partTitle: q.partTitle,
               choices,
               correctChoice: (q.correctChoice || 'A') as 'A' | 'B' | 'C' | 'D',
               statements,
@@ -371,11 +382,13 @@ export const studentExamsService = {
             chapterName: chapter.name,
             format,
             practiceMode: practiceMode === 'MOCK_EXAM' ? 'MOCK_EXAM' : 'TOPIC',
+            examTrack: (data.examTrack || examTrack) as ExamTrackType,
             targetDifficulty: targetDifficulty as any,
             topicTagFilter,
             title: data.examTitle || `Đề Luyện Thi Ma Trận ${subjectLabel} - Khối ${grade}`,
-            durationMinutes: Number(data.durationMinutes || durationMinutes),
+            durationMinutes: Number(data.durationMinutes ?? durationMinutes),
             totalPoints: Math.round(totalPoints * 100) / 100,
+            sections: data.sections,
             questions: mappedQuestions,
           };
         }
@@ -387,7 +400,91 @@ export const studentExamsService = {
       console.warn('[studentExamsService.generateMatrixExam] Fallback to local practice generator:', err);
     }
 
-    // Graceful fallback to client generator
+    // Graceful fallback to client generator (hỗ trợ cả đa phần Bộ GD&ĐT 2025 & ĐGNL 12)
+    if (examTrack === 'GRADUATION_EXAM' || examTrack === 'DGNL_TEST') {
+      const bank = getSystemQuestionBank().filter(
+        (q) =>
+          (q.subjectSlug === subjectSlug || (!q.subjectSlug && subjectSlug === 'toan-hoc')) &&
+          Number(q.grade || 12) === 12
+      );
+      const specs =
+        examTrack === 'GRADUATION_EXAM'
+          ? subjectSlug === 'tin-hoc'
+            ? [
+                { type: 'MULTIPLE_CHOICE', count: 24, score: 0.25, partIndex: 1, partTitle: 'Phần I. Trắc nghiệm nhiều phương án lựa chọn (24 câu)' },
+                { type: 'TRUE_FALSE', count: 4, score: 1.0, partIndex: 2, partTitle: 'Phần II. Trắc nghiệm Đúng / Sai (4 câu)' },
+              ]
+            : [
+                { type: 'MULTIPLE_CHOICE', count: 12, score: 0.25, partIndex: 1, partTitle: 'Phần I. Trắc nghiệm nhiều phương án lựa chọn (12 câu)' },
+                { type: 'TRUE_FALSE', count: 4, score: 1.0, partIndex: 2, partTitle: 'Phần II. Trắc nghiệm Đúng / Sai (4 câu · 16 ý)' },
+                { type: 'SHORT_ANSWER', count: 6, score: 0.5, partIndex: 3, partTitle: 'Phần III. Trắc nghiệm trả lời ngắn (6 câu)' },
+              ]
+          : subjectSlug === 'tin-hoc'
+            ? [
+                { type: 'MULTIPLE_CHOICE', count: 24, score: 1.0, partIndex: 1, partTitle: 'Phần I. Tư duy logic & Kiến thức cốt lõi Tin học 12' },
+                { type: 'TRUE_FALSE', count: 6, score: 1.0, partIndex: 2, partTitle: 'Phần II. Đánh giá tình huống hệ thống & thuật toán (Đúng / Sai)' },
+              ]
+            : [
+                { type: 'MULTIPLE_CHOICE', count: 25, score: 1.0, partIndex: 1, partTitle: 'Phần I. Tư duy định lượng & Xử lý số liệu Toán 12' },
+                { type: 'SHORT_ANSWER', count: 8, score: 1.0, partIndex: 2, partTitle: 'Phần II. Giải quyết vấn đề — Điền đáp án' },
+                { type: 'TRUE_FALSE', count: 2, score: 1.0, partIndex: 3, partTitle: 'Phần III. Kiểm chứng mệnh đề tư duy phản biện' },
+              ];
+
+      const pickedQuestions: ExamQuestion[] = [];
+      const usedIds = new Set<string>();
+      for (const spec of specs) {
+        const pool = bank.filter((q) => q.type === spec.type && !usedIds.has(q.id));
+        const fallbackPool = pool.length > 0 ? pool : bank.filter((q) => !usedIds.has(q.id));
+        for (let i = 0; i < spec.count && fallbackPool.length > 0; i++) {
+          const baseQ = fallbackPool[i % fallbackPool.length];
+          const cloneId = i < fallbackPool.length ? baseQ.id : `${baseQ.id}_fb${i}`;
+          usedIds.add(baseQ.id);
+          pickedQuestions.push({
+            ...baseQ,
+            id: cloneId,
+            score: spec.score,
+            partIndex: spec.partIndex,
+            partTitle: spec.partTitle,
+          });
+        }
+      }
+
+      if (pickedQuestions.length > 0) {
+        const subjectLabel = SUBJECT_NAME_MAP[subjectSlug] || 'Môn Học K-12';
+        const totalPts = pickedQuestions.reduce((s, q) => s + q.score, 0);
+        return {
+          id: `pkg-fallback-${examTrack.toLowerCase()}-${subjectSlug}-${Date.now().toString(36)}`,
+          subjectSlug,
+          subjectName: subjectLabel,
+          level: level as PracticeLevel,
+          grade: 12,
+          chapterId: 0,
+          chapterName:
+            examTrack === 'GRADUATION_EXAM'
+              ? `Tổng hợp Thi Tốt nghiệp THPT 12 — ${subjectLabel}`
+              : `Tổng hợp Đánh giá năng lực 12 — ${subjectLabel}`,
+          format,
+          practiceMode: 'MOCK_EXAM',
+          examTrack,
+          title:
+            examTrack === 'GRADUATION_EXAM'
+              ? `Đề luyện thi Tốt nghiệp THPT 12 (Chuẩn 2025) — ${subjectLabel}`
+              : `Bài test Đánh giá năng lực 12 — ${subjectLabel}`,
+          durationMinutes:
+            durationMinutes ||
+            (examTrack === 'GRADUATION_EXAM'
+              ? subjectSlug === 'tin-hoc'
+                ? 50
+                : 90
+              : subjectSlug === 'tin-hoc'
+                ? 45
+                : 60),
+          totalPoints: Math.round(totalPts * 100) / 100,
+          questions: pickedQuestions,
+        };
+      }
+    }
+
     const fallbackPkg = getPracticeExam(subjectSlug, level as PracticeLevel, grade, chapterId, format, {
       requestedCount: totalQuestions,
       quizCount: totalQuestions,
@@ -396,6 +493,25 @@ export const studentExamsService = {
       targetDifficulty: targetDifficulty as any,
       topicTagFilter,
     });
+    fallbackPkg.examTrack = examTrack;
+    if (questionFormatFilter && questionFormatFilter !== 'ALL') {
+      const targetType = questionFormatFilter === 'SINGLE_CHOICE' ? 'MULTIPLE_CHOICE' : questionFormatFilter;
+      const filteredBank = getSystemQuestionBank().filter(
+        (q) =>
+          (q.subjectSlug === subjectSlug || (!q.subjectSlug && subjectSlug === 'toan-hoc')) &&
+          Number(q.grade || 12) === 12 &&
+          q.type === targetType
+      );
+      if (filteredBank.length > 0) {
+        fallbackPkg.questions = Array.from({ length: totalQuestions }, (_, i) => {
+          const baseQ = filteredBank[i % filteredBank.length];
+          return {
+            ...baseQ,
+            id: i < filteredBank.length ? baseQ.id : `${baseQ.id}_ff${i}`,
+          };
+        });
+      }
+    }
     if (isRetake || shuffleAnswers) {
       const salt = `retake-${Date.now()}`;
       fallbackPkg.questions = fallbackPkg.questions.map((q) =>
@@ -415,10 +531,36 @@ export const studentExamsService = {
           'Content-Type': 'application/json',
           ...headers,
         },
+        credentials: 'include',
         body: JSON.stringify(payload),
       });
       if (res.ok) {
-        return await res.json().catch(() => null);
+        const json = await res.json().catch(() => null);
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(
+            new CustomEvent('tokens-updated', { detail: { refreshFromBackend: true } })
+          );
+          useNotificationsStore.getState().syncFromBackend().catch(() => {});
+          const unlocked = Array.isArray(json?.data?.unlockedAchievements)
+            ? (json.data.unlockedAchievements as Array<{
+                title?: string;
+                rewardLightning?: number;
+                rewardGem?: number;
+              }>)
+            : [];
+          for (const ach of unlocked) {
+            const parts: string[] = [];
+            if ((ach.rewardLightning || 0) > 0) parts.push(`+${ach.rewardLightning} Tia Sáng ✨`);
+            if ((ach.rewardGem || 0) > 0) parts.push(`+${ach.rewardGem} Ngọc 💎`);
+            toast.success(`🏆 Mở khóa thành tựu: ${ach.title || 'Thành tựu mới'}!`, {
+              description:
+                parts.length > 0
+                  ? `Bạn đã nhận thưởng ${parts.join(' & ')} và gắn huy hiệu lên Diễn đàn!`
+                  : 'Chúc mừng bạn đã hoàn thành đủ 3/3 điều kiện!',
+            });
+          }
+        }
+        return json;
       }
     } catch (err) {
       console.warn('[studentExamsService.submitExamResult] Error submitting to BE:', err);

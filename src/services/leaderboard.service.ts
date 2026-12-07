@@ -234,6 +234,7 @@ export const leaderboardService = {
       fullname: string;
       avatar_url?: string | null;
       grade_level?: string | null;
+      school_name?: string | null;
       points?: number;
     } | null;
   }): {
@@ -244,11 +245,26 @@ export const leaderboardService = {
     totalCount: number;
   } {
     let users = [...(params.sourceUsers && params.sourceUsers.length > 0 ? params.sourceUsers : this.getUsers())].map(
-      (u) => ({
-        ...u,
-        name: u.name.replace(/\s*\(Bạn\)\s*$/i, ''),
-        isCurrentUser: Boolean(params.currentAuthUser?.id && u.id === params.currentAuthUser.id),
-      })
+      (u) => {
+        const isMe = Boolean(params.currentAuthUser?.id && u.id === params.currentAuthUser.id);
+        const me = isMe ? params.currentAuthUser : null;
+        const parsedMeGradeNum = me?.grade_level
+          ? Number(String(me.grade_level).match(/\d+/)?.[0] || 0)
+          : 0;
+        const mappedMeGrade =
+          parsedMeGradeNum >= 1 && parsedMeGradeNum <= 12
+            ? (`GRADE_${parsedMeGradeNum}` as GradeLevel)
+            : u.grade;
+        return {
+          ...u,
+          name: (me?.fullname || u.name).replace(/\s*\(Bạn\)\s*$/i, ''),
+          avatar: me?.avatar_url || u.avatar,
+          schoolName: me?.school_name || u.schoolName,
+          grade: mappedMeGrade,
+          className: parsedMeGradeNum >= 1 ? `Lớp ${parsedMeGradeNum}` : u.className,
+          isCurrentUser: isMe,
+        };
+      }
     );
 
     // Grade filter
@@ -329,7 +345,7 @@ export const leaderboardService = {
           avatar:
             params.currentAuthUser.avatar_url ||
             'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80',
-          schoolName: 'Schoolify Toàn Quốc',
+          schoolName: params.currentAuthUser.school_name || 'Schoolify Toàn Quốc',
           className: `Lớp ${parsedGradeNum}`,
           grade: mappedGrade,
           primarySubject: 'MATH',

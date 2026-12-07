@@ -1,3 +1,9 @@
+import { useNotificationsStore } from '@/store/notifications.store';
+import {
+  notifyUnlockedAchievements,
+  UnlockedAchievementPayload,
+} from '@/services/achievements.service';
+
 export interface ExamPointsQuotaItem {
   code: 'BASIC' | 'MEDIUM' | 'ADVANCED';
   label: string;
@@ -5,6 +11,17 @@ export interface ExamPointsQuotaItem {
   canStart: boolean;
   maxExamsAvailable: number;
 }
+
+export interface SettleSubmissionData {
+  currentPoints?: number;
+  diamonds?: number;
+  scorePointDelta?: number;
+  rewardXinPoints?: number;
+  message?: string;
+  unlockedAchievements?: UnlockedAchievementPayload[];
+}
+
+export type ExamPointsLevelCode = 'BASIC' | 'MEDIUM' | 'ADVANCED' | 'ASSESSMENT';
 
 export interface ExamPointLogItem {
   id: string;
@@ -34,6 +51,7 @@ export interface ExamPointsBalanceResponse {
   activePackage?: string;
   dailyAllowance: number;
   dailyXinAllowance?: number;
+  dailyXinCap?: number;
   hasAi50PercentDiscount?: boolean;
   lastDailyGrantDate: string;
   alreadyClaimedToday?: boolean;
@@ -149,6 +167,21 @@ export function markDiagnosticPromptSkipped(
   } catch {}
 }
 
+export function normalizeExamPointsLevel(rawLevel?: string): ExamPointsLevelCode {
+  const norm = String(rawLevel || 'BASIC')
+    .trim()
+    .toUpperCase();
+  if (
+    norm.includes('ASSESSMENT') ||
+    norm.includes('DIAGNOSTIC') ||
+    norm.includes('DANH_GIA') ||
+    norm.includes('ĐÁNH GIÁ')
+  ) {
+    return 'ASSESSMENT';
+  }
+  return getExamLevelCost(rawLevel).code;
+}
+
 export function getExamLevelCost(rawLevel?: string): {
   code: 'BASIC' | 'MEDIUM' | 'ADVANCED';
   label: string;
@@ -157,6 +190,38 @@ export function getExamLevelCost(rawLevel?: string): {
   const norm = String(rawLevel || 'BASIC')
     .trim()
     .toUpperCase();
+
+  if (norm === 'DGNL_PRACTICE') {
+    return {
+      code: 'BASIC',
+      label: 'Ôn luyện ĐGNL 12',
+      costPoints: 3,
+    };
+  }
+
+  if (norm === 'DGNL_TEST') {
+    return {
+      code: 'MEDIUM',
+      label: 'Bài test ĐGNL 12',
+      costPoints: 4,
+    };
+  }
+
+  if (norm === 'GRADUATION_REVIEW') {
+    return {
+      code: 'BASIC',
+      label: 'Ôn tập Tốt nghiệp 12',
+      costPoints: 3,
+    };
+  }
+
+  if (norm === 'GRADUATION_EXAM') {
+    return {
+      code: 'MEDIUM',
+      label: 'Luyện thi Tốt nghiệp THPT',
+      costPoints: 4,
+    };
+  }
 
   if (
     norm.includes('ASSESSMENT') ||
@@ -264,8 +329,11 @@ export const examPointsService = {
       }),
     });
     const json = await res.json();
-    if (json?.data?.currentPoints !== undefined) {
+    if (json?.data?.currentPoints !== undefined || json?.data?.diamonds !== undefined) {
       notifyExamPointsUpdated(json.data.currentPoints, json.data.diamonds);
+    }
+    if (res.ok && Array.isArray(json?.data?.unlockedAchievements) && json.data.unlockedAchievements.length > 0) {
+      notifyUnlockedAchievements(json.data.unlockedAchievements as UnlockedAchievementPayload[]);
     }
     return json;
   },
@@ -281,6 +349,7 @@ export const examPointsService = {
   }) {
     const headers = getAuthHeaders();
     const effectiveUserId = payload.userId || headers['x-user-id'] || undefined;
+    const normalizedLevel = normalizeExamPointsLevel(payload.level);
     const res = await fetch('/api/v1/exams/points/start-exam', {
       method: 'POST',
       headers: {
@@ -290,7 +359,7 @@ export const examPointsService = {
       credentials: 'include',
       body: JSON.stringify({
         userId: effectiveUserId,
-        level: payload.level,
+        level: normalizedLevel,
         examTitle: payload.examTitle,
         subjectSlug: payload.subjectSlug,
         grade: payload.grade,
@@ -312,9 +381,17 @@ export const examPointsService = {
     examTitle?: string;
     submissionId?: string;
     deductEntryCost?: boolean;
-  }) {
+    isRemediation?: boolean;
+  }): Promise<{
+    ok: boolean;
+    status: number;
+    success?: boolean;
+    message?: string;
+    data?: SettleSubmissionData;
+  }> {
     const headers = getAuthHeaders();
     const effectiveUserId = payload.userId || headers['x-user-id'] || undefined;
+    const normalizedLevel = normalizeExamPointsLevel(payload.level);
     const res = await fetch('/api/v1/exams/points/settle-submission', {
       method: 'POST',
       headers: {
@@ -324,14 +401,42 @@ export const examPointsService = {
       credentials: 'include',
       body: JSON.stringify({
         ...payload,
+        level: normalizedLevel,
         userId: effectiveUserId,
       }),
     });
-    const json = await res.json();
-    if (res.ok && (json?.data?.currentPoints !== undefined || json?.data?.diamonds !== undefined)) {
-      notifyExamPointsUpdated(json.data.currentPoints, json.data.diamonds);
+    const json = await res.json().catch(() => ({}));
+    const data = (json?.data || undefined) as SettleSubmissionData | undefined;
+    if (res.ok) {
+      if (data?.currentPoints !== undefined || data?.diamonds !== undefined) {
+        notifyExamPointsUpdated(data.currentPoints, data.diamonds);
+      }
+      if (data?.currentPoints === undefined || data?.diamonds === undefined) {
+        const refreshed = await this.getBalance(effectiveUserId);
+        if (refreshed) {
+          notifyExamPointsUpdated(refreshed.currentPoints, refreshed.diamonds);
+        }
+      }
+      if (typeof window !== 'undefined') {
+        useNotificationsStore.getState().syncFromBackend().catch(() => {});
+        if (Array.isArray(data?.unlockedAchievements) && data.unlockedAchievements.length > 0) {
+          notifyUnlockedAchievements(data.unlockedAchievements);
+        }
+      }
     }
-    return { ok: res.ok, status: res.status, ...json };
+    const resolvedMessage =
+      typeof data?.message === 'string' && data.message.trim()
+        ? data.message
+        : typeof json?.message === 'string' && json.message.trim()
+          ? json.message
+          : undefined;
+    return {
+      ok: res.ok,
+      status: res.status,
+      success: json?.success,
+      message: resolvedMessage,
+      data: data ? { ...data, message: resolvedMessage } : undefined,
+    };
   },
 
   async getHistory(params?: {

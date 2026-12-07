@@ -16,6 +16,10 @@ export interface User {
   // Profile
   student_profile?: StudentProfile | null;
 
+  // Khung avatar đã trang bị từ Cửa hàng (slug, vd 'thien-ha')
+  equippedAvatarFrame?: string | null;
+  equipped_avatar_frame?: string | null;
+
   // Competency
   competency_level?: string | null;
   assessed_subjects?: Record<string, string>;

@@ -18,6 +18,14 @@ export function ChatHeaderButton({ className }: { className?: string }) {
   const registerHeaderIcon = useChatDockStore((s) => s.registerHeaderIcon);
   const setAnchor = useChatDockStore((s) => s.setAnchor);
   const slotRef = React.useRef<HTMLElement | null>(null);
+  const initialDockRef = React.useRef(dock);
+  const shouldAnimateIn = initialDockRef.current !== 'docked';
+
+  React.useEffect(() => {
+    if (dock !== 'docked') {
+      initialDockRef.current = dock;
+    }
+  }, [dock]);
 
   React.useEffect(() => registerHeaderIcon(), [registerHeaderIcon]);
 
@@ -86,7 +94,7 @@ export function ChatHeaderButton({ className }: { className?: string }) {
       onClick={handleClick}
       title={title}
       aria-label={title}
-      initial={{ opacity: 0, scale: 0.55 }}
+      initial={shouldAnimateIn ? { opacity: 0, scale: 0.55 } : false}
       animate={{ opacity: 1, scale: 1 }}
       transition={{ type: 'spring', stiffness: 460, damping: 24 }}
       className={cn(

@@ -1,4 +1,4 @@
-import { PracticeLevel } from '@/types/subject';
+import { ExamTrackType, PracticeLevel } from '@/types/subject';
 import { generateQuestionsByMatrix } from './question-matrix-engine';
 import questionsDb from '@/data/questions-db.json';
 
@@ -1288,6 +1288,8 @@ export interface ExamQuestion {
   trapTag?: string;      // Trục 4: Bẫy sai lầm phổ biến (Trap Tag)
   relatedChapterIds?: number[];
   isPreviousChapterReview?: boolean;
+  partIndex?: number;
+  partTitle?: string;
   title: string;
   content: string;
   score: number;
@@ -1312,11 +1314,19 @@ export interface PracticeExamPackage {
   chapterName: string;
   format: ExamFormat;
   practiceMode?: PracticeMode;
+  examTrack?: ExamTrackType;
   targetDifficulty?: QuestionDifficulty | 'ALL';
   topicTagFilter?: string;
   title: string;
   durationMinutes: number;
   totalPoints: number;
+  sections?: Array<{
+    partIndex: number;
+    partTitle: string;
+    format: string;
+    count: number;
+    pointsPerQuestion: number;
+  }>;
   questions: ExamQuestion[];
 }
 
@@ -2789,7 +2799,7 @@ export function getPracticeExam(
 
   const duration =
     typeof opts.durationMinutes === 'number' && opts.durationMinutes >= 0
-      ? opts.durationMinutes || Math.max(10, Math.round(questions.length * 1.5))
+      ? opts.durationMinutes
       : Math.max(10, Math.round(questions.length * 1.5));
 
   const subjectNameMap: Record<string, string> = {
