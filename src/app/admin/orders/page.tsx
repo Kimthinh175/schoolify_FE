@@ -802,17 +802,6 @@ export default function AdminOrdersPage() {
                     <Copy className="w-3 h-3 opacity-70" />
                   </button>
                 </div>
-                <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-                  <span>Order ID:</span>
-                  <button
-                    type="button"
-                    onClick={() => copyText(selectedOrder.id, 'Order ID')}
-                    className="inline-flex items-center gap-1 font-mono text-slate-600 dark:text-slate-300 hover:text-[#00B8DD] cursor-pointer"
-                  >
-                    <span>{selectedOrder.id.slice(0, 8)}...{selectedOrder.id.slice(-4)}</span>
-                    <Copy className="w-3 h-3 opacity-70" />
-                  </button>
-                </div>
                 {selectedOrder.payos_order_code && (
                   <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
                     <span>Mã PayOS:</span>
