@@ -36,7 +36,7 @@ export default function AdminPackagesPage() {
   const [name, setName] = React.useState('');
   const [description, setDescription] = React.useState('');
   const [price, setPrice] = React.useState('50000');
-  const [billingCycle, setBillingCycle] = React.useState<'MONTHLY' | 'YEARLY' | 'LIFETIME'>('MONTHLY');
+  const [billingCycle, setBillingCycle] = React.useState<'MONTHLY' | 'YEARLY'>('MONTHLY');
   const [durationDays, setDurationDays] = React.useState('30');
   const [featuresText, setFeaturesText] = React.useState('');
   const [isActive, setIsActive] = React.useState(true);
@@ -83,13 +83,9 @@ export default function AdminPackagesPage() {
     setName(pkg.name || '');
     setDescription(pkg.description || '');
     setPrice(String(pkg.price ?? 0));
-    const cycle = (pkg.billing_cycle as 'MONTHLY' | 'YEARLY' | 'LIFETIME') || 'MONTHLY';
+    const cycle: 'MONTHLY' | 'YEARLY' = pkg.billing_cycle === 'YEARLY' ? 'YEARLY' : 'MONTHLY';
     setBillingCycle(cycle);
-    setDurationDays(
-      cycle === 'LIFETIME'
-        ? ''
-        : String(pkg.duration_days ?? (cycle === 'YEARLY' ? 365 : 30))
-    );
+    setDurationDays(String(pkg.duration_days ?? (cycle === 'YEARLY' ? 365 : 30)));
     setFeaturesText(
       Array.isArray(pkg.features)
         ? pkg.features.join('\n')
@@ -113,10 +109,10 @@ export default function AdminPackagesPage() {
       .map((f) => f.trim())
       .filter(Boolean);
 
-    const resolvedDurationDays =
-      billingCycle === 'LIFETIME'
-        ? null
-        : Math.max(1, Number(durationDays) || (billingCycle === 'YEARLY' ? 365 : 30));
+    const resolvedDurationDays = Math.max(
+      1,
+      Number(durationDays) || (billingCycle === 'YEARLY' ? 365 : 30)
+    );
 
     const payload: Partial<SubscriptionPackage> = {
       name: name.trim(),
@@ -597,11 +593,9 @@ export default function AdminPackagesPage() {
                 <select
                   value={billingCycle}
                   onChange={(e) => {
-                    const next = e.target.value as 'MONTHLY' | 'YEARLY' | 'LIFETIME';
+                    const next = e.target.value as 'MONTHLY' | 'YEARLY';
                     setBillingCycle(next);
-                    if (next === 'LIFETIME') {
-                      setDurationDays('');
-                    } else if (next === 'YEARLY' && (!durationDays || durationDays === '30')) {
+                    if (next === 'YEARLY' && (!durationDays || durationDays === '30')) {
                       setDurationDays('365');
                     } else if (next === 'MONTHLY' && (!durationDays || durationDays === '365')) {
                       setDurationDays('30');
@@ -609,9 +603,8 @@ export default function AdminPackagesPage() {
                   }}
                   className="w-full h-9 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-700 dark:text-slate-200 font-medium focus:outline-none focus:border-[#00B8DD]"
                 >
-                  <option value="MONTHLY">Hàng tháng (Monthly)</option>
-                  <option value="YEARLY">Hàng năm (Yearly)</option>
-                  <option value="LIFETIME">Trọn đời (Lifetime)</option>
+                  <option value="MONTHLY">Hàng tháng</option>
+                  <option value="YEARLY">Hàng năm</option>
                 </select>
               </div>
 
@@ -622,11 +615,10 @@ export default function AdminPackagesPage() {
                 <Input
                   type="number"
                   min="1"
-                  disabled={billingCycle === 'LIFETIME'}
-                  placeholder={billingCycle === 'LIFETIME' ? 'Vô thời hạn' : '30'}
+                  placeholder={billingCycle === 'YEARLY' ? '365' : '30'}
                   value={durationDays}
                   onChange={(e) => setDurationDays(e.target.value)}
-                  className="h-9 text-xs disabled:opacity-60"
+                  className="h-9 text-xs"
                 />
               </div>
             </div>
@@ -638,7 +630,7 @@ export default function AdminPackagesPage() {
               </label>
               <textarea
                 rows={2}
-                placeholder="Ví dụ: +5 Điểm Xịn mỗi ngày, +9 Điểm Free để tạo & luyện đề thả ga..."
+                placeholder="Ví dụ: Luyện thi chuyên sâu hàng ngày, bứt tốc vững chắc từ 6–7 lên 8–9 điểm."
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 text-xs text-slate-700 dark:text-slate-200 focus:outline-none focus:border-[#00B8DD]"
@@ -652,7 +644,7 @@ export default function AdminPackagesPage() {
               </label>
               <textarea
                 rows={4}
-                placeholder={`+5 Điểm Xịn (💎) mỗi ngày\n+9 Điểm Free (✨) mỗi ngày\nLuyện đề không giới hạn`}
+                placeholder={`Bao gồm toàn bộ quyền lợi của gói Tân Binh (Miễn Phí)\nTổng 18 Tia Sáng / ngày\nTích lũy tự động +5 Ngọc Tri Thức / ngày`}
                 value={featuresText}
                 onChange={(e) => setFeaturesText(e.target.value)}
                 className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 text-xs font-mono text-slate-700 dark:text-slate-200 focus:outline-none focus:border-[#00B8DD]"
