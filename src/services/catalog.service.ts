@@ -102,7 +102,6 @@ export interface SystemStats {
   recentOrders: OrderItem[];
   aiMetrics: {
     semanticCacheEntries: number;
-    semanticCheckpointsGraded: number;
   };
   bloomDistribution: Record<string, number>;
   subjectDistribution?: Record<string, number>;
