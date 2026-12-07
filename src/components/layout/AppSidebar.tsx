@@ -206,18 +206,32 @@ export function AppSidebar({
               </div>
             ) : (
               <div className="flex items-center">
-                <img
-                  src="/schoolify-logo.png"
-                  alt="Schoolify"
-                  suppressHydrationWarning
-                  className="h-11 sm:h-12 w-auto object-contain dark:hidden"
-                />
-                <img
-                  src="/am-ban.png"
-                  alt="Schoolify"
-                  suppressHydrationWarning
-                  className="h-11 sm:h-12 w-auto object-contain hidden dark:block"
-                />
+                <picture className="block dark:hidden">
+                  <source srcSet="/schoolify-logo-nav.webp" type="image/webp" />
+                  <img
+                    src="/schoolify-logo.png"
+                    alt="Schoolify"
+                    width={672}
+                    height={224}
+                    loading="eager"
+                    decoding="sync"
+                    suppressHydrationWarning
+                    className="h-11 sm:h-12 w-auto object-contain"
+                  />
+                </picture>
+                <picture className="hidden dark:block">
+                  <source srcSet="/am-ban-nav.webp" type="image/webp" />
+                  <img
+                    src="/am-ban.png"
+                    alt="Schoolify"
+                    width={672}
+                    height={224}
+                    loading="eager"
+                    decoding="sync"
+                    suppressHydrationWarning
+                    className="h-11 sm:h-12 w-auto object-contain"
+                  />
+                </picture>
               </div>
             )}
           </Link>
