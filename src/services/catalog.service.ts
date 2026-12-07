@@ -197,15 +197,25 @@ export const catalogService = {
   },
 
   /** Xóa gói đăng ký trên PostgreSQL (`DELETE /api/v1/catalog/packages/:id`) */
-  async deletePackage(id: string): Promise<boolean> {
+  async deletePackage(id: string): Promise<{ ok: boolean; message?: string }> {
     try {
       const res = await fetch(`/api/v1/catalog/packages/${encodeURIComponent(id)}`, {
         method: 'DELETE',
+        credentials: 'include',
       });
-      return res.ok;
+      const json = await res.json().catch(() => null);
+      if (!res.ok) {
+        return {
+          ok: false,
+          message:
+            (Array.isArray(json?.message) ? json.message[0] : json?.message) ||
+            'Không thể xóa gói đăng ký.',
+        };
+      }
+      return { ok: true, message: json?.message };
     } catch (err) {
       console.warn('[catalogService.deletePackage] Failed:', err);
-      return false;
+      return { ok: false, message: 'Không thể kết nối máy chủ để xóa gói.' };
     }
   },
 

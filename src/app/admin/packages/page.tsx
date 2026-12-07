@@ -167,13 +167,24 @@ export default function AdminPackagesPage() {
   };
 
   const handleDelete = async (pkg: SubscriptionPackage) => {
+    const linkedOrdersCount = orders.filter((o) => o.subscription_id === pkg.id).length;
+    if (Number(pkg.price || 0) === 0) {
+      toast.error('Không thể xóa gói Miễn Phí mặc định của hệ thống.');
+      return;
+    }
+    if (linkedOrdersCount > 0) {
+      toast.error(
+        `Gói "${pkg.name}" đã có ${linkedOrdersCount} hóa đơn phát sinh nên không thể xóa. Hãy bấm "Tạm dừng" để ngừng bán.`
+      );
+      return;
+    }
     if (!confirm(`Bạn có chắc chắn muốn xóa gói "${pkg.name}" khỏi cơ sở dữ liệu?`)) return;
-    const ok = await catalogService.deletePackage(pkg.id);
-    if (ok) {
+    const res = await catalogService.deletePackage(pkg.id);
+    if (res.ok) {
       setPackages((prev) => prev.filter((p) => p.id !== pkg.id));
       toast.success(`Đã xóa gói "${pkg.name}" thành công!`);
     } else {
-      toast.error('Không thể xóa gói đăng ký.');
+      toast.error(res.message || 'Không thể xóa gói đăng ký.');
     }
   };
 
@@ -358,6 +369,13 @@ export default function AdminPackagesPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 pt-2 items-stretch">
         {packages.map((pkg) => {
           const isFree = Number(pkg.price) === 0;
+          const linkedOrdersCount = orders.filter((o) => o.subscription_id === pkg.id).length;
+          const isDeleteLocked = isFree || linkedOrdersCount > 0;
+          const deleteTooltip = isFree
+            ? 'Không thể xóa gói Miễn Phí mặc định'
+            : linkedOrdersCount > 0
+            ? `Gói đã có ${linkedOrdersCount} hóa đơn — không thể xóa, hãy bấm "Tạm dừng"`
+            : 'Xóa gói';
           const meta = getPackageMeta(pkg);
           const isVip = meta.tier === 'VIP';
           const isPopular = meta.tier === 'PRO';
@@ -511,12 +529,17 @@ export default function AdminPackagesPage() {
                   variant="ghost"
                   size="sm"
                   onClick={() => handleDelete(pkg)}
-                  className={`h-10 px-2.5 text-xs rounded-xl cursor-pointer transition-colors ${
-                    isVip
-                      ? 'text-white/80 hover:text-white hover:bg-white/15'
-                      : 'text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40'
+                  disabled={isDeleteLocked}
+                  className={`h-10 px-2.5 text-xs rounded-xl transition-colors ${
+                    isDeleteLocked
+                      ? isVip
+                        ? 'text-white/35 cursor-not-allowed'
+                        : 'text-slate-300 dark:text-slate-600 cursor-not-allowed'
+                      : isVip
+                      ? 'text-white/80 hover:text-white hover:bg-white/15 cursor-pointer'
+                      : 'text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer'
                   }`}
-                  title="Xóa gói"
+                  title={deleteTooltip}
                 >
                   <Trash2 className="w-4 h-4" />
                 </Button>
