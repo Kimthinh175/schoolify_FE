@@ -532,6 +532,19 @@ function persistNotifications(items: AppNotificationItem[]) {
   } catch {}
 }
 
+let isBackendSyncInFlight = false;
+
+function getNotificationStateSignature(
+  items: AppNotificationItem[],
+  mutedCategories: NotificationCategory[]
+): string {
+  const itemsSig = items
+    .map((it) => `${it.id}:${it.read ? 1 : 0}:${it.title}:${it.createdAt}`)
+    .join('|');
+  const mutedSig = mutedCategories.slice().sort().join(',');
+  return `${itemsSig}##${mutedSig}`;
+}
+
 interface NotificationsState {
   items: AppNotificationItem[];
   mutedCategories: NotificationCategory[];
@@ -539,7 +552,7 @@ interface NotificationsState {
   isSyncing: boolean;
   hydrate: () => void;
   rehydrateFromStorage: () => void;
-  syncFromBackend: () => Promise<void>;
+  syncFromBackend: (options?: { silent?: boolean }) => Promise<void>;
   addNotification: (payload: {
     id: string;
     type: AppNotificationType;
@@ -596,18 +609,33 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
   rehydrateFromStorage: () => {
     const latest = readInitialNotifications();
     const muted = readMutedCategories();
+    const cur = get();
+    if (
+      cur.hydrated &&
+      getNotificationStateSignature(cur.items, cur.mutedCategories) ===
+        getNotificationStateSignature(latest, muted)
+    ) {
+      return;
+    }
     set({ items: latest, mutedCategories: muted, hydrated: true });
   },
 
-  syncFromBackend: async () => {
-    if (typeof window === 'undefined' || get().isSyncing) return;
+  syncFromBackend: async (options) => {
+    if (typeof window === 'undefined' || isBackendSyncInFlight || get().isSyncing) return;
+    const silent = Boolean(options?.silent);
     const { isAuthenticated, isAdmin } = getCurrentAuthMeta();
     if (!isAuthenticated) {
-      set({ items: [], mutedCategories: [], hydrated: true, isSyncing: false });
+      const cur = get();
+      if (cur.items.length || cur.mutedCategories.length || !cur.hydrated || cur.isSyncing) {
+        set({ items: [], mutedCategories: [], hydrated: true, isSyncing: false });
+      }
       return;
     }
 
-    set({ isSyncing: true });
+    isBackendSyncInFlight = true;
+    if (!silent) {
+      set({ isSyncing: true });
+    }
     try {
       const headers = getAuthHeaders();
       const [res, prefRes] = await Promise.all([
@@ -634,12 +662,20 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
             (c: unknown): c is NotificationCategory =>
               c === 'LEARNING' || c === 'REWARD' || c === 'COMMUNITY' || c === 'SYSTEM'
           );
-          persistMutedCategories(nextMuted);
+          const curMutedSig = get().mutedCategories.slice().sort().join(',');
+          const nextMutedSig = nextMuted.slice().sort().join(',');
+          if (curMutedSig !== nextMutedSig) {
+            persistMutedCategories(nextMuted);
+          }
         }
       }
 
       if (!res.ok) {
-        set({ mutedCategories: nextMuted });
+        const curMutedSig = get().mutedCategories.slice().sort().join(',');
+        const nextMutedSig = nextMuted.slice().sort().join(',');
+        if (curMutedSig !== nextMutedSig) {
+          set({ mutedCategories: nextMuted });
+        }
         return;
       }
       const json = await res.json().catch(() => null);
@@ -688,8 +724,16 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
         )
       ).slice(0, MAX_ITEMS);
 
-      persistNotifications(merged);
-      set({ items: merged, mutedCategories: nextMuted, hydrated: true });
+      const curState = get();
+      const unchanged =
+        curState.hydrated &&
+        getNotificationStateSignature(curState.items, curState.mutedCategories) ===
+          getNotificationStateSignature(merged, nextMuted);
+
+      if (!unchanged) {
+        persistNotifications(merged);
+        set({ items: merged, mutedCategories: nextMuted, hydrated: true });
+      }
 
       if (hasNewForumReportNotification && typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('schoolify:forum-reports-updated'));
@@ -697,7 +741,10 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
     } catch {
       // ignore offline
     } finally {
-      set({ isSyncing: false });
+      isBackendSyncInFlight = false;
+      if (!silent) {
+        set({ isSyncing: false });
+      }
     }
   },
 

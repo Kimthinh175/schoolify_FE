@@ -552,10 +552,24 @@ export function NotificationBellMenu() {
       syncFromBackend();
     };
 
+    let visSyncTimer: number | null = null;
+    const isHomepageScrolling = () =>
+      Boolean((window as unknown as { __hpScrolling?: boolean }).__hpScrolling);
+
     const handleVisibility = () => {
+      if (visSyncTimer !== null) {
+        window.clearTimeout(visSyncTimer);
+        visSyncTimer = null;
+      }
       if (document.visibilityState === 'visible') {
-        rehydrateFromStorage();
-        syncFromBackend();
+        // Debounce tab-return sync so returning to homepage and clicking Auto-Scroll
+        // never triggers network + localStorage + Navbar re-render churn on frame 1
+        visSyncTimer = window.setTimeout(() => {
+          visSyncTimer = null;
+          if (document.visibilityState !== 'visible' || isHomepageScrolling()) return;
+          rehydrateFromStorage();
+          syncFromBackend({ silent: true });
+        }, 1800);
       }
     };
 
@@ -567,12 +581,15 @@ export function NotificationBellMenu() {
     document.addEventListener('visibilitychange', handleVisibility);
 
     const interval = window.setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        syncFromBackend();
+      if (document.visibilityState === 'visible' && !isHomepageScrolling()) {
+        syncFromBackend({ silent: true });
       }
     }, 30000);
 
     return () => {
+      if (visSyncTimer !== null) {
+        window.clearTimeout(visSyncTimer);
+      }
       window.clearInterval(interval);
       window.removeEventListener('storage', handleStorage);
       if (isAdminUser) {
