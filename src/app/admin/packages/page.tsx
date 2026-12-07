@@ -21,13 +21,13 @@ import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Dialog } from '@/components/ui/dialog';
-import { catalogService } from '@/services/catalog.service';
+import { catalogService, OrderItem } from '@/services/catalog.service';
 import { SubscriptionPackage } from '@/types';
 import { toast } from 'sonner';
-import { TiaSangIcon, NgocIcon } from '@/components/ui/point-icons';
 
 export default function AdminPackagesPage() {
   const [packages, setPackages] = React.useState<SubscriptionPackage[]>([]);
+  const [orders, setOrders] = React.useState<OrderItem[]>([]);
   const [isLoading, setIsLoading] = React.useState(false);
   const [isModalOpen, setIsModalOpen] = React.useState(false);
   const [editingPkg, setEditingPkg] = React.useState<SubscriptionPackage | null>(null);
@@ -44,10 +44,14 @@ export default function AdminPackagesPage() {
   const loadPackages = React.useCallback(async () => {
     setIsLoading(true);
     try {
-      const data = await catalogService.getPackages();
-      if (data.length > 0) {
-        setPackages(data);
+      const [pkgData, orderData] = await Promise.all([
+        catalogService.getPackages(),
+        catalogService.getOrders(),
+      ]);
+      if (pkgData.length > 0) {
+        setPackages(pkgData);
       }
+      setOrders(orderData);
     } finally {
       setIsLoading(false);
     }
@@ -209,8 +213,49 @@ export default function AdminPackagesPage() {
   };
 
   const activeCount = packages.filter((p) => p.is_active).length;
-  const freeCount = packages.filter((p) => Number(p.price) === 0).length;
-  const paidCount = packages.filter((p) => Number(p.price) > 0).length;
+
+  // Thống kê lượt bán & doanh thu thật theo từng gói trả phí (từ bảng orders PAID)
+  const paidOrders = React.useMemo(() => orders.filter((o) => o.status === 'PAID'), [orders]);
+  const totalPaidRevenue = React.useMemo(
+    () => paidOrders.reduce((sum, o) => sum + Number(o.item_price_snapshot || 0), 0),
+    [paidOrders]
+  );
+
+  const packageSalesStats = React.useMemo(() => {
+    const paidPkgs = packages.filter((p) => Number(p.price || 0) > 0);
+    return paidPkgs.map((pkg) => {
+      const pkgNameLower = String(pkg.name || '').toLowerCase();
+      const isVipPkg = pkgNameLower.includes('vip') || pkgNameLower.includes('thủ khoa');
+      const isProPkg = pkgNameLower.includes('bứt phá') || pkgNameLower.includes('pro') || Number(pkg.price) === 50000;
+
+      const matched = paidOrders.filter((o) => {
+        if (o.subscription_id && o.subscription_id === pkg.id) return true;
+        const snap = String(o.item_name_snapshot || '').toLowerCase();
+        if (isVipPkg && (snap.includes('vip') || snap.includes('thủ khoa'))) return true;
+        if (isProPkg && (snap.includes('bứt phá') || snap.includes('pro'))) return true;
+        return false;
+      });
+
+      const soldCount = matched.length;
+      const revenue = matched.reduce((sum, o) => sum + Number(o.item_price_snapshot || 0), 0);
+      const sharePct = paidOrders.length > 0 ? Math.round((soldCount / paidOrders.length) * 100) : 0;
+
+      return {
+        id: pkg.id,
+        name: pkg.name,
+        price: Number(pkg.price || 0),
+        isVip: isVipPkg,
+        soldCount,
+        revenue,
+        sharePct,
+      };
+    });
+  }, [packages, paidOrders]);
+
+  const topSellingPkg = React.useMemo(() => {
+    if (packageSalesStats.length === 0) return null;
+    return [...packageSalesStats].sort((a, b) => b.soldCount - a.soldCount)[0];
+  }, [packageSalesStats]);
 
   return (
     <div className="space-y-6 pb-12 max-w-7xl mx-auto font-sans text-slate-900 dark:text-slate-100">
@@ -252,31 +297,69 @@ export default function AdminPackagesPage() {
         </div>
       </div>
 
-      {/* 2. Thẻ KPI Tóm Tắt */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <Card className="p-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs">
-          <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">Đang Mở Bán Trực Tuyến</div>
-          <div className="text-2xl font-bold text-slate-900 dark:text-white mt-1">
-            {activeCount} <span className="text-xs font-normal text-slate-400">/ {packages.length} gói</span>
+      {/* 2. Thống Kê Lượt Bán Theo Từng Gói (Dữ Liệu Thật Từ Đơn Hàng PAID) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        {packageSalesStats.map((stat) => (
+          <Card
+            key={stat.id}
+            className="p-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs space-y-2.5"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">
+                {stat.name} ({formatVND(stat.price)})
+              </span>
+              <span className="text-[11px] font-bold text-[#007D99] dark:text-[#00B8DD] bg-[#00B8DD]/10 px-2 py-0.5 rounded-full shrink-0">
+                {stat.sharePct}% lượt mua
+              </span>
+            </div>
+
+            <div className="flex items-baseline justify-between gap-2">
+              <div className="text-2xl font-bold text-slate-900 dark:text-white">
+                {stat.soldCount}{' '}
+                <span className="text-xs font-medium text-slate-400">lượt bán</span>
+              </div>
+              <span className="text-sm font-bold text-[#007D99] dark:text-[#00B8DD]">
+                {formatVND(stat.revenue)}
+              </span>
+            </div>
+
+            <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-[#00B8DD] transition-all duration-500"
+                style={{ width: `${Math.min(100, stat.sharePct)}%` }}
+              />
+            </div>
+          </Card>
+        ))}
+
+        <Card className="p-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+              Tổng Lượt Mua &amp; Mở Bán
+            </span>
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+              <CheckCircle2 className="w-3.5 h-3.5" /> {activeCount}/{packages.length} đang mở
+            </span>
           </div>
-          <p className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1 flex items-center gap-1">
-            <CheckCircle2 className="w-3.5 h-3.5" /> Hiển thị công khai trên trang Bảng giá
-          </p>
-        </Card>
 
-        <Card className="p-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs">
-          <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">Gói Trả Phí (PRO / VIP)</div>
-          <div className="text-2xl font-bold text-[#00B8DD] mt-1">{paidCount} gói</div>
-          <p className="text-[11px] text-slate-400 mt-1">
-            Tích hợp thanh toán tự động qua VietQR & PayOS
-          </p>
-        </Card>
+          <div className="flex items-baseline justify-between gap-2 my-1">
+            <div className="text-2xl font-bold text-slate-900 dark:text-white">
+              {paidOrders.length}{' '}
+              <span className="text-xs font-medium text-slate-400">đơn thành công</span>
+            </div>
+            <span className="text-sm font-bold text-slate-900 dark:text-white">
+              {formatVND(totalPaidRevenue)}
+            </span>
+          </div>
 
-        <Card className="p-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs">
-          <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">Gói Mặc Định Miễn Phí</div>
-          <div className="text-2xl font-bold text-slate-900 dark:text-white mt-1">{freeCount} gói</div>
-          <p className="text-[11px] text-slate-400 mt-1">
-            Tự động cấp 9 Tia Sáng ✨ mỗi ngày cho học sinh mới
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            {topSellingPkg && topSellingPkg.soldCount > 0 ? (
+              <>
+                Bán chạy nhất: <strong className="text-[#007D99] dark:text-[#00B8DD]">{topSellingPkg.name}</strong> ({topSellingPkg.soldCount} lượt)
+              </>
+            ) : (
+              'Chưa có đơn hàng thanh toán thành công'
+            )}
           </p>
         </Card>
       </div>
