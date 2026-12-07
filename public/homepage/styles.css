@@ -9502,87 +9502,39 @@ html[data-theme="dark"] .news-visual {
 
 
 /* ==========================================================================
-   HOMEPAGE PERFORMANCE ENGINE: TARGETED VIEWPORT ANIMATION GATE & CONTAINMENT
-   Pauses off-screen & hidden-tab infinite CSS animations WITHOUT universal *
-   selectors (zero scroll-boundary Blink style-recalc spikes; 100% identical UX)
+   HOMEPAGE PERFORMANCE ENGINE: CONTAINMENT & NO-WAAPI FALLBACK GATE
+   Modern browsers pause off-screen, hidden-tab, and active-scroll infinite
+   animations strictly via WAAPI in initLoopAnimationGovernor() — NEVER by
+   toggling CSS animation-play-state (which per W3C CSS Animations 2 forces
+   play() on return and resurrects WAAPI-paused off-screen loops!).
    ========================================================================== */
-#schoolify-homepage-root .is-offscreen .glider-body-float,
-#schoolify-homepage-root .is-offscreen .scroll-marquee__track,
-#schoolify-homepage-root .is-offscreen .ori-intro-wind line,
-#schoolify-homepage-root .is-offscreen .iso-wind-line,
-#schoolify-homepage-root .is-offscreen .iso-express-runner,
-#schoolify-homepage-root .is-offscreen .iso-plane-body,
-#schoolify-homepage-root .is-offscreen .iso-contrails path,
-#schoolify-homepage-root .is-offscreen .iso-sonic-ring,
-#schoolify-homepage-root .is-offscreen .hp-plan__aura,
-#schoolify-homepage-root .is-offscreen .hp-plan__ring,
-#schoolify-homepage-root .is-offscreen .hp-plan__fig,
-#schoolify-homepage-root .is-offscreen .hp-plan__ground,
-#schoolify-homepage-root .is-offscreen .hp-tw,
-#schoolify-homepage-root .is-offscreen .hp-trail,
-#schoolify-homepage-root .is-offscreen .hp-rk-plane,
-#schoolify-homepage-root .is-offscreen .hp-rk-sprout,
-#schoolify-homepage-root .is-offscreen .hp-rs-rocket,
-#schoolify-homepage-root .is-offscreen .hp-rs-flame,
-#schoolify-homepage-root .is-offscreen .hp-puff,
-#schoolify-homepage-root .is-offscreen .hp-sp,
-#schoolify-homepage-root .is-offscreen .hp-badge-pulse,
-#schoolify-homepage-root .is-offscreen .hp-vip-cap,
-#schoolify-homepage-root .is-offscreen .hp-tassel,
-#schoolify-homepage-root .is-offscreen .hp-halo,
-#schoolify-homepage-root .is-offscreen .hp-gem,
-#schoolify-homepage-root .is-offscreen .closing-cta__glow--1,
-#schoolify-homepage-root .is-offscreen .closing-cta__glow--2,
-#schoolify-homepage-root .is-offscreen .closing-cta__light-beam,
-#schoolify-homepage-root .is-offscreen .closing-cta__beacon,
-#schoolify-homepage-root .is-offscreen .closing-cta__spark-btn .btn-shimmer,
-#schoolify-homepage-root .is-offscreen .cyl-avatar-ring,
-#schoolify-homepage-root .is-offscreen .cyl-magic-track-inner,
-#schoolify-homepage-root .is-offscreen .cyl-magic-rotator,
-#schoolify-homepage-root .is-offscreen .cyl-magic-glyph,
-#schoolify-homepage-root .is-offscreen .glider-flight-podium--1,
-#schoolify-homepage-root .is-offscreen .glider-flight-podium--2,
-#schoolify-homepage-root .is-offscreen .glider-flight-podium--3,
-#schoolify-homepage-root.is-tab-hidden .hero-glider-svg,
-#schoolify-homepage-root.is-tab-hidden .glider-body-float,
-#schoolify-homepage-root.is-tab-hidden .scroll-marquee__track,
-#schoolify-homepage-root.is-tab-hidden .ori-intro-wind line,
-#schoolify-homepage-root.is-tab-hidden .iso-wind-line,
-#schoolify-homepage-root.is-tab-hidden .iso-express-runner,
-#schoolify-homepage-root.is-tab-hidden .iso-glider-svg,
-#schoolify-homepage-root.is-tab-hidden .iso-sonic-ring-el,
-#schoolify-homepage-root.is-tab-hidden .iso-plane-body,
-#schoolify-homepage-root.is-tab-hidden .iso-contrails path,
-#schoolify-homepage-root.is-tab-hidden .iso-sonic-ring,
-#schoolify-homepage-root.is-tab-hidden .hp-plan__aura,
-#schoolify-homepage-root.is-tab-hidden .hp-plan__ring,
-#schoolify-homepage-root.is-tab-hidden .hp-plan__fig,
-#schoolify-homepage-root.is-tab-hidden .hp-plan__ground,
-#schoolify-homepage-root.is-tab-hidden .hp-tw,
-#schoolify-homepage-root.is-tab-hidden .hp-trail,
-#schoolify-homepage-root.is-tab-hidden .hp-rk-plane,
-#schoolify-homepage-root.is-tab-hidden .hp-rk-sprout,
-#schoolify-homepage-root.is-tab-hidden .hp-rs-rocket,
-#schoolify-homepage-root.is-tab-hidden .hp-rs-flame,
-#schoolify-homepage-root.is-tab-hidden .hp-puff,
-#schoolify-homepage-root.is-tab-hidden .hp-sp,
-#schoolify-homepage-root.is-tab-hidden .hp-badge-pulse,
-#schoolify-homepage-root.is-tab-hidden .hp-vip-cap,
-#schoolify-homepage-root.is-tab-hidden .hp-tassel,
-#schoolify-homepage-root.is-tab-hidden .hp-halo,
-#schoolify-homepage-root.is-tab-hidden .hp-gem,
-#schoolify-homepage-root.is-tab-hidden .closing-cta__glow--1,
-#schoolify-homepage-root.is-tab-hidden .closing-cta__glow--2,
-#schoolify-homepage-root.is-tab-hidden .closing-cta__light-beam,
-#schoolify-homepage-root.is-tab-hidden .closing-cta__beacon,
-#schoolify-homepage-root.is-tab-hidden .closing-cta__spark-btn .btn-shimmer,
-#schoolify-homepage-root.is-tab-hidden .cyl-avatar-ring,
-#schoolify-homepage-root.is-tab-hidden .cyl-magic-track-inner,
-#schoolify-homepage-root.is-tab-hidden .cyl-magic-rotator,
-#schoolify-homepage-root.is-tab-hidden .cyl-magic-glyph,
-#schoolify-homepage-root.is-tab-hidden .glider-flight-podium--1,
-#schoolify-homepage-root.is-tab-hidden .glider-flight-podium--2,
-#schoolify-homepage-root.is-tab-hidden .glider-flight-podium--3 {
+#schoolify-homepage-root.is-tab-hidden-fallback .hero-glider-svg,
+#schoolify-homepage-root.is-tab-hidden-fallback .glider-body-float,
+#schoolify-homepage-root.is-tab-hidden-fallback .scroll-marquee__track,
+#schoolify-homepage-root.is-tab-hidden-fallback .ori-intro-wind line,
+#schoolify-homepage-root.is-tab-hidden-fallback .iso-wind-line,
+#schoolify-homepage-root.is-tab-hidden-fallback .iso-express-runner,
+#schoolify-homepage-root.is-tab-hidden-fallback .iso-glider-svg,
+#schoolify-homepage-root.is-tab-hidden-fallback .iso-sonic-ring-el,
+#schoolify-homepage-root.is-tab-hidden-fallback .iso-plane-body,
+#schoolify-homepage-root.is-tab-hidden-fallback .iso-contrails path,
+#schoolify-homepage-root.is-tab-hidden-fallback .iso-sonic-ring,
+#schoolify-homepage-root.is-tab-hidden-fallback .hp-plan__aura,
+#schoolify-homepage-root.is-tab-hidden-fallback .hp-plan__ring,
+#schoolify-homepage-root.is-tab-hidden-fallback .hp-plan__fig,
+#schoolify-homepage-root.is-tab-hidden-fallback .hp-plan__ground,
+#schoolify-homepage-root.is-tab-hidden-fallback .closing-cta__glow--1,
+#schoolify-homepage-root.is-tab-hidden-fallback .closing-cta__glow--2,
+#schoolify-homepage-root.is-tab-hidden-fallback .closing-cta__light-beam,
+#schoolify-homepage-root.is-tab-hidden-fallback .closing-cta__beacon,
+#schoolify-homepage-root.is-tab-hidden-fallback .closing-cta__spark-btn .btn-shimmer,
+#schoolify-homepage-root.is-tab-hidden-fallback .cyl-avatar-ring,
+#schoolify-homepage-root.is-tab-hidden-fallback .cyl-magic-track-inner,
+#schoolify-homepage-root.is-tab-hidden-fallback .cyl-magic-rotator,
+#schoolify-homepage-root.is-tab-hidden-fallback .cyl-magic-glyph,
+#schoolify-homepage-root.is-tab-hidden-fallback .glider-flight-podium--1,
+#schoolify-homepage-root.is-tab-hidden-fallback .glider-flight-podium--2,
+#schoolify-homepage-root.is-tab-hidden-fallback .glider-flight-podium--3 {
   animation-play-state: paused !important;
 }
 
@@ -9590,31 +9542,6 @@ html[data-theme="dark"] .news-visual {
 .ck-loader.is-done * {
   animation: none !important;
   will-change: auto !important;
-}
-
-/* Pause tiny CPU-rasterized SVG sub-element ambient twinkles ONLY while actively gliding between sections
-   (resumes immediately upon landing or manual browsing — keeps scrolling 100% jitter-free!) */
-html[data-auto-scrolling="true"] #schoolify-homepage-root .hp-tw,
-html[data-auto-scrolling="true"] #schoolify-homepage-root .hp-trail,
-html[data-auto-scrolling="true"] #schoolify-homepage-root .hp-rk-plane,
-html[data-auto-scrolling="true"] #schoolify-homepage-root .hp-rk-sprout,
-html[data-auto-scrolling="true"] #schoolify-homepage-root .hp-rs-rocket,
-html[data-auto-scrolling="true"] #schoolify-homepage-root .hp-rs-flame,
-html[data-auto-scrolling="true"] #schoolify-homepage-root .hp-puff,
-html[data-auto-scrolling="true"] #schoolify-homepage-root .hp-sp,
-html[data-auto-scrolling="true"] #schoolify-homepage-root .hp-badge-pulse,
-html[data-auto-scrolling="true"] #schoolify-homepage-root .hp-vip-cap,
-html[data-auto-scrolling="true"] #schoolify-homepage-root .hp-tassel,
-html[data-auto-scrolling="true"] #schoolify-homepage-root .hp-halo,
-html[data-auto-scrolling="true"] #schoolify-homepage-root .hp-gem,
-html[data-auto-scrolling="true"] #schoolify-homepage-root .cyl-avatar-ring,
-html[data-auto-scrolling="true"] #schoolify-homepage-root .cyl-magic-track-inner,
-html[data-auto-scrolling="true"] #schoolify-homepage-root .cyl-magic-rotator,
-html[data-auto-scrolling="true"] #schoolify-homepage-root .closing-cta__glow--1,
-html[data-auto-scrolling="true"] #schoolify-homepage-root .closing-cta__glow--2,
-html[data-auto-scrolling="true"] #schoolify-homepage-root .closing-cta__light-beam,
-html[data-auto-scrolling="true"] #schoolify-homepage-root .closing-cta__spark-btn .btn-shimmer {
-  animation-play-state: paused !important;
 }
 
 #chuyen-dich,

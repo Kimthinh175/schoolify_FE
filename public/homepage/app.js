@@ -455,7 +455,7 @@
       if (scrollPauseTimer) clearTimeout(scrollPauseTimer);
       scrollPauseTimer = setTimeout(() => {
         isUserScrolling = false;
-        if (isHeroVisible && !rafId && !prefersReducedMotion) {
+        if (isHeroVisible && !document.hidden && !window.__hpScrolling && !rafId && !prefersReducedMotion) {
           lastTime = performance.now();
           rafId = requestAnimationFrame(render);
           activeCanvasRaf = rafId;
@@ -699,7 +699,14 @@
         cancelAnimationFrame(rafId);
         rafId = null;
         activeCanvasRaf = null;
-      } else if (!document.hidden && isHeroVisible && !rafId && !prefersReducedMotion) {
+      } else if (
+        !document.hidden &&
+        isHeroVisible &&
+        !isUserScrolling &&
+        !window.__hpScrolling &&
+        !rafId &&
+        !prefersReducedMotion
+      ) {
         lastTime = performance.now();
         rafId = requestAnimationFrame(render);
         activeCanvasRaf = rafId;
@@ -713,7 +720,14 @@
         (entries) => {
           entries.forEach((entry) => {
             isHeroVisible = entry.isIntersecting;
-            if (isHeroVisible && !document.hidden && !rafId && !prefersReducedMotion) {
+            if (
+              isHeroVisible &&
+              !document.hidden &&
+              !isUserScrolling &&
+              !window.__hpScrolling &&
+              !rafId &&
+              !prefersReducedMotion
+            ) {
               lastTime = performance.now();
               rafId = requestAnimationFrame(render);
               activeCanvasRaf = rafId;
@@ -732,7 +746,6 @@
     addCleanup(() => {
       if (heroObserver) heroObserver.disconnect();
       document.removeEventListener('visibilitychange', onHeroVisChange);
-      window.removeEventListener('scroll', onScrollPause);
       heroSection.removeEventListener('pointermove', onPointerMove);
       heroSection.removeEventListener('pointerleave', onPointerLeave);
       heroSection.removeEventListener('click', onClick);
@@ -799,9 +812,11 @@
     if (menuCloseBtn) menuCloseBtn.addEventListener('click', () => setDrawer(false));
     if (menuBackdrop) menuBackdrop.addEventListener('click', () => setDrawer(false));
 
-    window.addEventListener('keydown', (e) => {
+    const onDrawerEscKey = (e) => {
       if (e.key === 'Escape') setDrawer(false);
-    });
+    };
+    window.addEventListener('keydown', onDrawerEscKey);
+    addCleanup(() => window.removeEventListener('keydown', onDrawerEscKey));
 
     document.querySelectorAll('a[href^="#"]').forEach((anchor) => {
       anchor.addEventListener('click', (e) => {
@@ -1232,6 +1247,10 @@
     const gsap = window.gsap;
     const ScrollTrigger = window.ScrollTrigger;
     gsap.registerPlugin(ScrollTrigger);
+    // Prevent catch-up lag spikes when returning to a long-backgrounded tab
+    if (gsap.ticker && typeof gsap.ticker.lagSmoothing === 'function') {
+      gsap.ticker.lagSmoothing(500, 33);
+    }
     // Perf: skip callbacks of triggers that are jumped over during fast scrolls
     ScrollTrigger.config({ limitCallbacks: true, ignoreMobileResize: true });
 
@@ -3795,7 +3814,7 @@
       }).catch(() => {});
     }
 
-    let lastT = 0, animFrames = 0, slowFrames = 0, miniTickParity = 0;
+    let lastT = 0, animFrames = 0, slowFrames = 0, miniTickParity = 0, lastVisReturn = 0;
     let oriRaf = 0, oriDisposed = false;
     let gliderFlightState = 'idle', gliderFlightStart = 0, gliderLastKey = '';
     const ensureOriRaf = () => {
@@ -3949,14 +3968,18 @@
       }
 
       if (drewSheet) {
-        animFrames++; if (dt > 0.026) slowFrames++;
-        if (animFrames >= 40) {
-          if (slowFrames >= 7 && drewSheet.q > 0.55) {
-            drewSheet.q = Math.max(0.55, drewSheet.q * 0.82);
-            drewSheet.resize();
-            drewSheet.last = NaN;
+        // Ignore slow frames during active scroll or within 2s after returning from a background tab
+        // (Chromium may reallocate evicted GPU canvas surfaces on wake — never degrade quality or thrash resize())
+        if (!window.__hpScrolling && now - lastVisReturn > 2000) {
+          animFrames++; if (dt > 0.026) slowFrames++;
+          if (animFrames >= 40) {
+            if (slowFrames >= 7 && drewSheet.q > 0.55) {
+              drewSheet.q = Math.max(0.55, drewSheet.q * 0.82);
+              drewSheet.resize();
+              drewSheet.last = NaN;
+            }
+            animFrames = 0; slowFrames = 0;
           }
-          animFrames = 0; slowFrames = 0;
         }
       }
       oriRaf = requestAnimationFrame(frame);
@@ -3995,11 +4018,16 @@
 
     const onOriVisibility = () => {
       if (document.hidden) {
+        lastT = 0;
         if (oriRaf) {
           cancelAnimationFrame(oriRaf);
           oriRaf = 0;
         }
       } else {
+        lastVisReturn = performance.now();
+        lastT = 0;
+        animFrames = 0;
+        slowFrames = 0;
         ensureOriRaf();
       }
     };
@@ -4601,17 +4629,20 @@
     let glideRaf = 0;
     let glideLiveSamples = [];
     let glideFastStreak = 0;
+    let glideSlowStreak = 0;
     let scrollTriggerMaxY = 0;
 
-    // Calibrate true hardware refresh rate (60/75/90/120/144/165/180/240Hz) immediately AND
-    // self-heal from live VSync timestamps during glide so clicking Auto-Scroll right after Ctrl+F5
-    // NEVER gets stuck on hardcoded 60Hz or clamps high-Hz frames!
+    // Calibrate true hardware refresh rate (30/60/75/90/120/144/165/180/240Hz) immediately AND
+    // self-heal bidirectionally from live VSync timestamps during glide so clicking Auto-Scroll
+    // right after Ctrl+F5 OR after returning from a long-backgrounded/power-throttled tab NEVER
+    // gets stuck on a stale Hz!
     let displayHz = 60;
     let nominalDt = 1 / 60;
     let hzCalibrated = false;
     let calRaf = 0;
     let calRecheckTimer = 0;
-    const STD_HZ = [60, 75, 90, 120, 144, 165, 180, 240];
+    let visRecalTimer = 0;
+    const STD_HZ = [30, 60, 75, 90, 120, 144, 165, 180, 240];
 
     const snapSpeedToHz = (speedPx) => {
       const stepCss = Math.max(1, Math.round(speedPx / displayHz));
@@ -4622,7 +4653,7 @@
       const sorted = rawSamples.slice().sort((a, b) => a - b);
       const fastMs = sorted[Math.floor(sorted.length * 0.25)] || 16.667;
       const rawHz = 1000 / fastMs;
-      let best = Math.max(60, Math.min(240, Math.round(rawHz)));
+      let best = Math.max(30, Math.min(240, Math.round(rawHz)));
       for (let i = 0; i < STD_HZ.length; i++) {
         if (Math.abs(rawHz - STD_HZ[i]) / STD_HZ[i] < 0.08) {
           best = STD_HZ[i];
@@ -4648,7 +4679,7 @@
     };
 
     const runHzCalibration = (targetSamples) => {
-      if (!isHomepageActive) return;
+      if (!isHomepageActive || document.hidden) return;
       if (calRaf) {
         cancelAnimationFrame(calRaf);
         calRaf = 0;
@@ -4657,10 +4688,10 @@
       let prev = 0;
       const sample = (now) => {
         calRaf = 0;
-        if (!isHomepageActive) return;
+        if (!isHomepageActive || document.hidden) return;
         if (prev > 0) {
           const d = now - prev;
-          if (d >= 3.5 && d <= 22) samples.push(d);
+          if (d >= 3.5 && d <= 38) samples.push(d);
         }
         prev = now;
         if (samples.length < targetSamples) {
@@ -4710,9 +4741,10 @@
       const rawMs = glideLastVsync ? vsyncNow - glideLastVsync : 0;
       glideLastVsync = vsyncNow;
 
-      // Live VSync self-calibration: handles instant Auto-Scroll clicks right after Ctrl+F5
-      // AND auto-corrects upward if startup frame drops under-estimated a 120/144/165Hz monitor.
-      if (rawMs >= 3.5 && rawMs <= 22) {
+      // Bidirectional live VSync self-calibration: handles instant Auto-Scroll clicks right after Ctrl+F5,
+      // recovers upward if startup frame drops under-estimated a 120/144/165Hz monitor, AND adapts downward
+      // if DWM / Chrome power saver lowers effective VSync cadence after backgrounding/idle.
+      if (rawMs >= 3.5 && rawMs <= 38) {
         if (!hzCalibrated) {
           glideLiveSamples.push(rawMs);
           if (glideLiveSamples.length >= 6) {
@@ -4720,6 +4752,8 @@
             glideLiveSamples.length = 0;
           }
         } else if (rawMs < nominalDt * 1000 * 0.72) {
+          glideSlowStreak = 0;
+          if (glideFastStreak === 0) glideLiveSamples.length = 0;
           glideFastStreak++;
           glideLiveSamples.push(rawMs);
           if (glideFastStreak >= 4) {
@@ -4727,8 +4761,19 @@
             glideFastStreak = 0;
             glideLiveSamples.length = 0;
           }
+        } else if (rawMs > nominalDt * 1000 * 1.38) {
+          glideFastStreak = 0;
+          if (glideSlowStreak === 0) glideLiveSamples.length = 0;
+          glideSlowStreak++;
+          glideLiveSamples.push(rawMs);
+          if (glideSlowStreak >= 6) {
+            applyDetectedHz(detectHzFromSamples(glideLiveSamples));
+            glideSlowStreak = 0;
+            glideLiveSamples.length = 0;
+          }
         } else {
           glideFastStreak = 0;
+          glideSlowStreak = 0;
           if (glideLiveSamples.length) glideLiveSamples.length = 0;
         }
       }
@@ -4736,12 +4781,13 @@
       const rawDt = rawMs > 0 ? rawMs / 1000 : nominalDt;
       // Before Hz locks, trust the raw hardware VSync timestamp directly (never clamp 144/165Hz up to 8.33ms!).
       // Once locked, snap normal VSync ticks to exact nominalDt for identical integer px/frame steps,
-      // and clamp dropped-frame catch-up to <= 20ms so a GPU hiccup never teleports.
+      // and clamp dropped-frame catch-up cleanly so a GPU hiccup never teleports.
+      const maxCatchupDt = Math.max(0.022, nominalDt * 1.35);
       const dt = !hzCalibrated
-        ? Math.min(0.02, Math.max(0.0035, rawDt))
+        ? Math.min(0.036, Math.max(0.0035, rawDt))
         : rawDt >= nominalDt * 0.65 && rawDt <= nominalDt * 1.35
           ? nominalDt
-          : Math.min(0.02, Math.max(nominalDt * 0.5, rawDt));
+          : Math.min(maxCatchupDt, Math.max(nominalDt * 0.5, rawDt));
 
       const delta = glideTargetY - glideCurY;
       const rem = Math.abs(delta);
@@ -4824,6 +4870,7 @@
       }
 
       detachGlideLoop();
+      if (typeof window.__hpPauseForScroll === 'function') window.__hpPauseForScroll();
       refreshScrollTriggerBound();
       glideActive = true;
       glideCurY = getScrollY();
@@ -4835,6 +4882,7 @@
       glideLastWrittenY = Math.round(glideCurY);
       glideLiveSamples.length = 0;
       glideFastStreak = 0;
+      glideSlowStreak = 0;
       glideOnDone = onDone || null;
       glideRaf = requestAnimationFrame(glideTick);
     };
@@ -5239,9 +5287,40 @@
     window.addEventListener('pointerdown', onUserInput, { passive: true });
     window.addEventListener('keydown', onKeyInput);
     const unsubDockScroll = subscribeScrollFrame(onScroll);
+    const onDockVisibilityChange = () => {
+      if (!isHomepageActive) return;
+      if (document.hidden) {
+        if (visRecalTimer) {
+          clearTimeout(visRecalTimer);
+          visRecalTimer = 0;
+        }
+        if (calRaf) {
+          cancelAnimationFrame(calRaf);
+          calRaf = 0;
+        }
+        if (stepActive) stopStep();
+        if (autoActive) stopAuto(false, true);
+        cancelActiveGlide();
+      } else {
+        glideLastVsync = 0;
+        glideFastStreak = 0;
+        glideSlowStreak = 0;
+        glideLiveSamples.length = 0;
+        recalcMaxScroll();
+        refreshScrollTriggerBound();
+        if (visRecalTimer) clearTimeout(visRecalTimer);
+        // Let Chromium compositor finish waking the tab, then re-lock true hardware VSync Hz
+        visRecalTimer = setTimeout(() => {
+          visRecalTimer = 0;
+          if (!isHomepageActive || document.hidden || glideActive) return;
+          runHzCalibration(8);
+        }, 180);
+      }
+    };
+    document.addEventListener('visibilitychange', onDockVisibilityChange);
     window.addEventListener('resize', onDockResize, { passive: true });
     const dockTimer = setInterval(() => {
-      if (!autoActive && !stepActive) checkChatState();
+      if (!document.hidden && !autoActive && !stepActive) checkChatState();
     }, 500);
 
     onScroll();
@@ -5249,7 +5328,9 @@
 
     addCleanup(() => {
       clearTimeout(calRecheckTimer);
+      clearTimeout(visRecalTimer);
       if (calRaf) cancelAnimationFrame(calRaf);
+      document.removeEventListener('visibilitychange', onDockVisibilityChange);
       stopStep();
       stopAuto(false, true);
       cancelActiveGlide();
@@ -6159,29 +6240,39 @@
   }
 
   // =========================================================================
-  // VIEWPORT ANIMATION GATE (HIDDEN TAB PAUSE — OFF-SCREEN HANDLED BY WAAPI)
+  // VIEWPORT ANIMATION GATE (NO-WAAPI FALLBACK ONLY)
+  // Modern browsers manage hidden-tab + off-screen + scroll pausing strictly
+  // via WAAPI in initLoopAnimationGovernor() so CSS animation-play-state NEVER
+  // transitions paused -> running and resurrects WAAPI-paused off-screen loops!
   // =========================================================================
   function initViewportAnimationGate() {
     const rootEl = document.getElementById('schoolify-homepage-root');
     if (!rootEl) return;
+    if (typeof rootEl.getAnimations === 'function') {
+      rootEl.classList.remove('is-tab-hidden', 'is-tab-hidden-fallback');
+      return;
+    }
 
     const onVisChange = () => {
-      rootEl.classList.toggle('is-tab-hidden', Boolean(document.hidden));
+      rootEl.classList.toggle('is-tab-hidden-fallback', Boolean(document.hidden));
     };
     onVisChange();
     document.addEventListener('visibilitychange', onVisChange);
 
     addCleanup(() => {
       document.removeEventListener('visibilitychange', onVisChange);
-      rootEl.classList.remove('is-tab-hidden');
+      rootEl.classList.remove('is-tab-hidden-fallback');
     });
   }
 
   // =========================================================================
-  // PERF: DECORATIVE LOOP-ANIMATION GOVERNOR (Cached Web Animations API)
+  // PERF: DECORATIVE LOOP-ANIMATION GOVERNOR (Single-Source WAAPI Controller)
   // Caches infinite CSS Animation handles per section ONCE (never calls
   // getAnimations() inside scroll handlers, avoiding forced style/layout).
-  // Pauses loops in off-screen sections AND during active scrolling.
+  // Authoritatively pauses loops when:
+  //   1. Section is off-screen
+  //   2. Tab is hidden (pure WAAPI pause — zero CSS play-state resurrection!)
+  //   3. User or Auto-Scroll is actively scrolling (pauses ALL sections)
   // =========================================================================
   function initLoopAnimationGovernor() {
     const rootEl = document.getElementById('schoolify-homepage-root');
@@ -6210,6 +6301,8 @@
     const pausedByUs = new WeakSet();
     let scrolling = false;
     let idleTimer = 0;
+    let visSyncRaf = 0;
+    let visSyncTimer = 0;
 
     const isLoop = (a) => {
       try {
@@ -6250,16 +6343,26 @@
         }
       }
     };
+    const pauseAll = () => {
+      for (let i = 0; i < sections.length; i++) {
+        pauseEl(sections[i]);
+      }
+    };
 
     // Scan immediately on next rAF (no 550ms blind spot on Ctrl+F5!) + confirmation pass at 600ms
     let scannedOnce = false;
     const scanAll = () => {
       if (!isHomepageActive) return;
       scannedOnce = true;
+      const hidden = Boolean(document.hidden);
       for (let i = 0; i < sections.length; i++) {
         const s = sections[i];
         scanSection(s);
-        if (!visible.has(s) || scrolling) pauseEl(s);
+        if (hidden || scrolling || !visible.has(s)) {
+          pauseEl(s);
+        } else {
+          resumeEl(s);
+        }
       }
     };
     const initScanRaf = requestAnimationFrame(scanAll);
@@ -6269,11 +6372,12 @@
     if ('IntersectionObserver' in window && sections.length) {
       io = new IntersectionObserver(
         (entries) => {
+          const hidden = Boolean(document.hidden);
           for (let i = 0; i < entries.length; i++) {
             const el = entries[i].target;
             if (entries[i].isIntersecting) {
               visible.add(el);
-              if (!scrolling) resumeEl(el);
+              if (!scrolling && !hidden) resumeEl(el);
               else pauseEl(el);
             } else {
               visible.delete(el);
@@ -6286,13 +6390,55 @@
       sections.forEach((el) => io.observe(el));
     }
 
-    // Pause visible loops ONCE when scrolling starts, and wait 650ms of idle before resuming
+    // Pure WAAPI tab visibility gate: never touches CSS animation-play-state, and re-enforces
+    // off-screen pauses on tab return so returning after long idle behaves identically to a fresh tab!
+    const onGovVisChange = () => {
+      if (!isHomepageActive) return;
+      if (visSyncRaf) {
+        cancelAnimationFrame(visSyncRaf);
+        visSyncRaf = 0;
+      }
+      if (visSyncTimer) {
+        clearTimeout(visSyncTimer);
+        visSyncTimer = 0;
+      }
+      if (document.hidden) {
+        pauseAll();
+        return;
+      }
+      visSyncRaf = requestAnimationFrame(() => {
+        visSyncRaf = 0;
+        if (!isHomepageActive || document.hidden) return;
+        if (scrolling) {
+          pauseAll();
+          runWhenNotScrolling(scanAll);
+        } else {
+          scanAll();
+        }
+      });
+      visSyncTimer = setTimeout(() => {
+        visSyncTimer = 0;
+        if (!isHomepageActive || document.hidden) return;
+        runWhenNotScrolling(scanAll);
+      }, 350);
+    };
+    document.addEventListener('visibilitychange', onGovVisChange);
+
+    // Pause ALL sections' loops ONCE when scrolling starts, and wait 650ms of idle before resuming
     // (longer than normal 200-400ms mouse-wheel cadence so it NEVER thrashes pause/play on wheel notches!)
     const endScroll = () => {
       idleTimer = 0;
       scrolling = false;
       window.__hpScrolling = false;
-      visible.forEach(resumeEl);
+      if (!document.hidden) {
+        for (let i = 0; i < sections.length; i++) {
+          const s = sections[i];
+          if (visible.has(s)) resumeEl(s);
+          else pauseEl(s);
+        }
+      } else {
+        pauseAll();
+      }
       flushIdleDeferredTasks();
     };
     const onScroll = () => {
@@ -6300,7 +6446,7 @@
       if (!scrolling) {
         scrolling = true;
         window.__hpScrolling = true;
-        visible.forEach(pauseEl);
+        pauseAll();
       }
       if (idleTimer) clearTimeout(idleTimer);
       idleTimer = setTimeout(endScroll, 650);
@@ -6318,6 +6464,9 @@
     addCleanup(() => {
       cancelAnimationFrame(initScanRaf);
       clearTimeout(initScanTimer);
+      if (visSyncRaf) cancelAnimationFrame(visSyncRaf);
+      if (visSyncTimer) clearTimeout(visSyncTimer);
+      document.removeEventListener('visibilitychange', onGovVisChange);
       unsubGovScroll();
       if (idleTimer) clearTimeout(idleTimer);
       if (io) io.disconnect();

@@ -1050,6 +1050,15 @@ export async function POST(
         message: 'Đã mở khóa chương thành công (Local Demo)',
       });
     }
+    if (subPath === 'points/start-exam' || subPath === 'points/settle-submission') {
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'Không thể kết nối máy chủ tính điểm Tia Sáng / Ngọc Tri Thức lúc này.',
+        },
+        { status: 503 }
+      );
+    }
     return NextResponse.json(
       {
         success: false,

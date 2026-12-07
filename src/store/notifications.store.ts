@@ -33,9 +33,49 @@ export interface AppNotificationItem {
   is_read?: boolean;
 }
 
+export interface NotificationReportPayload {
+  notificationId: string;
+  notificationTitle: string;
+  notificationMessage?: string;
+  notificationCategory?: NotificationCategory;
+  issueType: string;
+  details: string;
+}
+
 const STORAGE_KEY = 'schoolify_notifications_v1';
 const ADMIN_STORAGE_KEY = 'schoolify_admin_notifications_v1';
+const MUTED_CATEGORIES_PREFIX = 'schoolify_notif_muted_v1_';
 const MAX_ITEMS = 50;
+
+export const NOTIFICATION_CATEGORY_META: Record<
+  NotificationCategory,
+  { label: string; muteLabel: string; badgeClass: string; defaultLink: string }
+> = {
+  LEARNING: {
+    label: 'Học tập & Lộ trình',
+    muteLabel: 'Tắt thông báo về Học tập & Lộ trình',
+    badgeClass: 'bg-[#00B8DD]/10 text-[#007D99] dark:text-[#5CE1FF]',
+    defaultLink: '/student/practice',
+  },
+  REWARD: {
+    label: 'Điểm & Đổi thưởng',
+    muteLabel: 'Tắt thông báo về Điểm thưởng & Đổi quà',
+    badgeClass: 'bg-amber-500/12 text-amber-700 dark:text-amber-300',
+    defaultLink: '/student/rewards',
+  },
+  COMMUNITY: {
+    label: 'Diễn đàn & Hỏi đáp',
+    muteLabel: 'Tắt thông báo về Diễn đàn & Hỏi đáp',
+    badgeClass: 'bg-indigo-500/12 text-indigo-700 dark:text-indigo-300',
+    defaultLink: '/forum',
+  },
+  SYSTEM: {
+    label: 'Hệ thống',
+    muteLabel: 'Tắt thông báo về Hệ thống & Tài khoản',
+    badgeClass: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400',
+    defaultLink: '/student',
+  },
+};
 
 export function isAdminOnlyNotification(item: {
   id?: string;
@@ -112,6 +152,46 @@ export function inferNotificationCategory(item: {
   link?: string;
 }): NotificationCategory {
   const combined = `${item.rawType || ''} ${item.title || ''} ${item.message || ''} ${item.link || ''}`.toLowerCase();
+  // Ưu tiên phân loại kết quả bài thi / bài khắc phục vào Học tập & Lộ trình
+  if (
+    /đạt\s*\d+(\.\d+)?\s*\/\s*10/.test(combined) ||
+    combined.includes('câu đúng') ||
+    combined.includes('bài khắc phục') ||
+    combined.includes('khắc phục') ||
+    combined.includes('kết quả bài thi') ||
+    combined.includes('bài thi đạt') ||
+    combined.includes('chấm bài') ||
+    combined.includes('phòng thi')
+  ) {
+    return 'LEARNING';
+  }
+  if (
+    combined.includes('thành tựu') ||
+    combined.includes('huy hiệu') ||
+    combined.includes('danh hiệu') ||
+    combined.includes('đổi quà') ||
+    combined.includes('voucher') ||
+    combined.includes('túi đồ') ||
+    combined.includes('mùa giải') ||
+    combined.includes('xếp hạng') ||
+    combined.includes('đua top') ||
+    combined.includes('achievements') ||
+    combined.includes('inventory')
+  ) {
+    return 'REWARD';
+  }
+  if (
+    combined.includes('lộ trình') ||
+    combined.includes('luyện tập') ||
+    combined.includes('luyện thi') ||
+    combined.includes('lỗ hổng') ||
+    combined.includes('chuyên đề') ||
+    combined.includes('năng lực') ||
+    combined.includes('practice') ||
+    combined.includes('exam')
+  ) {
+    return 'LEARNING';
+  }
   if (
     combined.includes('forum') ||
     combined.includes('diễn đàn') ||
@@ -124,29 +204,86 @@ export function inferNotificationCategory(item: {
     combined.includes('tia sáng') ||
     combined.includes('ngọc') ||
     combined.includes('điểm danh') ||
-    combined.includes('thành tựu') ||
-    combined.includes('danh hiệu') ||
-    combined.includes('đổi quà') ||
-    combined.includes('mùa giải') ||
-    combined.includes('xếp hạng') ||
-    combined.includes('rewards') ||
-    combined.includes('achievements')
+    combined.includes('rewards')
   ) {
     return 'REWARD';
   }
-  if (
-    combined.includes('đề thi') ||
-    combined.includes('lộ trình') ||
-    combined.includes('luyện') ||
-    combined.includes('chấm bài') ||
-    combined.includes('lỗ hổng') ||
-    combined.includes('chuyên đề') ||
-    combined.includes('practice') ||
-    combined.includes('exam')
-  ) {
-    return 'LEARNING';
-  }
   return 'SYSTEM';
+}
+
+export function resolveNotificationLink(
+  item: Pick<AppNotificationItem, 'link' | 'title' | 'message' | 'description' | 'category' | 'rawType'>,
+  isAdmin = false
+): string {
+  const text = `${item.title || ''} ${item.message || ''} ${item.description || ''} ${item.rawType || ''}`.toLowerCase();
+  const explicitLink = item.link?.trim();
+
+  const isExamScoreNotification =
+    /đạt\s*\d+(\.\d+)?\s*\/\s*10/.test(text) ||
+    text.includes('câu đúng') ||
+    text.includes('kết quả bài thi') ||
+    text.includes('bài thi đạt') ||
+    text.includes('chấm bài');
+
+  if (explicitLink && explicitLink.startsWith('/')) {
+    if (isExamScoreNotification && (explicitLink === '/student/rewards' || explicitLink === '/student')) {
+      return '/student/exams';
+    }
+    return explicitLink;
+  }
+
+  if (isExamScoreNotification || text.includes('lịch sử luyện đề')) {
+    return '/student/exams';
+  }
+  if (text.includes('thành tựu') || text.includes('huy hiệu') || text.includes('danh hiệu')) {
+    return '/student/achievements';
+  }
+  if (text.includes('bảng xếp hạng') || text.includes('mùa giải') || text.includes('đua top')) {
+    return '/leaderboard';
+  }
+  if (text.includes('túi đồ') || text.includes('voucher') || text.includes('đổi quà')) {
+    return '/student/inventory';
+  }
+  if (
+    text.includes('bài khắc phục') ||
+    text.includes('khắc phục') ||
+    text.includes('phòng thi') ||
+    text.includes('cập nhật lộ trình') ||
+    text.includes('lộ trình') ||
+    text.includes('luyện tập') ||
+    text.includes('luyện thi') ||
+    text.includes('chuyên đề') ||
+    text.includes('lỗ hổng') ||
+    text.includes('đề thi')
+  ) {
+    return '/student/practice';
+  }
+  if (text.includes('điểm danh') || text.includes('tia sáng') || text.includes('ngọc') || text.includes('cửa hàng')) {
+    return '/student/rewards';
+  }
+  if (text.includes('diễn đàn') || text.includes('bình luận') || text.includes('câu hỏi')) {
+    return '/forum';
+  }
+  if (text.includes('gói ') || text.includes('thanh toán') || text.includes('nâng cấp') || text.includes('vip')) {
+    return '/pricing';
+  }
+  if (
+    text.includes('thông tin cá nhân') ||
+    text.includes('hồ sơ') ||
+    text.includes('mật khẩu') ||
+    text.includes('số điện thoại') ||
+    text.includes('tài khoản')
+  ) {
+    return isAdmin ? '/admin/users' : '/student';
+  }
+
+  const rawCat = item.category;
+  const cat: NotificationCategory =
+    rawCat === 'LEARNING' || rawCat === 'REWARD' || rawCat === 'COMMUNITY' || rawCat === 'SYSTEM'
+      ? rawCat
+      : inferNotificationCategory({ title: item.title, message: item.message, rawType: item.rawType });
+  if (cat === 'SYSTEM' && isAdmin) return '/admin/dashboard';
+  return NOTIFICATION_CATEGORY_META[cat]?.defaultLink || '/student';
 }
 
 export function mapRawNotificationToItem(
@@ -159,8 +296,15 @@ export function mapRawNotificationToItem(
   const isRead = Boolean(n.is_read ?? n.read ?? false);
   const createdIso = String(n.created_at || n.createdAt || new Date().toISOString());
   const rawType = String(n.type || 'info');
-  const link = n.link ? String(n.link) : undefined;
+  const rawLink = n.link ? String(n.link).trim() : undefined;
   const rawCategory = typeof n.category === 'string' ? (n.category as NotificationCategory) : undefined;
+  const inferredCategory = inferNotificationCategory({ rawType, title, message: textBody, link: rawLink });
+  const category =
+    !rawCategory ||
+    (rawCategory === 'REWARD' && inferredCategory === 'LEARNING') ||
+    (rawCategory === 'LEARNING' && inferredCategory === 'REWARD')
+      ? inferredCategory
+      : rawCategory;
 
   const rawTargetRole =
     typeof n.targetRole === 'string'
@@ -168,10 +312,15 @@ export function mapRawNotificationToItem(
       : isAdminOnlyNotification({
             id: String(n.id || ''),
             title,
-            link,
+            link: rawLink,
           })
         ? 'ADMIN'
         : undefined;
+
+  const link = resolveNotificationLink(
+    { link: rawLink, title, message: textBody, category, rawType },
+    rawTargetRole === 'ADMIN'
+  );
 
   return {
     id: String(n.id || `notif-${Date.now()}`),
@@ -179,7 +328,7 @@ export function mapRawNotificationToItem(
     targetRole: rawTargetRole,
     type: normalizeNotificationType(rawType),
     rawType,
-    category: rawCategory || inferNotificationCategory({ rawType, title, message: textBody, link }),
+    category,
     title,
     message: textBody,
     description: textBody,
@@ -201,17 +350,52 @@ function getAuthHeaders(): Record<string, string> {
     const state = parsed?.state || {};
     const token = state.token || '';
     const userId = state.user?.id || '';
+    const role = state.currentRole || state.user?.role || '';
     return {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(userId ? { 'x-user-id': String(userId) } : {}),
+      ...(role ? { 'x-user-role': String(role) } : {}),
     };
   } catch {
     return {};
   }
 }
 
+function getCurrentUserIdFromStorage(): string {
+  return getAuthHeaders()['x-user-id'] || 'guest';
+}
+
+function readMutedCategories(userId?: string): NotificationCategory[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const uid = userId || getCurrentUserIdFromStorage();
+    const raw = window.localStorage.getItem(`${MUTED_CATEGORIES_PREFIX}${uid}`);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (c): c is NotificationCategory =>
+        c === 'LEARNING' || c === 'REWARD' || c === 'COMMUNITY' || c === 'SYSTEM'
+    );
+  } catch {
+    return [];
+  }
+}
+
+function persistMutedCategories(categories: NotificationCategory[], userId?: string) {
+  if (typeof window === 'undefined') return;
+  try {
+    const uid = userId || getCurrentUserIdFromStorage();
+    window.localStorage.setItem(`${MUTED_CATEGORIES_PREFIX}${uid}`, JSON.stringify(categories));
+  } catch {}
+}
+
+function getTitleSignature(title?: string): string {
+  return String(title || '').trim().toLowerCase();
+}
+
 function getDedupeSignature(item: { title?: string; message?: string; description?: string }): string {
-  const t = String(item.title || '').trim().toLowerCase();
+  const t = getTitleSignature(item.title);
   const b = String(item.message ?? item.description ?? '').trim().toLowerCase();
   return `${t}::${b}`;
 }
@@ -219,22 +403,43 @@ function getDedupeSignature(item: { title?: string; message?: string; descriptio
 function deduplicateNotifications(list: AppNotificationItem[]): AppNotificationItem[] {
   const seenIds = new Set<string>();
   const seenRecentSig = new Map<string, number>();
+  const seenTitleWithBody = new Map<string, number>();
   const result: AppNotificationItem[] = [];
 
-  for (const item of list) {
+  const sortedPriority = [...list].sort((a, b) => {
+    const tDiff = new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
+    if (Math.abs(tDiff) <= 5 * 60 * 1000) {
+      const aScore = (a.remote ? 2 : 0) + ((a.message || a.description || '').length > 0 ? 1 : 0);
+      const bScore = (b.remote ? 2 : 0) + ((b.message || b.description || '').length > 0 ? 1 : 0);
+      if (bScore !== aScore) return bScore - aScore;
+    }
+    return tDiff;
+  });
+
+  for (const item of sortedPriority) {
     if (seenIds.has(item.id)) continue;
     const sig = getDedupeSignature(item);
+    const titleSig = getTitleSignature(item.title);
+    const bodyText = String(item.message ?? item.description ?? '').trim();
     const ts = new Date(item.createdAt || item.created_at || 0).getTime() || 0;
-    const prevTs = seenRecentSig.get(sig);
-    // Loại bỏ bản ghi trùng nội dung tuyệt đối trong vòng 5 phút (tránh lặp toast + remote)
-    if (prevTs !== undefined && Math.abs(prevTs - ts) <= 5 * 60 * 1000) {
+
+    const prevSigTs = seenRecentSig.get(sig);
+    if (prevSigTs !== undefined && Math.abs(prevSigTs - ts) <= 5 * 60 * 1000) {
       continue;
     }
+    const prevTitleTs = seenTitleWithBody.get(titleSig);
+    if (!bodyText && prevTitleTs !== undefined && Math.abs(prevTitleTs - ts) <= 5 * 60 * 1000) {
+      continue;
+    }
+
     seenIds.add(item.id);
     seenRecentSig.set(sig, ts);
+    if (bodyText) {
+      seenTitleWithBody.set(titleSig, ts);
+    }
     result.push(item);
   }
-  return result;
+  return result.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 }
 
 function readAdminLocalNotifications(): AppNotificationItem[] {
@@ -327,13 +532,27 @@ function persistNotifications(items: AppNotificationItem[]) {
   } catch {}
 }
 
+let isBackendSyncInFlight = false;
+
+function getNotificationStateSignature(
+  items: AppNotificationItem[],
+  mutedCategories: NotificationCategory[]
+): string {
+  const itemsSig = items
+    .map((it) => `${it.id}:${it.read ? 1 : 0}:${it.title}:${it.createdAt}`)
+    .join('|');
+  const mutedSig = mutedCategories.slice().sort().join(',');
+  return `${itemsSig}##${mutedSig}`;
+}
+
 interface NotificationsState {
   items: AppNotificationItem[];
+  mutedCategories: NotificationCategory[];
   hydrated: boolean;
   isSyncing: boolean;
   hydrate: () => void;
   rehydrateFromStorage: () => void;
-  syncFromBackend: () => Promise<void>;
+  syncFromBackend: (options?: { silent?: boolean }) => Promise<void>;
   addNotification: (payload: {
     id: string;
     type: AppNotificationType;
@@ -362,6 +581,11 @@ interface NotificationsState {
     link?: string;
     category?: NotificationCategory;
   }) => Promise<boolean>;
+  muteCategory: (category: NotificationCategory) => Promise<void>;
+  unmuteCategory: (category: NotificationCategory) => Promise<void>;
+  reportNotificationIssue: (
+    payload: NotificationReportPayload
+  ) => Promise<{ ok: boolean; message: string }>;
   markAsRead: (id: string) => void;
   markAllAsRead: () => void;
   removeNotification: (id: string) => void;
@@ -370,39 +594,91 @@ interface NotificationsState {
 
 export const useNotificationsStore = create<NotificationsState>((set, get) => ({
   items: [],
+  mutedCategories: [],
   hydrated: false,
   isSyncing: false,
 
   hydrate: () => {
     if (!get().hydrated) {
       const initial = readInitialNotifications();
-      set({ items: initial, hydrated: true });
+      const muted = readMutedCategories();
+      set({ items: initial, mutedCategories: muted, hydrated: true });
     }
   },
 
   rehydrateFromStorage: () => {
     const latest = readInitialNotifications();
-    set({ items: latest, hydrated: true });
+    const muted = readMutedCategories();
+    const cur = get();
+    if (
+      cur.hydrated &&
+      getNotificationStateSignature(cur.items, cur.mutedCategories) ===
+        getNotificationStateSignature(latest, muted)
+    ) {
+      return;
+    }
+    set({ items: latest, mutedCategories: muted, hydrated: true });
   },
 
-  syncFromBackend: async () => {
-    if (typeof window === 'undefined' || get().isSyncing) return;
+  syncFromBackend: async (options) => {
+    if (typeof window === 'undefined' || isBackendSyncInFlight || get().isSyncing) return;
+    const silent = Boolean(options?.silent);
     const { isAuthenticated, isAdmin } = getCurrentAuthMeta();
     if (!isAuthenticated) {
-      set({ items: [], hydrated: true, isSyncing: false });
+      const cur = get();
+      if (cur.items.length || cur.mutedCategories.length || !cur.hydrated || cur.isSyncing) {
+        set({ items: [], mutedCategories: [], hydrated: true, isSyncing: false });
+      }
       return;
     }
 
-    set({ isSyncing: true });
+    isBackendSyncInFlight = true;
+    if (!silent) {
+      set({ isSyncing: true });
+    }
     try {
-      const res = await fetch('/api/v1/notifications?limit=40', {
-        method: 'GET',
-        headers: getAuthHeaders(),
-        credentials: 'include',
-        cache: 'no-store',
-      });
-      if (!res.ok) return;
-      const json = await res.json();
+      const headers = getAuthHeaders();
+      const [res, prefRes] = await Promise.all([
+        fetch('/api/v1/notifications?limit=40', {
+          method: 'GET',
+          headers,
+          credentials: 'include',
+          cache: 'no-store',
+        }),
+        fetch('/api/v1/notifications/preferences', {
+          method: 'GET',
+          headers,
+          credentials: 'include',
+          cache: 'no-store',
+        }).catch(() => null),
+      ]);
+
+      let nextMuted = readMutedCategories();
+      if (prefRes && prefRes.ok) {
+        const prefJson = await prefRes.json().catch(() => null);
+        const serverMuted = prefJson?.data?.mutedCategories;
+        if (!prefJson?.fallback && Array.isArray(serverMuted)) {
+          nextMuted = serverMuted.filter(
+            (c: unknown): c is NotificationCategory =>
+              c === 'LEARNING' || c === 'REWARD' || c === 'COMMUNITY' || c === 'SYSTEM'
+          );
+          const curMutedSig = get().mutedCategories.slice().sort().join(',');
+          const nextMutedSig = nextMuted.slice().sort().join(',');
+          if (curMutedSig !== nextMutedSig) {
+            persistMutedCategories(nextMuted);
+          }
+        }
+      }
+
+      if (!res.ok) {
+        const curMutedSig = get().mutedCategories.slice().sort().join(',');
+        const nextMutedSig = nextMuted.slice().sort().join(',');
+        if (curMutedSig !== nextMutedSig) {
+          set({ mutedCategories: nextMuted });
+        }
+        return;
+      }
+      const json = await res.json().catch(() => null);
       const rawList = Array.isArray(json?.data?.items)
         ? json.data.items
         : Array.isArray(json?.items)
@@ -448,8 +724,16 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
         )
       ).slice(0, MAX_ITEMS);
 
-      persistNotifications(merged);
-      set({ items: merged, hydrated: true });
+      const curState = get();
+      const unchanged =
+        curState.hydrated &&
+        getNotificationStateSignature(curState.items, curState.mutedCategories) ===
+          getNotificationStateSignature(merged, nextMuted);
+
+      if (!unchanged) {
+        persistNotifications(merged);
+        set({ items: merged, mutedCategories: nextMuted, hydrated: true });
+      }
 
       if (hasNewForumReportNotification && typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('schoolify:forum-reports-updated'));
@@ -457,7 +741,10 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
     } catch {
       // ignore offline
     } finally {
-      set({ isSyncing: false });
+      isBackendSyncInFlight = false;
+      if (!silent) {
+        set({ isSyncing: false });
+      }
     }
   },
 
@@ -521,7 +808,28 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
     if (!isAuthenticated) return;
 
     const bodyText = (message ?? description)?.trim() || undefined;
+    const rawCat =
+      category ||
+      inferNotificationCategory({ rawType: type, title: cleanTitle, message: bodyText, link });
+    const resolvedCategory: NotificationCategory =
+      rawCat === 'LEARNING' || rawCat === 'REWARD' || rawCat === 'COMMUNITY' || rawCat === 'SYSTEM'
+        ? rawCat
+        : 'SYSTEM';
+
+    // Tôn trọng nhóm thông báo đã tắt (không bao giờ tắt thông báo lỗi hoặc cảnh báo)
+    if (type !== 'error' && type !== 'warning' && get().mutedCategories.includes(resolvedCategory)) {
+      return;
+    }
+
     const nowIso = new Date().toISOString();
+    const resolvedLink =
+      link?.trim() ||
+      resolveNotificationLink({
+        title: cleanTitle,
+        message: bodyText,
+        category: resolvedCategory,
+        rawType: type,
+      });
 
     set((state) => {
       if (state.items.some((it) => it.id === id)) {
@@ -532,13 +840,11 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
         userId,
         targetRole,
         type,
-        category:
-          category ||
-          inferNotificationCategory({ rawType: type, title: cleanTitle, message: bodyText, link }),
+        category: resolvedCategory,
         title: cleanTitle,
         message: bodyText,
         description: bodyText,
-        link,
+        link: resolvedLink,
         remote: false,
         createdAt: nowIso,
         created_at: nowIso,
@@ -598,6 +904,76 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
       return res.ok;
     } catch {
       return true;
+    }
+  },
+
+  muteCategory: async (category) => {
+    const next = Array.from(new Set([...get().mutedCategories, category]));
+    persistMutedCategories(next);
+    set({ mutedCategories: next });
+    try {
+      await fetch('/api/v1/notifications/preferences', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeaders(),
+        },
+        credentials: 'include',
+        body: JSON.stringify({ mutedCategories: next }),
+      });
+    } catch {}
+  },
+
+  unmuteCategory: async (category) => {
+    const next = get().mutedCategories.filter((c) => c !== category);
+    persistMutedCategories(next);
+    set({ mutedCategories: next });
+    try {
+      await fetch('/api/v1/notifications/preferences', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeaders(),
+        },
+        credentials: 'include',
+        body: JSON.stringify({ mutedCategories: next }),
+      });
+    } catch {}
+  },
+
+  reportNotificationIssue: async (payload) => {
+    try {
+      const res = await fetch('/api/v1/notifications/report', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeaders(),
+        },
+        credentials: 'include',
+        body: JSON.stringify({
+          ...payload,
+          reportedAt: new Date().toISOString(),
+        }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) {
+        return {
+          ok: false,
+          message:
+            json?.message || `Không thể gửi báo cáo sự cố thông báo (HTTP ${res.status}).`,
+        };
+      }
+      return {
+        ok: true,
+        message:
+          json?.message ||
+          'Đã gửi báo cáo sự cố tới đội ngũ phụ trách thông báo. Cảm ơn bạn đã đóng góp!',
+      };
+    } catch {
+      return {
+        ok: false,
+        message: 'Lỗi kết nối mạng khi gửi báo cáo sự cố thông báo. Vui lòng thử lại.',
+      };
     }
   },
 
