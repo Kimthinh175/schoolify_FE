@@ -15,6 +15,8 @@ import {
   XCircle,
   RotateCcw,
   Calendar,
+  Copy,
+  Phone,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -104,6 +106,25 @@ export default function AdminOrdersPage() {
       hour: '2-digit',
       minute: '2-digit',
     });
+  };
+
+  const copyText = (text: string, label: string) => {
+    if (!text) return;
+    navigator.clipboard.writeText(text);
+    toast.success(`Đã sao chép ${label}`);
+  };
+
+  const formatBillingCycle = (cycle?: string, durationDays?: number | null) => {
+    if (cycle === 'YEARLY') return `Theo năm (${durationDays || 365} ngày)`;
+    if (cycle === 'LIFETIME') return 'Trọn đời';
+    return `Theo tháng (${durationDays || 30} ngày)`;
+  };
+
+  const formatExpiryDate = (createdAt?: string | null) => {
+    if (!createdAt) return '—';
+    const ts = new Date(createdAt).getTime();
+    if (isNaN(ts)) return '—';
+    return formatDate(new Date(ts + PENDING_EXPIRE_MINUTES * 60 * 1000).toISOString());
   };
 
   const handleOpenCancelModal = (order: OrderItem) => {
@@ -732,66 +753,181 @@ export default function AdminOrdersPage() {
       >
         {selectedOrder && (
           <div className="space-y-4 text-xs font-sans pt-1">
-            {/* Thông tin khách hàng & Giao dịch */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 dark:bg-slate-800/50 p-4 rounded-xl border border-slate-100 dark:border-slate-800">
-              <div className="space-y-1">
-                <span className="text-slate-400 text-[11px] block">Khách hàng</span>
+            {/* 1. Thông tin khách hàng & Đối soát giao dịch */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 dark:bg-slate-800/50 p-4 rounded-xl border border-slate-200/70 dark:border-slate-800">
+              <div className="space-y-1.5">
+                <span className="text-slate-400 text-[11px] font-medium block">Khách hàng</span>
                 <p className="font-bold text-slate-900 dark:text-white text-sm">
                   {selectedOrder.buyer_name || 'Học sinh'}
                 </p>
                 {selectedOrder.buyer_email && (
-                  <p className="text-slate-500 dark:text-slate-400 text-xs">
-                    {selectedOrder.buyer_email}
-                  </p>
+                  <button
+                    type="button"
+                    onClick={() => copyText(selectedOrder.buyer_email!, 'email khách hàng')}
+                    className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400 hover:text-[#007D99] dark:hover:text-[#00B8DD] text-xs cursor-pointer transition-colors"
+                    title="Bấm để sao chép email"
+                  >
+                    <span className="truncate max-w-[210px]">{selectedOrder.buyer_email}</span>
+                    <Copy className="w-3 h-3 shrink-0 opacity-60" />
+                  </button>
+                )}
+                {selectedOrder.buyer_phone && (
+                  <button
+                    type="button"
+                    onClick={() => copyText(selectedOrder.buyer_phone!, 'số điện thoại')}
+                    className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400 hover:text-[#007D99] dark:hover:text-[#00B8DD] text-xs cursor-pointer transition-colors"
+                    title="Bấm để sao chép số điện thoại"
+                  >
+                    <Phone className="w-3 h-3 shrink-0 text-slate-400" />
+                    <span>{selectedOrder.buyer_phone}</span>
+                    <Copy className="w-3 h-3 shrink-0 opacity-60" />
+                  </button>
                 )}
               </div>
 
-              <div className="space-y-1 sm:border-l sm:border-slate-200/60 dark:sm:border-slate-700/60 sm:pl-3">
-                <span className="text-slate-400 text-[11px] block">Hình thức thanh toán</span>
-                <div className="flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-200">
-                  <CreditCard className="w-3.5 h-3.5 text-[#00B8DD]" />
-                  <span>Chuyển khoản VietQR / PayOS</span>
+              <div className="space-y-1.5 sm:border-l sm:border-slate-200/70 dark:sm:border-slate-700/70 sm:pl-3.5">
+                <span className="text-slate-400 text-[11px] font-medium block">Đối soát &amp; Thanh toán</span>
+                <div className="flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-200">
+                  <CreditCard className="w-3.5 h-3.5 text-[#00B8DD] shrink-0" />
+                  <span>{selectedOrder.payment_method === 'BANK' ? 'Chuyển khoản VietQR / PayOS' : 'Thanh toán trực tiếp'}</span>
                 </div>
-                <p className="text-[11px] text-slate-400">Tự động kích hoạt gói khi khớp lệnh</p>
+                <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                  <span>Mã đơn:</span>
+                  <button
+                    type="button"
+                    onClick={() => copyText(selectedOrder.code, 'mã đơn hàng')}
+                    className="inline-flex items-center gap-1 font-mono font-bold text-slate-800 dark:text-slate-200 hover:text-[#00B8DD] cursor-pointer"
+                  >
+                    <span>#{selectedOrder.code}</span>
+                    <Copy className="w-3 h-3 opacity-70" />
+                  </button>
+                </div>
+                <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                  <span>Order ID:</span>
+                  <button
+                    type="button"
+                    onClick={() => copyText(selectedOrder.id, 'Order ID')}
+                    className="inline-flex items-center gap-1 font-mono text-slate-600 dark:text-slate-300 hover:text-[#00B8DD] cursor-pointer"
+                  >
+                    <span>{selectedOrder.id.slice(0, 8)}...{selectedOrder.id.slice(-4)}</span>
+                    <Copy className="w-3 h-3 opacity-70" />
+                  </button>
+                </div>
+                {selectedOrder.payos_order_code && (
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                    <span>Mã PayOS:</span>
+                    <button
+                      type="button"
+                      onClick={() => copyText(selectedOrder.payos_order_code!, 'mã PayOS')}
+                      className="inline-flex items-center gap-1 font-mono text-slate-700 dark:text-slate-200 hover:text-[#00B8DD] cursor-pointer"
+                    >
+                      <span>{selectedOrder.payos_order_code}</span>
+                      <Copy className="w-3 h-3 opacity-70" />
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
 
-            {/* Chi tiết gói mua & Tổng tiền */}
-            <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 space-y-3">
-              <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
-                <span className="text-slate-500 font-medium">Nội dung gói ôn thi</span>
-                <span className="font-bold text-slate-900 dark:text-white">
+            {/* 2. Chi tiết gói mua, chu kỳ & Voucher */}
+            <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 space-y-2.5">
+              <div className="flex items-center justify-between gap-3 pb-2 border-b border-slate-100 dark:border-slate-800">
+                <span className="text-slate-500 font-medium">Gói dịch vụ</span>
+                <span className="font-bold text-slate-900 dark:text-white text-right">
                   {selectedOrder.item_name_snapshot}
                 </span>
               </div>
 
-              <div className="flex items-center justify-between pt-1">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-slate-500 font-medium">Chu kỳ &amp; thời hạn</span>
+                <span className="font-semibold text-slate-700 dark:text-slate-200">
+                  {formatBillingCycle(selectedOrder.billing_cycle, selectedOrder.duration_days)}
+                </span>
+              </div>
+
+              {selectedOrder.voucher_code && (
+                <>
+                  {selectedOrder.original_price != null && (
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-slate-500 font-medium">Giá gốc</span>
+                      <span className="text-slate-400 line-through">
+                        {formatVND(selectedOrder.original_price)}
+                      </span>
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-slate-500 font-medium">Voucher áp dụng</span>
+                    <span className="inline-flex items-center gap-1.5 font-mono font-bold text-[#007D99] dark:text-[#00B8DD] bg-[#00B8DD]/10 px-2 py-0.5 rounded-md">
+                      {selectedOrder.voucher_code}
+                      {selectedOrder.discount_pct ? ` (-${selectedOrder.discount_pct}%)` : ''}
+                    </span>
+                  </div>
+                </>
+              )}
+
+              <div className="flex items-center justify-between pt-2.5 border-t border-slate-100 dark:border-slate-800">
                 <div>
                   <span className="font-semibold text-slate-700 dark:text-slate-300 block">
                     Tổng tiền thanh toán
                   </span>
-                  <span className="text-[11px] text-slate-400">Đã bao gồm đầy đủ quyền lợi</span>
+                  <span className="text-[11px] text-slate-400">
+                    {selectedOrder.status === 'PAID'
+                      ? 'Số tiền thực thu qua PayOS'
+                      : 'Giá trị đơn hàng'}
+                  </span>
                 </div>
                 <span className="font-extrabold text-xl text-[#00B8DD]">
                   {formatVND(Number(selectedOrder.item_price_snapshot || 0))}
                 </span>
               </div>
+            </div>
 
-              {selectedOrder.status === 'CANCELLED' && selectedOrder.cancel_reason && (
-                <div className="pt-2 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300">
-                  <span className="font-semibold text-slate-500 dark:text-slate-400">Lý do hủy: </span>
-                  {selectedOrder.cancel_reason}
+            {/* 3. Mốc thời gian & Kết quả xử lý */}
+            <div className="bg-slate-50/80 dark:bg-slate-800/40 p-3.5 rounded-xl border border-slate-200/70 dark:border-slate-800 space-y-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                <div className="flex items-center justify-between sm:block">
+                  <span className="text-slate-400 block">Tạo đơn lúc</span>
+                  <span className="font-semibold text-slate-700 dark:text-slate-200">
+                    {formatDate(selectedOrder.created_at)}
+                  </span>
                 </div>
-              )}
+                <div className="flex items-center justify-between sm:block">
+                  <span className="text-slate-400 block">
+                    {selectedOrder.status === 'PAID'
+                      ? 'Hoàn tất lúc'
+                      : selectedOrder.status === 'CANCELLED'
+                        ? isAutoExpiredOrder(selectedOrder)
+                          ? 'Hết hạn lúc'
+                          : 'Đã hủy lúc'
+                        : 'Hạn thanh toán QR'}
+                  </span>
+                  <span className="font-semibold text-slate-700 dark:text-slate-200">
+                    {selectedOrder.status === 'PENDING'
+                      ? formatExpiryDate(selectedOrder.created_at)
+                      : formatDate(selectedOrder.updated_at || selectedOrder.created_at)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="pt-2 border-t border-slate-200/60 dark:border-slate-700/60 text-[11px]">
+                <span className="font-semibold text-slate-500 dark:text-slate-400">Ghi chú xử lý: </span>
+                <span className="text-slate-700 dark:text-slate-200">
+                  {selectedOrder.status === 'PAID'
+                    ? 'Đã khớp giao dịch VietQR / PayOS và tự động kích hoạt gói cho khách hàng.'
+                    : selectedOrder.status === 'PENDING'
+                      ? `Đang chờ khách hàng quét mã QR (còn ${getPendingMinutesLeft(selectedOrder.created_at) ?? 0} phút trước khi tự động hết hạn).`
+                      : selectedOrder.cancel_reason || 'Đã hủy thủ công bởi Admin (không ghi chú lý do).'}
+                </span>
+              </div>
             </div>
 
             {/* Actions */}
-            <div className="pt-3 flex items-center justify-end gap-2 border-t border-slate-100 dark:border-slate-800">
+            <div className="pt-2 flex items-center justify-end gap-2 border-t border-slate-100 dark:border-slate-800">
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => setSelectedOrder(null)}
-                className="h-9 px-4 text-xs font-semibold"
+                className="h-9 px-4 text-xs font-semibold cursor-pointer"
               >
                 Đóng
               </Button>

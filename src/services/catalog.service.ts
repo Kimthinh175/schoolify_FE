@@ -6,14 +6,22 @@ export interface OrderItem {
   user_id: string;
   buyer_name: string;
   buyer_email?: string;
+  buyer_phone?: string | null;
   reference_type: 'SUBSCRIPTION' | 'COURSE';
   subscription_id?: string;
+  billing_cycle?: 'MONTHLY' | 'YEARLY' | 'LIFETIME' | string;
+  duration_days?: number | null;
   item_name_snapshot: string;
   item_price_snapshot: number;
+  original_price?: number | null;
+  voucher_code?: string | null;
+  discount_pct?: number | null;
+  payos_order_code?: string | null;
   status: 'PENDING' | 'PAID' | 'CANCELLED';
   payment_method: 'BANK' | 'COD';
   cancel_reason?: string | null;
   created_at: string;
+  updated_at?: string | null;
 }
 
 export interface CreateOrderResult {
