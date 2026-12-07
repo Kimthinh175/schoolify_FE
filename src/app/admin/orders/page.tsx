@@ -33,6 +33,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { catalogService, OrderItem } from '@/services/catalog.service';
+import { SubscriptionPackage } from '@/types';
 import { toast } from 'sonner';
 
 const ORDERS_PER_PAGE = 10;
@@ -60,6 +61,7 @@ const parseLocalDateBoundary = (dateStr: string, boundary: 'start' | 'end') => {
 
 export default function AdminOrdersPage() {
   const [orders, setOrders] = React.useState<OrderItem[]>([]);
+  const [packages, setPackages] = React.useState<SubscriptionPackage[]>([]);
   const [search, setSearch] = React.useState('');
   const [statusFilter, setStatusFilter] = React.useState<'ALL' | 'PENDING' | 'PAID' | 'CANCELLED'>('ALL');
   const [timeRange, setTimeRange] = React.useState<
@@ -79,9 +81,15 @@ export default function AdminOrdersPage() {
   const loadOrders = React.useCallback(async () => {
     setIsLoading(true);
     try {
-      const data = await catalogService.getOrders();
-      if (data.length > 0) {
-        setOrders(data);
+      const [orderData, pkgData] = await Promise.all([
+        catalogService.getOrders(),
+        catalogService.getPackages(),
+      ]);
+      if (orderData.length > 0) {
+        setOrders(orderData);
+      }
+      if (pkgData.length > 0) {
+        setPackages(pkgData);
       }
     } finally {
       setIsLoading(false);
@@ -160,14 +168,42 @@ export default function AdminOrdersPage() {
     }
   };
 
-  // Danh sách tên gói/khóa học duy nhất để lọc nhanh
+  // Chuẩn hóa gói của từng hóa đơn về đúng danh sách gói dịch vụ hiện hành (gộp Tháng/Năm/tên cũ gọn gàng)
+  const paidPackages = React.useMemo(
+    () =>
+      packages
+        .filter((p) => Number(p.price || 0) > 0)
+        .sort((a, b) => Number(a.price || 0) - Number(b.price || 0)),
+    [packages]
+  );
+
+  const resolveOrderPackageKey = React.useCallback(
+    (order: OrderItem): string => {
+      if (order.subscription_id && paidPackages.some((p) => p.id === order.subscription_id)) {
+        return order.subscription_id;
+      }
+      const snap = String(order.item_name_snapshot || '').toLowerCase();
+      for (const pkg of paidPackages) {
+        const pkgName = String(pkg.name || '').toLowerCase();
+        const isVipPkg = pkgName.includes('vip') || pkgName.includes('thủ khoa');
+        const isProPkg = pkgName.includes('bứt phá') || pkgName.includes('pro');
+        if (pkgName && snap.includes(pkgName)) return pkg.id;
+        if (isVipPkg && (snap.includes('vip') || snap.includes('thủ khoa'))) return pkg.id;
+        if (isProPkg && (snap.includes('bứt phá') || snap.includes('pro'))) return pkg.id;
+      }
+      return 'OTHER';
+    },
+    [paidPackages]
+  );
+
   const packageOptions = React.useMemo(() => {
-    const names = new Set<string>();
-    orders.forEach((o) => {
-      if (o.item_name_snapshot) names.add(String(o.item_name_snapshot));
-    });
-    return Array.from(names);
-  }, [orders]);
+    const opts = paidPackages.map((p) => ({ id: p.id, label: p.name }));
+    const hasOther = orders.some((o) => resolveOrderPackageKey(o) === 'OTHER');
+    if (hasOther) {
+      opts.push({ id: 'OTHER', label: 'Gói cũ / Khác' });
+    }
+    return opts;
+  }, [paidPackages, orders, resolveOrderPackageKey]);
 
   // Reset trang về 1 mỗi khi đổi bộ lọc / từ khóa
   React.useEffect(() => {
@@ -192,7 +228,7 @@ export default function AdminOrdersPage() {
 
       const matchStatus = statusFilter === 'ALL' || order.status === statusFilter;
       const matchPackage =
-        packageFilter === 'ALL' || String(order.item_name_snapshot || '') === packageFilter;
+        packageFilter === 'ALL' || resolveOrderPackageKey(order) === packageFilter;
 
       let matchTime = true;
       if (timeRange !== 'ALL') {
@@ -221,7 +257,7 @@ export default function AdminOrdersPage() {
 
       return matchSearch && matchStatus && matchPackage && matchTime;
     });
-  }, [orders, search, statusFilter, packageFilter, timeRange, customDate, customStartDate, customEndDate]);
+  }, [orders, search, statusFilter, packageFilter, resolveOrderPackageKey, timeRange, customDate, customStartDate, customEndDate]);
 
   const totalPages = Math.max(1, Math.ceil(filteredOrders.length / ORDERS_PER_PAGE));
   const safePage = Math.min(currentPage, totalPages);
@@ -419,9 +455,9 @@ export default function AdminOrdersPage() {
               className="h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-xs font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:border-[#00B8DD] max-w-[190px] truncate cursor-pointer"
             >
               <option value="ALL">Tất cả gói dịch vụ</option>
-              {packageOptions.map((pkgName) => (
-                <option key={pkgName} value={pkgName}>
-                  {pkgName}
+              {packageOptions.map((opt) => (
+                <option key={opt.id} value={opt.id}>
+                  {opt.label}
                 </option>
               ))}
             </select>
