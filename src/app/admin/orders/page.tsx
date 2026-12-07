@@ -229,12 +229,36 @@ export default function AdminOrdersPage() {
     setCurrentPage(1);
   };
 
-  // Số liệu tổng hợp
+  // Số liệu tổng hợp từ dữ liệu thật
   const paidOrders = orders.filter((o) => o.status === 'PAID');
   const pendingOrders = orders.filter((o) => o.status === 'PENDING');
   const cancelledOrders = orders.filter((o) => o.status === 'CANCELLED');
   const totalRevenuePaid = paidOrders.reduce((sum, o) => sum + Number(o.item_price_snapshot || 0), 0);
-  const pendingAmount = pendingOrders.reduce((sum, o) => sum + Number(o.item_price_snapshot || 0), 0);
+
+  const { thisMonthRevenue, thisMonthPaidCount, todayRevenue } = React.useMemo(() => {
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+    let monthRev = 0;
+    let monthCnt = 0;
+    let dayRev = 0;
+    for (const o of paidOrders) {
+      const ts = new Date(o.created_at).getTime();
+      if (isNaN(ts)) continue;
+      const price = Number(o.item_price_snapshot || 0);
+      if (ts >= startOfMonth) {
+        monthRev += price;
+        monthCnt += 1;
+      }
+      if (ts >= startOfToday) {
+        dayRev += price;
+      }
+    }
+    return { thisMonthRevenue: monthRev, thisMonthPaidCount: monthCnt, todayRevenue: dayRev };
+  }, [paidOrders]);
+
+  const avgOrderValue = paidOrders.length > 0 ? Math.round(totalRevenuePaid / paidOrders.length) : 0;
+  const successRate = orders.length > 0 ? Math.round((paidOrders.length / orders.length) * 100) : 0;
 
   return (
     <div className="space-y-6 pb-12 max-w-7xl mx-auto font-sans text-slate-900 dark:text-slate-100">
@@ -268,38 +292,48 @@ export default function AdminOrdersPage() {
         </div>
       </div>
 
-      {/* 2. Thẻ KPI Tóm Tắt */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      {/* 2. Thẻ KPI Tóm Tắt (Responsive 1 / 2 / 4 cột) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card className="p-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs">
-          <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">Tổng Thu Thực Tế (PAID)</div>
+          <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">Tổng Doanh Thu</div>
           <div className="text-2xl font-bold text-slate-900 dark:text-white mt-1">
             {formatVND(totalRevenuePaid)}
           </div>
-          <p className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1 flex items-center gap-1 font-semibold">
-            <CheckCircle2 className="w-3.5 h-3.5" /> {paidOrders.length} đơn hàng đã hoàn tất
+          <p className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1.5 flex items-center gap-1 font-semibold">
+            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+            <span>{paidOrders.length} đơn thanh toán thành công</span>
           </p>
         </Card>
 
         <Card className="p-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs">
-          <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">
-            Đang Chờ Thanh Toán (≤ {PENDING_EXPIRE_MINUTES} phút)
+          <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">Doanh Thu Tháng Này</div>
+          <div className="text-2xl font-bold text-[#007D99] dark:text-[#00B8DD] mt-1">
+            {formatVND(thisMonthRevenue)}
           </div>
-          <div className="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-1">
-            {pendingOrders.length}{' '}
-            <span className="text-xs font-normal text-slate-400">({formatVND(pendingAmount)})</span>
-          </div>
-          <p className="text-[11px] text-slate-400 mt-1">
-            Quá {PENDING_EXPIRE_MINUTES} phút chưa có tiền về sẽ tự động chuyển sang Hết hạn QR
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5">
+            {thisMonthPaidCount} đơn tháng này • Hôm nay: <strong className="text-slate-700 dark:text-slate-200">{formatVND(todayRevenue)}</strong>
           </p>
         </Card>
 
         <Card className="p-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs">
-          <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">Tỷ Lệ Chuyển Đổi Thành Công</div>
-          <div className="text-2xl font-bold text-[#00B8DD] mt-1">
-            {orders.length ? Math.round((paidOrders.length / orders.length) * 100) : 100}%
+          <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">Giá Trị Trung Bình / Đơn</div>
+          <div className="text-2xl font-bold text-slate-900 dark:text-white mt-1">
+            {formatVND(avgOrderValue)}
           </div>
-          <p className="text-[11px] text-slate-400 mt-1">
-            Tự động kích hoạt gói và cấp điểm ngay khi khớp giao dịch
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5">
+            Tỷ lệ hoàn tất: <strong className="text-[#007D99] dark:text-[#00B8DD]">{successRate}%</strong> ({paidOrders.length}/{orders.length} đơn)
+          </p>
+        </Card>
+
+        <Card className="p-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs">
+          <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">Tổng Quan Giao Dịch</div>
+          <div className="text-2xl font-bold text-slate-900 dark:text-white mt-1">
+            {orders.length} <span className="text-sm font-medium text-slate-400">đơn</span>
+          </div>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5 flex items-center gap-2 flex-wrap">
+            <span className="text-amber-600 dark:text-amber-400 font-semibold">{pendingOrders.length} đang chờ</span>
+            <span>•</span>
+            <span>{cancelledOrders.length} hết hạn / hủy</span>
           </p>
         </Card>
       </div>
