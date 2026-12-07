@@ -797,33 +797,56 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
               canCenterXlNav && 'xl:justify-self-end'
             )}
           >
-            <ChatHeaderButton />
-            <NotificationBellMenu />
-            <ThemeToggle />
-
             {!isMounted ? (
               <div
-                className="w-9 h-9 rounded-full bg-slate-100/80 dark:bg-slate-900/80 border border-dashed border-slate-300 dark:border-slate-700 sk-bone shrink-0"
+                className="flex items-center gap-2.5 shrink-0"
                 aria-busy="true"
-                aria-label="Đang tải thông tin tài khoản..."
-              />
-            ) : isAuthenticated && user ? (
+                aria-label="Đang tải thanh công cụ tài khoản..."
+              >
+                {/* 1. Chat AI Robot icon skeleton */}
+                <div className="h-9 w-9 rounded-full border border-slate-200/80 dark:border-slate-800 sk-bone sk-bone--brand shrink-0" />
+                {/* 2. Notification Bell icon skeleton */}
+                <div className="h-9 w-9 rounded-full border border-slate-200/80 dark:border-slate-800 sk-bone shrink-0" />
+                {/* 3. Theme Toggle icon skeleton */}
+                <div className="h-9 w-9 rounded-full border border-slate-200/80 dark:border-slate-800 sk-bone shrink-0" />
+                {/* 4. Tia Sáng & Ngọc Tri Thức pill skeleton */}
+                <div className="inline-flex h-9 items-center gap-2 px-3 rounded-full bg-slate-100/70 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 select-none shrink-0">
+                  <div className="flex items-center gap-1.5">
+                    <div className="w-3.5 h-3.5 rounded-full sk-bone sk-bone--amber" />
+                    <div className="w-5 h-3 rounded-md sk-bone" />
+                  </div>
+                  <span className="text-slate-300 dark:text-slate-700 font-light select-none">|</span>
+                  <div className="flex items-center gap-1.5">
+                    <div className="w-3.5 h-3.5 rounded-full sk-bone sk-bone--brand" />
+                    <div className="w-10 h-3 rounded-md sk-bone" />
+                  </div>
+                </div>
+                {/* 5. User Avatar icon skeleton */}
+                <div className="h-9 w-9 rounded-full border border-slate-200/80 dark:border-slate-800 sk-bone shrink-0" />
+              </div>
+            ) : (
+              <>
+                <ChatHeaderButton />
+                <NotificationBellMenu />
+                <ThemeToggle />
+
+                {isAuthenticated && user ? (
               <div className="flex items-center gap-2.5">
                 {/* Diamond / Exam Energy Points Badge (Chỉ hiển thị cho học sinh đã đăng nhập) */}
                 {isPointsLoading ? (
                   <div
-                    className="inline-flex h-9 items-center gap-2 px-3 rounded-full bg-slate-100/70 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 animate-pulse select-none shrink-0"
+                    className="inline-flex h-9 items-center gap-2 px-3 rounded-full bg-slate-100/70 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 select-none shrink-0"
                     aria-busy="true"
                     aria-label="Đang tải điểm..."
                   >
                     <div className="flex items-center gap-1.5">
-                      <div className="w-3.5 h-3.5 rounded-full bg-amber-400/40 dark:bg-amber-400/30" />
-                      <div className="w-7 h-3 rounded-md bg-slate-200 dark:bg-slate-700/80" />
+                      <div className="w-3.5 h-3.5 rounded-full sk-bone sk-bone--amber" />
+                      <div className="w-5 h-3 rounded-md sk-bone" />
                     </div>
                     <span className="text-slate-300 dark:text-slate-700 font-light select-none">|</span>
                     <div className="flex items-center gap-1.5">
-                      <div className="w-3.5 h-3.5 rounded-full bg-cyan-400/40 dark:bg-cyan-400/30" />
-                      <div className="w-9 h-3 rounded-md bg-slate-200 dark:bg-slate-700/80" />
+                      <div className="w-3.5 h-3.5 rounded-full sk-bone sk-bone--brand" />
+                      <div className="w-10 h-3 rounded-md sk-bone" />
                     </div>
                   </div>
                 ) : (
@@ -1252,74 +1275,95 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
                 <User className="w-4 h-4" />
               </button>
             )}
+              </>
+            )}
           </div>
 
           {/* ── Mobile Hamburger & Theme ── */}
           <div className="flex items-center gap-1.5 sm:gap-2 md:hidden shrink-0">
-            <ChatHeaderButton />
-            <NotificationBellMenu />
-            <div className="hidden sm:inline-flex">
-              <ThemeToggle />
-            </div>
-            {isAuthenticated && user && (
-              (!isMounted || isPointsLoading) ? (
-                <div
-                  className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 h-7 rounded-full bg-slate-100/70 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 animate-pulse select-none shrink-0"
-                  aria-busy="true"
-                  aria-label="Đang tải điểm..."
-                >
-                  <div className="flex items-center gap-0.5">
-                    <div className="w-3 h-3 rounded-full bg-amber-400/40 dark:bg-amber-400/30" />
-                    <div className="w-4 h-2.5 rounded bg-slate-200 dark:bg-slate-700" />
-                  </div>
-                  <span className="text-slate-300 dark:text-slate-600 select-none">|</span>
-                  <div className="flex items-center gap-0.5">
-                    <div className="w-3 h-3 rounded-full bg-cyan-400/40 dark:bg-cyan-400/30" />
-                    <div className="w-6 h-2.5 rounded bg-slate-200 dark:bg-slate-700" />
-                  </div>
-                </div>
-              ) : (
-                <Link
-                  href="/student/rewards"
-                  onClick={(e) => {
-                    if (isAdmin) {
-                      e.preventDefault();
-                      setAdminPointsModalOpen(true);
-                    }
-                  }}
-                  onDoubleClick={(e) => {
-                    if (isAdmin) {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      setAdminPointsModalOpen(true);
-                    }
-                  }}
-                  className={cn(
-                    "hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold border border-slate-200/80 dark:border-slate-700/80 select-none shrink-0",
-                    isAdmin && "hover:border-amber-400"
-                  )}
-                  title={isAdmin ? "⚡ Quản trị viên: Chạm hoặc nhấn đúp để chỉnh sửa điểm" : "✨ Tia Sáng tạo đề | 💎 Ngọc Tri Thức"}
-                  data-testid="mobile-navbar-points-badge"
-                >
-                  <div className="flex items-center gap-0.5 text-amber-600 dark:text-amber-400 font-bold">
-                    <TiaSangIcon className="w-3.5 h-3.5" />
-                    <span className="tabular-nums">{tokenBalance}</span>
-                  </div>
-                  <span className="text-slate-300 dark:text-slate-600">|</span>
-                  <div className="flex items-center gap-0.5 text-[#00B8DD] font-bold">
-                    <NgocIcon className="w-3.5 h-3.5" />
-                    <span className="tabular-nums text-slate-800 dark:text-slate-100">{diamondsBalance}</span>
-                  </div>
-                </Link>
-              )
-            )}
-
             {!isMounted ? (
               <div
-                className="w-9 h-9 rounded-full bg-slate-100/80 dark:bg-slate-900/80 border border-dashed border-slate-300 dark:border-slate-700 sk-bone shrink-0"
+                className="flex items-center gap-1.5 sm:gap-2 shrink-0"
                 aria-busy="true"
-              />
-            ) : isAuthenticated && user ? (
+                aria-label="Đang tải thanh công cụ..."
+              >
+                <div className="h-9 w-9 rounded-full border border-slate-200/80 dark:border-slate-800 sk-bone sk-bone--brand shrink-0" />
+                <div className="h-9 w-9 rounded-full border border-slate-200/80 dark:border-slate-800 sk-bone shrink-0" />
+                <div className="hidden sm:inline-flex h-9 w-9 rounded-full border border-slate-200/80 dark:border-slate-800 sk-bone shrink-0" />
+                <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 h-7 rounded-full bg-slate-100/70 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 select-none shrink-0">
+                  <div className="flex items-center gap-1">
+                    <div className="w-3 h-3 rounded-full sk-bone sk-bone--amber" />
+                    <div className="w-4 h-2.5 rounded sk-bone" />
+                  </div>
+                  <span className="text-slate-300 dark:text-slate-600 select-none">|</span>
+                  <div className="flex items-center gap-1">
+                    <div className="w-3 h-3 rounded-full sk-bone sk-bone--brand" />
+                    <div className="w-7 h-2.5 rounded sk-bone" />
+                  </div>
+                </div>
+                <div className="h-9 w-9 rounded-full border border-slate-200/80 dark:border-slate-800 sk-bone shrink-0" />
+              </div>
+            ) : (
+              <>
+                <ChatHeaderButton />
+                <NotificationBellMenu />
+                <div className="hidden sm:inline-flex">
+                  <ThemeToggle />
+                </div>
+                {isAuthenticated && user && (
+                  isPointsLoading ? (
+                    <div
+                      className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 h-7 rounded-full bg-slate-100/70 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 select-none shrink-0"
+                      aria-busy="true"
+                      aria-label="Đang tải điểm..."
+                    >
+                      <div className="flex items-center gap-1">
+                        <div className="w-3 h-3 rounded-full sk-bone sk-bone--amber" />
+                        <div className="w-4 h-2.5 rounded sk-bone" />
+                      </div>
+                      <span className="text-slate-300 dark:text-slate-600 select-none">|</span>
+                      <div className="flex items-center gap-1">
+                        <div className="w-3 h-3 rounded-full sk-bone sk-bone--brand" />
+                        <div className="w-7 h-2.5 rounded sk-bone" />
+                      </div>
+                    </div>
+                  ) : (
+                    <Link
+                      href="/student/rewards"
+                      onClick={(e) => {
+                        if (isAdmin) {
+                          e.preventDefault();
+                          setAdminPointsModalOpen(true);
+                        }
+                      }}
+                      onDoubleClick={(e) => {
+                        if (isAdmin) {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setAdminPointsModalOpen(true);
+                        }
+                      }}
+                      className={cn(
+                        "hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold border border-slate-200/80 dark:border-slate-700/80 select-none shrink-0",
+                        isAdmin && "hover:border-amber-400"
+                      )}
+                      title={isAdmin ? "⚡ Quản trị viên: Chạm hoặc nhấn đúp để chỉnh sửa điểm" : "✨ Tia Sáng tạo đề | 💎 Ngọc Tri Thức"}
+                      data-testid="mobile-navbar-points-badge"
+                    >
+                      <div className="flex items-center gap-0.5 text-amber-600 dark:text-amber-400 font-bold">
+                        <TiaSangIcon className="w-3.5 h-3.5" />
+                        <span className="tabular-nums">{tokenBalance}</span>
+                      </div>
+                      <span className="text-slate-300 dark:text-slate-600">|</span>
+                      <div className="flex items-center gap-0.5 text-[#00B8DD] font-bold">
+                        <NgocIcon className="w-3.5 h-3.5" />
+                        <span className="tabular-nums text-slate-800 dark:text-slate-100">{diamondsBalance}</span>
+                      </div>
+                    </Link>
+                  )
+                )}
+
+                {isAuthenticated && user ? (
               <Link
                 href={user.role === 'SUPER_ADMIN' ? '/admin/dashboard' : '/student'}
                 className="flex items-center justify-center p-0.5 rounded-full hover:ring-2 hover:ring-[#00B8DD] transition-all shrink-0"
@@ -1346,6 +1390,8 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
               >
                 <User className="w-4 h-4" />
               </button>
+            )}
+              </>
             )}
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
