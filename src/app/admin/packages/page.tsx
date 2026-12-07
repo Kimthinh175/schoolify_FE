@@ -297,7 +297,7 @@ export default function AdminPackagesPage() {
         </div>
       </div>
 
-      {/* 2. Thống Kê Lượt Bán Theo Từng Gói (Dữ Liệu Thật Từ Đơn Hàng PAID) */}
+      {/* 2. Thống Kê Lượt Đăng Ký Theo Từng Gói (Tập trung số lượt mua, không lặp lại doanh thu bên Hóa đơn) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {packageSalesStats.map((stat) => (
           <Card
@@ -306,21 +306,16 @@ export default function AdminPackagesPage() {
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">
-                {stat.name} ({formatVND(stat.price)})
+                {stat.name}
               </span>
               <span className="text-[11px] font-bold text-[#007D99] dark:text-[#00B8DD] bg-[#00B8DD]/10 px-2 py-0.5 rounded-full shrink-0">
-                {stat.sharePct}% lượt mua
+                {stat.sharePct}% lượt chọn
               </span>
             </div>
 
-            <div className="flex items-baseline justify-between gap-2">
-              <div className="text-2xl font-bold text-slate-900 dark:text-white">
-                {stat.soldCount}{' '}
-                <span className="text-xs font-medium text-slate-400">lượt bán</span>
-              </div>
-              <span className="text-sm font-bold text-[#007D99] dark:text-[#00B8DD]">
-                {formatVND(stat.revenue)}
-              </span>
+            <div className="text-2xl font-bold text-slate-900 dark:text-white">
+              {stat.soldCount}{' '}
+              <span className="text-xs font-medium text-slate-400">lượt đã mua</span>
             </div>
 
             <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
@@ -335,30 +330,25 @@ export default function AdminPackagesPage() {
         <Card className="p-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-              Tổng Lượt Mua &amp; Mở Bán
+              Tổng Gói Đã Mua
             </span>
             <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
               <CheckCircle2 className="w-3.5 h-3.5" /> {activeCount}/{packages.length} đang mở
             </span>
           </div>
 
-          <div className="flex items-baseline justify-between gap-2 my-1">
-            <div className="text-2xl font-bold text-slate-900 dark:text-white">
-              {paidOrders.length}{' '}
-              <span className="text-xs font-medium text-slate-400">đơn thành công</span>
-            </div>
-            <span className="text-sm font-bold text-slate-900 dark:text-white">
-              {formatVND(totalPaidRevenue)}
-            </span>
+          <div className="text-2xl font-bold text-slate-900 dark:text-white my-1">
+            {paidOrders.length}{' '}
+            <span className="text-xs font-medium text-slate-400">lượt đăng ký</span>
           </div>
 
           <p className="text-[11px] text-slate-500 dark:text-slate-400">
             {topSellingPkg && topSellingPkg.soldCount > 0 ? (
               <>
-                Bán chạy nhất: <strong className="text-[#007D99] dark:text-[#00B8DD]">{topSellingPkg.name}</strong> ({topSellingPkg.soldCount} lượt)
+                Phổ biến nhất: <strong className="text-[#007D99] dark:text-[#00B8DD]">{topSellingPkg.name}</strong> ({topSellingPkg.soldCount} lượt)
               </>
             ) : (
-              'Chưa có đơn hàng thanh toán thành công'
+              'Chưa có lượt đăng ký gói trả phí'
             )}
           </p>
         </Card>
