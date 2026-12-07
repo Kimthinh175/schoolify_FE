@@ -91,7 +91,7 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
   const moreMenuTimeoutRef = React.useRef<NodeJS.Timeout | null>(null);
 
   const [visibleNavCount, setVisibleNavCount] = React.useState<number>(NAV_LINKS.length);
-  const [canCenterXlNav, setCanCenterXlNav] = React.useState<boolean>(true);
+  const [canCenterXlNav, setCanCenterXlNav] = React.useState<boolean>(false);
   const [moreMenuOpen, setMoreMenuOpen] = React.useState<boolean>(false);
   const [mobileHeaderHidden, setMobileHeaderHidden] = React.useState<boolean>(false);
   const lastMobileScrollYRef = React.useRef<number>(0);
@@ -631,14 +631,19 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
           ref={headerRowRef}
           className={cn(
             'mx-auto flex h-20 max-w-7xl items-center justify-between gap-2 px-4 sm:px-6 lg:px-8',
-            canCenterXlNav && 'xl:grid xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]'
+            isMounted &&
+              canCenterXlNav &&
+              'xl:grid xl:grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)]'
           )}
         >
 
           {/* ── Brand Logo & Mobile Sidebar Trigger ── */}
           <div
             ref={logoGroupRef}
-            className={cn('flex items-center gap-1.5 shrink-0', canCenterXlNav && 'xl:justify-self-start')}
+            className={cn(
+              'flex items-center gap-1.5 shrink-0',
+              isMounted && canCenterXlNav && 'xl:justify-self-start'
+            )}
           >
             {onOpenMobileSidebar && (
               <button
@@ -652,19 +657,35 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
               </button>
             )}
 
-            <Link href="/" className="flex items-center group">
-              <img
-                src="/schoolify-logo.png"
-                alt="Schoolify"
-                suppressHydrationWarning
-                className="h-11 sm:h-12 md:h-14 w-auto object-contain transition-transform duration-200 group-hover:scale-105 dark:hidden"
-              />
-              <img
-                src="/am-ban.png"
-                alt="Schoolify"
-                suppressHydrationWarning
-                className="h-11 sm:h-12 md:h-14 w-auto object-contain transition-transform duration-200 group-hover:scale-105 hidden dark:block"
-              />
+            <Link href="/" className="flex items-center group shrink-0">
+              <picture className="block dark:hidden">
+                <source srcSet="/schoolify-logo-nav.webp" type="image/webp" />
+                <img
+                  src="/schoolify-logo.png"
+                  alt="Schoolify"
+                  width={672}
+                  height={224}
+                  loading="eager"
+                  decoding="sync"
+                  fetchPriority="high"
+                  suppressHydrationWarning
+                  className="h-11 sm:h-12 md:h-14 w-auto object-contain transition-transform duration-200 group-hover:scale-105"
+                />
+              </picture>
+              <picture className="hidden dark:block">
+                <source srcSet="/am-ban-nav.webp" type="image/webp" />
+                <img
+                  src="/am-ban.png"
+                  alt="Schoolify"
+                  width={672}
+                  height={224}
+                  loading="eager"
+                  decoding="sync"
+                  fetchPriority="high"
+                  suppressHydrationWarning
+                  className="h-11 sm:h-12 md:h-14 w-auto object-contain transition-transform duration-200 group-hover:scale-105"
+                />
+              </picture>
             </Link>
           </div>
 
@@ -672,7 +693,8 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
           <nav
             className={cn(
               'hidden md:flex items-center gap-1 sm:gap-1.5 lg:gap-2 h-full min-w-0',
-              canCenterXlNav && 'xl:justify-self-center'
+              !isMounted && 'overflow-hidden',
+              isMounted && canCenterXlNav && 'xl:justify-self-center'
             )}
           >
             {visibleNavLinks.map((item) => {
@@ -794,7 +816,7 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
             ref={rightCtasRef}
             className={cn(
               'hidden md:flex items-center justify-end gap-2.5 shrink-0',
-              canCenterXlNav && 'xl:justify-self-end'
+              isMounted && canCenterXlNav && 'xl:justify-self-end'
             )}
           >
             {!isMounted ? (
@@ -813,12 +835,12 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
                 <div className="inline-flex h-9 items-center gap-2 px-3 rounded-full bg-slate-100/70 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 select-none shrink-0">
                   <div className="flex items-center gap-1.5">
                     <div className="w-3.5 h-3.5 rounded-full sk-bone sk-bone--amber" />
-                    <div className="w-5 h-3 rounded-md sk-bone" />
+                    <div className="w-4 h-3 rounded-md sk-bone" />
                   </div>
                   <span className="text-slate-300 dark:text-slate-700 font-light select-none">|</span>
                   <div className="flex items-center gap-1.5">
                     <div className="w-3.5 h-3.5 rounded-full sk-bone sk-bone--brand" />
-                    <div className="w-10 h-3 rounded-md sk-bone" />
+                    <div className="w-8 h-3 rounded-md sk-bone" />
                   </div>
                 </div>
                 {/* 5. User Avatar icon skeleton */}
@@ -841,12 +863,12 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
                   >
                     <div className="flex items-center gap-1.5">
                       <div className="w-3.5 h-3.5 rounded-full sk-bone sk-bone--amber" />
-                      <div className="w-5 h-3 rounded-md sk-bone" />
+                      <div className="w-4 h-3 rounded-md sk-bone" />
                     </div>
                     <span className="text-slate-300 dark:text-slate-700 font-light select-none">|</span>
                     <div className="flex items-center gap-1.5">
                       <div className="w-3.5 h-3.5 rounded-full sk-bone sk-bone--brand" />
-                      <div className="w-10 h-3 rounded-md sk-bone" />
+                      <div className="w-8 h-3 rounded-md sk-bone" />
                     </div>
                   </div>
                 ) : (
