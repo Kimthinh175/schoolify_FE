@@ -343,6 +343,47 @@ export default function PricingPage() {
   const [isPaidSuccess, setIsPaidSuccess] = React.useState(false);
   const [awardedBonus, setAwardedBonus] = React.useState<number>(0);
   const [expandedFaq, setExpandedFaq] = React.useState<number | null>(null);
+  const [userPlan, setUserPlan] = React.useState<{
+    activePackage: 'FREE' | 'STUDENT_50K' | 'STUDENT_100K';
+    expiresAt: string | null;
+  }>({ activePackage: 'FREE', expiresAt: null });
+
+  // Đồng bộ trạng thái gói hiện tại của user đang đăng nhập (nhận diện Gia hạn / Đã bao gồm trong VIP)
+  React.useEffect(() => {
+    if (!user?.id) {
+      setUserPlan({ activePackage: 'FREE', expiresAt: null });
+      return;
+    }
+    let alive = true;
+    (async () => {
+      try {
+        const res = await fetch('/api/v1/auth/me', { credentials: 'include', cache: 'no-store' });
+        if (!res.ok || !alive) return;
+        const json = await res.json();
+        const profile = json?.data?.student_profile || json?.student_profile;
+        const rawPkg = String(profile?.active_package || 'FREE').toUpperCase();
+        const expIso: string | null = profile?.package_expires_at || null;
+        const isExpired = expIso ? new Date(expIso).getTime() <= Date.now() : false;
+        if (!isExpired && (rawPkg === 'STUDENT_50K' || rawPkg === 'STUDENT_100K')) {
+          setUserPlan({ activePackage: rawPkg, expiresAt: expIso });
+        } else {
+          setUserPlan({ activePackage: 'FREE', expiresAt: null });
+        }
+      } catch {
+        // Bỏ qua nếu chưa đăng nhập
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [user?.id, isPaidSuccess]);
+
+  const formatExpiryShort = (iso: string | null) => {
+    if (!iso) return 'Trọn đời';
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    return d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  };
 
   // Voucher (nhận từ Cửa hàng đổi quà) cho gói tháng 50K / 100K
   const [voucherInputs, setVoucherInputs] = React.useState<Record<string, string>>({});
@@ -594,8 +635,26 @@ export default function PricingPage() {
         {studentPackages.map((pkg) => {
           const isPopular = pkg.isPopular;
           const isVip = pkg.isVip;
+          const isFree = pkg.priceMonthly === 0;
           const price = isYearly ? pkg.priceYearly : pkg.priceMonthly;
-          const appliedVoucher = !isYearly && pkg.priceMonthly > 0 ? appliedVouchers[pkg.id] : undefined;
+          const isCurrentVip = userPlan.activePackage === 'STUDENT_100K';
+          const isCurrentPro = userPlan.activePackage === 'STUDENT_50K';
+          const isCurrentPlan = (isVip && isCurrentVip) || (isPopular && isCurrentPro);
+          const isIncludedInHigherPlan =
+            (isCurrentVip && (isPopular || isFree)) || (isCurrentPro && isFree);
+          const isUpgradeFromProToVip = isCurrentPro && isVip;
+          const appliedVoucher =
+            !isYearly && pkg.priceMonthly > 0 && !isIncludedInHigherPlan
+              ? appliedVouchers[pkg.id]
+              : undefined;
+
+          const resolvedCtaText = isIncludedInHigherPlan
+            ? isCurrentVip
+              ? 'Đã bao gồm trong gói VIP'
+              : 'Đã bao gồm trong gói Bứt Phá'
+            : isCurrentPlan
+            ? `Gia hạn ${pkg.name}`
+            : pkg.ctaText;
 
           return (
             <motion.div
@@ -719,8 +778,20 @@ export default function PricingPage() {
                   </ul>
                 </div>
 
-                 {/* Ô nhập voucher (chỉ gói trả phí) */}
-                 {pkg.priceMonthly > 0 && (
+                 {/* Ghi chú trạng thái gói đang sử dụng / nâng cấp */}
+                 {isCurrentPlan && (
+                   <p className={cn('text-[11px] font-semibold mb-3', isVip ? 'text-white/95' : 'text-[#007D99] dark:text-[#00B8DD]')}>
+                     Đang sử dụng (hạn: {formatExpiryShort(userPlan.expiresAt)}) • Gia hạn sẽ cộng dồn thêm ngày
+                   </p>
+                 )}
+                 {isUpgradeFromProToVip && (
+                   <p className="text-[11px] font-medium mb-3 text-white/90">
+                     Nâng cấp từ Bứt Phá: tự động quy đổi 50% số ngày còn lại sang VIP
+                   </p>
+                 )}
+
+                 {/* Ô nhập voucher (chỉ gói trả phí và không bị khóa bởi gói cao hơn) */}
+                 {pkg.priceMonthly > 0 && !isIncludedInHigherPlan && (
                    <div className="mb-3">
                      {isYearly ? (
                        <p className={cn('text-[11px]', isVip ? 'text-white/80' : 'text-slate-500 dark:text-slate-400')}>
@@ -786,20 +857,29 @@ export default function PricingPage() {
 
                  {/* CTA Button */}
                  <Button
-                   onClick={() => handleSelectStudentPlan(pkg)}
-                  variant={isPopular ? 'primary' : 'outline'}
-                  className={cn(
-                    'w-full justify-center h-11 text-sm font-bold rounded-xl cursor-pointer transition-all',
-                    isPopular && 'bg-[#00B8DD] hover:bg-[#009FC0] text-white border-transparent shadow-sm',
-                    isVip && 'bg-white hover:bg-cyan-50 text-[#007999] font-extrabold border-transparent shadow-sm',
-                    !isPopular &&
-                      !isVip &&
-                      'border-slate-300 dark:border-slate-700 hover:border-[#00B8DD] hover:text-[#007D99] text-slate-800 dark:text-slate-200 bg-transparent'
-                  )}
-                >
-                  <span>{pkg.ctaText}</span>
-                  <ArrowRight className="w-4 h-4 ml-1.5" />
-                </Button>
+                   onClick={() => !isIncludedInHigherPlan && handleSelectStudentPlan(pkg)}
+                   disabled={isIncludedInHigherPlan}
+                   variant={isPopular && !isIncludedInHigherPlan ? 'primary' : 'outline'}
+                   className={cn(
+                     'w-full justify-center h-11 text-sm font-bold rounded-xl transition-all',
+                     isIncludedInHigherPlan
+                       ? 'bg-slate-100 dark:bg-slate-800/80 text-slate-400 dark:text-slate-500 border-slate-200 dark:border-slate-700 cursor-not-allowed'
+                       : 'cursor-pointer',
+                     !isIncludedInHigherPlan &&
+                       isPopular &&
+                       'bg-[#00B8DD] hover:bg-[#009FC0] text-white border-transparent shadow-sm',
+                     !isIncludedInHigherPlan &&
+                       isVip &&
+                       'bg-white hover:bg-cyan-50 text-[#007999] font-extrabold border-transparent shadow-sm',
+                     !isIncludedInHigherPlan &&
+                       !isPopular &&
+                       !isVip &&
+                       'border-slate-300 dark:border-slate-700 hover:border-[#00B8DD] hover:text-[#007D99] text-slate-800 dark:text-slate-200 bg-transparent'
+                   )}
+                 >
+                   <span>{resolvedCtaText}</span>
+                   {!isIncludedInHigherPlan && <ArrowRight className="w-4 h-4 ml-1.5" />}
+                 </Button>
               </div>
             </motion.div>
           );
