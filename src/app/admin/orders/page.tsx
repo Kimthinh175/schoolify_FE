@@ -34,6 +34,19 @@ import { catalogService, OrderItem } from '@/services/catalog.service';
 import { toast } from 'sonner';
 
 const ORDERS_PER_PAGE = 10;
+const PENDING_EXPIRE_MINUTES = 15;
+
+const isAutoExpiredOrder = (order: OrderItem) =>
+  order.status === 'CANCELLED' &&
+  String(order.cancel_reason || '').toLowerCase().includes('quá hạn');
+
+const getPendingMinutesLeft = (createdAt?: string | null) => {
+  if (!createdAt) return null;
+  const ts = new Date(createdAt).getTime();
+  if (isNaN(ts)) return null;
+  const diffMin = Math.ceil((ts + PENDING_EXPIRE_MINUTES * 60 * 1000 - Date.now()) / 60000);
+  return Math.max(0, Math.min(PENDING_EXPIRE_MINUTES, diffMin));
+};
 
 const parseLocalDateBoundary = (dateStr: string, boundary: 'start' | 'end') => {
   const [y, m, d] = dateStr.split('-').map(Number);
@@ -237,7 +250,7 @@ export default function AdminOrdersPage() {
             </span>
           </div>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Theo dõi dòng tiền nạp gói luyện thi và trạng thái thanh toán VietQR / PayOS tự động.
+            Theo dõi dòng tiền nạp gói luyện thi VietQR / PayOS. Đơn chưa thanh toán tự động hết hạn sau {PENDING_EXPIRE_MINUTES} phút.
           </p>
         </div>
 
@@ -268,13 +281,15 @@ export default function AdminOrdersPage() {
         </Card>
 
         <Card className="p-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs">
-          <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">Đơn Hàng Chờ Thanh Toán</div>
+          <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+            Đang Chờ Thanh Toán (≤ {PENDING_EXPIRE_MINUTES} phút)
+          </div>
           <div className="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-1">
             {pendingOrders.length}{' '}
             <span className="text-xs font-normal text-slate-400">({formatVND(pendingAmount)})</span>
           </div>
           <p className="text-[11px] text-slate-400 mt-1">
-            Đang chờ khách hàng hoàn tất thanh toán VietQR / PayOS
+            Quá {PENDING_EXPIRE_MINUTES} phút chưa có tiền về sẽ tự động chuyển sang Hết hạn QR
           </p>
         </Card>
 
@@ -296,9 +311,9 @@ export default function AdminOrdersPage() {
           <div className="flex flex-wrap items-center gap-1 bg-slate-100 dark:bg-slate-800/80 p-0.5 rounded-xl border border-slate-200/60 dark:border-slate-700/60 text-xs w-fit">
             {[
               { id: 'ALL', label: `Tất cả (${orders.length})` },
-              { id: 'PENDING', label: `Chờ thanh toán (${pendingOrders.length})` },
               { id: 'PAID', label: `Đã thu (${paidOrders.length})` },
-              { id: 'CANCELLED', label: `Đã hủy (${cancelledOrders.length})` },
+              { id: 'PENDING', label: `Đang chờ (${pendingOrders.length})` },
+              { id: 'CANCELLED', label: `Hết hạn / Đã hủy (${cancelledOrders.length})` },
             ].map((tab) => (
               <button
                 key={tab.id}
@@ -425,6 +440,8 @@ export default function AdminOrdersPage() {
               const isPaid = order.status === 'PAID';
               const isCancelled = order.status === 'CANCELLED';
               const isPending = order.status === 'PENDING';
+              const isExpired = isAutoExpiredOrder(order);
+              const minsLeft = isPending ? getPendingMinutesLeft(order.created_at) : null;
               return (
                 <div key={order.id} className="p-4 space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -447,7 +464,15 @@ export default function AdminOrdersPage() {
                       ) : (
                         <Clock className="w-3 h-3" />
                       )}
-                      {isPaid ? 'ĐÃ THU TIỀN' : isCancelled ? 'ĐÃ HỦY' : 'CHỜ THANH TOÁN'}
+                      {isPaid
+                        ? 'ĐÃ THU TIỀN'
+                        : isExpired
+                          ? 'HẾT HẠN QR'
+                          : isCancelled
+                            ? 'ĐÃ HỦY'
+                            : minsLeft !== null
+                              ? `CHỜ THANH TOÁN (${minsLeft}P)`
+                              : 'CHỜ THANH TOÁN'}
                     </span>
                   </div>
 
@@ -517,6 +542,8 @@ export default function AdminOrdersPage() {
                   const isPaid = order.status === 'PAID';
                   const isCancelled = order.status === 'CANCELLED';
                   const isPending = order.status === 'PENDING';
+                  const isExpired = isAutoExpiredOrder(order);
+                  const minsLeft = isPending ? getPendingMinutesLeft(order.created_at) : null;
                   return (
                     <TableRow
                       key={order.id}
@@ -577,7 +604,15 @@ export default function AdminOrdersPage() {
                           ) : (
                             <Clock className="w-3 h-3 shrink-0" />
                           )}
-                          {isPaid ? 'ĐÃ THU TIỀN' : isCancelled ? 'ĐÃ HỦY' : 'CHỜ THANH TOÁN'}
+                          {isPaid
+                            ? 'ĐÃ THU TIỀN'
+                            : isExpired
+                              ? 'HẾT HẠN QR'
+                              : isCancelled
+                                ? 'ĐÃ HỦY'
+                                : minsLeft !== null
+                                  ? `CHỜ THANH TOÁN (${minsLeft}P)`
+                                  : 'CHỜ THANH TOÁN'}
                         </span>
                       </TableCell>
 
@@ -650,9 +685,11 @@ export default function AdminOrdersPage() {
               >
                 {selectedOrder.status === 'PAID'
                   ? 'Đã Thanh Toán'
-                  : selectedOrder.status === 'CANCELLED'
-                    ? 'Đã Hủy'
-                    : 'Chờ Thanh Toán'}
+                  : isAutoExpiredOrder(selectedOrder)
+                    ? 'Hết Hạn QR'
+                    : selectedOrder.status === 'CANCELLED'
+                      ? 'Đã Hủy'
+                      : 'Chờ Thanh Toán'}
               </Badge>
             </div>
           ) : undefined
