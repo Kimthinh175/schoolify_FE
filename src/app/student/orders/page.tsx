@@ -673,63 +673,94 @@ export default function StudentOrdersPage() {
               return (
                 <div
                   key={order.id}
-                  className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-slate-50/60 dark:hover:bg-slate-800/30 transition-colors"
+                  className="p-4 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 sm:gap-5 hover:bg-slate-50/70 dark:hover:bg-slate-800/35 transition-colors"
                 >
-                  <div className="space-y-1.5 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono font-bold text-xs text-slate-900 dark:text-white">
-                        #{order.code}
-                      </span>
-                      <span
-                        className={cn(
-                          'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold',
-                          isPaid
-                            ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800'
-                            : isCancelled
-                            ? 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400 border border-slate-200 dark:border-slate-700'
-                            : 'bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400 border border-amber-200 dark:border-amber-800'
-                        )}
-                      >
-                        {isPaid ? (
-                          <CheckCircle2 className="w-3 h-3 shrink-0" />
-                        ) : isCancelled ? (
-                          <XCircle className="w-3 h-3 shrink-0" />
-                        ) : (
-                          <Clock className="w-3 h-3 shrink-0" />
-                        )}
-                        {isPaid
-                          ? 'ĐÃ THANH TOÁN'
-                          : isExpired
-                          ? 'HẾT HẠN QR'
+                  {/* Trái: Icon trạng thái + Thông tin gói & đối soát */}
+                  <div className="flex items-start gap-3.5 min-w-0 flex-1">
+                    <div
+                      className={cn(
+                        'w-10 h-10 sm:w-11 sm:h-11 rounded-2xl flex items-center justify-center shrink-0 border mt-0.5',
+                        isPaid
+                          ? 'bg-emerald-50 text-emerald-600 border-emerald-200/80 dark:bg-emerald-950/50 dark:text-emerald-400 dark:border-emerald-800/70'
                           : isCancelled
-                          ? 'ĐÃ HỦY'
-                          : minsLeft !== null
-                          ? `CHỜ THANH TOÁN (${minsLeft}P)`
-                          : 'CHỜ THANH TOÁN'}
-                      </span>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-sm font-bold text-slate-900 dark:text-white">
-                        {order.item_name_snapshot}
-                      </p>
-                      {order.voucher_code && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#00B8DD]/10 text-[#007D99] dark:text-[#00B8DD] border border-[#00B8DD]/25">
-                          <Tag className="w-2.5 h-2.5" />
-                          <span>
-                            {order.voucher_code}
-                            {order.discount_pct ? ` (-${order.discount_pct}%)` : ''}
-                          </span>
-                        </span>
+                          ? 'bg-rose-50 text-rose-500 border-rose-200/80 dark:bg-rose-950/50 dark:text-rose-400 dark:border-rose-800/70'
+                          : 'bg-amber-50 text-amber-600 border-amber-200/80 dark:bg-amber-950/50 dark:text-amber-400 dark:border-amber-800/70'
+                      )}
+                    >
+                      {isPaid ? (
+                        <CheckCircle2 className="w-5 h-5" />
+                      ) : isCancelled ? (
+                        <XCircle className="w-5 h-5" />
+                      ) : (
+                        <Clock className="w-5 h-5" />
                       )}
                     </div>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      {formatBillingCycle(order.billing_cycle, order.duration_days)} • {formatDate(order.created_at)}
-                    </p>
+
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-sm sm:text-[15px] font-bold text-slate-900 dark:text-white leading-snug">
+                          {order.item_name_snapshot}
+                        </p>
+                        <span
+                          className={cn(
+                            'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wide',
+                            isPaid
+                              ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-800'
+                              : isCancelled
+                              ? 'bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400 border border-rose-200/80 dark:border-rose-800'
+                              : 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-400 border border-amber-200/80 dark:border-amber-800'
+                          )}
+                        >
+                          {isPaid
+                            ? 'Đã thanh toán'
+                            : isExpired
+                            ? 'Hết hạn QR'
+                            : isCancelled
+                            ? 'Đã hủy'
+                            : minsLeft !== null
+                            ? `Chờ thanh toán (${minsLeft}p)`
+                            : 'Chờ thanh toán'}
+                        </span>
+                        {order.voucher_code && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#00B8DD]/10 text-[#007D99] dark:text-[#00B8DD] border border-[#00B8DD]/25">
+                            <Tag className="w-2.5 h-2.5" />
+                            <span>
+                              {order.voucher_code}
+                              {order.discount_pct ? ` (-${order.discount_pct}%)` : ''}
+                            </span>
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+                        <span className="font-mono font-semibold text-[11px] px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                          #{order.code}
+                        </span>
+                        <span className="text-slate-300 dark:text-slate-700">•</span>
+                        <span>{formatBillingCycle(order.billing_cycle, order.duration_days)}</span>
+                        <span className="text-slate-300 dark:text-slate-700">•</span>
+                        <span>{formatDate(order.created_at)}</span>
+                        <span className="hidden md:inline text-slate-300 dark:text-slate-700">•</span>
+                        <span className="hidden md:inline-flex items-center gap-1">
+                          <CreditCard className="w-3 h-3 text-slate-400" />
+                          VietQR / PayOS
+                        </span>
+                      </div>
+                    </div>
                   </div>
 
-                  <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0">
-                    <span className="text-base sm:text-lg font-extrabold text-[#007D99] dark:text-[#00B8DD]">
+                  {/* Phải: Số tiền theo màu trạng thái + Nút thao tác */}
+                  <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2.5 pt-2.5 sm:pt-0 border-t sm:border-t-0 border-slate-100 dark:border-slate-800/70 shrink-0">
+                    <span
+                      className={cn(
+                        'text-base sm:text-lg font-extrabold tabular-nums tracking-tight',
+                        isPaid
+                          ? 'text-emerald-600 dark:text-emerald-400'
+                          : isCancelled
+                          ? 'text-rose-600 dark:text-rose-400'
+                          : 'text-amber-600 dark:text-amber-400'
+                      )}
+                    >
                       {formatVND(Number(order.item_price_snapshot || 0))}
                     </span>
 
@@ -763,7 +794,7 @@ export default function StudentOrdersPage() {
                           <Button
                             size="sm"
                             variant="outline"
-                            className="h-8 px-2.5 text-xs font-semibold border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-[#00B8DD] hover:text-[#007D99] dark:hover:text-[#00B8DD] cursor-pointer"
+                            className="h-8 px-2.5 text-xs font-semibold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-[#00B8DD] hover:text-[#007D99] dark:hover:text-[#00B8DD] cursor-pointer"
                           >
                             <RotateCcw className="w-3 h-3 mr-1" />
                             Mua lại
@@ -772,9 +803,9 @@ export default function StudentOrdersPage() {
                       )}
                       <Button
                         size="sm"
-                        variant="ghost"
+                        variant="outline"
                         onClick={() => setDetailOrder(order)}
-                        className="h-8 px-2.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-[#007D99] cursor-pointer"
+                        className="h-8 px-2.5 text-xs font-semibold border-transparent bg-slate-100/90 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-[#00B8DD]/12 hover:text-[#007D99] dark:hover:text-[#00B8DD] cursor-pointer"
                       >
                         Chi tiết
                       </Button>
