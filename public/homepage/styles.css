@@ -5236,7 +5236,7 @@ body,
   left: 0;
   right: 0;
   height: 3px;
-  z-index: 360;
+  z-index: 995;
   background: rgba(255, 255, 255, 0.05);
   pointer-events: none;
 }

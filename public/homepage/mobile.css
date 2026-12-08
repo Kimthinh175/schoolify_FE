@@ -188,7 +188,7 @@ html.js-ready .reveal.is-visible {
   left: 0;
   right: 0;
   height: 3px;
-  z-index: 95;
+  z-index: 995;
   background: rgba(0, 184, 221, 0.12);
   pointer-events: none;
   opacity: 0;

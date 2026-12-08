@@ -7,8 +7,8 @@ import { formatVietnameseDate, newsService } from '@/services/news.service';
 import { MOCK_NEWS_ARTICLES, MOCK_NEWS_CATEGORIES } from '@/services/mock/news-data';
 import type { NewsArticle } from '@/types';
 
-const DESKTOP_CSS_HREF = '/homepage/styles.css?v=20261209_desktop_v35';
-const MOBILE_CSS_HREF = '/homepage/mobile.css?v=20261209_mobile_v14';
+const DESKTOP_CSS_HREF = '/homepage/styles.css?v=20261209_desktop_v36';
+const MOBILE_CSS_HREF = '/homepage/mobile.css?v=20261209_mobile_v15';
 const DESKTOP_APP_JS = '/homepage/app.js?v=20261209_desktop_v35';
 const MOBILE_APP_JS = '/homepage/mobile.js?v=20261209_mobile_v14';
 
