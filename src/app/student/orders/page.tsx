@@ -16,6 +16,7 @@ import {
   X,
   ChevronLeft,
   ChevronRight,
+  Calendar,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -45,6 +46,8 @@ export default function StudentOrdersPage() {
   const [statusFilter, setStatusFilter] = React.useState<'ALL' | 'PAID' | 'PENDING' | 'CANCELLED'>('ALL');
   const [searchInput, setSearchInput] = React.useState('');
   const [debouncedSearch, setDebouncedSearch] = React.useState('');
+  const [fromDate, setFromDate] = React.useState('');
+  const [toDate, setToDate] = React.useState('');
   const [page, setPage] = React.useState(1);
   const [pagination, setPagination] = React.useState({
     page: 1,
@@ -90,6 +93,8 @@ export default function StudentOrdersPage() {
         limit: PAGE_SIZE,
         status: statusFilter,
         search: debouncedSearch,
+        fromDate,
+        toDate,
       });
       setOrders(res.items);
       setPagination(res.pagination);
@@ -100,7 +105,7 @@ export default function StudentOrdersPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [page, statusFilter, debouncedSearch]);
+  }, [page, statusFilter, debouncedSearch, fromDate, toDate]);
 
   React.useEffect(() => {
     loadOrders();
@@ -229,7 +234,7 @@ export default function StudentOrdersPage() {
 
   const rangeStart = pagination.total === 0 ? 0 : (pagination.page - 1) * pagination.limit + 1;
   const rangeEnd = Math.min(pagination.total, pagination.page * pagination.limit);
-  const hasActiveFilter = statusFilter !== 'ALL' || Boolean(debouncedSearch);
+  const hasActiveFilter = statusFilter !== 'ALL' || Boolean(debouncedSearch) || Boolean(fromDate) || Boolean(toDate);
 
   return (
     <div className="space-y-6 pb-10 w-full font-sans text-slate-900 dark:text-slate-100">
@@ -272,53 +277,108 @@ export default function StudentOrdersPage() {
         </div>
       </div>
 
-      {/* Filter Tabs + Search Input */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl border border-slate-200/60 dark:border-slate-700/60 text-xs w-full md:w-fit">
-          {[
-            { id: 'ALL', label: `Tất cả (${counts.ALL})` },
-            { id: 'PAID', label: `Đã thanh toán (${counts.PAID})` },
-            { id: 'PENDING', label: `Đang chờ (${counts.PENDING})` },
-            { id: 'CANCELLED', label: `Hết hạn / Đã hủy (${counts.CANCELLED})` },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => {
-                setStatusFilter(tab.id as any);
-                setPage(1);
-              }}
-              className={cn(
-                'px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer',
-                statusFilter === tab.id
-                  ? 'bg-white dark:bg-slate-900 text-[#007D99] dark:text-[#00B8DD] shadow-2xs'
-                  : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
-              )}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+      {/* Filter Tabs + Date Range + Search Input */}
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl border border-slate-200/60 dark:border-slate-700/60 text-xs w-full lg:w-fit">
+            {[
+              { id: 'ALL', label: `Tất cả (${counts.ALL})` },
+              { id: 'PAID', label: `Đã thanh toán (${counts.PAID})` },
+              { id: 'PENDING', label: `Đang chờ (${counts.PENDING})` },
+              { id: 'CANCELLED', label: `Hết hạn / Đã hủy (${counts.CANCELLED})` },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  setStatusFilter(tab.id as any);
+                  setPage(1);
+                }}
+                className={cn(
+                  'px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer',
+                  statusFilter === tab.id
+                    ? 'bg-white dark:bg-slate-900 text-[#007D99] dark:text-[#00B8DD] shadow-2xs'
+                    : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+                )}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
 
-        <div className="relative w-full md:w-72">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            type="text"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Tìm mã hóa đơn, tên gói, voucher..."
-            className="w-full h-9 pl-9 pr-8 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00B8DD]/30 focus:border-[#00B8DD] transition-all"
-          />
-          {searchInput && (
-            <button
-              type="button"
-              onClick={() => setSearchInput('')}
-              aria-label="Xóa từ khóa tìm kiếm"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full lg:w-auto">
+            {/* Bộ lọc Từ ngày - Đến ngày */}
+            <div className="grid grid-cols-2 sm:flex sm:items-center gap-2">
+              <div className="relative flex items-center">
+                <Calendar className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 pointer-events-none" />
+                <input
+                  type="date"
+                  aria-label="Từ ngày"
+                  title="Từ ngày"
+                  value={fromDate}
+                  max={toDate || undefined}
+                  onChange={(e) => {
+                    setFromDate(e.target.value);
+                    setPage(1);
+                  }}
+                  className="w-full sm:w-[142px] h-9 pl-8 pr-2 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#00B8DD]/30 focus:border-[#00B8DD] transition-all"
+                />
+              </div>
+              <span className="hidden sm:inline text-xs text-slate-400">–</span>
+              <div className="relative flex items-center">
+                <Calendar className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 pointer-events-none" />
+                <input
+                  type="date"
+                  aria-label="Đến ngày"
+                  title="Đến ngày"
+                  value={toDate}
+                  min={fromDate || undefined}
+                  onChange={(e) => {
+                    setToDate(e.target.value);
+                    setPage(1);
+                  }}
+                  className="w-full sm:w-[142px] h-9 pl-8 pr-2 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#00B8DD]/30 focus:border-[#00B8DD] transition-all"
+                />
+              </div>
+              {(fromDate || toDate) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFromDate('');
+                    setToDate('');
+                    setPage(1);
+                  }}
+                  title="Xóa lọc ngày"
+                  className="col-span-2 sm:col-span-1 h-9 px-2.5 rounded-xl text-xs font-semibold text-slate-500 hover:text-rose-600 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-rose-200 transition-colors cursor-pointer inline-flex items-center justify-center gap-1"
+                >
+                  <X className="w-3.5 h-3.5" />
+                  <span className="sm:hidden">Xóa lọc ngày</span>
+                </button>
+              )}
+            </div>
+
+            {/* Ô tìm kiếm */}
+            <div className="relative w-full sm:w-64">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder="Tìm mã hóa đơn, tên gói, voucher..."
+                className="w-full h-9 pl-9 pr-8 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00B8DD]/30 focus:border-[#00B8DD] transition-all"
+              />
+              {searchInput && (
+                <button
+                  type="button"
+                  onClick={() => setSearchInput('')}
+                  aria-label="Xóa từ khóa tìm kiếm"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
         </div>
       </div>
 
@@ -348,6 +408,8 @@ export default function StudentOrdersPage() {
                 onClick={() => {
                   setSearchInput('');
                   setDebouncedSearch('');
+                  setFromDate('');
+                  setToDate('');
                   setStatusFilter('ALL');
                   setPage(1);
                 }}
