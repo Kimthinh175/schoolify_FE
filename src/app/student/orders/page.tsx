@@ -17,6 +17,10 @@ import {
   ChevronLeft,
   ChevronRight,
   Calendar,
+  Crown,
+  Wallet,
+  Printer,
+  Tag,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -61,6 +65,29 @@ export default function StudentOrdersPage() {
     PENDING: 0,
     CANCELLED: 0,
   });
+  const [summary, setSummary] = React.useState({
+    totalSpent: 0,
+    totalSaved: 0,
+    paidCount: 0,
+    pendingCount: 0,
+  });
+  const [userPlan, setUserPlan] = React.useState<{
+    fullname: string;
+    email: string;
+    activePackage: 'FREE' | 'STUDENT_50K' | 'STUDENT_100K';
+    expiresAt: string | null;
+    queuedPackages: Array<{
+      tier: string;
+      remaining_ms: number | null;
+      package_name: string;
+    }>;
+  }>({
+    fullname: '',
+    email: '',
+    activePackage: 'FREE',
+    expiresAt: null,
+    queuedPackages: [],
+  });
   const [isLoading, setIsLoading] = React.useState(true);
   const [detailOrder, setDetailOrder] = React.useState<OrderItem | null>(null);
   const [resumingOrder, setResumingOrder] = React.useState<OrderItem | null>(null);
@@ -85,6 +112,34 @@ export default function StudentOrdersPage() {
     return () => clearTimeout(timer);
   }, [searchInput]);
 
+  const loadUserPlan = React.useCallback(async () => {
+    try {
+      const res = await fetch('/api/v1/auth/me', { credentials: 'include', cache: 'no-store' });
+      if (!res.ok) return;
+      const json = await res.json();
+      const u = json?.user || json?.data?.user || json?.data || json || {};
+      const sp = u?.student_profile || {};
+      const rawPkg = String(
+        u?.active_package || u?.activePackage || sp?.active_package || 'FREE'
+      ).toUpperCase();
+      const expIso: string | null =
+        u?.package_expires_at ?? u?.packageExpiresAt ?? sp?.package_expires_at ?? null;
+      const rawQueued = u?.queued_packages || u?.queuedPackages || sp?.queued_packages || [];
+      const isExpired = expIso ? new Date(expIso).getTime() <= Date.now() : false;
+
+      setUserPlan({
+        fullname: u?.fullname || '',
+        email: u?.email || '',
+        activePackage:
+          !isExpired && (rawPkg === 'STUDENT_50K' || rawPkg === 'STUDENT_100K') ? rawPkg : 'FREE',
+        expiresAt: !isExpired ? expIso : null,
+        queuedPackages: Array.isArray(rawQueued) ? rawQueued : [],
+      });
+    } catch {
+      // Bỏ qua lỗi mạng tạm thời
+    }
+  }, []);
+
   const loadOrders = React.useCallback(async () => {
     setIsLoading(true);
     try {
@@ -99,6 +154,7 @@ export default function StudentOrdersPage() {
       setOrders(res.items);
       setPagination(res.pagination);
       setCounts(res.counts);
+      if (res.summary) setSummary(res.summary);
       if (res.pagination.page !== page) {
         setPage(res.pagination.page);
       }
@@ -110,6 +166,10 @@ export default function StudentOrdersPage() {
   React.useEffect(() => {
     loadOrders();
   }, [loadOrders]);
+
+  React.useEffect(() => {
+    loadUserPlan();
+  }, [loadUserPlan, isPaidSuccess]);
 
   React.useEffect(() => {
     return () => stopPolling();
@@ -194,6 +254,83 @@ export default function StudentOrdersPage() {
     toast.success(`Đã sao chép ${label}`);
   };
 
+  const handlePrintReceipt = (order: OrderItem) => {
+    const win = window.open('', '_blank', 'width=760,height=860');
+    if (!win) {
+      toast.error('Trình duyệt đang chặn cửa sổ bật lên. Vui lòng cho phép popup để in biên lai.');
+      return;
+    }
+    const esc = (v?: string | null) =>
+      String(v || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    const html = `<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <title>Biên lai thanh toán #${esc(order.code)} - Schoolify</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; color: #0f172a; margin: 0; padding: 32px; background: #f8fafc; }
+    .receipt { max-width: 640px; margin: 0 auto; background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 32px; }
+    .head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid #e2e8f0; padding-bottom: 20px; margin-bottom: 24px; }
+    .brand { font-size: 22px; font-weight: 900; color: #007D99; letter-spacing: -0.02em; }
+    .sub { font-size: 12px; color: #64748b; margin-top: 4px; }
+    .stamp { display: inline-block; padding: 6px 12px; border-radius: 999px; background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0; font-size: 11px; font-weight: 800; letter-spacing: 0.04em; }
+    h1 { font-size: 18px; margin: 0 0 16px; }
+    .row { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px dashed #e2e8f0; font-size: 13px; }
+    .label { color: #64748b; }
+    .val { font-weight: 700; text-align: right; }
+    .total { display: flex; justify-content: space-between; align-items: center; padding-top: 18px; margin-top: 8px; border-top: 2px solid #0f172a; }
+    .total-label { font-size: 14px; font-weight: 800; }
+    .total-val { font-size: 22px; font-weight: 900; color: #007D99; }
+    .foot { margin-top: 28px; font-size: 11px; color: #64748b; text-align: center; line-height: 1.6; }
+    @media print { body { background: #fff; padding: 0; } .receipt { border: none; padding: 12px; } }
+  </style>
+</head>
+<body>
+  <div class="receipt">
+    <div class="head">
+      <div>
+        <div class="brand">Schoolify</div>
+        <div class="sub">Nền tảng Luyện thi Thông minh THPT</div>
+      </div>
+      <span class="stamp">ĐÃ THANH TOÁN</span>
+    </div>
+    <h1>Biên Lai Giao Dịch #${esc(order.code)}</h1>
+    ${userPlan.fullname ? `<div class="row"><span class="label">Học sinh</span><span class="val">${esc(userPlan.fullname)}</span></div>` : ''}
+    ${userPlan.email ? `<div class="row"><span class="label">Email tài khoản</span><span class="val">${esc(userPlan.email)}</span></div>` : ''}
+    <div class="row"><span class="label">Mã hóa đơn</span><span class="val">#${esc(order.code)}</span></div>
+    <div class="row"><span class="label">Gói dịch vụ</span><span class="val">${esc(order.item_name_snapshot)}</span></div>
+    <div class="row"><span class="label">Chu kỳ sử dụng</span><span class="val">${esc(formatBillingCycle(order.billing_cycle, order.duration_days))}</span></div>
+    <div class="row"><span class="label">Hình thức thanh toán</span><span class="val">Chuyển khoản VietQR / PayOS</span></div>
+    <div class="row"><span class="label">Thời gian giao dịch</span><span class="val">${esc(formatDate(order.created_at))}</span></div>
+    ${order.voucher_code ? `<div class="row"><span class="label">Mã ưu đãi (Voucher)</span><span class="val">${esc(order.voucher_code)}${order.discount_pct ? ` (-${order.discount_pct}%)` : ''}</span></div>` : ''}
+    <div class="total">
+      <span class="total-label">TỔNG THANH TOÁN</span>
+      <span class="total-val">${esc(formatVND(Number(order.item_price_snapshot || 0)))}</span>
+    </div>
+    <div class="foot">
+      Biên lai điện tử được xuất tự động từ hệ thống Schoolify.<br />
+      Cảm ơn bạn đã đồng hành cùng Schoolify!
+    </div>
+  </div>
+  <script>window.onload = () => { window.print(); };</script>
+</body>
+</html>`;
+    win.document.open();
+    win.document.write(html);
+    win.document.close();
+  };
+
+  const activeDaysLeft = React.useMemo(() => {
+    if (!userPlan.expiresAt) return null;
+    const ms = new Date(userPlan.expiresAt).getTime() - Date.now();
+    if (isNaN(ms) || ms <= 0) return 0;
+    return Math.max(1, Math.ceil(ms / (24 * 60 * 60 * 1000)));
+  }, [userPlan.expiresAt]);
+
   const handleCancelOrder = async (order: OrderItem) => {
     if (cancellingId) return;
     if (!confirm(`Bạn muốn hủy giao dịch #${order.code}?`)) return;
@@ -275,6 +412,108 @@ export default function StudentOrdersPage() {
             </Button>
           </Link>
         </div>
+      </div>
+
+      {/* 3 Box Tóm Tắt: Gói hiện tại • Giao dịch thành công • Tổng chi tiêu */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+        {/* Box 1: Gói đang sử dụng & Thời gian còn lại */}
+        <Card className="p-4 rounded-2xl border border-[#00B8DD]/30 bg-gradient-to-br from-[#00B8DD]/[0.06] to-white dark:from-[#00B8DD]/10 dark:to-slate-900 shadow-2xs flex flex-col justify-between gap-2">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold text-[#007D99] dark:text-[#00B8DD]">
+              Gói đang sử dụng
+            </span>
+            <Crown className="w-4 h-4 text-[#00B8DD]" />
+          </div>
+          <div>
+            <p className="text-base font-black text-slate-900 dark:text-white tracking-tight">
+              {userPlan.activePackage === 'STUDENT_100K'
+                ? 'Gói Thủ Khoa VIP'
+                : userPlan.activePackage === 'STUDENT_50K'
+                ? 'Gói Bứt Phá'
+                : 'Tân Binh (Miễn Phí)'}
+            </p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+              {userPlan.activePackage === 'FREE'
+                ? 'Cấp 9 Tia Sáng miễn phí mỗi ngày'
+                : userPlan.expiresAt
+                ? `Còn ${activeDaysLeft} ngày • Hạn ${new Date(userPlan.expiresAt).toLocaleDateString('vi-VN')}`
+                : 'Hiệu lực vĩnh viễn'}
+            </p>
+          </div>
+          {userPlan.queuedPackages.length > 0 && (
+            <div className="flex flex-wrap gap-1 pt-0.5">
+              {userPlan.queuedPackages.map((q) => {
+                const days =
+                  q.remaining_ms === null
+                    ? null
+                    : Math.max(1, Math.ceil(q.remaining_ms / (24 * 60 * 60 * 1000)));
+                return (
+                  <span
+                    key={q.tier}
+                    title="Tự kích hoạt ngay sau khi gói hiện tại hết hạn"
+                    className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60"
+                  >
+                    Bảo lưu: {q.package_name || (q.tier === 'STUDENT_50K' ? 'Gói Bứt Phá' : 'Gói Thủ Khoa VIP')} ({days === null ? 'Vĩnh viễn' : `${days} ngày`})
+                  </span>
+                );
+              })}
+            </div>
+          )}
+        </Card>
+
+        {/* Box 2: Giao dịch thành công */}
+        <Card className="p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs flex flex-col justify-between gap-2">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+              Giao dịch thành công
+            </span>
+            <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+          </div>
+          <div>
+            <p className="text-xl font-black text-slate-900 dark:text-white tabular-nums">
+              {summary.paidCount}{' '}
+              <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                gói đã mua
+              </span>
+            </p>
+            {summary.pendingCount > 0 ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setStatusFilter('PENDING');
+                  setPage(1);
+                }}
+                className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 hover:underline mt-0.5 cursor-pointer"
+              >
+                Có {summary.pendingCount} đơn đang chờ thanh toán →
+              </button>
+            ) : (
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                Không có giao dịch chờ xử lý
+              </p>
+            )}
+          </div>
+        </Card>
+
+        {/* Box 3: Tổng chi tiêu */}
+        <Card className="p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs flex flex-col justify-between gap-2">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+              Tổng chi tiêu
+            </span>
+            <Wallet className="w-4 h-4 text-[#00B8DD]" />
+          </div>
+          <div>
+            <p className="text-xl font-black text-[#007D99] dark:text-[#00B8DD] tabular-nums">
+              {formatVND(summary.totalSpent)}
+            </p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+              {summary.totalSaved > 0
+                ? `Đã tiết kiệm ${formatVND(summary.totalSaved)} từ voucher`
+                : 'Tính trên các giao dịch đã thanh toán'}
+            </p>
+          </div>
+        </Card>
       </div>
 
       {/* Filter Tabs + Date Range + Search Input */}
@@ -469,9 +708,20 @@ export default function StudentOrdersPage() {
                       </span>
                     </div>
 
-                    <p className="text-sm font-bold text-slate-900 dark:text-white">
-                      {order.item_name_snapshot}
-                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-sm font-bold text-slate-900 dark:text-white">
+                        {order.item_name_snapshot}
+                      </p>
+                      {order.voucher_code && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#00B8DD]/10 text-[#007D99] dark:text-[#00B8DD] border border-[#00B8DD]/25">
+                          <Tag className="w-2.5 h-2.5" />
+                          <span>
+                            {order.voucher_code}
+                            {order.discount_pct ? ` (-${order.discount_pct}%)` : ''}
+                          </span>
+                        </span>
+                      )}
+                    </div>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
                       {formatBillingCycle(order.billing_cycle, order.duration_days)} • {formatDate(order.created_at)}
                     </p>
@@ -680,7 +930,17 @@ export default function StudentOrdersPage() {
               </div>
             )}
 
-            <div className="flex justify-end pt-1">
+            <div className="flex items-center justify-end gap-2 pt-1">
+              {detailOrder.status === 'PAID' && (
+                <Button
+                  size="sm"
+                  onClick={() => handlePrintReceipt(detailOrder)}
+                  className="h-9 px-3.5 text-xs font-bold bg-[#00B8DD] hover:bg-[#009FC0] text-white cursor-pointer"
+                >
+                  <Printer className="w-3.5 h-3.5 mr-1.5" />
+                  In / Lưu biên lai
+                </Button>
+              )}
               <Button
                 variant="outline"
                 size="sm"

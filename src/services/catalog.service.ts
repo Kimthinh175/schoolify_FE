@@ -157,6 +157,12 @@ export interface MyOrdersResponse {
     PENDING: number;
     CANCELLED: number;
   };
+  summary: {
+    totalSpent: number;
+    totalSaved: number;
+    paidCount: number;
+    pendingCount: number;
+  };
 }
 
 export const catalogService = {
@@ -385,6 +391,7 @@ export const catalogService = {
       items: [],
       pagination: { page: params?.page || 1, limit: params?.limit || 10, total: 0, totalPages: 1 },
       counts: { ALL: 0, PAID: 0, PENDING: 0, CANCELLED: 0 },
+      summary: { totalSpent: 0, totalSaved: 0, paidCount: 0, pendingCount: 0 },
     };
     try {
       const qs = new URLSearchParams();
@@ -409,17 +416,25 @@ export const catalogService = {
           items: data.items,
           pagination: data.pagination || fallback.pagination,
           counts: data.counts || fallback.counts,
+          summary: data.summary || fallback.summary,
         };
       }
       if (Array.isArray(data)) {
+        const paidList = data.filter((o: OrderItem) => o.status === 'PAID');
         return {
           items: data,
           pagination: { page: 1, limit: data.length || 10, total: data.length, totalPages: 1 },
           counts: {
             ALL: data.length,
-            PAID: data.filter((o: OrderItem) => o.status === 'PAID').length,
+            PAID: paidList.length,
             PENDING: data.filter((o: OrderItem) => o.status === 'PENDING').length,
             CANCELLED: data.filter((o: OrderItem) => o.status === 'CANCELLED').length,
+          },
+          summary: {
+            totalSpent: paidList.reduce((acc, o) => acc + Number(o.item_price_snapshot || 0), 0),
+            totalSaved: 0,
+            paidCount: paidList.length,
+            pendingCount: data.filter((o: OrderItem) => o.status === 'PENDING').length,
           },
         };
       }
