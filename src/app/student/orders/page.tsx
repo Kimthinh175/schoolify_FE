@@ -997,7 +997,16 @@ export default function StudentOrdersPage() {
               )}
               <div className="flex items-center justify-between pt-2 border-t border-slate-200/70 dark:border-slate-700">
                 <span className="font-bold text-slate-700 dark:text-slate-200">Số tiền</span>
-                <span className="text-lg font-black text-[#007D99] dark:text-[#00B8DD]">
+                <span
+                  className={cn(
+                    'text-lg font-black tabular-nums',
+                    detailOrder.status === 'PAID'
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : detailOrder.status === 'CANCELLED'
+                      ? 'text-rose-600 dark:text-rose-400'
+                      : 'text-amber-600 dark:text-amber-400'
+                  )}
+                >
                   {formatVND(Number(detailOrder.item_price_snapshot || 0))}
                 </span>
               </div>
