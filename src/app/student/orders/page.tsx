@@ -50,6 +50,7 @@ const getPendingMinutesLeft = (createdAt?: string | null) => {
 export default function StudentOrdersPage() {
   const [orders, setOrders] = React.useState<OrderItem[]>([]);
   const [statusFilter, setStatusFilter] = React.useState<'ALL' | 'PAID' | 'PENDING' | 'CANCELLED'>('ALL');
+  const [packageFilter, setPackageFilter] = React.useState<'ALL' | 'VIP' | 'PRO'>('ALL');
   const [searchInput, setSearchInput] = React.useState('');
   const [debouncedSearch, setDebouncedSearch] = React.useState('');
   const [fromDate, setFromDate] = React.useState('');
@@ -153,6 +154,7 @@ export default function StudentOrdersPage() {
         search: debouncedSearch,
         fromDate,
         toDate,
+        packageType: packageFilter,
       });
       setOrders(res.items);
       setPagination(res.pagination);
@@ -164,7 +166,7 @@ export default function StudentOrdersPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [page, statusFilter, debouncedSearch, fromDate, toDate]);
+  }, [page, statusFilter, debouncedSearch, fromDate, toDate, packageFilter]);
 
   React.useEffect(() => {
     loadOrders();
@@ -404,7 +406,12 @@ export default function StudentOrdersPage() {
 
   const rangeStart = pagination.total === 0 ? 0 : (pagination.page - 1) * pagination.limit + 1;
   const rangeEnd = Math.min(pagination.total, pagination.page * pagination.limit);
-  const hasActiveFilter = statusFilter !== 'ALL' || Boolean(debouncedSearch) || Boolean(fromDate) || Boolean(toDate);
+  const hasActiveFilter =
+    statusFilter !== 'ALL' ||
+    packageFilter !== 'ALL' ||
+    Boolean(debouncedSearch) ||
+    Boolean(fromDate) ||
+    Boolean(toDate);
 
   return (
     <div className="space-y-6 pb-10 w-full font-sans text-slate-900 dark:text-slate-100">
@@ -578,7 +585,22 @@ export default function StudentOrdersPage() {
             ))}
           </div>
 
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full lg:w-auto">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 w-full lg:w-auto">
+            {/* Bộ lọc loại gói */}
+            <select
+              aria-label="Lọc theo loại gói"
+              value={packageFilter}
+              onChange={(e) => {
+                setPackageFilter(e.target.value as 'ALL' | 'VIP' | 'PRO');
+                setPage(1);
+              }}
+              className="w-full sm:w-auto h-9 px-3 text-xs font-semibold rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#00B8DD]/30 focus:border-[#00B8DD] transition-all cursor-pointer"
+            >
+              <option value="ALL">Tất cả gói</option>
+              <option value="VIP">Gói Thủ Khoa VIP</option>
+              <option value="PRO">Gói Bứt Phá</option>
+            </select>
+
             {/* Bộ lọc Từ ngày - Đến ngày */}
             <div className="grid grid-cols-2 sm:flex sm:items-center gap-2">
               <div className="relative flex items-center">
@@ -682,6 +704,7 @@ export default function StudentOrdersPage() {
                   setDebouncedSearch('');
                   setFromDate('');
                   setToDate('');
+                  setPackageFilter('ALL');
                   setStatusFilter('ALL');
                   setPage(1);
                 }}

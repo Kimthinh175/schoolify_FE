@@ -388,6 +388,7 @@ export const catalogService = {
     search?: string;
     fromDate?: string;
     toDate?: string;
+    packageType?: 'ALL' | 'VIP' | 'PRO';
   }): Promise<MyOrdersResponse> {
     const fallback: MyOrdersResponse = {
       items: [],
@@ -403,6 +404,9 @@ export const catalogService = {
       if (params?.search?.trim()) qs.set('search', params.search.trim());
       if (params?.fromDate?.trim()) qs.set('fromDate', params.fromDate.trim());
       if (params?.toDate?.trim()) qs.set('toDate', params.toDate.trim());
+      if (params?.packageType && params.packageType !== 'ALL') {
+        qs.set('packageType', params.packageType);
+      }
       const queryStr = qs.toString();
 
       const res = await fetch(`/api/v1/catalog/orders/me${queryStr ? `?${queryStr}` : ''}`, {
