@@ -109,6 +109,14 @@ export function StudentAccountHub() {
   const [diamondsBalance, setDiamondsBalance] = React.useState<number>(100);
   const [activePackageName, setActivePackageName] = React.useState<string>('FREE');
   const [packageExpiresAt, setPackageExpiresAt] = React.useState<string | null>(null);
+  const [queuedPackages, setQueuedPackages] = React.useState<
+    Array<{
+      tier: string;
+      remaining_ms: number | null;
+      package_name: string;
+      paused_at?: string;
+    }>
+  >([]);
   const [lastDailyGrantDate, setLastDailyGrantDate] = React.useState<string | null>(null);
 
   const fileInputRef = React.useRef<HTMLInputElement>(null);
@@ -149,8 +157,14 @@ export function StudentAccountHub() {
 
       if (typeof sp.exam_points === 'number') setExamPointsBalance(sp.exam_points);
       if (typeof sp.points === 'number') setDiamondsBalance(sp.points);
-      if (sp.active_package) setActivePackageName(sp.active_package);
-      if (sp.package_expires_at) setPackageExpiresAt(sp.package_expires_at);
+      if (sp.active_package || (user as any)?.active_package) {
+        setActivePackageName((user as any)?.active_package || sp.active_package);
+      }
+      if (sp.package_expires_at || (user as any)?.package_expires_at) {
+        setPackageExpiresAt((user as any)?.package_expires_at || sp.package_expires_at);
+      }
+      const rawQueued = (user as any)?.queued_packages || (user as any)?.queuedPackages || sp.queued_packages;
+      if (Array.isArray(rawQueued)) setQueuedPackages(rawQueued);
       if (sp.last_daily_grant_date) setLastDailyGrantDate(sp.last_daily_grant_date);
     }
   }, [user]);
@@ -179,6 +193,19 @@ export function StudentAccountHub() {
         if (typeof bal.diamonds === 'number') setDiamondsBalance(bal.diamonds);
         if (bal.activePackage) setActivePackageName(bal.activePackage);
         if (bal.lastDailyGrantDate) setLastDailyGrantDate(bal.lastDailyGrantDate);
+      })
+      .catch(() => {});
+    fetch('/api/v1/auth/me', { credentials: 'include', cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        const u = json?.user || json?.data?.user || json?.data || json;
+        if (!u) return;
+        const pkg = u.active_package || u.activePackage || u.student_profile?.active_package;
+        const exp = u.package_expires_at ?? u.packageExpiresAt ?? u.student_profile?.package_expires_at ?? null;
+        const queued = u.queued_packages || u.queuedPackages || u.student_profile?.queued_packages;
+        if (pkg) setActivePackageName(pkg);
+        setPackageExpiresAt(exp);
+        if (Array.isArray(queued)) setQueuedPackages(queued);
       })
       .catch(() => {});
   }, [user?.id]);
@@ -477,7 +504,7 @@ export function StudentAccountHub() {
 
       {/* ── 1.5. Dashboard Tóm Tắt Hồ Sơ Học Sinh (student_profile Snapshot) ── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-        {/* Card 1: Gói cước & Hạn dùng (active_package, package_expires_at) */}
+        {/* Card 1: Gói cước & Hạn dùng (active_package, package_expires_at, queued_packages) */}
         <Card className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs flex flex-col justify-between gap-2">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
@@ -487,7 +514,11 @@ export function StudentAccountHub() {
           </div>
           <div className="flex items-center justify-between gap-2">
             <span className="text-base font-black text-slate-900 dark:text-white tracking-tight">
-              {activePackageName && activePackageName !== 'FREE'
+              {activePackageName === 'STUDENT_100K'
+                ? 'Gói Thủ Khoa VIP'
+                : activePackageName === 'STUDENT_50K'
+                ? 'Gói Bứt Phá'
+                : activePackageName && activePackageName !== 'FREE'
                 ? activePackageName
                 : 'Gói Cơ Bản (Free)'}
             </span>
@@ -499,11 +530,32 @@ export function StudentAccountHub() {
               <ArrowUpRight className="w-3 h-3" />
             </Link>
           </div>
-          <p className="text-[11px] text-slate-400 dark:text-slate-500 truncate">
-            {packageExpiresAt
-              ? `Hết hạn: ${new Date(packageExpiresAt).toLocaleDateString('vi-VN')}`
-              : 'Hiệu lực: Vĩnh viễn (Cấp 9 tia/ngày)'}
-          </p>
+          <div className="space-y-1">
+            <p className="text-[11px] text-slate-400 dark:text-slate-500 truncate">
+              {packageExpiresAt
+                ? `Hết hạn: ${new Date(packageExpiresAt).toLocaleDateString('vi-VN')}`
+                : 'Hiệu lực: Vĩnh viễn (Cấp 9 tia/ngày)'}
+            </p>
+            {queuedPackages.length > 0 && (
+              <div className="flex flex-wrap gap-1 pt-0.5">
+                {queuedPackages.map((q) => {
+                  const days =
+                    q.remaining_ms === null
+                      ? null
+                      : Math.max(1, Math.ceil(q.remaining_ms / (24 * 60 * 60 * 1000)));
+                  return (
+                    <span
+                      key={q.tier}
+                      title="Tự động kích hoạt ngay sau khi gói hiện tại hết hạn"
+                      className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60"
+                    >
+                      Bảo lưu: {q.package_name || (q.tier === 'STUDENT_50K' ? 'Gói Bứt Phá' : 'Gói Thủ Khoa VIP')} ({days === null ? 'Vĩnh viễn' : `${days} ngày`})
+                    </span>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </Card>
 
         {/* Card 2: Năng lượng Tia Sáng (exam_points & last_daily_grant_date) */}

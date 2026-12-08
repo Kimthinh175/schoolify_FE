@@ -372,16 +372,22 @@ export default function PricingPage() {
   const [userPlan, setUserPlan] = React.useState<{
     activePackage: 'FREE' | 'STUDENT_50K' | 'STUDENT_100K';
     expiresAt: string | null;
-  }>({ activePackage: 'FREE', expiresAt: null });
+    queuedPackages: Array<{
+      tier: 'STUDENT_50K' | 'STUDENT_100K';
+      remaining_ms: number | null;
+      package_name: string;
+      paused_at: string;
+    }>;
+  }>({ activePackage: 'FREE', expiresAt: null, queuedPackages: [] });
 
-  // Đồng bộ trạng thái gói hiện tại của user đang đăng nhập (nhận diện Gia hạn / Đã bao gồm trong VIP)
+  // Đồng bộ trạng thái gói hiện tại + gói bảo lưu của user đang đăng nhập
   React.useEffect(() => {
     let alive = true;
     (async () => {
       try {
         const res = await fetch('/api/v1/auth/me', { credentials: 'include', cache: 'no-store' });
         if (!res.ok || !alive) {
-          if (alive) setUserPlan({ activePackage: 'FREE', expiresAt: null });
+          if (alive) setUserPlan({ activePackage: 'FREE', expiresAt: null, queuedPackages: [] });
           return;
         }
         const json = await res.json();
@@ -392,11 +398,13 @@ export default function PricingPage() {
         ).toUpperCase();
         const expIso: string | null =
           u?.package_expires_at || u?.packageExpiresAt || sp?.package_expires_at || null;
+        const rawQueued = u?.queued_packages || u?.queuedPackages || sp?.queued_packages || [];
+        const queuedPackages = Array.isArray(rawQueued) ? rawQueued : [];
         const isExpired = expIso ? new Date(expIso).getTime() <= Date.now() : false;
         if (!isExpired && (rawPkg === 'STUDENT_50K' || rawPkg === 'STUDENT_100K')) {
-          setUserPlan({ activePackage: rawPkg, expiresAt: expIso });
+          setUserPlan({ activePackage: rawPkg, expiresAt: expIso, queuedPackages });
         } else {
-          setUserPlan({ activePackage: 'FREE', expiresAt: null });
+          setUserPlan({ activePackage: 'FREE', expiresAt: null, queuedPackages });
         }
       } catch {
         // Bỏ qua nếu chưa đăng nhập
@@ -668,14 +676,14 @@ export default function PricingPage() {
             </button>
           </div>
         </div>
-        {/* Thanh trạng thái gói hiện tại (hiển thị khi user đang dùng gói trả phí) */}
+        {/* Thanh trạng thái gói hiện tại & gói bảo lưu */}
         {userPlan.activePackage !== 'FREE' && (
-          <div className="pt-4">
+          <div className="pt-4 flex flex-col items-center gap-2">
             <div className="inline-flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 px-4 py-2.5 rounded-2xl bg-[#00B8DD]/8 dark:bg-[#00B8DD]/12 border border-[#00B8DD]/25 text-xs sm:text-[13px] text-slate-700 dark:text-slate-200">
               <span className="inline-flex items-center gap-1.5 font-bold text-[#007D99] dark:text-[#00B8DD]">
                 <Crown className="w-4 h-4 shrink-0" />
                 <span>
-                  Gói hiện tại:{' '}
+                  Đang sử dụng:{' '}
                   {userPlan.activePackage === 'STUDENT_100K' ? 'Gói Thủ Khoa VIP' : 'Gói Bứt Phá'}
                 </span>
               </span>
@@ -691,9 +699,30 @@ export default function PricingPage() {
               </span>
               <span className="text-slate-300 dark:text-slate-600 hidden md:inline">•</span>
               <span className="text-slate-500 dark:text-slate-400">
-                Gia hạn cùng gói sẽ tự động cộng dồn ngày
+                Luôn ưu tiên chạy gói cao hơn, gói thấp hơn tự bảo lưu
               </span>
             </div>
+
+            {userPlan.queuedPackages.length > 0 && (
+              <div className="inline-flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 px-3.5 py-2 rounded-xl bg-amber-50/90 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 text-xs text-amber-800 dark:text-amber-300">
+                <span className="font-bold">Đang bảo lưu:</span>
+                {userPlan.queuedPackages.map((q) => {
+                  const days =
+                    q.remaining_ms === null
+                      ? null
+                      : Math.max(1, Math.ceil(q.remaining_ms / (24 * 60 * 60 * 1000)));
+                  return (
+                    <span key={q.tier} className="font-semibold">
+                      {q.package_name || (q.tier === 'STUDENT_50K' ? 'Gói Bứt Phá' : 'Gói Thủ Khoa VIP')}{' '}
+                      ({days === null ? 'Vĩnh viễn' : `còn ${days} ngày`})
+                    </span>
+                  );
+                })}
+                <span className="text-amber-700/80 dark:text-amber-400/80">
+                  — tự kích hoạt ngay khi gói hiện tại hết hạn
+                </span>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -710,9 +739,19 @@ export default function PricingPage() {
           const isCurrentVip = userPlan.activePackage === 'STUDENT_100K';
           const isCurrentPro = userPlan.activePackage === 'STUDENT_50K';
           const isCurrentPlan = (isVip && isCurrentVip) || (isPopular && isCurrentPro);
-          const isIncludedInHigherPlan =
-            (isCurrentVip && (isPopular || isFree)) || (isCurrentPro && isFree);
+          const isIncludedInHigherPlan = isFree && (isCurrentVip || isCurrentPro);
+          const isQueueUnderVip = isCurrentVip && isPopular;
           const isUpgradeFromProToVip = isCurrentPro && isVip;
+          const queuedEntryForCard = isPopular
+            ? userPlan.queuedPackages.find((q) => q.tier === 'STUDENT_50K')
+            : isVip
+            ? userPlan.queuedPackages.find((q) => q.tier === 'STUDENT_100K')
+            : undefined;
+          const queuedDaysForCard = queuedEntryForCard
+            ? queuedEntryForCard.remaining_ms === null
+              ? null
+              : Math.max(1, Math.ceil(queuedEntryForCard.remaining_ms / (24 * 60 * 60 * 1000)))
+            : undefined;
           const appliedVoucher =
             !isYearly && pkg.priceMonthly > 0 && !isIncludedInHigherPlan
               ? appliedVouchers[pkg.id]
@@ -724,6 +763,10 @@ export default function PricingPage() {
               : 'Đã bao gồm trong gói Bứt Phá'
             : isCurrentPlan
             ? `Gia hạn ${pkg.name}`
+            : isQueueUnderVip
+            ? queuedEntryForCard
+              ? 'Mua thêm bảo lưu'
+              : 'Mua dự phòng (Bảo lưu)'
             : pkg.ctaText;
 
           return (
@@ -771,6 +814,11 @@ export default function PricingPage() {
                       >
                         <Check className="w-3 h-3 stroke-[3]" />
                         Đang sử dụng
+                      </span>
+                    )}
+                    {!isCurrentPlan && queuedEntryForCard && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                        Đang bảo lưu ({queuedDaysForCard === null ? 'Vĩnh viễn' : `${queuedDaysForCard} ngày`})
                       </span>
                     )}
                   </div>
@@ -863,7 +911,7 @@ export default function PricingPage() {
                   </ul>
                 </div>
 
-                 {/* Ghi chú trạng thái gói đang sử dụng / nâng cấp */}
+                 {/* Ghi chú trạng thái gói đang sử dụng / nâng cấp / bảo lưu */}
                  {isCurrentPlan && (
                    <p className={cn('text-[11px] font-semibold mb-3', isVip ? 'text-white/95' : 'text-[#007D99] dark:text-[#00B8DD]')}>
                      Đang sử dụng (hạn: {formatExpiryShort(userPlan.expiresAt)}) • Gia hạn sẽ cộng dồn thêm ngày
@@ -871,7 +919,12 @@ export default function PricingPage() {
                  )}
                  {isUpgradeFromProToVip && (
                    <p className="text-[11px] font-medium mb-3 text-white/90">
-                     Nâng cấp từ Bứt Phá: tự động quy đổi 50% số ngày còn lại sang VIP
+                     Chuyển lên VIP ngay • Thời gian còn lại của Gói Bứt Phá sẽ được bảo lưu và chạy tiếp khi VIP hết hạn
+                   </p>
+                 )}
+                 {isQueueUnderVip && (
+                   <p className="text-[11px] font-medium mb-3 text-amber-700 dark:text-amber-300">
+                     Đang dùng VIP: mua thêm gói này sẽ được bảo lưu và tự động kích hoạt ngay khi gói VIP hết hạn
                    </p>
                  )}
 
