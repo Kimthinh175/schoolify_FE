@@ -54,6 +54,39 @@ const CATEGORY_LABELS: Record<string, { label: string; isPrimary?: boolean }> = 
   SPECIAL: { label: 'Sự Kiện Đặc Biệt' },
 };
 
+const ACHIEVEMENT_ICON_PRESETS: Array<{ icon: string; label: string }> = [
+  { icon: '🏆', label: 'Cúp Vô Địch' },
+  { icon: '🥇', label: 'Huy Chương Vàng' },
+  { icon: '🥈', label: 'Huy Chương Bạc' },
+  { icon: '🥉', label: 'Huy Chương Đồng' },
+  { icon: '🏅', label: 'Huy Chương Danh Dự' },
+  { icon: '🎖️', label: 'Huân Chương Xuất Sắc' },
+  { icon: '👑', label: 'Vương Miện Huyền Thoại' },
+  { icon: '💎', label: 'Kim Cương Bạch Kim' },
+  { icon: '🛡️', label: 'Khiên Bảo Vệ' },
+  { icon: '🎗️', label: 'Dải Ruy Băng' },
+  { icon: '🚀', label: 'Khởi Đầu Bứt Phá' },
+  { icon: '📚', label: 'Kho Tàng Tri Thức' },
+  { icon: '📖', label: 'Chăm Chỉ Đọc Sách' },
+  { icon: '🎓', label: 'Mũ Cử Nhân' },
+  { icon: '✏️', label: 'Ghi Chép Chăm Chỉ' },
+  { icon: '🧠', label: 'Tư Duy Đỉnh Cao' },
+  { icon: '📝', label: 'Chinh Phục Đề Thi' },
+  { icon: '🔬', label: 'Khoa Học Tự Nhiên' },
+  { icon: '🧮', label: 'Thần Đồng Toán Học' },
+  { icon: '🎯', label: 'Chuẩn Xác Tuyệt Đối' },
+  { icon: '🔥', label: 'Chuỗi Ngày Rực Cháy' },
+  { icon: '⚡', label: 'Tốc Độ Tia Chớp' },
+  { icon: '✨', label: 'Ngôi Sao Tỏa Sáng' },
+  { icon: '🌟', label: 'Ngôi Sao Sáng Giá' },
+  { icon: '💬', label: 'Tích Cực Thảo Luận' },
+  { icon: '💡', label: 'Ý Tưởng Sáng Tạo' },
+  { icon: '🙌', label: 'Hỗ Trợ Cộng Đồng' },
+  { icon: '🦾', label: 'Ý Chí Bền Bỉ' },
+  { icon: '🦁', label: 'Bản Lĩnh Dẫn Đầu' },
+  { icon: '🦉', label: 'Cú Đêm Ôn Thi' },
+];
+
 export default function AdminAchievementsPage() {
   const router = useRouter();
   const logout = useAuthStore((s) => s.logout);
@@ -1420,6 +1453,43 @@ export default function AdminAchievementsPage() {
                   placeholder="VD: Tân Binh Học Đường"
                   className="h-9 text-xs"
                 />
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/40 p-2.5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                  Chọn nhanh Icon thành tựu ({ACHIEVEMENT_ICON_PRESETS.length} mẫu):
+                </span>
+                <span className="text-[11px] text-slate-400">
+                  Hoặc tự gõ/dán emoji ở ô trên
+                </span>
+              </div>
+              <div className="grid grid-cols-10 gap-1.5">
+                {ACHIEVEMENT_ICON_PRESETS.map((preset) => {
+                  const isSelected = (editingItem.icon || '').trim() === preset.icon;
+                  return (
+                    <button
+                      key={preset.icon}
+                      type="button"
+                      title={preset.label}
+                      aria-label={preset.label}
+                      onClick={() =>
+                        setEditingItem((prev) =>
+                          prev ? { ...prev, icon: preset.icon } : prev
+                        )
+                      }
+                      className={cn(
+                        'h-8 rounded-lg border text-base flex items-center justify-center transition-all cursor-pointer select-none',
+                        isSelected
+                          ? 'bg-[#00B8DD]/15 border-[#00B8DD] ring-1 ring-[#00B8DD] scale-105 shadow-2xs'
+                          : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 hover:border-[#00B8DD]/60 hover:bg-sky-50/60 dark:hover:bg-slate-800'
+                      )}
+                    >
+                      {preset.icon}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
