@@ -385,6 +385,13 @@ export default function PricingPage() {
     return d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
   };
 
+  const getDaysRemaining = (iso: string | null) => {
+    if (!iso) return null;
+    const ms = new Date(iso).getTime() - Date.now();
+    if (isNaN(ms) || ms <= 0) return 0;
+    return Math.ceil(ms / (24 * 60 * 60 * 1000));
+  };
+
   // Voucher (nhận từ Cửa hàng đổi quà) cho gói tháng 50K / 100K
   const [voucherInputs, setVoucherInputs] = React.useState<Record<string, string>>({});
   const [appliedVouchers, setAppliedVouchers] = React.useState<
@@ -626,6 +633,34 @@ export default function PricingPage() {
             </button>
           </div>
         </div>
+        {/* Thanh trạng thái gói hiện tại (hiển thị khi user đang dùng gói trả phí) */}
+        {userPlan.activePackage !== 'FREE' && (
+          <div className="pt-4">
+            <div className="inline-flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 px-4 py-2.5 rounded-2xl bg-[#00B8DD]/8 dark:bg-[#00B8DD]/12 border border-[#00B8DD]/25 text-xs sm:text-[13px] text-slate-700 dark:text-slate-200">
+              <span className="inline-flex items-center gap-1.5 font-bold text-[#007D99] dark:text-[#00B8DD]">
+                <Crown className="w-4 h-4 shrink-0" />
+                <span>
+                  Gói hiện tại:{' '}
+                  {userPlan.activePackage === 'STUDENT_100K' ? 'Gói Thủ Khoa VIP' : 'Gói Bứt Phá'}
+                </span>
+              </span>
+              <span className="text-slate-300 dark:text-slate-600 hidden sm:inline">•</span>
+              <span>
+                Hạn đến <strong className="text-slate-900 dark:text-white">{formatExpiryShort(userPlan.expiresAt)}</strong>
+                {getDaysRemaining(userPlan.expiresAt) !== null && (
+                  <span className="text-[#007D99] dark:text-[#00B8DD] font-semibold">
+                    {' '}
+                    (còn {getDaysRemaining(userPlan.expiresAt)} ngày)
+                  </span>
+                )}
+              </span>
+              <span className="text-slate-300 dark:text-slate-600 hidden md:inline">•</span>
+              <span className="text-slate-500 dark:text-slate-400">
+                Gia hạn cùng gói sẽ tự động cộng dồn ngày
+              </span>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* ========================================================
@@ -674,21 +709,36 @@ export default function PricingPage() {
                 )}
               >
                 <div>
-                  {/* Top Badge (đồng nhất thiết kế .p-badge trang chủ) */}
-                  {pkg.badge && (
-                    <span
-                      className={cn(
-                        'inline-block px-3 py-1 rounded-full text-[11px] font-bold tracking-wide mb-4',
-                        isVip
-                          ? 'bg-white/20 text-white border border-white/25'
-                          : isPopular
-                          ? 'bg-[#00B8DD]/12 text-[#007D99] dark:text-[#00B8DD]'
-                          : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                      )}
-                    >
-                      {pkg.badge}
-                    </span>
-                  )}
+                  {/* Top Badge + Nhãn Đang sử dụng */}
+                  <div className="flex items-center justify-between gap-2 mb-4 flex-wrap">
+                    {pkg.badge && (
+                      <span
+                        className={cn(
+                          'inline-block px-3 py-1 rounded-full text-[11px] font-bold tracking-wide',
+                          isVip
+                            ? 'bg-white/20 text-white border border-white/25'
+                            : isPopular
+                            ? 'bg-[#00B8DD]/12 text-[#007D99] dark:text-[#00B8DD]'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                        )}
+                      >
+                        {pkg.badge}
+                      </span>
+                    )}
+                    {isCurrentPlan && (
+                      <span
+                        className={cn(
+                          'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold',
+                          isVip
+                            ? 'bg-white text-[#007999] shadow-xs'
+                            : 'bg-[#00B8DD] text-white shadow-xs'
+                        )}
+                      >
+                        <Check className="w-3 h-3 stroke-[3]" />
+                        Đang sử dụng
+                      </span>
+                    )}
+                  </div>
 
                   {/* Plan Name & Description */}
                   <h2
@@ -857,14 +907,22 @@ export default function PricingPage() {
 
                  {/* CTA Button */}
                  <Button
-                   onClick={() => !isIncludedInHigherPlan && handleSelectStudentPlan(pkg)}
-                   disabled={isIncludedInHigherPlan}
+                   onClick={() => {
+                     if (isIncludedInHigherPlan) {
+                       const activeLabel = isCurrentVip ? 'Gói Thủ Khoa VIP' : 'Gói Bứt Phá';
+                       toast.info(
+                         `Bạn đang dùng ${activeLabel} (hạn đến ${formatExpiryShort(userPlan.expiresAt)}) — đã bao gồm toàn bộ quyền lợi của ${pkg.name}. Hệ thống không hỗ trợ hạ gói khi gói cao hơn còn hiệu lực.`,
+                         { duration: 5000 }
+                       );
+                       return;
+                     }
+                     handleSelectStudentPlan(pkg);
+                   }}
                    variant={isPopular && !isIncludedInHigherPlan ? 'primary' : 'outline'}
                    className={cn(
-                     'w-full justify-center h-11 text-sm font-bold rounded-xl transition-all',
-                     isIncludedInHigherPlan
-                       ? 'bg-slate-100 dark:bg-slate-800/80 text-slate-400 dark:text-slate-500 border-slate-200 dark:border-slate-700 cursor-not-allowed'
-                       : 'cursor-pointer',
+                     'w-full justify-center h-11 text-sm font-bold rounded-xl transition-all cursor-pointer',
+                     isIncludedInHigherPlan &&
+                       'bg-slate-100 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:bg-slate-200/70 dark:hover:bg-slate-800',
                      !isIncludedInHigherPlan &&
                        isPopular &&
                        'bg-[#00B8DD] hover:bg-[#009FC0] text-white border-transparent shadow-sm',
