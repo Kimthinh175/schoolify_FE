@@ -22,6 +22,7 @@ export interface OrderItem {
   cancel_reason?: string | null;
   created_at: string;
   updated_at?: string | null;
+  pending_payos?: PayOSLinkData | null;
 }
 
 export interface CreateOrderResult {
@@ -354,6 +355,23 @@ export const catalogService = {
     }
   },
 
+
+  /** Lấy danh sách đơn hàng của chính user đang đăng nhập (`GET /api/v1/catalog/orders/me`) */
+  async getMyOrders(): Promise<OrderItem[]> {
+    try {
+      const res = await fetch('/api/v1/catalog/orders/me', {
+        method: 'GET',
+        credentials: 'include',
+        cache: 'no-store',
+      });
+      if (!res.ok) return [];
+      const json = await res.json();
+      return Array.isArray(json?.data) ? json.data : [];
+    } catch (err) {
+      console.warn('[catalogService.getMyOrders] Failed:', err);
+      return [];
+    }
+  },
 
   /** Lấy danh sách đơn hàng từ PostgreSQL (`GET /api/v1/catalog/orders`) */
   async getOrders(): Promise<OrderItem[]> {

@@ -32,6 +32,7 @@ import {
   Activity,
   Newspaper,
   Trophy,
+  Receipt,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/auth.store';
@@ -160,6 +161,12 @@ const NAV_ITEMS: NavItem[] = [
     label: 'Túi Đồ',
     href: '/student/inventory',
     icon: <Gift className="w-5 h-5" />,
+    roles: ['STUDENT'],
+  },
+  {
+    label: 'Lịch Sử Thanh Toán',
+    href: '/student/orders',
+    icon: <Receipt className="w-5 h-5" />,
     roles: ['STUDENT'],
   },
 ];
