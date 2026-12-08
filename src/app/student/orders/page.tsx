@@ -232,7 +232,7 @@ export default function StudentOrdersPage() {
   const hasActiveFilter = statusFilter !== 'ALL' || Boolean(debouncedSearch);
 
   return (
-    <div className="space-y-6 pb-12 max-w-5xl mx-auto font-sans text-slate-900 dark:text-slate-100">
+    <div className="space-y-6 pb-10 w-full font-sans text-slate-900 dark:text-slate-100">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-slate-200/80 dark:border-slate-800">
         <div>
