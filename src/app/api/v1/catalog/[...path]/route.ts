@@ -105,9 +105,9 @@ export async function POST(
   req: NextRequest,
   context: { params: Promise<{ path: string[] }> }
 ) {
+  const { path } = await context.params;
+  const subPath = path.join('/');
   try {
-    const { path } = await context.params;
-    const subPath = path.join('/');
     const body = await req.json().catch(() => ({}));
 
     const beRes = await fetch(`${BE_BASE_URL}/catalog/${subPath}`, {
@@ -119,6 +119,16 @@ export async function POST(
     const data = await beRes.json().catch(() => ({ success: beRes.ok }));
     return NextResponse.json(data, { status: beRes.status });
   } catch (error: any) {
+    if (subPath === 'analytics/visit') {
+      return NextResponse.json(
+        {
+          success: true,
+          fallback: true,
+          data: { recorded: false },
+        },
+        { status: 200 }
+      );
+    }
     return NextResponse.json(
       {
         success: false,

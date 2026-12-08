@@ -22,6 +22,7 @@ import {
   Clock,
   ArrowUpRight,
   FileText,
+  ChevronDown,
 } from 'lucide-react';
 import {
   usersService,
@@ -41,7 +42,7 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Avatar } from '@/components/ui/avatar';
 import { AvatarFrame, AvatarFrameSelector, useActiveAvatarFrame } from '@/components/ui/avatar-frame';
-import { useAuthStore } from '@/store/auth.store';
+import { useAuthStore, notifyProfileUpdated } from '@/store/auth.store';
 import { cn } from '@/lib/utils';
 
 const PRESET_AVATARS = [
@@ -309,34 +310,41 @@ export function StudentAccountHub() {
         phone: phone.trim() || undefined,
         avatar_url: avatarUrl.trim() || undefined,
         grade_level: grade,
-        date_of_birth: dateOfBirth.trim() || undefined,
-        school_name: school.trim() || undefined,
-        province: city.trim() || undefined,
-        bio: bio.trim() || undefined,
+        date_of_birth: dateOfBirth.trim(),
+        school_name: school.trim(),
+        province: city.trim(),
+        bio: bio.trim(),
         equipped_frame: frameTier,
       });
 
       const currentSp = (user as any)?.student_profile || {};
-      updateUser({
+      const nextUserPatch = {
         fullname: updated?.fullname || fullname.trim(),
         phone: updated?.phone ?? (phone.trim() || undefined),
         avatar_url: updated?.avatar_url ?? (avatarUrl.trim() || undefined),
         student_profile: {
           ...currentSp,
           grade_level: updated?.gradeLevel || grade,
-          date_of_birth: dateOfBirth.trim() || currentSp.date_of_birth || null,
-          school_name: school.trim() || currentSp.school_name || null,
-          province: city.trim() || currentSp.province || null,
-          bio: bio.trim() || currentSp.bio || null,
+          date_of_birth: dateOfBirth.trim() || null,
+          school_name: school.trim() || null,
+          province: city.trim() || null,
+          bio: bio.trim() || null,
           equipped_frame: frameTier,
         },
-      } as any);
+      };
+      updateUser(nextUserPatch as any);
+      notifyProfileUpdated(nextUserPatch as any);
       await fetchMe().catch(() => {});
       setSavedSuccess(true);
-      toast.success('Cập nhật thông tin cá nhân thành công!');
+      toast.success('Cập nhật thông tin cá nhân thành công!', {
+        description: `Đã đồng bộ hồ sơ (${nextUserPatch.fullname} • ${nextUserPatch.student_profile.grade_level}) trên toàn hệ thống.`,
+      });
       setTimeout(() => setSavedSuccess(false), 3500);
     } catch (err: any) {
-      toast.error(err?.message || 'Có lỗi xảy ra khi lưu hồ sơ');
+      const detailMsg = err?.message || 'Không thể kết nối máy chủ để lưu thông tin cá nhân.';
+      toast.error('Cập nhật hồ sơ thất bại', {
+        description: detailMsg,
+      });
     } finally {
       setIsSaving(false);
     }
@@ -833,7 +841,7 @@ export function StudentAccountHub() {
 
             <div>
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                Ngày sinh (date_of_birth)
+                Ngày sinh
               </label>
               <Input
                 type="date"
@@ -847,11 +855,11 @@ export function StudentAccountHub() {
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
                 Khối lớp học tập
               </label>
-              <div className="relative">
+              <div className="relative flex items-center">
                 <select
                   value={grade}
                   onChange={(e) => setGrade(e.target.value)}
-                  className="w-full h-10 px-3.5 pl-9 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00B8DD] cursor-pointer"
+                  className="appearance-none w-full h-11 pl-10 pr-10 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 text-sm font-semibold text-slate-900 dark:text-slate-100 shadow-xs focus:outline-none focus:ring-2 focus:ring-[#00B8DD] cursor-pointer"
                 >
                   {GRADE_LEVELS.map((g) => (
                     <option key={g} value={g}>
@@ -859,7 +867,8 @@ export function StudentAccountHub() {
                     </option>
                   ))}
                 </select>
-                <GraduationCap className="w-4 h-4 text-[#00B8DD] absolute left-3 top-3 pointer-events-none" />
+                <GraduationCap className="w-4 h-4 text-[#00B8DD] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               </div>
             </div>
 

@@ -424,7 +424,7 @@ export default function ForumDetailPage() {
           href="/forum"
           className="hover:text-[#007D99] dark:hover:text-[#00B8DD] flex items-center gap-1 transition-colors"
         >
-          <ArrowLeft className="w-3.5 h-3.5" /> Diễn Đàn Hỏi Đáp
+          <ArrowLeft className="w-3.5 h-3.5" /> Góc Tám Chuyện
         </Link>
         <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
         <span className="text-slate-400">{post.subject}</span>

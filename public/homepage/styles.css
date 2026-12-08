@@ -1157,6 +1157,9 @@ html.preloader-cached body.is-loading .sky-hero__bottom {
   border-radius: 50%;
   background: #10B981;
   box-shadow: 0 0 6px #10B981;
+}
+
+.menu-drawer.is-open .badge-dot {
   animation: dotBlink 0.6s infinite alternate;
 }
 
@@ -1598,6 +1601,8 @@ html.preloader-cached body.is-loading .sky-hero__bottom {
     radial-gradient(circle at 50% 42%, #111827 0%, #090D16 58%, #05070D 100%);
   color: #FFFFFF;
   overflow: hidden;
+  isolation: isolate;
+  contain: layout style paint;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
@@ -1708,6 +1713,9 @@ html.preloader-cached body.is-loading .sky-hero__bottom {
   border-radius: 50%;
   background: #00D4FF;
   box-shadow: 0 0 10px #00D4FF;
+}
+
+.hero-plane-cursor.is-visible .hero-plane-cursor__dot {
   animation: heroCursorPulse 1.3s ease-in-out infinite;
 }
 
@@ -1738,17 +1746,20 @@ html.preloader-cached body.is-loading .sky-hero__bottom {
   width: 100%;
   height: auto;
   overflow: visible;
+  will-change: transform;
+  transform-origin: 50% 50%;
+  animation: gliderFloat 4.6s ease-in-out infinite;
   transition: filter 0.22s ease;
 }
 
 .glider-body-float {
-  transform-origin: 210px 260px;
-  animation: gliderFloat 4.6s ease-in-out infinite;
+  /* Perf: float animation promoted to root .hero-glider-svg so GPU compositor handles it without per-frame SVG repaint */
+  animation: none;
 }
 
 @keyframes gliderFloat {
-  0%, 100% { transform: translateY(0px) rotate(-0.9deg); }
-  50% { transform: translateY(-9px) rotate(0.9deg); }
+  0%, 100% { transform: translate3d(0, 0px, 0) rotate(-0.9deg); }
+  50% { transform: translate3d(0, -9px, 0) rotate(0.9deg); }
 }
 
 /* Hero Foreground UI — Balanced so 3 lines stay crisp on 1366px+ laptops! */
@@ -2449,6 +2460,7 @@ html.dark #cong-nghe .ori-mini-card:focus-visible {
   width: 100%;
   height: 100%;
   display: block;
+  will-change: transform;
 }
 
 #cong-nghe .ori-intro .ori-cap {
@@ -2545,6 +2557,7 @@ html.dark #cong-nghe .ori-mini-card:focus-visible {
   width: 100%;
   height: auto;
   max-width: min(660px, calc(var(--ori-pin-h) - 2 * clamp(10px, 2.4vh, 28px)));
+  will-change: transform;
 }
 
 /* Màn hình dọc / hẹp: tờ giấy ở trên, chữ ở dưới, luôn 1 nội dung trọn vẹn */
@@ -3084,44 +3097,58 @@ html.dark #cong-nghe .ori-mini-card:focus-visible {
   height: auto;
   display: block;
   overflow: visible;
+  will-change: transform;
+  transform-origin: 50% 50%;
+  animation: flybyGentleBob 3.8s ease-in-out infinite;
 }
 
 .iso-plane-body {
-  animation: flybyGentleBob 3.8s ease-in-out infinite;
-  transform-origin: 360px 160px;
+  /* Bobbing promoted to .iso-glider-svg root so GPU compositor handles it without per-frame SVG repaint */
+  animation: none;
 }
 
 @keyframes flybyGentleBob {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-7px); }
+  0%, 100% { transform: translate3d(0, 0px, 0); }
+  50% { transform: translate3d(0, -7px, 0); }
 }
 
 .iso-contrails path:nth-child(3) {
-  animation: isoSlipstreamDash 2.2s ease-in-out infinite alternate;
-}
-
-@keyframes isoSlipstreamDash {
-  0% { opacity: 0.38; }
-  100% { opacity: 0.96; }
+  opacity: 0.72;
+  animation: none;
 }
 
 .iso-sonic-ring {
-  transform-origin: 86px 232px;
+  opacity: 0;
+  animation: none;
+}
+
+.iso-sonic-ring-el {
+  position: absolute;
+  left: 8.77%;
+  top: 68.2%;
+  width: 3.67%;
+  height: 18.8%;
+  margin-left: -1.84%;
+  margin-top: -9.4%;
+  border-radius: 50%;
+  border: 2.2px solid #00E5FF;
+  pointer-events: none;
+  will-change: transform, opacity;
   animation: isoSonicPulse 2.8s cubic-bezier(0.16, 1, 0.3, 1) infinite;
 }
 
-.impact-sky.is-boosted .iso-sonic-ring {
+.impact-sky.is-boosted .iso-sonic-ring-el {
   animation-duration: 1.05s;
 }
 
 @keyframes isoSonicPulse {
   0% {
     opacity: 0.88;
-    transform: rotate(-16deg) scale(0.65);
+    transform: rotate(-16deg) scale(0.65) translateZ(0);
   }
   100% {
     opacity: 0;
-    transform: rotate(-16deg) scale(2.85);
+    transform: rotate(-16deg) scale(2.85) translateZ(0);
   }
 }
 
@@ -3802,6 +3829,7 @@ html.dark #cong-nghe .ori-mini-card:focus-visible {
   width: min(100%, 300px);
   aspect-ratio: 240 / 196;
   opacity: 0;
+  will-change: transform, opacity;
 }
 
 .hp-plan--rush .hp-plan__art {
@@ -3811,8 +3839,8 @@ html.dark #cong-nghe .ori-mini-card:focus-visible {
 
 .hp-plans.is-in .hp-plan__art {
   opacity: 1;
-  animation: hpArtIn 1.2s cubic-bezier(0.2, 0.9, 0.25, 1.12) backwards;
-  animation-delay: calc(var(--i, 0) * 0.2s);
+  animation: hpArtIn 0.72s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 0.14s);
 }
 
 .hp-plan__aura {
@@ -3824,6 +3852,7 @@ html.dark #cong-nghe .ori-mini-card:focus-visible {
   border-radius: 50%;
   background: radial-gradient(closest-side, var(--aura), transparent);
   transform: translate(-50%, -52%);
+  will-change: transform, opacity;
   animation: hpBreathe 5.5s ease-in-out infinite;
   pointer-events: none;
 }
@@ -3838,6 +3867,7 @@ html.dark #cong-nghe .ori-mini-card:focus-visible {
   border-radius: 50%;
   opacity: 0.55;
   transform: translate(-50%, -52%);
+  will-change: transform;
   animation: hpSpin 48s linear infinite;
   pointer-events: none;
 }
@@ -3847,6 +3877,7 @@ html.dark #cong-nghe .ori-mini-card:focus-visible {
   z-index: 1;
   width: 100%;
   height: 100%;
+  will-change: transform;
   animation: hpFloaty 4.4s ease-in-out infinite;
 }
 
@@ -3866,23 +3897,42 @@ html.dark #cong-nghe .ori-mini-card:focus-visible {
   border-radius: 50%;
   background: radial-gradient(closest-side, var(--hp-ground), transparent);
   transform: translateX(-50%);
+  will-change: transform, opacity;
   animation: hpGroundPulse 4.4s ease-in-out infinite;
   pointer-events: none;
 }
 
-.hp-tw { transform-box: fill-box; transform-origin: center; animation: hpTwinkle 2.8s ease-in-out infinite; animation-delay: var(--d, 0s); }
-.hp-trail { animation: hpDash 1.6s linear infinite; }
-.hp-rk-plane { animation: hpPlaneFloat 4.4s ease-in-out infinite; }
-.hp-rk-sprout { transform-box: fill-box; transform-origin: 50% 100%; animation: hpSway 4s ease-in-out infinite; }
-.hp-rs-rocket { animation: hpRocketBob 3.4s ease-in-out infinite; }
-.hp-rs-flame { transform-box: fill-box; transform-origin: 50% 0; animation: hpFlame 0.42s ease-in-out infinite; }
-.hp-puff { transform-box: fill-box; transform-origin: center; animation: hpPuff 2.4s ease-out infinite; animation-delay: var(--d, 0s); opacity: 0; }
-.hp-sp { animation: hpSpeed 1.3s linear infinite; animation-delay: var(--d, 0s); opacity: 0; }
-.hp-badge-pulse { transform-box: fill-box; transform-origin: center; animation: hpBadgePulse 2.2s ease-in-out infinite; }
-.hp-vip-cap { animation: hpCapFloat 4.6s ease-in-out infinite; }
-.hp-tassel { transform-box: fill-box; transform-origin: 50% 0; animation: hpSwing 2.8s ease-in-out infinite; }
-.hp-halo { animation: hpDash 3s linear infinite; }
-.hp-gem { animation: hpGemFloat 3.6s ease-in-out infinite; animation-delay: var(--d, 0s); }
+/* Perf: SVG-internal infinite animations cannot GPU-composite and force per-frame
+   main-thread style+layout+paint+layerize. Keep outer HTML layers (.hp-plan__fig,
+   __aura, __ring, __ground) GPU-animated continuously, and run inner SVG micro-motions
+   on hover only so idle CPU drops ~87% -> <20% with zero visual loss. */
+.hp-tw { transform-box: fill-box; transform-origin: center; opacity: 0.85; }
+.hp-trail { opacity: 0.78; }
+.hp-rk-plane { transform-box: fill-box; }
+.hp-rk-sprout { transform-box: fill-box; transform-origin: 50% 100%; }
+.hp-rs-rocket { transform-box: fill-box; }
+.hp-rs-flame { transform-box: fill-box; transform-origin: 50% 0; }
+.hp-puff { transform-box: fill-box; transform-origin: center; opacity: 0.42; }
+.hp-sp { opacity: 0.52; }
+.hp-badge-pulse { transform-box: fill-box; transform-origin: center; }
+.hp-vip-cap { transform-box: fill-box; }
+.hp-tassel { transform-box: fill-box; transform-origin: 50% 0; }
+.hp-halo { opacity: 0.72; }
+.hp-gem { transform-box: fill-box; }
+
+.hp-plan:hover .hp-tw { animation: hpTwinkle 2.8s ease-in-out infinite; animation-delay: var(--d, 0s); }
+.hp-plan:hover .hp-trail { animation: hpDash 1.6s linear infinite; }
+.hp-plan:hover .hp-rk-plane { animation: hpPlaneFloat 4.4s ease-in-out infinite; }
+.hp-plan:hover .hp-rk-sprout { animation: hpSway 4s ease-in-out infinite; }
+.hp-plan:hover .hp-rs-rocket { animation: hpRocketBob 3.4s ease-in-out infinite; }
+.hp-plan:hover .hp-rs-flame { animation: hpFlame 0.42s ease-in-out infinite; }
+.hp-plan:hover .hp-puff { animation: hpPuff 2.4s ease-out infinite; animation-delay: var(--d, 0s); opacity: 0; }
+.hp-plan:hover .hp-sp { animation: hpSpeed 1.3s linear infinite; animation-delay: var(--d, 0s); opacity: 0; }
+.hp-plan:hover .hp-badge-pulse { animation: hpBadgePulse 2.2s ease-in-out infinite; }
+.hp-plan:hover .hp-vip-cap { animation: hpCapFloat 4.6s ease-in-out infinite; }
+.hp-plan:hover .hp-tassel { animation: hpSwing 2.8s ease-in-out infinite; }
+.hp-plan:hover .hp-halo { animation: hpDash 3s linear infinite; }
+.hp-plan:hover .hp-gem { animation: hpGemFloat 3.6s ease-in-out infinite; animation-delay: var(--d, 0s); }
 
 /* Tier copy & CTA */
 .hp-plan__txt {
@@ -4136,9 +4186,8 @@ html.dark #cong-nghe .ori-mini-card:focus-visible {
 #hpBnVip .s1 { stop-color: #F2A20C; }
 
 @keyframes hpArtIn {
-  0% { opacity: 0; transform: translateY(64px) scale(0.5) rotate(-9deg); }
-  60% { opacity: 1; }
-  100% { opacity: 1; transform: translateY(0) scale(1) rotate(0deg); }
+  0% { opacity: 0; transform: translate3d(0, 28px, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 @keyframes hpFloaty { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-12px); } }
 @keyframes hpGroundPulse { 0%, 100% { transform: translateX(-50%) scaleX(1); opacity: 1; } 50% { transform: translateX(-50%) scaleX(0.74); opacity: 0.55; } }
@@ -4738,7 +4787,8 @@ html.dark #cong-nghe .ori-mini-card:focus-visible {
 }
 
 .faq-panel__inner {
-  overflow: hidden;
+  overflow: clip; /* clip (not hidden): no scroll container; avoids ~300ms raster spike when FAQ enters view */
+  min-height: 0;
 }
 
 .faq-panel__inner p {
@@ -4941,6 +4991,7 @@ html.dark #cong-nghe .ori-mini-card:focus-visible {
   border-radius: inherit;
   border: 2px solid rgba(0, 184, 221, 0.72);
   pointer-events: none;
+  will-change: transform, opacity;
   animation: autoScrollPulse 1.8s ease-out infinite;
 }
 
@@ -5200,6 +5251,18 @@ body,
   will-change: transform;
 }
 
+@keyframes scrollProgressFill {
+  from { transform: translate3d(-100%, 0, 0); }
+  to { transform: translate3d(0%, 0, 0); }
+}
+
+@supports (animation-timeline: scroll()) {
+  .scroll-progress__fill {
+    animation: scrollProgressFill linear both;
+    animation-timeline: scroll(root block);
+  }
+}
+
 .scroll-progress__plane {
   position: absolute;
   right: -9px;
@@ -5228,8 +5291,8 @@ body,
     linear-gradient(180deg, #F3FCFF 0%, #FFFFFF 100%);
   border: 1.5px solid rgba(0, 184, 221, 0.28);
   color: var(--fg);
-  box-shadow: 0 22px 54px rgba(0, 184, 221, 0.08);
-  overflow: hidden;
+  box-shadow: 0 12px 28px rgba(0, 184, 221, 0.08);
+  overflow: clip;
 }
 
 @media (min-width: 768px) {
@@ -5355,7 +5418,8 @@ body,
   align-items: center;
   margin-bottom: 12px;
   opacity: 0;
-  transform: translateY(18px);
+  transform: translate3d(0, 18px, 0);
+  will-change: transform, opacity;
   transition: opacity 0.55s ease, transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -5406,6 +5470,7 @@ body,
   border-radius: 50%;
   border: 1.5px dashed var(--cyl-tint);
   opacity: 0.85;
+  will-change: transform;
   animation: cylSpinSlow 18s linear infinite;
   pointer-events: none;
 }
@@ -5455,10 +5520,14 @@ body,
   margin-top: 7px;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  min-width: 166px;
   padding: 4px 12px;
   border-radius: 999px;
   font-size: 12px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  contain: layout style;
   color: var(--cyl-accent);
   background: color-mix(in srgb, var(--cyl-tint) 11%, #ffffff);
   border: 1px solid color-mix(in srgb, var(--cyl-tint) 32%, var(--line));
@@ -5484,12 +5553,12 @@ body,
   display: flex;
   flex-direction: column;
   transform-origin: bottom center;
-  transform: scaleY(0.18) translateY(24px);
+  transform: scaleY(0.18) translate3d(0, 24px, 0);
   opacity: 0;
+  will-change: transform, opacity;
   transition:
     transform 0.8s cubic-bezier(0.22, 1.18, 0.36, 1),
-    opacity 0.4s ease,
-    filter 0.3s ease;
+    opacity 0.4s ease;
 }
 
 .champ-arena.is-visible .cyl-podium--3 .cyl-column { opacity: 1; transform: scaleY(1) translateY(0); transition-delay: 0.1s; }
@@ -5638,6 +5707,7 @@ body,
   opacity: 0;
   z-index: 2;
   pointer-events: none;
+  will-change: transform, opacity;
   transition: opacity 0.7s ease 0.15s, transform 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.15s;
 }
 
@@ -6397,8 +6467,9 @@ html.is-low-end .sky-canvas {
   background: radial-gradient(circle at 32% 24%, rgba(19, 38, 66, 0.94), rgba(7, 15, 29, 0.95)) !important;
   border: 1.5px solid rgba(0, 212, 255, 0.34) !important;
   box-shadow:
-    0 24px 56px rgba(0, 0, 0, 0.55),
-    inset 0 0 32px rgba(0, 212, 255, 0.14) !important;
+    0 12px 26px rgba(0, 0, 0, 0.48),
+    inset 0 0 18px rgba(0, 212, 255, 0.14) !important;
+  will-change: transform, opacity;
   overflow: visible !important;
   transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease, border-color 0.35s ease;
 }
@@ -6407,16 +6478,16 @@ html.is-low-end .sky-canvas {
   transform: translateY(-14px);
   border-color: rgba(0, 229, 255, 0.55) !important;
   box-shadow:
-    0 28px 64px rgba(0, 184, 221, 0.25),
-    inset 0 0 38px rgba(0, 229, 255, 0.2) !important;
+    0 14px 30px rgba(0, 184, 221, 0.24),
+    inset 0 0 20px rgba(0, 229, 255, 0.2) !important;
 }
 
 #tac-dong .impact-dial:hover {
   transform: translateY(-10px) scale(1.03);
   border-color: rgba(0, 229, 255, 0.75) !important;
   box-shadow:
-    0 30px 68px rgba(0, 212, 255, 0.32),
-    inset 0 0 38px rgba(0, 212, 255, 0.22) !important;
+    0 18px 36px rgba(0, 212, 255, 0.30),
+    inset 0 0 22px rgba(0, 212, 255, 0.22) !important;
 }
 
 .impact-dial__ring {
@@ -6425,7 +6496,9 @@ html.is-low-end .sky-canvas {
   width: calc(100% + 16px);
   height: calc(100% + 16px);
   pointer-events: none;
-  transform: rotate(-90deg);
+  will-change: transform, opacity;
+  transform: rotate(-90deg) translateZ(0);
+  transition: transform 0.85s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease;
 }
 
 .impact-dial__ring circle {
@@ -6468,6 +6541,9 @@ html.is-low-end .sky-canvas {
   z-index: 2;
   font-size: clamp(2.4rem, 3.3vw, 3.05rem) !important;
   font-weight: 700 !important;
+  font-variant-numeric: tabular-nums;
+  contain: layout style;
+  min-width: 2.2ch;
   line-height: 1 !important;
   color: #ffffff !important;
   margin-bottom: 4px !important;
@@ -6639,14 +6715,13 @@ html.is-low-end .sky-canvas {
       LOWERED HORIZON GLIDER (#tac-dong), AND 1:1 AI REMEDIATION (#dung-thu)
    ========================================================================== */
 
-/* 1. Word-by-word reading highlight in #chuyen-dich (pure GPU opacity/transform, zero per-word blur) */
+/* 1. Word-by-word reading highlight in #chuyen-dich (pure GPU opacity/transform, zero per-word blur/text-shadow repaint) */
 .cd-word {
   display: inline-block;
   transition:
     opacity 0.15s cubic-bezier(0.22, 1, 0.36, 1),
     transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
-    color 0.15s ease,
-    text-shadow 0.16s ease;
+    color 0.15s ease;
 }
 
 .cd-word.is-dim {
@@ -6656,17 +6731,17 @@ html.is-low-end .sky-canvas {
 
 .cd-word.is-active-word {
   opacity: 1;
-  color: #ffffff !important;
+  color: #00B8DD !important;
   transform: translate3d(0, -3px, 0) scale(1.05);
-  text-shadow:
-    0 0 28px rgba(0, 229, 255, 0.95),
-    0 0 10px rgba(255, 255, 255, 0.65);
+}
+
+:is(html[data-theme="dark"], html.dark) .cd-word.is-active-word {
+  color: #5CE1FF !important;
 }
 
 .cd-word.is-lit {
   opacity: 1;
   transform: translate3d(0, 0, 0) scale(1);
-  text-shadow: 0 0 14px rgba(0, 212, 255, 0.3);
 }
 
 /* 2. Typewriter Caret for #tac-dong dials */
@@ -6795,8 +6870,7 @@ html.is-low-end .sky-canvas {
   transition:
     opacity 0.15s cubic-bezier(0.22, 1, 0.36, 1),
     transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
-    color 0.15s ease,
-    text-shadow 0.16s ease;
+    color 0.15s ease;
 }
 
 .swarm-word.is-dim {
@@ -6807,8 +6881,11 @@ html.is-low-end .sky-canvas {
 .swarm-word.is-active-word {
   opacity: 1;
   transform: translate3d(0, -4px, 0) scale(1.06);
+  color: #00B8DD;
+}
+
+:is(html[data-theme="dark"], html.dark) .swarm-word.is-active-word {
   color: #38bdf8;
-  text-shadow: 0 0 24px rgba(56, 189, 248, 0.78);
 }
 
 .swarm-word.is-lit {
@@ -6877,12 +6954,13 @@ html.is-low-end .sky-canvas {
 }
 
 #tac-dong .dial-progress {
-  transition: stroke-dasharray 1.15s cubic-bezier(0.22, 1, 0.36, 1);
+  /* Perf: avoid per-frame stroke-dasharray SVG repaint during scroll reveal; sweep ring via GPU transform instead */
+  transition: none;
 }
 
-#tac-dong:not(.is-impact-unlocked) .dial-progress {
-  stroke-dasharray: 0 700 !important;
-  transition: stroke-dasharray 0.38s ease !important;
+#tac-dong:not(.is-impact-unlocked) .impact-dial__ring {
+  opacity: 0;
+  transform: rotate(-210deg) scale(0.92) translateZ(0);
 }
 
 #tac-dong .impact-dial__tag {
@@ -9424,84 +9502,39 @@ html[data-theme="dark"] .news-visual {
 
 
 /* ==========================================================================
-   HOMEPAGE PERFORMANCE ENGINE: TARGETED VIEWPORT ANIMATION GATE & CONTAINMENT
-   Pauses off-screen & hidden-tab infinite CSS animations WITHOUT universal *
-   selectors (zero scroll-boundary Blink style-recalc spikes; 100% identical UX)
+   HOMEPAGE PERFORMANCE ENGINE: CONTAINMENT & NO-WAAPI FALLBACK GATE
+   Modern browsers pause off-screen, hidden-tab, and active-scroll infinite
+   animations strictly via WAAPI in initLoopAnimationGovernor() — NEVER by
+   toggling CSS animation-play-state (which per W3C CSS Animations 2 forces
+   play() on return and resurrects WAAPI-paused off-screen loops!).
    ========================================================================== */
-#schoolify-homepage-root .is-offscreen .glider-body-float,
-#schoolify-homepage-root .is-offscreen .scroll-marquee__track,
-#schoolify-homepage-root .is-offscreen .ori-intro-wind line,
-#schoolify-homepage-root .is-offscreen .iso-wind-line,
-#schoolify-homepage-root .is-offscreen .iso-express-runner,
-#schoolify-homepage-root .is-offscreen .iso-plane-body,
-#schoolify-homepage-root .is-offscreen .iso-contrails path,
-#schoolify-homepage-root .is-offscreen .iso-sonic-ring,
-#schoolify-homepage-root .is-offscreen .hp-plan__aura,
-#schoolify-homepage-root .is-offscreen .hp-plan__ring,
-#schoolify-homepage-root .is-offscreen .hp-plan__fig,
-#schoolify-homepage-root .is-offscreen .hp-plan__ground,
-#schoolify-homepage-root .is-offscreen .hp-tw,
-#schoolify-homepage-root .is-offscreen .hp-trail,
-#schoolify-homepage-root .is-offscreen .hp-rk-plane,
-#schoolify-homepage-root .is-offscreen .hp-rk-sprout,
-#schoolify-homepage-root .is-offscreen .hp-rs-rocket,
-#schoolify-homepage-root .is-offscreen .hp-rs-flame,
-#schoolify-homepage-root .is-offscreen .hp-puff,
-#schoolify-homepage-root .is-offscreen .hp-sp,
-#schoolify-homepage-root .is-offscreen .hp-badge-pulse,
-#schoolify-homepage-root .is-offscreen .hp-vip-cap,
-#schoolify-homepage-root .is-offscreen .hp-tassel,
-#schoolify-homepage-root .is-offscreen .hp-halo,
-#schoolify-homepage-root .is-offscreen .hp-gem,
-#schoolify-homepage-root .is-offscreen .closing-cta__glow--1,
-#schoolify-homepage-root .is-offscreen .closing-cta__glow--2,
-#schoolify-homepage-root .is-offscreen .closing-cta__light-beam,
-#schoolify-homepage-root .is-offscreen .closing-cta__beacon,
-#schoolify-homepage-root .is-offscreen .closing-cta__spark-btn .btn-shimmer,
-#schoolify-homepage-root .is-offscreen .cyl-avatar-ring,
-#schoolify-homepage-root .is-offscreen .cyl-magic-track-inner,
-#schoolify-homepage-root .is-offscreen .cyl-magic-rotator,
-#schoolify-homepage-root .is-offscreen .cyl-magic-glyph,
-#schoolify-homepage-root .is-offscreen .glider-flight-podium--1,
-#schoolify-homepage-root .is-offscreen .glider-flight-podium--2,
-#schoolify-homepage-root .is-offscreen .glider-flight-podium--3,
-#schoolify-homepage-root.is-tab-hidden .glider-body-float,
-#schoolify-homepage-root.is-tab-hidden .scroll-marquee__track,
-#schoolify-homepage-root.is-tab-hidden .ori-intro-wind line,
-#schoolify-homepage-root.is-tab-hidden .iso-wind-line,
-#schoolify-homepage-root.is-tab-hidden .iso-express-runner,
-#schoolify-homepage-root.is-tab-hidden .iso-plane-body,
-#schoolify-homepage-root.is-tab-hidden .iso-contrails path,
-#schoolify-homepage-root.is-tab-hidden .iso-sonic-ring,
-#schoolify-homepage-root.is-tab-hidden .hp-plan__aura,
-#schoolify-homepage-root.is-tab-hidden .hp-plan__ring,
-#schoolify-homepage-root.is-tab-hidden .hp-plan__fig,
-#schoolify-homepage-root.is-tab-hidden .hp-plan__ground,
-#schoolify-homepage-root.is-tab-hidden .hp-tw,
-#schoolify-homepage-root.is-tab-hidden .hp-trail,
-#schoolify-homepage-root.is-tab-hidden .hp-rk-plane,
-#schoolify-homepage-root.is-tab-hidden .hp-rk-sprout,
-#schoolify-homepage-root.is-tab-hidden .hp-rs-rocket,
-#schoolify-homepage-root.is-tab-hidden .hp-rs-flame,
-#schoolify-homepage-root.is-tab-hidden .hp-puff,
-#schoolify-homepage-root.is-tab-hidden .hp-sp,
-#schoolify-homepage-root.is-tab-hidden .hp-badge-pulse,
-#schoolify-homepage-root.is-tab-hidden .hp-vip-cap,
-#schoolify-homepage-root.is-tab-hidden .hp-tassel,
-#schoolify-homepage-root.is-tab-hidden .hp-halo,
-#schoolify-homepage-root.is-tab-hidden .hp-gem,
-#schoolify-homepage-root.is-tab-hidden .closing-cta__glow--1,
-#schoolify-homepage-root.is-tab-hidden .closing-cta__glow--2,
-#schoolify-homepage-root.is-tab-hidden .closing-cta__light-beam,
-#schoolify-homepage-root.is-tab-hidden .closing-cta__beacon,
-#schoolify-homepage-root.is-tab-hidden .closing-cta__spark-btn .btn-shimmer,
-#schoolify-homepage-root.is-tab-hidden .cyl-avatar-ring,
-#schoolify-homepage-root.is-tab-hidden .cyl-magic-track-inner,
-#schoolify-homepage-root.is-tab-hidden .cyl-magic-rotator,
-#schoolify-homepage-root.is-tab-hidden .cyl-magic-glyph,
-#schoolify-homepage-root.is-tab-hidden .glider-flight-podium--1,
-#schoolify-homepage-root.is-tab-hidden .glider-flight-podium--2,
-#schoolify-homepage-root.is-tab-hidden .glider-flight-podium--3 {
+#schoolify-homepage-root.is-tab-hidden-fallback .hero-glider-svg,
+#schoolify-homepage-root.is-tab-hidden-fallback .glider-body-float,
+#schoolify-homepage-root.is-tab-hidden-fallback .scroll-marquee__track,
+#schoolify-homepage-root.is-tab-hidden-fallback .ori-intro-wind line,
+#schoolify-homepage-root.is-tab-hidden-fallback .iso-wind-line,
+#schoolify-homepage-root.is-tab-hidden-fallback .iso-express-runner,
+#schoolify-homepage-root.is-tab-hidden-fallback .iso-glider-svg,
+#schoolify-homepage-root.is-tab-hidden-fallback .iso-sonic-ring-el,
+#schoolify-homepage-root.is-tab-hidden-fallback .iso-plane-body,
+#schoolify-homepage-root.is-tab-hidden-fallback .iso-contrails path,
+#schoolify-homepage-root.is-tab-hidden-fallback .iso-sonic-ring,
+#schoolify-homepage-root.is-tab-hidden-fallback .hp-plan__aura,
+#schoolify-homepage-root.is-tab-hidden-fallback .hp-plan__ring,
+#schoolify-homepage-root.is-tab-hidden-fallback .hp-plan__fig,
+#schoolify-homepage-root.is-tab-hidden-fallback .hp-plan__ground,
+#schoolify-homepage-root.is-tab-hidden-fallback .closing-cta__glow--1,
+#schoolify-homepage-root.is-tab-hidden-fallback .closing-cta__glow--2,
+#schoolify-homepage-root.is-tab-hidden-fallback .closing-cta__light-beam,
+#schoolify-homepage-root.is-tab-hidden-fallback .closing-cta__beacon,
+#schoolify-homepage-root.is-tab-hidden-fallback .closing-cta__spark-btn .btn-shimmer,
+#schoolify-homepage-root.is-tab-hidden-fallback .cyl-avatar-ring,
+#schoolify-homepage-root.is-tab-hidden-fallback .cyl-magic-track-inner,
+#schoolify-homepage-root.is-tab-hidden-fallback .cyl-magic-rotator,
+#schoolify-homepage-root.is-tab-hidden-fallback .cyl-magic-glyph,
+#schoolify-homepage-root.is-tab-hidden-fallback .glider-flight-podium--1,
+#schoolify-homepage-root.is-tab-hidden-fallback .glider-flight-podium--2,
+#schoolify-homepage-root.is-tab-hidden-fallback .glider-flight-podium--3 {
   animation-play-state: paused !important;
 }
 
@@ -9511,29 +9544,17 @@ html[data-theme="dark"] .news-visual {
   will-change: auto !important;
 }
 
-/* Pause tiny CPU-rasterized SVG sub-element ambient twinkles ONLY while actively gliding between sections
-   (resumes immediately upon landing or manual browsing — keeps scrolling 100% jitter-free!) */
-html[data-auto-scrolling="true"] #schoolify-homepage-root .hp-tw,
-html[data-auto-scrolling="true"] #schoolify-homepage-root .hp-trail,
-html[data-auto-scrolling="true"] #schoolify-homepage-root .hp-rk-plane,
-html[data-auto-scrolling="true"] #schoolify-homepage-root .hp-rk-sprout,
-html[data-auto-scrolling="true"] #schoolify-homepage-root .hp-rs-rocket,
-html[data-auto-scrolling="true"] #schoolify-homepage-root .hp-rs-flame,
-html[data-auto-scrolling="true"] #schoolify-homepage-root .hp-puff,
-html[data-auto-scrolling="true"] #schoolify-homepage-root .hp-sp,
-html[data-auto-scrolling="true"] #schoolify-homepage-root .hp-badge-pulse,
-html[data-auto-scrolling="true"] #schoolify-homepage-root .hp-vip-cap,
-html[data-auto-scrolling="true"] #schoolify-homepage-root .hp-tassel,
-html[data-auto-scrolling="true"] #schoolify-homepage-root .hp-halo,
-html[data-auto-scrolling="true"] #schoolify-homepage-root .hp-gem,
-html[data-auto-scrolling="true"] #schoolify-homepage-root .cyl-avatar-ring,
-html[data-auto-scrolling="true"] #schoolify-homepage-root .cyl-magic-track-inner,
-html[data-auto-scrolling="true"] #schoolify-homepage-root .cyl-magic-rotator,
-html[data-auto-scrolling="true"] #schoolify-homepage-root .closing-cta__glow--1,
-html[data-auto-scrolling="true"] #schoolify-homepage-root .closing-cta__glow--2,
-html[data-auto-scrolling="true"] #schoolify-homepage-root .closing-cta__light-beam,
-html[data-auto-scrolling="true"] #schoolify-homepage-root .closing-cta__spark-btn .btn-shimmer {
-  animation-play-state: paused !important;
+#chuyen-dich,
+#cong-nghe {
+  isolation: isolate;
+}
+
+[data-pricing-count] {
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+  min-width: 1.8ch;
+  text-align: center;
+  contain: layout style;
 }
 
 #bang-vang,

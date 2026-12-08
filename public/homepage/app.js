@@ -42,9 +42,89 @@
     if (typeof fn === 'function') activeCleanups.push(fn);
   }
 
+  // Shared passive scroll bus: consolidates all homepage scroll listeners into ONE
+  // window listener + ONE rAF callback with a single shared window.scrollY read per frame.
+  const scrollImmediateSubs = new Set();
+  const scrollFrameSubs = new Set();
+  let scrollBusRaf = 0;
+  let scrollBusBound = false;
+
+  const flushScrollBus = () => {
+    scrollBusRaf = 0;
+    if (!isHomepageActive) return;
+    const y = window.scrollY || document.documentElement.scrollTop || 0;
+    scrollFrameSubs.forEach((fn) => {
+      try {
+        fn(y);
+      } catch (_) {}
+    });
+  };
+
+  const onSharedWindowScroll = () => {
+    if (!isHomepageActive) return;
+    scrollImmediateSubs.forEach((fn) => {
+      try {
+        fn();
+      } catch (_) {}
+    });
+    if (!scrollBusRaf && scrollFrameSubs.size > 0) {
+      scrollBusRaf = requestAnimationFrame(flushScrollBus);
+    }
+  };
+
+  const ensureScrollBus = () => {
+    if (scrollBusBound) return;
+    scrollBusBound = true;
+    window.addEventListener('scroll', onSharedWindowScroll, { passive: true });
+    addCleanup(() => {
+      window.removeEventListener('scroll', onSharedWindowScroll);
+      if (scrollBusRaf) {
+        cancelAnimationFrame(scrollBusRaf);
+        scrollBusRaf = 0;
+      }
+      scrollImmediateSubs.clear();
+      scrollFrameSubs.clear();
+      scrollBusBound = false;
+    });
+  };
+
+  const subscribeScrollFrame = (fn) => {
+    ensureScrollBus();
+    scrollFrameSubs.add(fn);
+    return () => scrollFrameSubs.delete(fn);
+  };
+
+  const subscribeScrollImmediate = (fn) => {
+    ensureScrollBus();
+    scrollImmediateSubs.add(fn);
+    return () => scrollImmediateSubs.delete(fn);
+  };
+
+  // Defer offscreen DOM/layout mutations (e.g. async API renders & ResizeObservers)
+  // while scrolling is active so cold-load fetches NEVER cause 130ms+ layout stalls mid-glide.
+  const idleDeferredTasks = [];
+  function runWhenNotScrolling(fn) {
+    if (!isHomepageActive || typeof fn !== 'function') return;
+    if (typeof window === 'undefined' || !window.__hpScrolling) {
+      fn();
+      return;
+    }
+    idleDeferredTasks.push(fn);
+  }
+  function flushIdleDeferredTasks() {
+    if (!idleDeferredTasks.length) return;
+    const tasks = idleDeferredTasks.splice(0, idleDeferredTasks.length);
+    for (let i = 0; i < tasks.length; i++) {
+      try {
+        if (isHomepageActive) tasks[i]();
+      } catch (_) {}
+    }
+  }
+
   function destroyHomepage() {
     if (!isHomepageActive && !(typeof window !== 'undefined' && window.__schoolifyHomepageRunning)) return;
     isHomepageActive = false;
+    idleDeferredTasks.length = 0;
     if (typeof window !== 'undefined') {
       window.__schoolifyHomepageRunning = false;
     }
@@ -241,7 +321,8 @@
     const shootingStars = [];
 
     function resize() {
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      // Perf: cap backing-store density (full-hero canvas re-rasterised every frame)
+      dpr = Math.min(window.devicePixelRatio || 1, 1.25);
       width = heroSection.clientWidth || window.innerWidth;
       height = heroSection.clientHeight || window.innerHeight;
       canvas.width = Math.floor(width * dpr);
@@ -374,17 +455,17 @@
       if (scrollPauseTimer) clearTimeout(scrollPauseTimer);
       scrollPauseTimer = setTimeout(() => {
         isUserScrolling = false;
-        if (isHeroVisible && !rafId && !prefersReducedMotion) {
+        if (isHeroVisible && !document.hidden && !window.__hpScrolling && !rafId && !prefersReducedMotion) {
           lastTime = performance.now();
           rafId = requestAnimationFrame(render);
           activeCanvasRaf = rafId;
         }
-      }, 150);
+      }, 500);
     };
 
-    window.addEventListener('scroll', onScrollPause, { passive: true });
+    const unsubHeroPause = subscribeScrollImmediate(onScrollPause);
     addCleanup(() => {
-      window.removeEventListener('scroll', onScrollPause);
+      unsubHeroPause();
       if (scrollPauseTimer) clearTimeout(scrollPauseTimer);
     });
 
@@ -395,6 +476,13 @@
       if (!isHeroVisible || isUserScrolling) {
         rafId = null;
         activeCanvasRaf = null;
+        return;
+      }
+
+      // Perf: draw at most ~30fps (slow drifting stars look identical, halves GPU raster)
+      if (now - lastTime < 31) {
+        rafId = requestAnimationFrame(render);
+        activeCanvasRaf = rafId;
         return;
       }
 
@@ -611,7 +699,14 @@
         cancelAnimationFrame(rafId);
         rafId = null;
         activeCanvasRaf = null;
-      } else if (!document.hidden && isHeroVisible && !rafId && !prefersReducedMotion) {
+      } else if (
+        !document.hidden &&
+        isHeroVisible &&
+        !isUserScrolling &&
+        !window.__hpScrolling &&
+        !rafId &&
+        !prefersReducedMotion
+      ) {
         lastTime = performance.now();
         rafId = requestAnimationFrame(render);
         activeCanvasRaf = rafId;
@@ -625,7 +720,14 @@
         (entries) => {
           entries.forEach((entry) => {
             isHeroVisible = entry.isIntersecting;
-            if (isHeroVisible && !document.hidden && !rafId && !prefersReducedMotion) {
+            if (
+              isHeroVisible &&
+              !document.hidden &&
+              !isUserScrolling &&
+              !window.__hpScrolling &&
+              !rafId &&
+              !prefersReducedMotion
+            ) {
               lastTime = performance.now();
               rafId = requestAnimationFrame(render);
               activeCanvasRaf = rafId;
@@ -644,7 +746,6 @@
     addCleanup(() => {
       if (heroObserver) heroObserver.disconnect();
       document.removeEventListener('visibilitychange', onHeroVisChange);
-      window.removeEventListener('scroll', onScrollPause);
       heroSection.removeEventListener('pointermove', onPointerMove);
       heroSection.removeEventListener('pointerleave', onPointerLeave);
       heroSection.removeEventListener('click', onClick);
@@ -679,8 +780,9 @@
     if (siteHeader) {
       let headerThreshold = Math.max(240, window.innerHeight * 0.72);
       let lastHeaderScrolled = null;
-      const updateHeaderState = () => {
-        const isScrolled = window.scrollY > headerThreshold;
+      const updateHeaderState = (scrollYVal) => {
+        const y = typeof scrollYVal === 'number' ? scrollYVal : (window.scrollY || 0);
+        const isScrolled = y > headerThreshold;
         if (isScrolled !== lastHeaderScrolled) {
           lastHeaderScrolled = isScrolled;
           siteHeader.classList.toggle('is-scrolled', isScrolled);
@@ -692,10 +794,10 @@
       };
 
       updateHeaderState();
-      window.addEventListener('scroll', updateHeaderState, { passive: true });
+      const unsubHeaderScroll = subscribeScrollFrame(updateHeaderState);
       window.addEventListener('resize', onHeaderResize, { passive: true });
       addCleanup(() => {
-        window.removeEventListener('scroll', updateHeaderState);
+        unsubHeaderScroll();
         window.removeEventListener('resize', onHeaderResize);
       });
     }
@@ -710,9 +812,11 @@
     if (menuCloseBtn) menuCloseBtn.addEventListener('click', () => setDrawer(false));
     if (menuBackdrop) menuBackdrop.addEventListener('click', () => setDrawer(false));
 
-    window.addEventListener('keydown', (e) => {
+    const onDrawerEscKey = (e) => {
       if (e.key === 'Escape') setDrawer(false);
-    });
+    };
+    window.addEventListener('keydown', onDrawerEscKey);
+    addCleanup(() => window.removeEventListener('keydown', onDrawerEscKey));
 
     document.querySelectorAll('a[href^="#"]').forEach((anchor) => {
       anchor.addEventListener('click', (e) => {
@@ -1143,6 +1247,12 @@
     const gsap = window.gsap;
     const ScrollTrigger = window.ScrollTrigger;
     gsap.registerPlugin(ScrollTrigger);
+    // Prevent catch-up lag spikes when returning to a long-backgrounded tab
+    if (gsap.ticker && typeof gsap.ticker.lagSmoothing === 'function') {
+      gsap.ticker.lagSmoothing(500, 33);
+    }
+    // Perf: skip callbacks of triggers that are jumped over during fast scrolls
+    ScrollTrigger.config({ limitCallbacks: true, ignoreMobileResize: true });
 
     const mm = gsap.matchMedia();
     addCleanup(() => mm.revert());
@@ -1775,6 +1885,12 @@
     const isoGliderRig = document.getElementById('isoGliderRig');
     const isoWingmanHigh = document.getElementById('isoWingmanHigh');
     const isoWingmanLow = document.getElementById('isoWingmanLow');
+    if (isoGliderRig && !isoGliderRig.querySelector('.iso-sonic-ring-el')) {
+      const ringEl = document.createElement('span');
+      ringEl.className = 'iso-sonic-ring-el';
+      ringEl.setAttribute('aria-hidden', 'true');
+      isoGliderRig.appendChild(ringEl);
+    }
 
     if (impactSection) {
       const impactH2 = impactSection.querySelector('.impact-head h2');
@@ -1826,7 +1942,7 @@
             const dur = 1100;
             const startT = performance.now();
             if (arc) {
-              arc.style.transition = `stroke-dasharray ${dur}ms cubic-bezier(0.22, 1, 0.36, 1)`;
+              arc.style.transition = 'none';
               arc.style.strokeDasharray = `${targetArc} 700`;
             }
             if (titleEl && titleEl.dataset.fullText) {
@@ -1840,11 +1956,16 @@
               }, 320);
             }
             if (countEl) {
+              let lastValStr = countEl.textContent;
               const tickVal = (tNow) => {
                 if (!impactSection._isImpactUnlocked) return;
                 const p = Math.min(1, (tNow - startT) / dur);
                 const eased = 1 - Math.pow(1 - p, 3);
-                countEl.textContent = String(Math.round(targetNum * eased));
+                const nextStr = String(Math.round(targetNum * eased));
+                if (nextStr !== lastValStr) {
+                  lastValStr = nextStr;
+                  countEl.textContent = nextStr;
+                }
                 if (p < 1) requestAnimationFrame(tickVal);
               };
               requestAnimationFrame(tickVal);
@@ -1886,6 +2007,7 @@
           trigger: impactSection,
           start: 'top 68%',
           end: 'bottom 20%',
+          fastScrollEnd: true,
           onEnter: animateImpactSection,
           onEnterBack: animateImpactSection,
           onLeaveBack: reverseImpactSection
@@ -2541,12 +2663,14 @@
 
     const fitCache = new Map();
     function fitSize(ctx, txt, size, maxW, weight) {
-      const key = txt + '|' + weight + '|' + size.toFixed(2) + '|' + maxW.toFixed(2);
+      const sPx = Math.max(6, Math.round(size));
+      const wBucket = Math.max(8, Math.round(maxW / 4) * 4);
+      const key = txt + '|' + weight + '|' + sPx + '|' + wBucket;
       let v = fitCache.get(key);
       if (v === undefined) {
-        ctx.font = `${weight} ${size}px ${FONT}`;
+        ctx.font = `${weight} ${sPx}px ${FONT}`;
         const w = ctx.measureText(txt).width;
-        v = w > maxW ? (size * maxW) / w : size;
+        v = w > maxW ? Math.max(6, Math.round((sPx * maxW) / w)) : sPx;
         fitCache.set(key, v);
       }
       return v;
@@ -2558,7 +2682,7 @@
         const ink = isHolo ? '#0a3647' : '#e3faff';
         const soft = isHolo ? 'rgba(10,54,71,0.76)' : 'rgba(148,236,255,0.78)';
         const maxW = r * 1.72;
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'bevel';
         const s1 = fitSize(ctx, L.big, r * 0.70, maxW, 800);
         ctx.font = `800 ${s1}px ${FONT}`; ctx.fillStyle = ink; ctx.fillText(L.big, 0, L.small ? -r * 0.14 : 0);
         if (L.small) {
@@ -2571,7 +2695,7 @@
       const ink = dark ? '#ffffff' : '#1c2b3a';
       const soft = dark ? 'rgba(255,255,255,0.8)' : 'rgba(28,43,58,0.74)';
       const maxW = r * 1.7;
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'bevel';
       const small = (txt, y) => {
         const s = fitSize(ctx, txt, r * 0.25, maxW, 700);
         ctx.font = `700 ${s}px ${FONT}`; ctx.fillStyle = soft; ctx.fillText(txt, 0, y);
@@ -2582,24 +2706,26 @@
         if (L.small) small(L.small, r * 0.54);
       } else if (L.type === 'bubbles') {
         const gap = r * 0.42, rad = r * 0.15, y = -r * 0.1;
+        const bFontPx = Math.max(6, Math.round(rad * 1.15));
         for (let k = 0; k < L.n; k++) {
           const x = (k - (L.n - 1) / 2) * gap, on = L.on.includes(k);
           ctx.beginPath();
           if (L.box) ctx.rect(x - rad, y - rad, rad * 2, rad * 2); else ctx.arc(x, y, rad, 0, Math.PI * 2);
           ctx.fillStyle = on ? accent : 'rgba(255,255,255,0.7)'; ctx.fill();
           ctx.lineWidth = r * 0.04; ctx.strokeStyle = ink; ctx.stroke();
-          ctx.font = `800 ${rad * 1.15}px ${FONT}`; ctx.fillStyle = on ? '#ffffff' : ink;
+          ctx.font = `800 ${bFontPx}px ${FONT}`; ctx.fillStyle = on ? '#ffffff' : ink;
           ctx.fillText(L.box ? (on ? '✓' : '') : 'ABCD'[k], x, y + rad * 0.06);
         }
         small(L.small, r * 0.52);
       } else if (L.type === 'ts') {
         const w = r * 0.5;
+        const tFontPx = Math.max(6, Math.round(w * 0.66));
         for (let q = 0; q < 2; q++) {
           const ch = q ? 'S' : 'Đ', x = q ? r * 0.36 : -r * 0.36, on = q === 0;
           ctx.beginPath(); ctx.rect(x - w / 2, -r * 0.1 - w / 2, w, w);
           ctx.fillStyle = on ? accent : 'rgba(255,255,255,0.7)'; ctx.fill();
           ctx.lineWidth = r * 0.04; ctx.strokeStyle = ink; ctx.stroke();
-          ctx.font = `800 ${w * 0.66}px ${FONT}`; ctx.fillStyle = on ? '#ffffff' : ink; ctx.fillText(ch, x, -r * 0.1 + w * 0.04);
+          ctx.font = `800 ${tFontPx}px ${FONT}`; ctx.fillStyle = on ? '#ffffff' : ink; ctx.fillText(ch, x, -r * 0.1 + w * 0.04);
         }
         small(L.small, r * 0.5);
       } else if (L.type === 'diamond') {
@@ -2704,8 +2830,12 @@
         this.poseKey = NaN; this.M = null; this.V3 = null; this.angles = null; this.c3 = [0, 0, 0];
         this.q = 1; this.vis = false;
         this.top = 0; this.height = 0; this.w = 0; this.h = 0;
+        this._ready = false;
         this.resize();
-        this._ro = new ResizeObserver(() => { this.resize(); this.last = NaN; });
+        this._ready = true;
+        this._ro = new ResizeObserver(() => {
+          this.resize();
+        });
         this._ro.observe(this.canvas);
       }
 
@@ -2739,15 +2869,28 @@
         const dpr = Math.min(1.25, window.devicePixelRatio || 1) * this.q;
         const cw = this.canvas.clientWidth || (this.isMini ? 120 : 280);
         const ch = this.canvas.clientHeight || (this.isMini ? 84 : cw);
-        this.w = cw; this.h = ch;
-        this.canvas.width = Math.round(cw * dpr); this.canvas.height = Math.round(ch * dpr);
-        this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const pw = Math.round(cw * dpr);
+        const ph = Math.round(ch * dpr);
         const isDark = document.documentElement.classList.contains('dark') || document.documentElement.getAttribute('data-theme') === 'dark';
+        const sizeChanged = this.canvas.width !== pw || this.canvas.height !== ph;
+        const themeChanged = this._isDark !== isDark;
+        if (!sizeChanged && !themeChanged && this.shadow) return;
+        this.w = cw; this.h = ch;
+        if (sizeChanged) {
+          this.canvas.width = pw;
+          this.canvas.height = ph;
+        }
+        this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         this._isDark = isDark;
         const g = this.ctx.createRadialGradient(cw / 2, ch * 0.92, 2, cw / 2, ch * 0.92, Math.min(cw, ch) * 0.34);
         g.addColorStop(0, isDark ? 'rgba(0,0,0,0.44)' : 'rgba(28,43,58,0.22)');
         g.addColorStop(1, 'rgba(0,0,0,0)');
         this.shadow = g;
+        this.last = NaN;
+        if (this._ready) {
+          this.draw();
+          this.last = this.isAiBot ? this.floatTime : this.spin;
+        }
       }
 
       measure() {
@@ -2758,6 +2901,7 @@
       updatePose() {
         if (this.poseKey === this.cur) return;
         this.poseKey = this.cur;
+        this._closedOrder = null;
         const net = this.net, foldT = this.cur;
         this.angles = net.faces.map((f, i) => (i === net.root ? 0 : ease(clamp((foldT - this.starts[i]) / this.win)) * f.fold));
         this.M = pose(net, this.angles);
@@ -3067,7 +3211,7 @@
         ctx.clearRect(0, 0, w, h);
         const n = net.faces.length;
         const ez = ease(this.cur);
-        const isDark = document.documentElement.classList.contains('dark') || document.documentElement.getAttribute('data-theme') === 'dark';
+        const isDark = Boolean(this._isDark);
         const mini = this.isMini;
 
         // Mặt luôn hướng thẳng màn hình (yaw = 0), chỉ di chuyển bay bổng lên xuống!
@@ -3169,8 +3313,14 @@
           activeIndices.push(i);
         }
 
-        const order = ez > 0.04 ? sortFacesNewell(activeIndices, zs, pts2D, C3, camD) : activeIndices.sort((a, b) => zs[b] - zs[a]);
-        ctx.lineJoin = 'round';
+        let order;
+        if (closedSolid && this._closedOrder) {
+          order = this._closedOrder;
+        } else {
+          order = ez > 0.04 ? sortFacesNewell(activeIndices, zs, pts2D, C3, camD) : activeIndices.sort((a, b) => zs[b] - zs[a]);
+          if (closedSolid) this._closedOrder = order;
+        }
+        ctx.lineJoin = 'bevel';
 
         for (let oi = 0; oi < order.length; oi++) {
           const i = order[oi];
@@ -3252,9 +3402,8 @@
             if (al > 0.02 && s > 0) {
               ctx.save();
               ctx.translate(pc[0], pc[1]);
-              ctx.scale(s, s);
               ctx.globalAlpha *= al;
-              drawLabel(ctx, L, rr, f.tone, this.accent);
+              drawLabel(ctx, L, rr * s, f.tone, this.accent);
               ctx.restore();
             }
           }
@@ -3452,7 +3601,8 @@
         const order = Array.from({ length: n }, (_, i) => i).sort((a, b) => zs[b] - zs[a]);
         const acc = this.accent;
         const isDarkTheme = Boolean(this._isDark);
-        ctx.lineJoin = 'round';
+        const closedSolid = ez > 0.992;
+        ctx.lineJoin = 'bevel';
 
         for (let oi = 0; oi < n; oi++) {
           const i = order[oi];
@@ -3464,6 +3614,7 @@
             area += x1 * y2 - x2 * y1;
           }
           const front = area > 0;
+          if (closedSolid && !front) continue;
           const a = C3[i][0], b = C3[i][1], c = C3[i][2];
           let nx = (b[1]-a[1])*(c[2]-a[2]) - (b[2]-a[2])*(c[1]-a[1]);
           let ny = (b[2]-a[2])*(c[0]-a[0]) - (b[0]-a[0])*(c[2]-a[2]);
@@ -3521,9 +3672,8 @@
             if (al > 0.02 && s > 0) {
               ctx.save();
               ctx.translate(pc[0], pc[1]);
-              ctx.scale(s, s);
               ctx.globalAlpha = al;
-              drawLabel(ctx, L, rr, f.tone, acc);
+              drawLabel(ctx, L, rr * s, f.tone, acc);
               ctx.restore();
             }
           }
@@ -3626,14 +3776,33 @@
       m.last = m.isAiBot ? m.floatTime : m.spin;
     });
 
-    const onResize = () => { readVars(); measureAll(); allSheets.forEach((s) => { s.last = NaN; }); };
-    const onLoad = () => { measureAll(); allSheets.forEach((s) => { s.last = NaN; }); };
+    let cachedOriVh = window.innerHeight || 760;
+    let cachedOriVw = window.innerWidth || 1024;
+    const onResize = () => {
+      cachedOriVh = window.innerHeight || 760;
+      cachedOriVw = window.innerWidth || 1024;
+      readVars();
+      measureAll();
+      allSheets.forEach((s) => { s.last = NaN; });
+    };
+    let oriRemeasureQueued = false;
+    const scheduleOriRemeasure = () => {
+      if (!isHomepageActive || oriRemeasureQueued) return;
+      oriRemeasureQueued = true;
+      runWhenNotScrolling(() => {
+        oriRemeasureQueued = false;
+        if (!isHomepageActive) return;
+        measureAll();
+        allSheets.forEach((s) => { s.last = NaN; });
+      });
+    };
+    const onLoad = () => { scheduleOriRemeasure(); };
     window.addEventListener('resize', onResize, { passive: true });
     window.addEventListener('load', onLoad, { passive: true });
     if (typeof window.ScrollTrigger !== 'undefined') {
       window.ScrollTrigger.addEventListener('refresh', onLoad);
     }
-    const bodyRo = new ResizeObserver(() => measureAll());
+    const bodyRo = new ResizeObserver(() => scheduleOriRemeasure());
     bodyRo.observe(document.body);
     const themeObs = new MutationObserver(() => {
       allSheets.forEach((s) => { s.resize(); s.last = NaN; });
@@ -3641,18 +3810,16 @@
     themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme'] });
     if (document.fonts && document.fonts.ready) {
       document.fonts.ready.then(() => {
-        if (!isHomepageActive) return;
-        measureAll();
-        allSheets.forEach((s) => { s.last = NaN; });
+        scheduleOriRemeasure();
       }).catch(() => {});
     }
 
-    let lastT = performance.now(), animFrames = 0, slowFrames = 0;
+    let lastT = 0, animFrames = 0, slowFrames = 0, miniTickParity = 0, lastVisReturn = 0;
     let oriRaf = 0, oriDisposed = false;
     let gliderFlightState = 'idle', gliderFlightStart = 0, gliderLastKey = '';
     const ensureOriRaf = () => {
       if (oriDisposed || !oriInView || document.hidden || oriRaf) return;
-      lastT = performance.now();
+      lastT = 0;
       oriRaf = requestAnimationFrame(frame);
     };
     window.__triggerOriIntroDwell = () => {
@@ -3668,9 +3835,11 @@
       if (oriDisposed || !oriInView || document.hidden) {
         return;
       }
-      const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+      const dt = lastT ? Math.min(0.05, Math.max(0.004, (now - lastT) / 1000)) : 1 / 60;
+      lastT = now;
+      miniTickParity ^= 1;
       let drewSheet = null;
-      const sy = window.scrollY, vh = window.innerHeight || 760, vw = window.innerWidth || 1024;
+      const sy = window.scrollY, vh = cachedOriVh, vw = cachedOriVw;
       const kS = 1 - Math.exp(-dt * 14), decay = Math.exp(-dt * 9);
 
       if (oriIntroEl) {
@@ -3680,20 +3849,25 @@
         const introVisible = introBottom > BAR && introTop < vh && firstNextTop > BAR + 2;
 
         if (introVisible) {
+          // On high-Hz (>=90Hz) displays, stagger 2 mini canvases per VSync (60 FPS locked per card,
+          // halves GPU canvas flushes per frame so CrGpuMain NEVER saturates); hovered card draws every VSync.
+          const isHighHz = (window.__hpDisplayHz || 60) >= 90;
           for (let mi = 0; mi < miniSheets.length; mi++) {
             const m = miniSheets[mi];
             m.cur = 1;
-            const minStep = m._hover ? 0 : 33;
+            const needsInitDraw = Number.isNaN(m.last);
+            const staggerAllow = !isHighHz || m._hover || (mi & 1) === miniTickParity;
+            const minStep = needsInitDraw || m._hover ? 0 : (window.__hpScrolling ? 32 : 0);
             if (m.isAiBot) {
               if (!reduce) m.stepAiTimers(dt * (m._hover ? 1.35 : 1.0));
-              if (!minStep || now - (m._lastDraw || 0) >= minStep) {
+              if (needsInitDraw || (staggerAllow && (!minStep || now - (m._lastDraw || 0) >= minStep))) {
                 const mKey = reduce ? 1 : m.floatTime;
-                if (mKey !== m.last) { m.draw(); m.last = mKey; m._lastDraw = now; }
+                if (needsInitDraw || mKey !== m.last) { m.draw(); m.last = mKey; m._lastDraw = now; }
               }
             } else {
               if (!reduce) m.spin += dt * (m._hover ? 1.45 : 0.42);
-              if (!minStep || now - (m._lastDraw || 0) >= minStep) {
-                if (m.spin !== m.last) { m.draw(); m.last = m.spin; m._lastDraw = now; }
+              if (needsInitDraw || (staggerAllow && (!minStep || now - (m._lastDraw || 0) >= minStep))) {
+                if (needsInitDraw || m.spin !== m.last) { m.draw(); m.last = m.spin; m._lastDraw = now; }
               }
             }
           }
@@ -3759,6 +3933,16 @@
 
         const isSettled = s.cur > 0.985 && Math.abs(tgt - s.cur) < 0.002;
         const isCoveredByNext = isSettled && nextTop < vh * 0.72;
+        const needsInitDraw = Number.isNaN(s.last);
+        // Full native smooth 60-120fps rotation when viewing (!__hpScrolling);
+        // smooth ~60fps (15ms) while actively unfolding during scroll, and never leave blank.
+        const drawDue =
+          needsInitDraw ||
+          !window.__hpScrolling ||
+          !s._lastIdleDraw ||
+          now - s._lastIdleDraw >= 15 ||
+          (isSettled && !s._wasSettled);
+        s._wasSettled = isSettled;
 
         if (s.isAiBot) {
           if (tgt < 0.26) {
@@ -3769,29 +3953,33 @@
           }
           if (!reduce) s.stepAiTimers(dt);
           if (isCoveredByNext) continue;
-          if (!isSettled || now - (s._lastIdleDraw || 0) >= 32) {
+          if ((needsInitDraw || !isSettled || !window.__hpScrolling) && drawDue) {
             const key = s.cur + (reduce ? 0 : s.floatTime) + s.emotionIdx * 13;
-            if (key !== s.last) { s.draw(); s.last = key; s._lastIdleDraw = now; drewSheet = s; }
+            if (needsInitDraw || key !== s.last) { s.draw(); s.last = key; s._lastIdleDraw = now; drewSheet = s; }
           }
         } else {
           if (!reduce && s.cur > 0.985) s.spin += dt * 0.5; else s.spin *= decay;
           if (isCoveredByNext) continue;
-          if (!isSettled || now - (s._lastIdleDraw || 0) >= 32) {
+          if ((needsInitDraw || !isSettled || !window.__hpScrolling) && drawDue) {
             const key = s.cur + s.spin * 7;
-            if (key !== s.last) { s.draw(); s.last = key; s._lastIdleDraw = now; drewSheet = s; }
+            if (needsInitDraw || key !== s.last) { s.draw(); s.last = key; s._lastIdleDraw = now; drewSheet = s; }
           }
         }
       }
 
       if (drewSheet) {
-        animFrames++; if (dt > 0.026) slowFrames++;
-        if (animFrames >= 40) {
-          if (slowFrames >= 7 && drewSheet.q > 0.55) {
-            drewSheet.q = Math.max(0.55, drewSheet.q * 0.82);
-            drewSheet.resize();
-            drewSheet.last = NaN;
+        // Ignore slow frames during active scroll or within 2s after returning from a background tab
+        // (Chromium may reallocate evicted GPU canvas surfaces on wake — never degrade quality or thrash resize())
+        if (!window.__hpScrolling && now - lastVisReturn > 2000) {
+          animFrames++; if (dt > 0.026) slowFrames++;
+          if (animFrames >= 40) {
+            if (slowFrames >= 7 && drewSheet.q > 0.55) {
+              drewSheet.q = Math.max(0.55, drewSheet.q * 0.82);
+              drewSheet.resize();
+              drewSheet.last = NaN;
+            }
+            animFrames = 0; slowFrames = 0;
           }
-          animFrames = 0; slowFrames = 0;
         }
       }
       oriRaf = requestAnimationFrame(frame);
@@ -3804,13 +3992,24 @@
         (entries) => {
           oriInView = Boolean(entries[0] && entries[0].isIntersecting);
           if (oriInView) {
+            // Pre-render all 4 mini shapes & 4 pillar shapes as soon as user reaches section above (#chuyen-dich)
+            for (let i = 0; i < allSheets.length; i++) {
+              const sh = allSheets[i];
+              if (Number.isNaN(sh.last)) {
+                sh.resize();
+                if (Number.isNaN(sh.last)) {
+                  sh.draw();
+                  sh.last = sh.isAiBot ? sh.floatTime : sh.spin;
+                }
+              }
+            }
             ensureOriRaf();
           } else if (oriRaf) {
             cancelAnimationFrame(oriRaf);
             oriRaf = 0;
           }
         },
-        { rootMargin: '120px 0px', threshold: 0 }
+        { rootMargin: '1200px 0px 200px 0px', threshold: 0 }
       );
       oriSectionObs.observe(root);
     } else {
@@ -3819,11 +4018,16 @@
 
     const onOriVisibility = () => {
       if (document.hidden) {
+        lastT = 0;
         if (oriRaf) {
           cancelAnimationFrame(oriRaf);
           oriRaf = 0;
         }
       } else {
+        lastVisReturn = performance.now();
+        lastT = 0;
+        animFrames = 0;
+        slowFrames = 0;
         ensureOriRaf();
       }
     };
@@ -3977,13 +4181,19 @@
         const dur = 760;
         const startT = performance.now();
         const isDecimal = !Number.isInteger(target);
+        let lastStr = el.textContent;
         const step = (now) => {
           const p = Math.min(1, (now - startT) / dur);
           const eased = 1 - Math.pow(1 - p, 3);
           const cur = target * eased;
-          el.textContent = `${isDecimal ? cur.toFixed(1) : Math.round(cur)} Ngọc Tri Thức`;
+          const nextStr = p < 1
+            ? `${isDecimal ? cur.toFixed(1) : Math.round(cur)} Ngọc Tri Thức`
+            : `${formatGems(target)} Ngọc Tri Thức`;
+          if (nextStr !== lastStr) {
+            lastStr = nextStr;
+            el.textContent = nextStr;
+          }
           if (p < 1) requestAnimationFrame(step);
-          else el.textContent = `${formatGems(target)} Ngọc Tri Thức`;
         };
         requestAnimationFrame(step);
       }, delayMs);
@@ -4062,8 +4272,10 @@
         while (liveTop.length < 3) {
           liveTop.push(FALLBACK_TOP3[liveTop.length]);
         }
-        currentTop3 = liveTop;
-        renderTop3(currentTop3, hasAnimatedCountUp);
+        runWhenNotScrolling(() => {
+          currentTop3 = liveTop;
+          renderTop3(currentTop3, hasAnimatedCountUp);
+        });
       })
       .catch(() => {});
   }
@@ -4201,11 +4413,20 @@
       );
     };
 
-    const renderProgress = () => {
+    const supportsScrollTimeline =
+      typeof CSS !== 'undefined' &&
+      typeof CSS.supports === 'function' &&
+      CSS.supports('animation-timeline: scroll()');
+
+    const renderProgress = (scrollYVal) => {
       rafPending = false;
-      const scrollTop = window.scrollY || document.documentElement.scrollTop || 0;
-      const pct = Math.max(0, Math.min(100, (scrollTop / cachedDocHeight) * 100));
-      progressFill.style.transform = `translate3d(${(pct - 100).toFixed(2)}%, 0, 0)`;
+      const scrollTop = typeof scrollYVal === 'number'
+        ? scrollYVal
+        : (window.scrollY || document.documentElement.scrollTop || 0);
+      if (!supportsScrollTimeline) {
+        const pct = Math.max(0, Math.min(100, (scrollTop / cachedDocHeight) * 100));
+        progressFill.style.transform = `translate3d(${(pct - 100).toFixed(2)}%, 0, 0)`;
+      }
       const isActive = scrollTop > 12;
       if (isActive !== lastActive) {
         lastActive = isActive;
@@ -4213,16 +4434,9 @@
       }
     };
 
-    const onScrollProgress = () => {
-      if (!rafPending) {
-        rafPending = true;
-        requestAnimationFrame(renderProgress);
-      }
-    };
-
     const onResizeProgress = () => {
       recalcDocHeight();
-      onScrollProgress();
+      renderProgress();
     };
 
     recalcDocHeight();
@@ -4233,12 +4447,12 @@
       progressRo = new ResizeObserver(recalcDocHeight);
       progressRo.observe(document.body);
     }
-    window.addEventListener('scroll', onScrollProgress, { passive: true });
+    const unsubProgressScroll = subscribeScrollFrame(renderProgress);
     window.addEventListener('resize', onResizeProgress, { passive: true });
     addCleanup(() => {
       clearTimeout(lateTimer);
       if (progressRo) progressRo.disconnect();
-      window.removeEventListener('scroll', onScrollProgress);
+      unsubProgressScroll();
       window.removeEventListener('resize', onResizeProgress);
     });
   }
@@ -4367,8 +4581,10 @@
     let lastBackVisible = null;
     let lastAtTop = null;
     let lastAtBottom = null;
-    const onScroll = () => {
-      const y = window.scrollY || document.documentElement.scrollTop || 0;
+    const onScroll = (scrollYVal) => {
+      const y = typeof scrollYVal === 'number'
+        ? scrollYVal
+        : (window.scrollY || document.documentElement.scrollTop || 0);
       const vis = y > 560;
       if (vis !== lastBackVisible) {
         lastBackVisible = vis;
@@ -4394,85 +4610,115 @@
 
     const getScrollY = () => window.scrollY || document.documentElement.scrollTop || 0;
 
-    // Fast direct device-pixel-aligned scroll write (zero options-object GC per frame,
-    // exact 1/dpr physical-pixel snapping for 100%/125%/150%/200% Windows DPI scaling)
+    // Fast direct integer CSS-pixel scroll write (zero forced-layout read of body.scrollTop!)
     const setInstantScrollY = (val) => {
-      const dpr = Math.max(1, window.devicePixelRatio || 1);
-      const top = Math.max(0, Math.round(val * dpr) / dpr);
+      const top = Math.max(0, Math.round(val));
       document.documentElement.scrollTop = top;
-      if (document.body && document.body.scrollTop) {
-        document.body.scrollTop = top;
-      }
     };
 
-    // Calibrate true hardware refresh rate (60/75/90/120/144/165/240Hz) AFTER initial page load settles
-    // using 25th-percentile of 12 frames so startup hydration/canvas draw spikes NEVER corrupt displayHz
-    let displayHz = 60;
-    let nominalDt = 1 / 60;
-    let calRaf = 0;
-    let calDelayTimer = setTimeout(() => {
-      if (!isHomepageActive) return;
-      const samples = [];
-      let prev = 0;
-      const sample = (now) => {
-        if (!isHomepageActive) return;
-        if (prev > 0) {
-          const d = now - prev;
-          if (d >= 3.5 && d <= 22) samples.push(d);
-        }
-        prev = now;
-        if (samples.length < 12) {
-          calRaf = requestAnimationFrame(sample);
-          return;
-        }
-        samples.sort((a, b) => a - b);
-        const fastMs = samples[Math.floor(samples.length * 0.25)] || 16.667;
-        const rawHz = 1000 / fastMs;
-        const stdHz = [60, 75, 90, 120, 144, 165, 240];
-        let best = Math.max(60, Math.min(240, Math.round(rawHz)));
-        for (let i = 0; i < stdHz.length; i++) {
-          if (Math.abs(rawHz - stdHz[i]) / stdHz[i] < 0.08) {
-            best = stdHz[i];
-            break;
-          }
-        }
-        displayHz = best;
-        nominalDt = 1 / best;
-      };
-      calRaf = requestAnimationFrame(sample);
-    }, 1200);
-
-    const snapSpeedToHz = (speedPx) => {
-      const dpr = Math.max(1, window.devicePixelRatio || 1);
-      const stepCss = Math.max(1 / dpr, Math.round((speedPx / displayHz) * dpr) / dpr);
-      return stepCss * displayHz;
-    };
-
-    // Single synchronized VSync-locked smooth glide engine driven at priority 1 on gsap.ticker
+    // Single VSync-timestamped smooth glide engine state (declared before Hz calibration)
     let glideActive = false;
     let glideCurY = 0;
     let glideTargetY = 0;
     let glideSpeed = 0;
+    let glideBaseSpeed = 480;
     let glideCruiseSpeed = 480;
-    let glideLastNow = 0;
+    let glideLastVsync = 0;
     let glideLastWrittenY = -1;
     let glideOnDone = null;
     let glideRaf = 0;
-    let glideUsingTicker = false;
+    let glideLiveSamples = [];
+    let glideFastStreak = 0;
+    let glideSlowStreak = 0;
     let scrollTriggerMaxY = 0;
+
+    // Calibrate true hardware refresh rate (30/60/75/90/120/144/165/180/240Hz) immediately AND
+    // self-heal bidirectionally from live VSync timestamps during glide so clicking Auto-Scroll
+    // right after Ctrl+F5 OR after returning from a long-backgrounded/power-throttled tab NEVER
+    // gets stuck on a stale Hz!
+    let displayHz = 60;
+    let nominalDt = 1 / 60;
+    let hzCalibrated = false;
+    let calRaf = 0;
+    let calRecheckTimer = 0;
+    let visRecalTimer = 0;
+    const STD_HZ = [30, 60, 75, 90, 120, 144, 165, 180, 240];
+
+    const snapSpeedToHz = (speedPx) => {
+      const stepCss = Math.max(1, Math.round(speedPx / displayHz));
+      return stepCss * displayHz;
+    };
+
+    const detectHzFromSamples = (rawSamples) => {
+      const sorted = rawSamples.slice().sort((a, b) => a - b);
+      const fastMs = sorted[Math.floor(sorted.length * 0.25)] || 16.667;
+      const rawHz = 1000 / fastMs;
+      let best = Math.max(30, Math.min(240, Math.round(rawHz)));
+      for (let i = 0; i < STD_HZ.length; i++) {
+        if (Math.abs(rawHz - STD_HZ[i]) / STD_HZ[i] < 0.08) {
+          best = STD_HZ[i];
+          break;
+        }
+      }
+      return best;
+    };
+
+    const applyDetectedHz = (best) => {
+      const changed = best !== displayHz || !hzCalibrated;
+      displayHz = best;
+      nominalDt = 1 / best;
+      hzCalibrated = true;
+      window.__hpDisplayHz = best;
+      if (changed && glideActive && glideBaseSpeed > 0) {
+        const nextCruise = snapSpeedToHz(glideBaseSpeed);
+        if (glideSpeed >= glideCruiseSpeed * 0.92) {
+          glideSpeed = nextCruise;
+        }
+        glideCruiseSpeed = nextCruise;
+      }
+    };
+
+    const runHzCalibration = (targetSamples) => {
+      if (!isHomepageActive || document.hidden) return;
+      if (calRaf) {
+        cancelAnimationFrame(calRaf);
+        calRaf = 0;
+      }
+      const samples = [];
+      let prev = 0;
+      const sample = (now) => {
+        calRaf = 0;
+        if (!isHomepageActive || document.hidden) return;
+        if (prev > 0) {
+          const d = now - prev;
+          if (d >= 3.5 && d <= 38) samples.push(d);
+        }
+        prev = now;
+        if (samples.length < targetSamples) {
+          calRaf = requestAnimationFrame(sample);
+          return;
+        }
+        applyDetectedHz(detectHzFromSamples(samples));
+      };
+      calRaf = requestAnimationFrame(sample);
+    };
+
+    // Immediate fast lock (~50-100ms) + post-settle confirmation pass at 1200ms
+    runHzCalibration(6);
+    calRecheckTimer = setTimeout(() => {
+      if (!isHomepageActive || glideActive) return;
+      runHzCalibration(10);
+    }, 1200);
 
     const refreshScrollTriggerBound = () => {
       const impactEl = document.getElementById('tac-dong');
       scrollTriggerMaxY = impactEl
-        ? Math.round(impactEl.getBoundingClientRect().bottom + getScrollY() + 140)
+        ? Math.round(impactEl.getBoundingClientRect().bottom + getScrollY() + 240)
         : 0;
+      window.__hpScrollTriggerMaxY = scrollTriggerMaxY;
     };
 
     const detachGlideLoop = () => {
-      if (glideUsingTicker && typeof window.gsap !== 'undefined' && window.gsap.ticker) {
-        window.gsap.ticker.remove(glideTick);
-      }
-      glideUsingTicker = false;
       if (glideRaf) {
         cancelAnimationFrame(glideRaf);
         glideRaf = 0;
@@ -4483,22 +4729,65 @@
       glideActive = false;
       glideOnDone = null;
       glideSpeed = 0;
-      glideLastNow = 0;
+      glideLastVsync = 0;
       glideLastWrittenY = -1;
       detachGlideLoop();
-      document.documentElement.removeAttribute('data-auto-scrolling');
     };
 
-    function glideTick() {
-      if (!glideActive) return;
-      const now = performance.now();
-      const rawDt = glideLastNow ? (now - glideLastNow) / 1000 : nominalDt;
-      glideLastNow = now;
-      // Lock to nominal VSync period whenever within single-frame DWM jitter tolerance
-      const dt =
-        rawDt >= nominalDt * 0.55 && rawDt <= nominalDt * 1.45
+    function glideTick(vsyncNow) {
+      glideRaf = 0;
+      if (!glideActive || !isHomepageActive) return;
+
+      const rawMs = glideLastVsync ? vsyncNow - glideLastVsync : 0;
+      glideLastVsync = vsyncNow;
+
+      // Bidirectional live VSync self-calibration: handles instant Auto-Scroll clicks right after Ctrl+F5,
+      // recovers upward if startup frame drops under-estimated a 120/144/165Hz monitor, AND adapts downward
+      // if DWM / Chrome power saver lowers effective VSync cadence after backgrounding/idle.
+      if (rawMs >= 3.5 && rawMs <= 38) {
+        if (!hzCalibrated) {
+          glideLiveSamples.push(rawMs);
+          if (glideLiveSamples.length >= 6) {
+            applyDetectedHz(detectHzFromSamples(glideLiveSamples));
+            glideLiveSamples.length = 0;
+          }
+        } else if (rawMs < nominalDt * 1000 * 0.72) {
+          glideSlowStreak = 0;
+          if (glideFastStreak === 0) glideLiveSamples.length = 0;
+          glideFastStreak++;
+          glideLiveSamples.push(rawMs);
+          if (glideFastStreak >= 4) {
+            applyDetectedHz(detectHzFromSamples(glideLiveSamples));
+            glideFastStreak = 0;
+            glideLiveSamples.length = 0;
+          }
+        } else if (rawMs > nominalDt * 1000 * 1.38) {
+          glideFastStreak = 0;
+          if (glideSlowStreak === 0) glideLiveSamples.length = 0;
+          glideSlowStreak++;
+          glideLiveSamples.push(rawMs);
+          if (glideSlowStreak >= 6) {
+            applyDetectedHz(detectHzFromSamples(glideLiveSamples));
+            glideSlowStreak = 0;
+            glideLiveSamples.length = 0;
+          }
+        } else {
+          glideFastStreak = 0;
+          glideSlowStreak = 0;
+          if (glideLiveSamples.length) glideLiveSamples.length = 0;
+        }
+      }
+
+      const rawDt = rawMs > 0 ? rawMs / 1000 : nominalDt;
+      // Before Hz locks, trust the raw hardware VSync timestamp directly (never clamp 144/165Hz up to 8.33ms!).
+      // Once locked, snap normal VSync ticks to exact nominalDt for identical integer px/frame steps,
+      // and clamp dropped-frame catch-up cleanly so a GPU hiccup never teleports.
+      const maxCatchupDt = Math.max(0.022, nominalDt * 1.35);
+      const dt = !hzCalibrated
+        ? Math.min(0.036, Math.max(0.0035, rawDt))
+        : rawDt >= nominalDt * 0.65 && rawDt <= nominalDt * 1.35
           ? nominalDt
-          : Math.min(0.05, Math.max(nominalDt * 0.5, rawDt));
+          : Math.min(maxCatchupDt, Math.max(nominalDt * 0.5, rawDt));
 
       const delta = glideTargetY - glideCurY;
       const rem = Math.abs(delta);
@@ -4513,11 +4802,10 @@
         glideActive = false;
         glideOnDone = null;
         glideSpeed = 0;
-        glideLastNow = 0;
+        glideLastVsync = 0;
         glideLastWrittenY = -1;
         detachGlideLoop();
-        // Immediately resume decorative micro-SVG animations upon landing at section stop
-        document.documentElement.removeAttribute('data-auto-scrolling');
+        if (typeof window.__hpResumeAfterGlide === 'function') window.__hpResumeAfterGlide();
         if (typeof doneFn === 'function') doneFn();
         return;
       }
@@ -4541,19 +4829,16 @@
       const move = Math.min(rem, glideSpeed * dt);
       glideCurY += sign * move;
 
-      const dpr = Math.max(1, window.devicePixelRatio || 1);
-      const nextY = Math.round(glideCurY * dpr) / dpr;
+      const nextY = Math.round(glideCurY);
       if (nextY !== glideLastWrittenY) {
         glideLastWrittenY = nextY;
         setInstantScrollY(nextY);
-        // Phase-lock #chuyen-dich & #tac-dong ScrollTriggers on the EXACT same VSync tick
-        // (zero 1-frame parallax tearing on #impactParallaxImg; skipped completely below #tac-dong!)
         if (window.ScrollTrigger && nextY <= scrollTriggerMaxY) {
           window.ScrollTrigger.update();
         }
       }
 
-      if (!glideUsingTicker && glideActive) {
+      if (glideActive) {
         glideRaf = requestAnimationFrame(glideTick);
       }
     }
@@ -4568,12 +4853,14 @@
         return;
       }
 
-      const exactSpeed = snapSpeedToHz(baseSpeedPx || 480);
+      const baseSpeed = baseSpeedPx || 480;
+      const exactSpeed = snapSpeedToHz(baseSpeed);
 
       if (glideActive && preserveMomentum) {
         const prevDir = Math.sign(glideTargetY - glideCurY);
         const nextDir = Math.sign(clampedY - glideCurY);
         glideTargetY = clampedY;
+        glideBaseSpeed = baseSpeed;
         glideCruiseSpeed = exactSpeed;
         glideOnDone = onDone || null;
         if (prevDir !== 0 && nextDir !== 0 && prevDir !== nextDir) {
@@ -4583,24 +4870,21 @@
       }
 
       detachGlideLoop();
+      if (typeof window.__hpPauseForScroll === 'function') window.__hpPauseForScroll();
       refreshScrollTriggerBound();
-      document.documentElement.setAttribute('data-auto-scrolling', 'true');
       glideActive = true;
       glideCurY = getScrollY();
       glideTargetY = clampedY;
+      glideBaseSpeed = baseSpeed;
       glideCruiseSpeed = exactSpeed;
       glideSpeed = Math.min(exactSpeed, Math.max(displayHz * 2, exactSpeed * 0.28));
-      glideLastNow = performance.now();
-      glideLastWrittenY = glideCurY;
+      glideLastVsync = 0;
+      glideLastWrittenY = Math.round(glideCurY);
+      glideLiveSamples.length = 0;
+      glideFastStreak = 0;
+      glideSlowStreak = 0;
       glideOnDone = onDone || null;
-
-      if (typeof window.gsap !== 'undefined' && window.gsap.ticker) {
-        glideUsingTicker = true;
-        window.gsap.ticker.add(glideTick, false, true);
-      } else {
-        glideUsingTicker = false;
-        glideRaf = requestAnimationFrame(glideTick);
-      }
+      glideRaf = requestAnimationFrame(glideTick);
     };
 
     const setAutoUi = (on) => {
@@ -4650,10 +4934,10 @@
             : isMobile
               ? vh * 0.85
               : vh * 2.5;
-        // Màn 1: Máy bay TO quét qua êm ái -> "Chuẩn ma trận 2025"
-        addStop(cdTop + Math.round(pinDist * 0.44), null, isMobile ? 300 : 360, 2700);
-        // Màn 2: Đội hình 9 máy bay 1-3-5 -> "9 Tia sáng & Gia Sư AI 24/7"
-        addStop(cdTop + Math.round(pinDist * 0.74), null, isMobile ? 300 : 300, 2900);
+        // Màn 1: Máy bay TO quét qua êm ái -> "Chuẩn ma trận 2025" (chờ 1s)
+        addStop(cdTop + Math.round(pinDist * 0.44), null, isMobile ? 300 : 360, 1000);
+        // Màn 2: Đội hình 9 máy bay 1-3-5 -> "9 Tia sáng & Gia Sư AI 24/7" (chờ 1s)
+        addStop(cdTop + Math.round(pinDist * 0.74), null, isMobile ? 300 : 300, 1000);
       }
 
       const oriSection = document.getElementById('cong-nghe');
@@ -4789,6 +5073,8 @@
       if (autoActive) return;
       if (stepActive) stopStep();
 
+      recalcMaxScroll();
+      refreshScrollTriggerBound();
       let stops = buildSectionStops(true);
       if (stops.length < 2) return;
       const lastStop = stops[stops.length - 1];
@@ -4805,6 +5091,7 @@
 
       autoActive = true;
       setAutoUi(true);
+      if (typeof window.__hpPauseForScroll === 'function') window.__hpPauseForScroll();
       showAppToast('Tự lướt đã bật — chạm hoặc cuộn để dừng.');
 
       const runTourStep = (idx) => {
@@ -4928,13 +5215,14 @@
       }
     };
 
+    let unsubHideCursorScroll = null;
     if (heroPlane && heroCursor) {
       heroPlane.addEventListener('pointerenter', onPlanePointerEnter, { passive: true });
       heroPlane.addEventListener('pointermove', onPlanePointerMove, { passive: true });
       heroPlane.addEventListener('pointerleave', hideHeroCursor, { passive: true });
       heroPlane.addEventListener('pointerdown', onPlanePointerDown, { passive: true });
       window.addEventListener('pointerup', onPlanePointerUp, { passive: true });
-      window.addEventListener('scroll', onWindowScrollHideCursor, { passive: true });
+      unsubHideCursorScroll = subscribeScrollFrame(onWindowScrollHideCursor);
       window.addEventListener('blur', hideHeroCursor);
     }
 
@@ -4975,34 +5263,79 @@
 
     const onDockResize = () => {
       recalcMaxScroll();
+      refreshScrollTriggerBound();
       checkChatState();
       onScroll();
     };
     let dockRo = null;
+    let dockRecalcQueued = false;
     if (typeof ResizeObserver !== 'undefined' && document.body) {
-      dockRo = new ResizeObserver(recalcMaxScroll);
+      dockRo = new ResizeObserver(() => {
+        if (dockRecalcQueued) return;
+        dockRecalcQueued = true;
+        runWhenNotScrolling(() => {
+          dockRecalcQueued = false;
+          recalcMaxScroll();
+          refreshScrollTriggerBound();
+        });
+      });
       dockRo.observe(document.body);
     }
+    refreshScrollTriggerBound();
     window.addEventListener('wheel', onUserInput, { passive: true });
     window.addEventListener('touchstart', onUserInput, { passive: true });
     window.addEventListener('pointerdown', onUserInput, { passive: true });
     window.addEventListener('keydown', onKeyInput);
-    window.addEventListener('scroll', onScroll, { passive: true });
+    const unsubDockScroll = subscribeScrollFrame(onScroll);
+    const onDockVisibilityChange = () => {
+      if (!isHomepageActive) return;
+      if (document.hidden) {
+        if (visRecalTimer) {
+          clearTimeout(visRecalTimer);
+          visRecalTimer = 0;
+        }
+        if (calRaf) {
+          cancelAnimationFrame(calRaf);
+          calRaf = 0;
+        }
+        if (stepActive) stopStep();
+        if (autoActive) stopAuto(false, true);
+        cancelActiveGlide();
+      } else {
+        glideLastVsync = 0;
+        glideFastStreak = 0;
+        glideSlowStreak = 0;
+        glideLiveSamples.length = 0;
+        recalcMaxScroll();
+        refreshScrollTriggerBound();
+        if (visRecalTimer) clearTimeout(visRecalTimer);
+        // Let Chromium compositor finish waking the tab, then re-lock true hardware VSync Hz
+        visRecalTimer = setTimeout(() => {
+          visRecalTimer = 0;
+          if (!isHomepageActive || document.hidden || glideActive) return;
+          runHzCalibration(8);
+        }, 180);
+      }
+    };
+    document.addEventListener('visibilitychange', onDockVisibilityChange);
     window.addEventListener('resize', onDockResize, { passive: true });
     const dockTimer = setInterval(() => {
-      if (!autoActive && !stepActive) checkChatState();
+      if (!document.hidden && !autoActive && !stepActive) checkChatState();
     }, 500);
 
     onScroll();
     checkChatState();
 
     addCleanup(() => {
-      clearTimeout(calDelayTimer);
+      clearTimeout(calRecheckTimer);
+      clearTimeout(visRecalTimer);
       if (calRaf) cancelAnimationFrame(calRaf);
+      document.removeEventListener('visibilitychange', onDockVisibilityChange);
       stopStep();
       stopAuto(false, true);
       cancelActiveGlide();
       clearInterval(dockTimer);
+      delete window.__hpScrollTriggerMaxY;
       if (dockRo) dockRo.disconnect();
       prevBtn.removeEventListener('click', onPrevClick);
       nextBtn.removeEventListener('click', onNextClick);
@@ -5017,13 +5350,13 @@
         heroPlane.removeEventListener('pointerdown', onPlanePointerDown);
       }
       window.removeEventListener('pointerup', onPlanePointerUp);
-      window.removeEventListener('scroll', onWindowScrollHideCursor);
+      if (unsubHideCursorScroll) unsubHideCursorScroll();
       window.removeEventListener('blur', hideHeroCursor);
       window.removeEventListener('wheel', onUserInput);
       window.removeEventListener('touchstart', onUserInput);
       window.removeEventListener('pointerdown', onUserInput);
       window.removeEventListener('keydown', onKeyInput);
-      window.removeEventListener('scroll', onScroll);
+      unsubDockScroll();
       window.removeEventListener('resize', onDockResize);
       if (dock.parentNode) {
         dock.parentNode.insertBefore(backBtn, dock);
@@ -5389,8 +5722,10 @@
           `;
         }).join('');
 
-        newsGrid.innerHTML = cardsHtml;
-        bindSpotlightAndFilters();
+        runWhenNotScrolling(() => {
+          newsGrid.innerHTML = cardsHtml;
+          bindSpotlightAndFilters();
+        });
       } catch (err) {
         console.warn('[News CMS] Gracefully fallback to baseline pre-rendered news cards:', err);
       }
@@ -5646,18 +5981,24 @@
         });
         const json = await res.json().catch(() => null);
         if (!res.ok || !json?.success || !json?.data) {
+          runWhenNotScrolling(() => {
+            renderSummary({ totalReviews: 0, averageRating: 0 });
+            renderReviewsGrid([]);
+            renderComposer(null);
+          });
+          return;
+        }
+        runWhenNotScrolling(() => {
+          renderSummary(json.data.summary);
+          renderReviewsGrid(json.data.items);
+          renderComposer(json.data.myEligibility || null);
+        });
+      } catch (_) {
+        runWhenNotScrolling(() => {
           renderSummary({ totalReviews: 0, averageRating: 0 });
           renderReviewsGrid([]);
           renderComposer(null);
-          return;
-        }
-        renderSummary(json.data.summary);
-        renderReviewsGrid(json.data.items);
-        renderComposer(json.data.myEligibility || null);
-      } catch (_) {
-        renderSummary({ totalReviews: 0, averageRating: 0 });
-        renderReviewsGrid([]);
-        renderComposer(null);
+        });
       }
     };
 
@@ -5698,10 +6039,15 @@
 
     const countTo = (el, to, dur, delay) => {
       const t0 = performance.now() + delay;
+      let lastStr = el.textContent;
       const step = (now) => {
         if (!isHomepageActive) return;
         const p = Math.min(1, Math.max(0, (now - t0) / dur));
-        el.textContent = String(Math.round(to * (1 - Math.pow(1 - p, 3))));
+        const nextStr = String(Math.round(to * (1 - Math.pow(1 - p, 3))));
+        if (nextStr !== lastStr) {
+          lastStr = nextStr;
+          el.textContent = nextStr;
+        }
         if (p < 1) {
           rafs.push(requestAnimationFrame(step));
         }
@@ -5894,42 +6240,241 @@
   }
 
   // =========================================================================
-  // VIEWPORT ANIMATION GATE (PAUSE OFF-SCREEN CSS ANIMATIONS & HIDDEN TAB)
+  // VIEWPORT ANIMATION GATE (NO-WAAPI FALLBACK ONLY)
+  // Modern browsers manage hidden-tab + off-screen + scroll pausing strictly
+  // via WAAPI in initLoopAnimationGovernor() so CSS animation-play-state NEVER
+  // transitions paused -> running and resurrects WAAPI-paused off-screen loops!
   // =========================================================================
   function initViewportAnimationGate() {
     const rootEl = document.getElementById('schoolify-homepage-root');
     if (!rootEl) return;
-
-    const targets = Array.from(
-      rootEl.querySelectorAll(
-        '#hero, #cong-nghe, #tac-dong, #bang-vang, #goi-dang-ky, section.closing-cta'
-      )
-    );
-
-    let obs = null;
-    if ('IntersectionObserver' in window && targets.length) {
-      obs = new IntersectionObserver(
-        (entries) => {
-          for (let i = 0; i < entries.length; i++) {
-            entries[i].target.classList.toggle('is-offscreen', !entries[i].isIntersecting);
-          }
-        },
-        { rootMargin: '360px 0px', threshold: 0 }
-      );
-      targets.forEach((el) => obs.observe(el));
+    if (typeof rootEl.getAnimations === 'function') {
+      rootEl.classList.remove('is-tab-hidden', 'is-tab-hidden-fallback');
+      return;
     }
 
     const onVisChange = () => {
-      rootEl.classList.toggle('is-tab-hidden', Boolean(document.hidden));
+      rootEl.classList.toggle('is-tab-hidden-fallback', Boolean(document.hidden));
     };
     onVisChange();
     document.addEventListener('visibilitychange', onVisChange);
 
     addCleanup(() => {
-      if (obs) obs.disconnect();
       document.removeEventListener('visibilitychange', onVisChange);
-      rootEl.classList.remove('is-tab-hidden');
-      targets.forEach((el) => el.classList.remove('is-offscreen'));
+      rootEl.classList.remove('is-tab-hidden-fallback');
+    });
+  }
+
+  // =========================================================================
+  // PERF: DECORATIVE LOOP-ANIMATION GOVERNOR (Single-Source WAAPI Controller)
+  // Caches infinite CSS Animation handles per section ONCE (never calls
+  // getAnimations() inside scroll handlers, avoiding forced style/layout).
+  // Authoritatively pauses loops when:
+  //   1. Section is off-screen
+  //   2. Tab is hidden (pure WAAPI pause — zero CSS play-state resurrection!)
+  //   3. User or Auto-Scroll is actively scrolling (pauses ALL sections)
+  // =========================================================================
+  function initLoopAnimationGovernor() {
+    const rootEl = document.getElementById('schoolify-homepage-root');
+    if (!rootEl || typeof rootEl.getAnimations !== 'function' || prefersReducedMotion) return;
+
+    // Observe granular containers so #bang-vang and #goi-dang-ky pause independently
+    // (instead of staying active across the whole 1843px #kho-de wrapper), plus site footer.
+    const sections = [];
+    rootEl.querySelectorAll('section').forEach((sec) => {
+      if (sec.id === 'kho-de') {
+        const bv = document.getElementById('bang-vang');
+        const gdk = document.getElementById('goi-dang-ky');
+        if (bv) sections.push(bv);
+        if (gdk) sections.push(gdk);
+        if (!bv && !gdk) sections.push(sec);
+      } else {
+        sections.push(sec);
+      }
+    });
+    const siteFooter = document.querySelector('footer');
+    if (siteFooter && !sections.includes(siteFooter)) {
+      sections.push(siteFooter);
+    }
+    const cache = new Map();
+    const visible = new Set();
+    const pausedByUs = new WeakSet();
+    let scrolling = false;
+    let idleTimer = 0;
+    let visSyncRaf = 0;
+    let visSyncTimer = 0;
+
+    const isLoop = (a) => {
+      try {
+        return Boolean(a.effect) && a.effect.getTiming().iterations === Infinity;
+      } catch (e) {
+        return false;
+      }
+    };
+    const scanSection = (el) => {
+      try {
+        const list = el.getAnimations({ subtree: true }).filter(isLoop);
+        cache.set(el, list);
+        return list;
+      } catch (e) {
+        cache.set(el, []);
+        return [];
+      }
+    };
+    const pauseEl = (el) => {
+      const list = cache.get(el);
+      if (!list || !list.length) return;
+      for (let i = 0; i < list.length; i++) {
+        const a = list[i];
+        if (a.playState === 'running') {
+          a.pause();
+          pausedByUs.add(a);
+        }
+      }
+    };
+    const resumeEl = (el) => {
+      const list = cache.get(el);
+      if (!list || !list.length) return;
+      for (let i = 0; i < list.length; i++) {
+        const a = list[i];
+        if (a.playState === 'paused' && pausedByUs.has(a)) {
+          pausedByUs.delete(a);
+          a.play();
+        }
+      }
+    };
+    const pauseAll = () => {
+      for (let i = 0; i < sections.length; i++) {
+        pauseEl(sections[i]);
+      }
+    };
+
+    // Scan immediately on next rAF (no 550ms blind spot on Ctrl+F5!) + confirmation pass at 600ms
+    let scannedOnce = false;
+    const scanAll = () => {
+      if (!isHomepageActive) return;
+      scannedOnce = true;
+      const hidden = Boolean(document.hidden);
+      for (let i = 0; i < sections.length; i++) {
+        const s = sections[i];
+        scanSection(s);
+        if (hidden || scrolling || !visible.has(s)) {
+          pauseEl(s);
+        } else {
+          resumeEl(s);
+        }
+      }
+    };
+    const initScanRaf = requestAnimationFrame(scanAll);
+    const initScanTimer = setTimeout(() => runWhenNotScrolling(scanAll), 600);
+
+    let io = null;
+    if ('IntersectionObserver' in window && sections.length) {
+      io = new IntersectionObserver(
+        (entries) => {
+          const hidden = Boolean(document.hidden);
+          for (let i = 0; i < entries.length; i++) {
+            const el = entries[i].target;
+            if (entries[i].isIntersecting) {
+              visible.add(el);
+              if (!scrolling && !hidden) resumeEl(el);
+              else pauseEl(el);
+            } else {
+              visible.delete(el);
+              pauseEl(el);
+            }
+          }
+        },
+        { rootMargin: '80px 0px', threshold: 0 }
+      );
+      sections.forEach((el) => io.observe(el));
+    }
+
+    // Pure WAAPI tab visibility gate: never touches CSS animation-play-state, and re-enforces
+    // off-screen pauses on tab return so returning after long idle behaves identically to a fresh tab!
+    const onGovVisChange = () => {
+      if (!isHomepageActive) return;
+      if (visSyncRaf) {
+        cancelAnimationFrame(visSyncRaf);
+        visSyncRaf = 0;
+      }
+      if (visSyncTimer) {
+        clearTimeout(visSyncTimer);
+        visSyncTimer = 0;
+      }
+      if (document.hidden) {
+        pauseAll();
+        return;
+      }
+      visSyncRaf = requestAnimationFrame(() => {
+        visSyncRaf = 0;
+        if (!isHomepageActive || document.hidden) return;
+        if (scrolling) {
+          pauseAll();
+          runWhenNotScrolling(scanAll);
+        } else {
+          scanAll();
+        }
+      });
+      visSyncTimer = setTimeout(() => {
+        visSyncTimer = 0;
+        if (!isHomepageActive || document.hidden) return;
+        runWhenNotScrolling(scanAll);
+      }, 350);
+    };
+    document.addEventListener('visibilitychange', onGovVisChange);
+
+    // Pause ALL sections' loops ONCE when scrolling starts, and wait 650ms of idle before resuming
+    // (longer than normal 200-400ms mouse-wheel cadence so it NEVER thrashes pause/play on wheel notches!)
+    const endScroll = () => {
+      idleTimer = 0;
+      scrolling = false;
+      window.__hpScrolling = false;
+      if (!document.hidden) {
+        for (let i = 0; i < sections.length; i++) {
+          const s = sections[i];
+          if (visible.has(s)) resumeEl(s);
+          else pauseEl(s);
+        }
+      } else {
+        pauseAll();
+      }
+      flushIdleDeferredTasks();
+    };
+    const onScroll = () => {
+      if (!scannedOnce) scanAll();
+      if (!scrolling) {
+        scrolling = true;
+        window.__hpScrolling = true;
+        pauseAll();
+      }
+      if (idleTimer) clearTimeout(idleTimer);
+      idleTimer = setTimeout(endScroll, 650);
+    };
+    window.__hpPauseForScroll = onScroll;
+    window.__hpResumeAfterGlide = () => {
+      if (idleTimer) {
+        clearTimeout(idleTimer);
+        idleTimer = 0;
+      }
+      if (scrolling) endScroll();
+    };
+    const unsubGovScroll = subscribeScrollImmediate(onScroll);
+
+    addCleanup(() => {
+      cancelAnimationFrame(initScanRaf);
+      clearTimeout(initScanTimer);
+      if (visSyncRaf) cancelAnimationFrame(visSyncRaf);
+      if (visSyncTimer) clearTimeout(visSyncTimer);
+      document.removeEventListener('visibilitychange', onGovVisChange);
+      unsubGovScroll();
+      if (idleTimer) clearTimeout(idleTimer);
+      if (io) io.disconnect();
+      delete window.__hpPauseForScroll;
+      delete window.__hpResumeAfterGlide;
+      window.__hpScrolling = false;
+      sections.forEach(resumeEl);
+      cache.clear();
     });
   }
 
@@ -5961,6 +6506,7 @@
 
     initThemeMode();
     initViewportAnimationGate();
+    initLoopAnimationGovernor();
     initPreloader();
     initScrollProgressBar();
     initConstellationSkyCanvas();

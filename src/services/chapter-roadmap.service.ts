@@ -64,6 +64,7 @@ export interface DiagnosticStatusInfo {
   isPrivileged: boolean;
   diagnosticCompleted: boolean;
   diagnosticRequired: boolean;
+  inheritedFromGrade?: number | null;
   diagnosticResult: {
     assignedLevel: string;
     overallScore: number;
@@ -146,6 +147,43 @@ function getAuthHeaders(): Record<string, string> {
   }
 }
 
+function resolveGuestDiagnostic(
+  guest: ReturnType<typeof getGuestOnboarding>,
+  subjectSlug: string,
+  targetGrade: number,
+) {
+  const normSubj = (subjectSlug || 'toan-hoc').trim().toLowerCase();
+  const map = guest?.completedDiagnostics || {};
+  const exact = map[`${normSubj}::${targetGrade}`] || null;
+  if (exact) {
+    return {
+      record: exact,
+      exactMatch: true,
+      inheritedFromGrade: null as number | null,
+      inheritsUnlock: true,
+    };
+  }
+  const sameSubjectList = Object.values(map)
+    .filter((d) => (d?.subject || '').trim().toLowerCase() === normSubj)
+    .sort((a, b) => Number(b.grade || 0) - Number(a.grade || 0));
+  if (sameSubjectList.length === 0) {
+    return {
+      record: null,
+      exactMatch: false,
+      inheritedFromGrade: null as number | null,
+      inheritsUnlock: false,
+    };
+  }
+  const higher = sameSubjectList.find((d) => Number(d.grade || 0) > targetGrade) || null;
+  const source = higher || sameSubjectList[0];
+  return {
+    record: source,
+    exactMatch: false,
+    inheritedFromGrade: Number(source.grade || 0) || null,
+    inheritsUnlock: Boolean(higher),
+  };
+}
+
 /**
  * Phủ tiến độ làm thử của Khách (từ localStorage) lên bản đồ chương khi chưa đăng nhập
  */
@@ -156,8 +194,8 @@ function overlayGuestProgressOnRoadmap(
   const guest = getGuestOnboarding();
   if (!guest) return data;
 
-  const diagKey = `${(data.subject || 'toan-hoc').trim().toLowerCase()}::${data.grade}`;
-  const guestDiag = guest.completedDiagnostics?.[diagKey] || null;
+  const resolvedGuestDiag = resolveGuestDiagnostic(guest, data.subject, data.grade);
+  const guestDiag = resolvedGuestDiag.inheritsUnlock ? resolvedGuestDiag.record : null;
 
   const nextTracks = data.tracks.map((track) => {
     const firstNode = track.chapters[0];
@@ -294,20 +332,21 @@ function overlayGuestProgressOnRoadmap(
 
   return {
     ...data,
-    diagnosticStatus: guestDiag
+    diagnosticStatus: resolvedGuestDiag.record
       ? {
           subject: data.subject,
           grade: data.grade,
           isAuthenticated: false,
           isPrivileged: false,
-          diagnosticCompleted: true,
+          diagnosticCompleted: resolvedGuestDiag.exactMatch || resolvedGuestDiag.inheritsUnlock,
           diagnosticRequired: false,
+          inheritedFromGrade: resolvedGuestDiag.inheritedFromGrade,
           diagnosticResult: {
-            assignedLevel: guestDiag.assignedLevel,
-            overallScore: guestDiag.overallScore,
-            trackScores: guestDiag.trackScores,
-            bloomBreakdown: guestDiag.bloomBreakdown,
-            completedAt: guestDiag.completedAt,
+            assignedLevel: resolvedGuestDiag.record.assignedLevel,
+            overallScore: resolvedGuestDiag.record.overallScore,
+            trackScores: resolvedGuestDiag.record.trackScores,
+            bloomBreakdown: resolvedGuestDiag.record.bloomBreakdown,
+            completedAt: resolvedGuestDiag.record.completedAt,
           },
         }
       : data.diagnosticStatus,
@@ -355,19 +394,19 @@ export const chapterRoadmapService = {
 
       if (!raw.isAuthenticated && !raw.isPrivileged) {
         const guest = getGuestOnboarding();
-        const diagKey = `${normalizedSubject}::${safeGrade}`;
-        const guestDiag = guest?.completedDiagnostics?.[diagKey];
-        if (guestDiag) {
+        const resolvedGuestDiag = resolveGuestDiagnostic(guest, normalizedSubject, safeGrade);
+        if (resolvedGuestDiag.record) {
           return {
             ...raw,
-            diagnosticCompleted: true,
+            diagnosticCompleted: resolvedGuestDiag.exactMatch || resolvedGuestDiag.inheritsUnlock,
             diagnosticRequired: false,
+            inheritedFromGrade: resolvedGuestDiag.inheritedFromGrade,
             diagnosticResult: {
-              assignedLevel: guestDiag.assignedLevel,
-              overallScore: guestDiag.overallScore,
-              trackScores: guestDiag.trackScores,
-              bloomBreakdown: guestDiag.bloomBreakdown,
-              completedAt: guestDiag.completedAt,
+              assignedLevel: resolvedGuestDiag.record.assignedLevel,
+              overallScore: resolvedGuestDiag.record.overallScore,
+              trackScores: resolvedGuestDiag.record.trackScores,
+              bloomBreakdown: resolvedGuestDiag.record.bloomBreakdown,
+              completedAt: resolvedGuestDiag.record.completedAt,
             },
           };
         }

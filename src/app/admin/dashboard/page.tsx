@@ -868,9 +868,9 @@ export default function AdminDashboardPage() {
                 </strong>
               </div>
               <div className="px-2.5 py-2 rounded-lg bg-slate-50 dark:bg-slate-800/60">
-                <span className="text-slate-400 block">Đối soát ngữ nghĩa AI</span>
+                <span className="text-slate-400 block">Tổng lượt nộp bài thi</span>
                 <strong className="text-slate-900 dark:text-white text-xs">
-                  {systemStats?.aiMetrics?.semanticCheckpointsGraded ?? 0} lượt chấm
+                  {formatNumber(totalSubmissions)} bài
                 </strong>
               </div>
             </div>
