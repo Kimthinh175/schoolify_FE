@@ -16,6 +16,7 @@ import {
   X,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   Calendar,
   Crown,
   Wallet,
@@ -55,6 +56,8 @@ export default function StudentOrdersPage() {
   const [debouncedSearch, setDebouncedSearch] = React.useState('');
   const [fromDate, setFromDate] = React.useState('');
   const [toDate, setToDate] = React.useState('');
+  const [datePopoverOpen, setDatePopoverOpen] = React.useState(false);
+  const datePopoverRef = React.useRef<HTMLDivElement | null>(null);
   const [page, setPage] = React.useState(1);
   const [pagination, setPagination] = React.useState({
     page: 1,
@@ -179,6 +182,66 @@ export default function StudentOrdersPage() {
   React.useEffect(() => {
     return () => stopPolling();
   }, [stopPolling]);
+
+  // Đóng popover chọn ngày khi click ra ngoài hoặc nhấn Escape
+  React.useEffect(() => {
+    if (!datePopoverOpen) return;
+    const onMouseDown = (e: MouseEvent) => {
+      if (datePopoverRef.current && !datePopoverRef.current.contains(e.target as Node)) {
+        setDatePopoverOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setDatePopoverOpen(false);
+    };
+    document.addEventListener('mousedown', onMouseDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onMouseDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [datePopoverOpen]);
+
+  const toLocalDateInput = (d: Date) => {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  };
+
+  const applyDatePreset = (preset: 'today' | '7d' | '30d' | 'month') => {
+    const now = new Date();
+    const endStr = toLocalDateInput(now);
+    const start = new Date(now);
+    if (preset === '7d') {
+      start.setDate(now.getDate() - 6);
+    } else if (preset === '30d') {
+      start.setDate(now.getDate() - 29);
+    } else if (preset === 'month') {
+      start.setDate(1);
+    }
+    setFromDate(toLocalDateInput(start));
+    setToDate(endStr);
+    setPage(1);
+    setDatePopoverOpen(false);
+  };
+
+  const formatShortDateLabel = (iso: string) => {
+    const parts = iso.split('-');
+    if (parts.length !== 3) return iso;
+    return `${parts[2]}/${parts[1]}`;
+  };
+
+  const dateTriggerLabel = React.useMemo(() => {
+    if (fromDate && toDate) {
+      return fromDate === toDate
+        ? formatShortDateLabel(fromDate)
+        : `${formatShortDateLabel(fromDate)} – ${formatShortDateLabel(toDate)}`;
+    }
+    if (fromDate) return `Từ ${formatShortDateLabel(fromDate)}`;
+    if (toDate) return `Đến ${formatShortDateLabel(toDate)}`;
+    return 'Thời gian';
+  }, [fromDate, toDate]);
 
   // Đếm ngược & polling PayOS khi mở lại popup tiếp tục thanh toán
   React.useEffect(() => {
@@ -601,53 +664,134 @@ export default function StudentOrdersPage() {
               <option value="PRO">Gói Bứt Phá</option>
             </select>
 
-            {/* Bộ lọc Từ ngày - Đến ngày */}
-            <div className="grid grid-cols-2 sm:flex sm:items-center gap-2">
-              <div className="relative flex items-center">
-                <Calendar className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 pointer-events-none" />
-                <input
-                  type="date"
-                  aria-label="Từ ngày"
-                  title="Từ ngày"
-                  value={fromDate}
-                  max={toDate || undefined}
-                  onChange={(e) => {
-                    setFromDate(e.target.value);
-                    setPage(1);
-                  }}
-                  className="w-full sm:w-[142px] h-9 pl-8 pr-2 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#00B8DD]/30 focus:border-[#00B8DD] transition-all"
-                />
-              </div>
-              <span className="hidden sm:inline text-xs text-slate-400">–</span>
-              <div className="relative flex items-center">
-                <Calendar className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 pointer-events-none" />
-                <input
-                  type="date"
-                  aria-label="Đến ngày"
-                  title="Đến ngày"
-                  value={toDate}
-                  min={fromDate || undefined}
-                  onChange={(e) => {
-                    setToDate(e.target.value);
-                    setPage(1);
-                  }}
-                  className="w-full sm:w-[142px] h-9 pl-8 pr-2 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#00B8DD]/30 focus:border-[#00B8DD] transition-all"
-                />
-              </div>
-              {(fromDate || toDate) && (
+            {/* Popover Bộ lọc Thời gian gọn nhẹ (chọn nhanh + tùy chỉnh) */}
+            <div ref={datePopoverRef} className="relative w-full sm:w-auto">
+              <div
+                className={cn(
+                  'h-9 rounded-xl border flex items-center transition-all text-xs font-semibold',
+                  fromDate || toDate
+                    ? 'bg-[#00B8DD]/8 dark:bg-[#00B8DD]/15 border-[#00B8DD]/50 text-[#007D99] dark:text-[#00B8DD]'
+                    : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-600'
+                )}
+              >
                 <button
                   type="button"
-                  onClick={() => {
-                    setFromDate('');
-                    setToDate('');
-                    setPage(1);
-                  }}
-                  title="Xóa lọc ngày"
-                  className="col-span-2 sm:col-span-1 h-9 px-2.5 rounded-xl text-xs font-semibold text-slate-500 hover:text-rose-600 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-rose-200 transition-colors cursor-pointer inline-flex items-center justify-center gap-1"
+                  onClick={() => setDatePopoverOpen((o) => !o)}
+                  className="flex-1 sm:flex-initial h-full px-3 inline-flex items-center justify-between sm:justify-start gap-1.5 cursor-pointer"
                 >
-                  <X className="w-3.5 h-3.5" />
-                  <span className="sm:hidden">Xóa lọc ngày</span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <Calendar className="w-3.5 h-3.5 shrink-0" />
+                    <span className="whitespace-nowrap">{dateTriggerLabel}</span>
+                  </span>
+                  <ChevronDown
+                    className={cn(
+                      'w-3.5 h-3.5 opacity-70 transition-transform',
+                      datePopoverOpen && 'rotate-180'
+                    )}
+                  />
                 </button>
+                {(fromDate || toDate) && (
+                  <button
+                    type="button"
+                    aria-label="Xóa lọc thời gian"
+                    title="Xóa lọc thời gian"
+                    onClick={() => {
+                      setFromDate('');
+                      setToDate('');
+                      setPage(1);
+                    }}
+                    className="h-full px-2 border-l border-[#00B8DD]/25 hover:text-rose-600 transition-colors cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              {datePopoverOpen && (
+                <div className="absolute left-0 sm:left-auto sm:right-0 mt-2 w-[290px] sm:w-[310px] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl p-3.5 z-40 space-y-3">
+                  <div>
+                    <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-2">
+                      Chọn nhanh
+                    </p>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {[
+                        { id: 'today', label: 'Hôm nay' },
+                        { id: '7d', label: '7 ngày qua' },
+                        { id: '30d', label: '30 ngày qua' },
+                        { id: 'month', label: 'Tháng này' },
+                      ].map((p) => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => applyDatePreset(p.id as 'today' | '7d' | '30d' | 'month')}
+                          className="h-8 px-2.5 rounded-lg text-xs font-semibold bg-slate-100/90 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-[#00B8DD]/15 hover:text-[#007D99] dark:hover:text-[#00B8DD] transition-colors cursor-pointer text-left"
+                        >
+                          {p.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                    <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                      Khoảng ngày tùy chỉnh
+                    </p>
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="space-y-1">
+                        <span className="text-[10px] font-semibold text-slate-400 block">
+                          Từ ngày
+                        </span>
+                        <input
+                          type="date"
+                          value={fromDate}
+                          max={toDate || undefined}
+                          onChange={(e) => {
+                            setFromDate(e.target.value);
+                            setPage(1);
+                          }}
+                          className="w-full h-8 px-2 text-[11px] rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#00B8DD]/30 focus:border-[#00B8DD]"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="text-[10px] font-semibold text-slate-400 block">
+                          Đến ngày
+                        </span>
+                        <input
+                          type="date"
+                          value={toDate}
+                          min={fromDate || undefined}
+                          onChange={(e) => {
+                            setToDate(e.target.value);
+                            setPage(1);
+                          }}
+                          className="w-full h-8 px-2 text-[11px] rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#00B8DD]/30 focus:border-[#00B8DD]"
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFromDate('');
+                        setToDate('');
+                        setPage(1);
+                        setDatePopoverOpen(false);
+                      }}
+                      className="text-xs font-semibold text-slate-500 hover:text-rose-600 cursor-pointer"
+                    >
+                      Xóa lọc ngày
+                    </button>
+                    <Button
+                      size="sm"
+                      onClick={() => setDatePopoverOpen(false)}
+                      className="h-7 px-3 text-xs font-bold bg-[#00B8DD] hover:bg-[#009FC0] text-white cursor-pointer"
+                    >
+                      Xong
+                    </Button>
+                  </div>
+                </div>
               )}
             </div>
 
