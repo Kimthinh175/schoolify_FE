@@ -765,6 +765,9 @@ export function ForumCommentSection({
     } else {
       updateAndPersistComments((prev) => prev.filter((c) => c.id !== commentId));
     }
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('schoolify:forum-comments-updated'));
+    }
     toast.success('Đã xóa bình luận thành công.');
   };
 
@@ -807,6 +810,8 @@ export function ForumCommentSection({
           body: JSON.stringify({
             content: trimmed,
             attachments: attachedImages.length > 0 ? attachedImages : undefined,
+            authorName: currentUserName,
+            authorAvatar: authUser?.avatar_url || undefined,
           }),
         }
       );
@@ -965,6 +970,8 @@ export function ForumCommentSection({
             content: trimmedReply,
             parentId: rootCommentId,
             attachments: replyImages.length > 0 ? replyImages : undefined,
+            authorName: currentUserName,
+            authorAvatar: authUser?.avatar_url || undefined,
           }),
         }
       );

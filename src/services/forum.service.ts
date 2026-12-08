@@ -2430,4 +2430,72 @@ export const forumService = {
       return { ok: false, message: 'Lỗi kết nối máy chủ khi dọn lịch sử báo cáo.' };
     }
   },
+
+  async getCommunityStats(): Promise<{
+    ok: boolean;
+    topContributors: ForumContributor[];
+    source?: 'database' | 'offline';
+  }> {
+    try {
+      const res = await fetch('/api/v1/forum/community-stats', {
+        method: 'GET',
+        cache: 'no-store',
+        credentials: 'include',
+      });
+      if (!res.ok) {
+        return { ok: false, topContributors: [] };
+      }
+      const json = await res.json().catch(() => null);
+      const data = json?.data ?? json;
+      const rawList = Array.isArray(data?.top_contributors)
+        ? data.top_contributors
+        : [];
+
+      const topContributors: ForumContributor[] = rawList.map(
+        (item: any, index: number) => {
+          const commentsCount = Number(
+            item?.comments_count ?? item?.answers_count ?? 0,
+          );
+          const rewardDiamonds = Number(item?.reward_diamonds ?? commentsCount * 10);
+          return {
+            rank: Number(item?.rank ?? index + 1),
+            user_id: String(item?.user_id ?? `user-${index}`),
+            name: String(item?.name ?? 'Thành viên Schoolify'),
+            avatar_url: item?.avatar_url ? String(item.avatar_url) : null,
+            role: String(item?.role ?? 'Thành viên Diễn đàn'),
+            comments_count: commentsCount,
+            likes_received: Number(item?.likes_received ?? 0),
+            reward_diamonds: rewardDiamonds,
+            comments_label: String(
+              item?.comments_label || `${commentsCount} bình luận`,
+            ),
+            diamonds_label: String(
+              item?.diamonds_label || `+${rewardDiamonds} 💎`,
+            ),
+          };
+        },
+      );
+
+      return {
+        ok: true,
+        topContributors,
+        source: data?.source,
+      };
+    } catch {
+      return { ok: false, topContributors: [] };
+    }
+  },
 };
+
+export interface ForumContributor {
+  rank: number;
+  user_id: string;
+  name: string;
+  avatar_url?: string | null;
+  role: string;
+  comments_count: number;
+  likes_received: number;
+  reward_diamonds: number;
+  comments_label: string;
+  diamonds_label: string;
+}

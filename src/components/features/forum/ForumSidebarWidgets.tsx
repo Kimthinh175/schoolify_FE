@@ -1,17 +1,16 @@
 'use client';
 
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Award, Coffee, Flame, ShieldCheck } from 'lucide-react';
 import { MathRenderer } from '@/components/ui/math-renderer';
 import { cn } from '@/lib/utils';
-import type { ForumPost } from '@/services/forum.service';
+import {
+  forumService,
+  type ForumContributor,
+  type ForumPost,
+} from '@/services/forum.service';
 import type { ForumTopicKey } from '@/components/features/forum/forum-topics';
-
-const FALLBACK_CONTRIBUTORS = [
-  { name: 'Minh Anh', sub: 'Lớp 12A1 · Hà Nội', stat: '34 lượt góp vui', gems: '+340 💎' },
-  { name: 'Hoàng Phúc', sub: 'Lớp 10 Tin · Đà Nẵng', stat: '27 lượt gỡ bài', gems: '+270 💎' },
-  { name: 'Thảo Vy', sub: 'Lớp 9B · TP.HCM', stat: '21 lượt chia sẻ', gems: '+210 💎' },
-];
 
 export interface ForumSidebarWidgetsProps {
   hotPosts: ForumPost[];
@@ -25,6 +24,39 @@ export function ForumSidebarWidgets({
   hotPosts,
   onQuickCompose,
 }: ForumSidebarWidgetsProps) {
+  const [contributors, setContributors] = useState<ForumContributor[]>([]);
+  const [loadingContributors, setLoadingContributors] = useState(true);
+
+  const loadContributors = useCallback(async () => {
+    const res = await forumService.getCommunityStats();
+    if (res.ok) {
+      setContributors(res.topContributors);
+    }
+    setLoadingContributors(false);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    forumService.getCommunityStats().then((res) => {
+      if (!active) return;
+      if (res.ok) {
+        setContributors(res.topContributors);
+      }
+      setLoadingContributors(false);
+    });
+
+    const handleRefresh = () => {
+      void loadContributors();
+    };
+    window.addEventListener('schoolify:forum-comment-added', handleRefresh);
+    window.addEventListener('schoolify:forum-comments-updated', handleRefresh);
+
+    return () => {
+      active = false;
+      window.removeEventListener('schoolify:forum-comment-added', handleRefresh);
+      window.removeEventListener('schoolify:forum-comments-updated', handleRefresh);
+    };
+  }, [loadContributors]);
   return (
     <aside className="space-y-4 lg:sticky lg:top-20">
       {/* Widget 1: Bàn trà đầu giờ */}
@@ -111,41 +143,67 @@ export function ForumSidebarWidgets({
           </span>
         </div>
         <div className="space-y-3">
-          {FALLBACK_CONTRIBUTORS.map((m, i) => (
-            <div key={m.name} className="flex items-center justify-between gap-2.5">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span
-                  className={cn(
-                    'w-6 h-6 rounded-full text-[11px] font-extrabold flex items-center justify-center shrink-0',
-                    i === 0 &&
-                      'bg-amber-100 text-amber-800 dark:bg-amber-400/20 dark:text-amber-300',
-                    i === 1 &&
-                      'bg-slate-200 text-slate-700 dark:bg-slate-400/20 dark:text-slate-300',
-                    i === 2 &&
-                      'bg-orange-100 text-orange-800 dark:bg-orange-400/20 dark:text-orange-300'
-                  )}
-                >
-                  {i + 1}
-                </span>
-                <div className="min-w-0">
-                  <div className="text-[13px] font-bold text-[#1D2B3A] dark:text-[#F2EEE6] truncate">
-                    {m.name}
+          {loadingContributors ? (
+            <div className="space-y-2.5 animate-pulse">
+              {[1, 2, 3].map((slot) => (
+                <div key={slot} className="flex items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-6 h-6 rounded-full bg-[#EFEAE0] dark:bg-[#1B2637]" />
+                    <div className="space-y-1.5">
+                      <div className="h-3 w-24 rounded bg-[#EFEAE0] dark:bg-[#1B2637]" />
+                      <div className="h-2.5 w-20 rounded bg-[#F5F1E8] dark:bg-[#161F2D]" />
+                    </div>
                   </div>
-                  <div className="text-[11px] text-[#727E8C] dark:text-[#8492A6] truncate">
-                    {m.sub}
+                  <div className="h-3 w-14 rounded bg-[#EFEAE0] dark:bg-[#1B2637]" />
+                </div>
+              ))}
+            </div>
+          ) : contributors.length === 0 ? (
+            <p className="text-[12px] leading-relaxed text-[#727E8C] dark:text-[#8492A6]">
+              Chưa có bình luận nào tuần này — hãy vào một bài viết và mở lời đầu tiên!
+            </p>
+          ) : (
+            contributors.map((m, i) => {
+              const rankIdx = m.rank > 0 ? m.rank - 1 : i;
+              return (
+                <div key={m.user_id} className="flex items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span
+                      className={cn(
+                        'w-6 h-6 rounded-full text-[11px] font-extrabold flex items-center justify-center shrink-0',
+                        rankIdx === 0 &&
+                          'bg-amber-100 text-amber-800 dark:bg-amber-400/20 dark:text-amber-300',
+                        rankIdx === 1 &&
+                          'bg-slate-200 text-slate-700 dark:bg-slate-400/20 dark:text-slate-300',
+                        rankIdx === 2 &&
+                          'bg-orange-100 text-orange-800 dark:bg-orange-400/20 dark:text-orange-300',
+                        rankIdx > 2 &&
+                          'bg-[#F3EFE6] text-[#727E8C] dark:bg-[#1B2637] dark:text-[#8492A6]'
+                      )}
+                    >
+                      {m.rank || i + 1}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-[13px] font-bold text-[#1D2B3A] dark:text-[#F2EEE6] truncate">
+                        {m.name}
+                      </div>
+                      <div className="text-[11px] text-[#727E8C] dark:text-[#8492A6] truncate">
+                        {m.role}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <span className="block text-[11.5px] font-bold text-[#467841] dark:text-[#7BC474]">
+                      {m.comments_label}
+                    </span>
+                    <span className="text-[11px] font-bold text-[#C07A3A] dark:text-[#E8AE68]">
+                      {m.diamonds_label}
+                    </span>
                   </div>
                 </div>
-              </div>
-              <div className="text-right shrink-0">
-                <span className="block text-[11.5px] font-bold text-[#467841] dark:text-[#7BC474]">
-                  {m.stat}
-                </span>
-                <span className="text-[11px] font-bold text-[#C07A3A] dark:text-[#E8AE68]">
-                  {m.gems}
-                </span>
-              </div>
-            </div>
-          ))}
+              );
+            })
+          )}
         </div>
       </div>
 
