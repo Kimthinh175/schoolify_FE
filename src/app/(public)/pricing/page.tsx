@@ -343,6 +343,32 @@ export default function PricingPage() {
   const [isPaidSuccess, setIsPaidSuccess] = React.useState(false);
   const [awardedBonus, setAwardedBonus] = React.useState<number>(0);
   const [expandedFaq, setExpandedFaq] = React.useState<number | null>(null);
+  const [qrExpiresAtMs, setQrExpiresAtMs] = React.useState<number | null>(null);
+  const [qrRemainingSec, setQrRemainingSec] = React.useState<number | null>(null);
+
+  // Đếm ngược thời hạn 15 phút của mã QR dựa trên mốc tuyệt đối (chính xác kể cả khi rớt mạng/chuyển tab)
+  React.useEffect(() => {
+    if (!qrExpiresAtMs || !selectedStudentPkg || isPaidSuccess) {
+      setQrRemainingSec(null);
+      return;
+    }
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((qrExpiresAtMs - Date.now()) / 1000));
+      setQrRemainingSec(left);
+      if (left <= 0) {
+        stopPolling();
+      }
+    };
+    tick();
+    const timer = setInterval(tick, 1000);
+    return () => clearInterval(timer);
+  }, [qrExpiresAtMs, selectedStudentPkg, isPaidSuccess]);
+
+  const formatCountdown = (totalSec: number) => {
+    const mins = Math.floor(totalSec / 60);
+    const secs = totalSec % 60;
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  };
   const [userPlan, setUserPlan] = React.useState<{
     activePackage: 'FREE' | 'STUDENT_50K' | 'STUDENT_100K';
     expiresAt: string | null;
@@ -553,9 +579,13 @@ export default function PricingPage() {
         setPayosData(res.payos);
         // Voucher giảm 100%: gói đã được kích hoạt ngay, không cần quét QR
         if (voucher && (res.payos as { status?: string }).status === 'PAID') {
+          setQrExpiresAtMs(null);
           removeVoucher(pkg.id);
           onPaymentSuccess(pkg, (res as { bonusPointsAwarded?: number }).bonusPointsAwarded);
         } else {
+          const createdTs = res.order?.created_at ? new Date(res.order.created_at).getTime() : NaN;
+          const baseTs = !isNaN(createdTs) ? createdTs : Date.now();
+          setQrExpiresAtMs(baseTs + 15 * 60 * 1000);
           startPolling(res.payos.orderCode, pkg);
         }
       }
@@ -584,6 +614,8 @@ export default function PricingPage() {
     setPayosData(null);
     setIsPaidSuccess(false);
     setAwardedBonus(0);
+    setQrExpiresAtMs(null);
+    setQrRemainingSec(null);
   };
 
 
@@ -1216,17 +1248,57 @@ export default function PricingPage() {
                         : `https://img.vietqr.io/image/${payosData?.bin || '970422'}-${payosData?.accountNumber || '0903888899'}-compact2.png?amount=${payosData?.amount || (selectedStudentPkg ? (isYearly ? selectedStudentPkg.priceYearly * 12 : selectedStudentPkg.priceMonthly) : 0)}&addInfo=${encodeURIComponent(payosData?.description || `SCH ${payosData?.orderCode || 'PRO'}`)}&accountName=${encodeURIComponent(payosData?.accountName || 'CONG TY CO PHAN SCHOOLIFY')}`
                     }
                     alt="VietQR PayOS"
-                    className="w-full h-full object-contain"
+                    className={cn(
+                      'w-full h-full object-contain transition-all',
+                      qrRemainingSec === 0 && 'opacity-20 blur-[2px]'
+                    )}
                   />
+                  {qrRemainingSec === 0 && selectedStudentPkg && (
+                    <div className="absolute inset-0 flex flex-col items-center justify-center bg-white/85 p-3 text-center gap-2">
+                      <span className="text-xs font-bold text-slate-800">
+                        Mã QR đã hết hạn (15 phút)
+                      </span>
+                      <Button
+                        size="sm"
+                        onClick={() => handleSelectStudentPlan(selectedStudentPkg)}
+                        className="h-8 px-3 text-xs font-bold bg-[#00B8DD] hover:bg-[#009FC0] text-white rounded-lg cursor-pointer"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5 mr-1.5" />
+                        Tạo mã QR mới
+                      </Button>
+                    </div>
+                  )}
                 </div>
 
-                <div className="flex items-center gap-2 mt-2.5 text-[11px] font-bold text-slate-500">
-                  <span className="relative flex h-2 w-2">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-                  </span>
-                  <span>Tự động kích hoạt khi nhận tiền...</span>
-                </div>
+                {qrRemainingSec === 0 ? (
+                  <div className="flex items-center gap-1.5 mt-2.5 text-[11px] font-bold text-rose-600 dark:text-rose-400">
+                    <Clock className="w-3.5 h-3.5 shrink-0" />
+                    <span>Hết thời gian thanh toán — bấm tạo mã mới</span>
+                  </div>
+                ) : (
+                  <div className="mt-2.5 flex flex-col items-center gap-1.5">
+                    {qrRemainingSec !== null && (
+                      <div
+                        className={cn(
+                          'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold font-mono',
+                          qrRemainingSec <= 120
+                            ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-800'
+                            : 'bg-[#00B8DD]/10 text-[#007D99] dark:text-[#00B8DD]'
+                        )}
+                      >
+                        <Clock className="w-3.5 h-3.5 shrink-0" />
+                        <span>Còn hiệu lực: {formatCountdown(qrRemainingSec)}</span>
+                      </div>
+                    )}
+                    <div className="flex items-center gap-2 text-[11px] font-bold text-slate-500">
+                      <span className="relative flex h-2 w-2">
+                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                        <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                      </span>
+                      <span>Tự động kích hoạt khi nhận tiền...</span>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Thông tin chuyển khoản chi tiết */}
@@ -1240,7 +1312,7 @@ export default function PricingPage() {
 
                 <div className="flex justify-between items-center">
                   <span className="text-slate-500">Số tiền thanh toán:</span>
-                  <span className="font-black text-indigo-600 dark:text-indigo-400 text-base font-mono">
+                  <span className="font-black text-[#007D99] dark:text-[#00B8DD] text-base font-mono">
                     {formatMoney(
                       payosData?.amount ||
                         (selectedStudentPkg
