@@ -859,7 +859,7 @@ export default function ForumPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF8F3] dark:bg-[#0E141D] text-[#1D2B3A] dark:text-[#F2EEE6] transition-colors">
+    <div className="min-h-screen bg-white dark:bg-[#0E141D] text-[#1D2B3A] dark:text-[#F2EEE6] transition-colors">
       <div className="max-w-[1200px] mx-auto px-4 sm:px-5 pt-6 sm:pt-7 pb-16 sm:pb-20">
         {/* ── 1. PURE STANDALONE BANNER (IDEA 4 — ZERO TEXT / ZERO BUTTONS / ZERO HOVER ZOOM) ── */}
         <div className="mb-6">
@@ -943,7 +943,7 @@ export default function ForumPage() {
                   className={cn(
                     'shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border text-[13px] transition-all cursor-pointer select-none',
                     isActive
-                      ? 'bg-[#1D2B3A] dark:bg-[#F2EEE6] border-[#1D2B3A] dark:border-[#F2EEE6] text-[#FAF8F3] dark:text-[#0E141D] font-bold shadow-[0_6px_14px_-6px_rgba(29,43,58,0.35)]'
+                      ? 'bg-[#1D2B3A] dark:bg-[#F2EEE6] border-[#1D2B3A] dark:border-[#F2EEE6] text-white dark:text-[#0E141D] font-bold shadow-[0_6px_14px_-6px_rgba(29,43,58,0.35)]'
                       : 'bg-white dark:bg-[#131B27] border-[#E7E1D5] dark:border-white/12 text-[#475569] dark:text-[#C2CBD6] font-semibold hover:border-[#D6CEBE] dark:hover:border-white/25 hover:bg-[#F7F4EC] dark:hover:bg-[#1B2637] hover:text-[#1D2B3A] dark:hover:text-[#F2EEE6]'
                   )}
                 >
@@ -1182,7 +1182,7 @@ export default function ForumPage() {
                     {isGlobalTopPost && (
                       <div
                         className={cn(
-                          'absolute -top-2.5 z-10 w-8 h-8 rounded-2xl bg-gradient-to-br from-[#00B8DD] to-[#0C7C98] text-white flex items-center justify-center font-bold shadow-md shadow-[#00A8CC]/30 ring-2 ring-[#FAF8F3] dark:ring-[#0E141D]',
+                          'absolute -top-2.5 z-10 w-8 h-8 rounded-2xl bg-gradient-to-br from-[#00B8DD] to-[#0C7C98] text-white flex items-center justify-center font-bold shadow-md shadow-[#00A8CC]/30 ring-2 ring-white dark:ring-[#0E141D]',
                           post.author.achievementBadge ? 'left-7' : '-left-2.5'
                         )}
                         title="Bài viết Top 1 dẫn đầu (+5 Ngọc Tri Thức)"

@@ -1285,11 +1285,11 @@ export function ForumCommentSection({
                   if (commentError) setCommentError(null);
                 }}
                 placeholder="Nhập lời giải chi tiết của bạn tại đây... Dùng $...$ cho công thức toán inline hoặc $$...$$ cho khối công thức riêng..."
-                className="w-full p-3.5 rounded-[13px] border border-[#E7E1D5] dark:border-white/12 bg-[#FAF8F3] dark:bg-[#0E141D] text-xs sm:text-sm text-[#1D2B3A] dark:text-[#F2EEE6] placeholder:text-[#727E8C] focus:outline-none focus:border-[#00A8CC] focus:ring-2 focus:ring-[#00A8CC]/25 transition-all font-sans leading-relaxed"
+                className="w-full p-3.5 rounded-[13px] border border-[#E7E1D5] dark:border-white/12 bg-slate-50/60 dark:bg-[#0E141D] text-xs sm:text-sm text-[#1D2B3A] dark:text-[#F2EEE6] placeholder:text-[#727E8C] focus:outline-none focus:border-[#00A8CC] focus:ring-2 focus:ring-[#00A8CC]/25 transition-all font-sans leading-relaxed"
               />
             </div>
           ) : (
-            <div className="p-4 rounded-[13px] border border-[#E7E1D5] dark:border-white/12 bg-[#FAF8F3] dark:bg-[#0E141D] min-h-[100px] text-xs sm:text-sm leading-relaxed">
+            <div className="p-4 rounded-[13px] border border-[#E7E1D5] dark:border-white/12 bg-slate-50/60 dark:bg-[#0E141D] min-h-[100px] text-xs sm:text-sm leading-relaxed">
               {content.trim() ? (
                 <MathRenderer text={content} />
               ) : (
@@ -1425,7 +1425,7 @@ export function ForumCommentSection({
                   {isGlobalTopPostOfMonth && isTopComment && (
                     <div
                       className={cn(
-                        'absolute -top-2.5 z-10 w-8 h-8 rounded-2xl bg-gradient-to-br from-[#00B8DD] to-[#0C7C98] text-white flex items-center justify-center font-bold shadow-md shadow-[#00A8CC]/30 ring-2 ring-[#FAF8F3] dark:ring-[#0E141D]',
+                        'absolute -top-2.5 z-10 w-8 h-8 rounded-2xl bg-gradient-to-br from-[#00B8DD] to-[#0C7C98] text-white flex items-center justify-center font-bold shadow-md shadow-[#00A8CC]/30 ring-2 ring-white dark:ring-[#0E141D]',
                         rootCmt.author.achievementBadge ? 'left-7' : '-left-2.5'
                       )}
                       title="Bình luận Top 1 nhiều Like & Bình luận nhất của bài viết (+2 Ngọc Tri Thức)"

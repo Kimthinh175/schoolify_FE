@@ -426,7 +426,7 @@ export default function ForumDetailPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-[#FAF8F3] dark:bg-[#0E141D] text-[#1D2B3A] dark:text-[#F2EEE6]">
+      <div className="min-h-screen bg-white dark:bg-[#0E141D] text-[#1D2B3A] dark:text-[#F2EEE6]">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-5 pt-6 sm:pt-8 pb-16 space-y-6">
           <div className="h-4 w-48 bg-[#EFEAE0] dark:bg-slate-800 rounded animate-pulse" />
           <div className="p-6 sm:p-7 rounded-[20px] border border-[#E7E1D5] dark:border-white/10 bg-white dark:bg-[#131B27] space-y-4 animate-pulse">
@@ -441,7 +441,7 @@ export default function ForumDetailPage() {
 
   if (!post) {
     return (
-      <div className="min-h-screen bg-[#FAF8F3] dark:bg-[#0E141D] text-[#1D2B3A] dark:text-[#F2EEE6] py-16 px-4">
+      <div className="min-h-screen bg-white dark:bg-[#0E141D] text-[#1D2B3A] dark:text-[#F2EEE6] py-16 px-4">
         <div className="max-w-3xl mx-auto text-center">
           <div className="p-10 rounded-[20px] border border-dashed border-[#D6CEBE] dark:border-white/15 bg-white dark:bg-[#131B27] space-y-3 shadow-[0_2px_8px_-2px_rgba(29,43,58,0.05)]">
             <HelpCircle className="w-12 h-12 text-[#C07A3A]/50 mx-auto" />
@@ -471,7 +471,7 @@ export default function ForumDetailPage() {
   const containsLatex = Boolean(post.hasMath) || postHasLatexFormula(post.content);
 
   return (
-    <div className="min-h-screen bg-[#FAF8F3] dark:bg-[#0E141D] text-[#1D2B3A] dark:text-[#F2EEE6] transition-colors">
+    <div className="min-h-screen bg-white dark:bg-[#0E141D] text-[#1D2B3A] dark:text-[#F2EEE6] transition-colors">
       <div className="max-w-[1200px] mx-auto px-4 sm:px-5 pt-6 sm:pt-8 pb-16 sm:pb-20 space-y-6">
         {/* ── BREADCRUMB ── */}
         <nav className="flex items-center gap-2 text-[13px] font-semibold text-[#727E8C] dark:text-[#8492A6]">
@@ -512,7 +512,7 @@ export default function ForumDetailPage() {
               {isTopPostOfMonth && (
                 <div
                   className={cn(
-                    'absolute -top-2.5 z-10 w-8 h-8 rounded-2xl bg-gradient-to-br from-[#00B8DD] to-[#0C7C98] text-white flex items-center justify-center font-bold shadow-md shadow-[#00A8CC]/30 ring-2 ring-[#FAF8F3] dark:ring-[#0E141D]',
+                    'absolute -top-2.5 z-10 w-8 h-8 rounded-2xl bg-gradient-to-br from-[#00B8DD] to-[#0C7C98] text-white flex items-center justify-center font-bold shadow-md shadow-[#00A8CC]/30 ring-2 ring-white dark:ring-[#0E141D]',
                     post.author.achievementBadge ? 'left-7' : '-left-2.5'
                   )}
                   title="Bài viết Top 1 dẫn đầu (+5 Ngọc Tri Thức)"
