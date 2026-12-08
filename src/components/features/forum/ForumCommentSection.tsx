@@ -1629,7 +1629,7 @@ export function ForumCommentSection({
                       rows={2}
                       value={replyContent}
                       onChange={(e) => setReplyContent(e.target.value)}
-                      placeholder={`@${rootCmt.author.name} Nhập phản hồi hoặc thắc mắc thêm về lời giải này...`}
+                      placeholder={`@${rootCmt.author.name} viết phản hồi của bạn...`}
                       className="w-full p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00B8DD]"
                     />
 
