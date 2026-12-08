@@ -48,6 +48,7 @@ export interface PayOSLinkData {
   checkoutUrl?: string | null;
   paymentLinkId?: string | null;
   status: string;
+  reused?: boolean;
   error?: string | null;
 }
 
@@ -322,6 +323,7 @@ export const catalogService = {
     try {
       const res = await fetch('/api/v1/catalog/payos/create-payment-link', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });

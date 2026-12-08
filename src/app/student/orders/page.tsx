@@ -95,6 +95,7 @@ export default function StudentOrdersPage() {
   const [qrRemainingSec, setQrRemainingSec] = React.useState<number | null>(null);
   const [isPaidSuccess, setIsPaidSuccess] = React.useState(false);
   const [cancellingId, setCancellingId] = React.useState<string | null>(null);
+  const [rebuyingId, setRebuyingId] = React.useState<string | null>(null);
   const pollingRef = React.useRef<NodeJS.Timeout | null>(null);
 
   const stopPolling = React.useCallback(() => {
@@ -331,6 +332,36 @@ export default function StudentOrdersPage() {
     if (isNaN(ms) || ms <= 0) return 0;
     return Math.max(1, Math.ceil(ms / (24 * 60 * 60 * 1000)));
   }, [userPlan.expiresAt]);
+
+  const handleRebuyOrder = async (order: OrderItem) => {
+    if (rebuyingId) return;
+    setRebuyingId(order.id);
+    try {
+      const origin = typeof window !== 'undefined' ? window.location.origin : '';
+      const res = await catalogService.createPayosPaymentLink({
+        packageId: order.subscription_id || undefined,
+        packageName: order.item_name_snapshot,
+        billingCycle: order.billing_cycle || 'MONTHLY',
+        returnUrl: `${origin}/student/orders`,
+        cancelUrl: `${origin}/student/orders`,
+      });
+      if (res?.order && res?.payos?.qrCode) {
+        setIsPaidSuccess(false);
+        setResumingOrder({
+          ...res.order,
+          pending_payos: res.payos,
+        });
+        if (res.payos.reused) {
+          toast.info('Đang mở lại mã VietQR còn hiệu lực cho gói này.');
+        }
+        loadOrders();
+      } else {
+        toast.error('Không thể khởi tạo mã QR cho gói này. Vui lòng thử lại tại trang Gói đăng ký.');
+      }
+    } finally {
+      setRebuyingId(null);
+    }
+  };
 
   const handleCancelOrder = async (order: OrderItem) => {
     if (cancellingId) return;
@@ -790,16 +821,21 @@ export default function StudentOrdersPage() {
                         </Button>
                       )}
                       {!isPending && (
-                        <Link href="/pricing">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-8 px-2.5 text-xs font-semibold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-[#00B8DD] hover:text-[#007D99] dark:hover:text-[#00B8DD] cursor-pointer"
-                          >
-                            <RotateCcw className="w-3 h-3 mr-1" />
-                            Mua lại
-                          </Button>
-                        </Link>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={rebuyingId === order.id}
+                          onClick={() => handleRebuyOrder(order)}
+                          className="h-8 px-2.5 text-xs font-semibold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-[#00B8DD] hover:text-[#007D99] dark:hover:text-[#00B8DD] cursor-pointer"
+                        >
+                          <RotateCcw
+                            className={cn(
+                              'w-3 h-3 mr-1',
+                              rebuyingId === order.id && 'animate-spin'
+                            )}
+                          />
+                          {rebuyingId === order.id ? 'Đang tạo QR...' : 'Mua lại'}
+                        </Button>
                       )}
                       <Button
                         size="sm"
@@ -1006,8 +1042,8 @@ export default function StudentOrdersPage() {
           setResumingOrder(null);
           setIsPaidSuccess(false);
         }}
-        title={resumingOrder ? `Tiếp Tục Thanh Toán #${resumingOrder.code}` : 'Tiếp Tục Thanh Toán'}
-        description="Quét lại mã VietQR bên dưới trước khi hết hạn để kích hoạt gói tự động."
+        title={resumingOrder ? `Thanh Toán #${resumingOrder.code}` : 'Thanh Toán VietQR'}
+        description="Quét mã VietQR bên dưới trước khi hết hạn để kích hoạt gói tự động."
       >
         {resumingOrder && (
           <div className="py-2 flex flex-col items-center text-center space-y-4">
