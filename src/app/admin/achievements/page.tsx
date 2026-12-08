@@ -6,6 +6,7 @@ import {
   Award,
   Check,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Crown,
   Edit,
@@ -101,6 +102,19 @@ export default function AdminAchievementsPage() {
   const [searchQuery, setSearchQuery] = React.useState('');
   const [selectedCategory, setSelectedCategory] = React.useState<string>('ALL');
   const [selectedStatus, setSelectedStatus] = React.useState<string>('ALL');
+  const [isIconPickerOpen, setIsIconPickerOpen] = React.useState(false);
+  const iconPickerRef = React.useRef<HTMLDivElement | null>(null);
+
+  React.useEffect(() => {
+    if (!isIconPickerOpen) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (iconPickerRef.current && !iconPickerRef.current.contains(e.target as Node)) {
+        setIsIconPickerOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    return () => document.removeEventListener('mousedown', handlePointerDown);
+  }, [isIconPickerOpen]);
 
   // Students list for manual award
   const [students, setStudents] = React.useState<AdminUserItem[]>([]);
@@ -1379,18 +1393,80 @@ export default function AdminAchievementsPage() {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="space-y-1">
+              <div ref={iconPickerRef} className="space-y-1 relative">
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                   Icon (Emoji / Ký hiệu):
                 </label>
-                <Input
-                  value={editingItem.icon || ''}
-                  onChange={(e) =>
-                    setEditingItem((prev) => (prev ? { ...prev, icon: e.target.value } : prev))
-                  }
-                  placeholder="VD: 🥉, 🥈, 🥇, 💎, 👑"
-                  className="h-9 text-center text-lg"
-                />
+                <div className="flex items-center gap-1">
+                  <Input
+                    value={editingItem.icon || ''}
+                    onChange={(e) =>
+                      setEditingItem((prev) => (prev ? { ...prev, icon: e.target.value } : prev))
+                    }
+                    placeholder="VD: 🥉, 💎, 👑"
+                    className="h-9 text-center text-lg flex-1 min-w-0"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setIsIconPickerOpen((prev) => !prev)}
+                    title="Chọn nhanh 30 icon thành tựu"
+                    aria-label="Mở danh sách chọn icon thành tựu"
+                    aria-expanded={isIconPickerOpen}
+                    className={cn(
+                      'h-9 px-2 rounded-lg border inline-flex items-center justify-center shrink-0 transition-all cursor-pointer',
+                      isIconPickerOpen
+                        ? 'bg-sky-50 dark:bg-[#00B8DD]/15 border-[#00B8DD] text-[#0089A7] dark:text-[#5CE1FF]'
+                        : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-500 hover:border-[#00B8DD] hover:text-[#00B8DD] hover:bg-sky-50/70 dark:hover:bg-slate-700'
+                    )}
+                  >
+                    <ChevronDown
+                      className={cn(
+                        'w-4 h-4 transition-transform duration-150',
+                        isIconPickerOpen && 'rotate-180'
+                      )}
+                    />
+                  </button>
+                </div>
+
+                {isIconPickerOpen && (
+                  <div className="absolute left-0 top-full mt-1.5 z-50 w-[300px] sm:w-[340px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-2.5 shadow-xl ring-1 ring-slate-900/5 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                        Chọn icon ({ACHIEVEMENT_ICON_PRESETS.length} mẫu)
+                      </span>
+                      <span className="text-[10.5px] text-slate-400">
+                        Bấm vào để chọn
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-6 gap-1.5 max-h-52 overflow-y-auto pr-0.5">
+                      {ACHIEVEMENT_ICON_PRESETS.map((preset) => {
+                        const isSelected = (editingItem.icon || '').trim() === preset.icon;
+                        return (
+                          <button
+                            key={preset.icon}
+                            type="button"
+                            title={preset.label}
+                            aria-label={preset.label}
+                            onClick={() => {
+                              setEditingItem((prev) =>
+                                prev ? { ...prev, icon: preset.icon } : prev
+                              );
+                              setIsIconPickerOpen(false);
+                            }}
+                            className={cn(
+                              'h-9 rounded-lg border text-lg flex items-center justify-center transition-all cursor-pointer select-none',
+                              isSelected
+                                ? 'bg-[#00B8DD]/15 border-[#00B8DD] ring-1 ring-[#00B8DD] scale-105 shadow-2xs'
+                                : 'bg-slate-50/70 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 hover:border-[#00B8DD] hover:bg-sky-50 dark:hover:bg-slate-700'
+                            )}
+                          >
+                            {preset.icon}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="space-y-1">
@@ -1453,43 +1529,6 @@ export default function AdminAchievementsPage() {
                   placeholder="VD: Tân Binh Học Đường"
                   className="h-9 text-xs"
                 />
-              </div>
-            </div>
-
-            <div className="rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/40 p-2.5 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
-                  Chọn nhanh Icon thành tựu ({ACHIEVEMENT_ICON_PRESETS.length} mẫu):
-                </span>
-                <span className="text-[11px] text-slate-400">
-                  Hoặc tự gõ/dán emoji ở ô trên
-                </span>
-              </div>
-              <div className="grid grid-cols-10 gap-1.5">
-                {ACHIEVEMENT_ICON_PRESETS.map((preset) => {
-                  const isSelected = (editingItem.icon || '').trim() === preset.icon;
-                  return (
-                    <button
-                      key={preset.icon}
-                      type="button"
-                      title={preset.label}
-                      aria-label={preset.label}
-                      onClick={() =>
-                        setEditingItem((prev) =>
-                          prev ? { ...prev, icon: preset.icon } : prev
-                        )
-                      }
-                      className={cn(
-                        'h-8 rounded-lg border text-base flex items-center justify-center transition-all cursor-pointer select-none',
-                        isSelected
-                          ? 'bg-[#00B8DD]/15 border-[#00B8DD] ring-1 ring-[#00B8DD] scale-105 shadow-2xs'
-                          : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 hover:border-[#00B8DD]/60 hover:bg-sky-50/60 dark:hover:bg-slate-800'
-                      )}
-                    >
-                      {preset.icon}
-                    </button>
-                  );
-                })}
               </div>
             </div>
 
