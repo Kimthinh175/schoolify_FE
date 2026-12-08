@@ -6,14 +6,23 @@ export interface OrderItem {
   user_id: string;
   buyer_name: string;
   buyer_email?: string;
+  buyer_phone?: string | null;
   reference_type: 'SUBSCRIPTION' | 'COURSE';
   subscription_id?: string;
+  billing_cycle?: 'MONTHLY' | 'YEARLY' | 'LIFETIME' | string;
+  duration_days?: number | null;
   item_name_snapshot: string;
   item_price_snapshot: number;
+  original_price?: number | null;
+  voucher_code?: string | null;
+  discount_pct?: number | null;
+  payos_order_code?: string | null;
   status: 'PENDING' | 'PAID' | 'CANCELLED';
   payment_method: 'BANK' | 'COD';
   cancel_reason?: string | null;
   created_at: string;
+  updated_at?: string | null;
+  pending_payos?: PayOSLinkData | null;
 }
 
 export interface CreateOrderResult {
@@ -39,6 +48,7 @@ export interface PayOSLinkData {
   checkoutUrl?: string | null;
   paymentLinkId?: string | null;
   status: string;
+  reused?: boolean;
   error?: string | null;
 }
 
@@ -134,6 +144,28 @@ export interface SystemStats {
   recentPointLogs?: any[];
 }
 
+export interface MyOrdersResponse {
+  items: OrderItem[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+  counts: {
+    ALL: number;
+    PAID: number;
+    PENDING: number;
+    CANCELLED: number;
+  };
+  summary: {
+    totalSpent: number;
+    totalSaved: number;
+    paidCount: number;
+    pendingCount: number;
+  };
+}
+
 export const catalogService = {
   /** Lấy danh sách gói cước từ PostgreSQL (`GET /api/v1/catalog/packages`) */
   async getPackages(): Promise<SubscriptionPackage[]> {
@@ -189,15 +221,25 @@ export const catalogService = {
   },
 
   /** Xóa gói đăng ký trên PostgreSQL (`DELETE /api/v1/catalog/packages/:id`) */
-  async deletePackage(id: string): Promise<boolean> {
+  async deletePackage(id: string): Promise<{ ok: boolean; message?: string }> {
     try {
       const res = await fetch(`/api/v1/catalog/packages/${encodeURIComponent(id)}`, {
         method: 'DELETE',
+        credentials: 'include',
       });
-      return res.ok;
+      const json = await res.json().catch(() => null);
+      if (!res.ok) {
+        return {
+          ok: false,
+          message:
+            (Array.isArray(json?.message) ? json.message[0] : json?.message) ||
+            'Không thể xóa gói đăng ký.',
+        };
+      }
+      return { ok: true, message: json?.message };
     } catch (err) {
       console.warn('[catalogService.deletePackage] Failed:', err);
-      return false;
+      return { ok: false, message: 'Không thể kết nối máy chủ để xóa gói.' };
     }
   },
 
@@ -281,6 +323,7 @@ export const catalogService = {
     try {
       const res = await fetch('/api/v1/catalog/payos/create-payment-link', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
@@ -336,6 +379,77 @@ export const catalogService = {
     }
   },
 
+
+  /** Lấy danh sách đơn hàng của chính user đang đăng nhập (`GET /api/v1/catalog/orders/me`) */
+  async getMyOrders(params?: {
+    page?: number;
+    limit?: number;
+    status?: 'ALL' | 'PAID' | 'PENDING' | 'CANCELLED';
+    search?: string;
+    fromDate?: string;
+    toDate?: string;
+    packageType?: 'ALL' | 'VIP' | 'PRO';
+  }): Promise<MyOrdersResponse> {
+    const fallback: MyOrdersResponse = {
+      items: [],
+      pagination: { page: params?.page || 1, limit: params?.limit || 10, total: 0, totalPages: 1 },
+      counts: { ALL: 0, PAID: 0, PENDING: 0, CANCELLED: 0 },
+      summary: { totalSpent: 0, totalSaved: 0, paidCount: 0, pendingCount: 0 },
+    };
+    try {
+      const qs = new URLSearchParams();
+      if (params?.page) qs.set('page', String(params.page));
+      if (params?.limit) qs.set('limit', String(params.limit));
+      if (params?.status && params.status !== 'ALL') qs.set('status', params.status);
+      if (params?.search?.trim()) qs.set('search', params.search.trim());
+      if (params?.fromDate?.trim()) qs.set('fromDate', params.fromDate.trim());
+      if (params?.toDate?.trim()) qs.set('toDate', params.toDate.trim());
+      if (params?.packageType && params.packageType !== 'ALL') {
+        qs.set('packageType', params.packageType);
+      }
+      const queryStr = qs.toString();
+
+      const res = await fetch(`/api/v1/catalog/orders/me${queryStr ? `?${queryStr}` : ''}`, {
+        method: 'GET',
+        credentials: 'include',
+        cache: 'no-store',
+      });
+      if (!res.ok) return fallback;
+      const json = await res.json();
+      const data = json?.data;
+      if (data && Array.isArray(data.items)) {
+        return {
+          items: data.items,
+          pagination: data.pagination || fallback.pagination,
+          counts: data.counts || fallback.counts,
+          summary: data.summary || fallback.summary,
+        };
+      }
+      if (Array.isArray(data)) {
+        const paidList = data.filter((o: OrderItem) => o.status === 'PAID');
+        return {
+          items: data,
+          pagination: { page: 1, limit: data.length || 10, total: data.length, totalPages: 1 },
+          counts: {
+            ALL: data.length,
+            PAID: paidList.length,
+            PENDING: data.filter((o: OrderItem) => o.status === 'PENDING').length,
+            CANCELLED: data.filter((o: OrderItem) => o.status === 'CANCELLED').length,
+          },
+          summary: {
+            totalSpent: paidList.reduce((acc, o) => acc + Number(o.item_price_snapshot || 0), 0),
+            totalSaved: 0,
+            paidCount: paidList.length,
+            pendingCount: data.filter((o: OrderItem) => o.status === 'PENDING').length,
+          },
+        };
+      }
+      return fallback;
+    } catch (err) {
+      console.warn('[catalogService.getMyOrders] Failed:', err);
+      return fallback;
+    }
+  },
 
   /** Lấy danh sách đơn hàng từ PostgreSQL (`GET /api/v1/catalog/orders`) */
   async getOrders(): Promise<OrderItem[]> {

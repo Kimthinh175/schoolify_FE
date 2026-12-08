@@ -21,13 +21,13 @@ import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Dialog } from '@/components/ui/dialog';
-import { catalogService } from '@/services/catalog.service';
+import { catalogService, OrderItem } from '@/services/catalog.service';
 import { SubscriptionPackage } from '@/types';
 import { toast } from 'sonner';
-import { TiaSangIcon, NgocIcon } from '@/components/ui/point-icons';
 
 export default function AdminPackagesPage() {
   const [packages, setPackages] = React.useState<SubscriptionPackage[]>([]);
+  const [orders, setOrders] = React.useState<OrderItem[]>([]);
   const [isLoading, setIsLoading] = React.useState(false);
   const [isModalOpen, setIsModalOpen] = React.useState(false);
   const [editingPkg, setEditingPkg] = React.useState<SubscriptionPackage | null>(null);
@@ -36,7 +36,7 @@ export default function AdminPackagesPage() {
   const [name, setName] = React.useState('');
   const [description, setDescription] = React.useState('');
   const [price, setPrice] = React.useState('50000');
-  const [billingCycle, setBillingCycle] = React.useState<'MONTHLY' | 'YEARLY' | 'LIFETIME'>('MONTHLY');
+  const [billingCycle, setBillingCycle] = React.useState<'MONTHLY' | 'YEARLY'>('MONTHLY');
   const [durationDays, setDurationDays] = React.useState('30');
   const [featuresText, setFeaturesText] = React.useState('');
   const [isActive, setIsActive] = React.useState(true);
@@ -44,10 +44,14 @@ export default function AdminPackagesPage() {
   const loadPackages = React.useCallback(async () => {
     setIsLoading(true);
     try {
-      const data = await catalogService.getPackages();
-      if (data.length > 0) {
-        setPackages(data);
+      const [pkgData, orderData] = await Promise.all([
+        catalogService.getPackages(),
+        catalogService.getOrders(),
+      ]);
+      if (pkgData.length > 0) {
+        setPackages(pkgData);
       }
+      setOrders(orderData);
     } finally {
       setIsLoading(false);
     }
@@ -68,7 +72,7 @@ export default function AdminPackagesPage() {
     setBillingCycle('MONTHLY');
     setDurationDays('30');
     setFeaturesText(
-      '+5 Điểm Xịn (💎) mỗi ngày\n+9 Điểm Free (✨) mỗi ngày\nĐủ làm 6 đề Cơ bản hoặc 4 đề Trung bình\nĐổi quà hấp dẫn trong Store'
+      'Bao gồm toàn bộ quyền lợi của gói Tân Binh (Miễn Phí)\nTổng 18 Tia Sáng / ngày (+9 Tia Sáng cộng thêm mỗi ngày)\nTích lũy tự động +5 Ngọc Tri Thức / ngày (giới hạn trên 50 Ngọc)\nMở khóa Gia Sư AI 24/7 & Sinh đề thi ma trận 2025'
     );
     setIsActive(true);
     setIsModalOpen(true);
@@ -79,13 +83,9 @@ export default function AdminPackagesPage() {
     setName(pkg.name || '');
     setDescription(pkg.description || '');
     setPrice(String(pkg.price ?? 0));
-    const cycle = (pkg.billing_cycle as 'MONTHLY' | 'YEARLY' | 'LIFETIME') || 'MONTHLY';
+    const cycle: 'MONTHLY' | 'YEARLY' = pkg.billing_cycle === 'YEARLY' ? 'YEARLY' : 'MONTHLY';
     setBillingCycle(cycle);
-    setDurationDays(
-      cycle === 'LIFETIME'
-        ? ''
-        : String(pkg.duration_days ?? (cycle === 'YEARLY' ? 365 : 30))
-    );
+    setDurationDays(String(pkg.duration_days ?? (cycle === 'YEARLY' ? 365 : 30)));
     setFeaturesText(
       Array.isArray(pkg.features)
         ? pkg.features.join('\n')
@@ -109,10 +109,10 @@ export default function AdminPackagesPage() {
       .map((f) => f.trim())
       .filter(Boolean);
 
-    const resolvedDurationDays =
-      billingCycle === 'LIFETIME'
-        ? null
-        : Math.max(1, Number(durationDays) || (billingCycle === 'YEARLY' ? 365 : 30));
+    const resolvedDurationDays = Math.max(
+      1,
+      Number(durationDays) || (billingCycle === 'YEARLY' ? 365 : 30)
+    );
 
     const payload: Partial<SubscriptionPackage> = {
       name: name.trim(),
@@ -163,13 +163,24 @@ export default function AdminPackagesPage() {
   };
 
   const handleDelete = async (pkg: SubscriptionPackage) => {
+    const linkedOrdersCount = orders.filter((o) => o.subscription_id === pkg.id).length;
+    if (Number(pkg.price || 0) === 0) {
+      toast.error('Không thể xóa gói Miễn Phí mặc định của hệ thống.');
+      return;
+    }
+    if (linkedOrdersCount > 0) {
+      toast.error(
+        `Gói "${pkg.name}" đã có ${linkedOrdersCount} hóa đơn phát sinh nên không thể xóa. Hãy bấm "Tạm dừng" để ngừng bán.`
+      );
+      return;
+    }
     if (!confirm(`Bạn có chắc chắn muốn xóa gói "${pkg.name}" khỏi cơ sở dữ liệu?`)) return;
-    const ok = await catalogService.deletePackage(pkg.id);
-    if (ok) {
+    const res = await catalogService.deletePackage(pkg.id);
+    if (res.ok) {
       setPackages((prev) => prev.filter((p) => p.id !== pkg.id));
       toast.success(`Đã xóa gói "${pkg.name}" thành công!`);
     } else {
-      toast.error('Không thể xóa gói đăng ký.');
+      toast.error(res.message || 'Không thể xóa gói đăng ký.');
     }
   };
 
@@ -180,45 +191,78 @@ export default function AdminPackagesPage() {
 
     if (price === 0) {
       return {
-        tier: 'FREE',
-        badge: 'Khởi đầu miễn phí',
-        badgeClass: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700',
-        cardClass: 'border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs hover:border-slate-300 dark:hover:border-slate-700',
-        sparks: '9 Tia Sáng/ngày',
-        sparksSub: 'Luyện 3 đề thi cơ bản mỗi ngày',
-        gems: null,
-        extraTag: null,
+        tier: 'FREE' as const,
+        badge: 'Khởi động miễn phí',
+        badgeClass: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300',
+        cardClass: 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs',
+        defaultTagline: 'Làm quen phương pháp luyện đề ma trận & cày Ngọc Tri Thức miễn phí từ bài thi.',
       };
     }
 
     if (nameLower.includes('vip') || nameLower.includes('thủ khoa')) {
       return {
-        tier: 'VIP',
-        badge: 'Đặc quyền cao cấp',
-        badgeClass: 'bg-[#00B8DD]/10 text-[#00B8DD] border border-[#00B8DD]/20',
-        cardClass: 'border-2 border-[#00B8DD] bg-white dark:bg-slate-900 shadow-xs hover:border-[#009BBD]',
-        sparks: '29 Tia Sáng/ngày',
-        sparksSub: 'Luyện đề không giới hạn & hướng dẫn giải chi tiết',
-        gems: '+10 Ngọc/ngày',
-        extraTag: 'AI Gia Sư -50%',
+        tier: 'VIP' as const,
+        badge: 'Mục tiêu 9+ • Thủ khoa VIP',
+        badgeClass: 'bg-white/20 text-white border border-white/25',
+        cardClass:
+          'bg-[linear-gradient(155deg,#00B8DD_0%,#0095B6_56%,#007999_100%)] text-white border border-[#009BBD]/50 shadow-xl shadow-[#009BBD]/25',
+        defaultTagline: 'Chinh phục câu Vận dụng cao, ĐGNL ĐHQG, ĐGTD Bách Khoa & kỳ thi Học sinh giỏi.',
       };
     }
 
     return {
-      tier: 'PRO',
-      badge: 'Mục tiêu 8+ • Bán chạy',
-      badgeClass: 'bg-[#00B8DD]/10 text-[#00B8DD] border border-[#00B8DD]/20',
-      cardClass: 'border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs hover:border-slate-300 dark:hover:border-slate-700',
-      sparks: '18 Tia Sáng/ngày',
-      sparksSub: 'Gấp đôi lượt luyện đề & tích lũy đổi quà',
-      gems: '+5 Ngọc/ngày',
-      extraTag: null,
+      tier: 'PRO' as const,
+      badge: 'Phổ biến nhất • Bứt phá 8+',
+      badgeClass: 'bg-[#00B8DD]/12 text-[#007D99] dark:text-[#00B8DD]',
+      cardClass: 'bg-white dark:bg-slate-900 border-2 border-[#00B8DD] shadow-lg shadow-[#00B8DD]/10',
+      defaultTagline: 'Luyện thi chuyên sâu hàng ngày, bứt tốc vững chắc từ 6–7 lên 8–9 điểm.',
     };
   };
 
   const activeCount = packages.filter((p) => p.is_active).length;
-  const freeCount = packages.filter((p) => Number(p.price) === 0).length;
-  const paidCount = packages.filter((p) => Number(p.price) > 0).length;
+
+  // Thống kê lượt bán & doanh thu thật theo từng gói trả phí (từ bảng orders PAID)
+  const paidOrders = React.useMemo(() => orders.filter((o) => o.status === 'PAID'), [orders]);
+  const totalPaidRevenue = React.useMemo(
+    () => paidOrders.reduce((sum, o) => sum + Number(o.item_price_snapshot || 0), 0),
+    [paidOrders]
+  );
+
+  const packageSalesStats = React.useMemo(() => {
+    const paidPkgs = packages.filter((p) => Number(p.price || 0) > 0);
+    return paidPkgs.map((pkg) => {
+      const pkgNameLower = String(pkg.name || '').toLowerCase();
+      const isVipPkg = pkgNameLower.includes('vip') || pkgNameLower.includes('thủ khoa');
+      const isProPkg = pkgNameLower.includes('bứt phá') || pkgNameLower.includes('pro') || Number(pkg.price) === 50000;
+
+      const matched = paidOrders.filter((o) => {
+        if (o.subscription_id && o.subscription_id === pkg.id) return true;
+        const snap = String(o.item_name_snapshot || '').toLowerCase();
+        if (isVipPkg && (snap.includes('vip') || snap.includes('thủ khoa'))) return true;
+        if (isProPkg && (snap.includes('bứt phá') || snap.includes('pro'))) return true;
+        return false;
+      });
+
+      const soldCount = matched.length;
+      const revenue = matched.reduce((sum, o) => sum + Number(o.item_price_snapshot || 0), 0);
+      const sharePct = paidOrders.length > 0 ? Math.round((soldCount / paidOrders.length) * 100) : 0;
+
+      return {
+        id: pkg.id,
+        name: pkg.name,
+        price: Number(pkg.price || 0),
+        isVip: isVipPkg,
+        soldCount,
+        revenue,
+        sharePct,
+      };
+    });
+  }, [packages, paidOrders]);
+
+  const topSellingPkg = React.useMemo(() => {
+    if (packageSalesStats.length === 0) return null;
+    return [...packageSalesStats].sort((a, b) => b.soldCount - a.soldCount)[0];
+  }, [packageSalesStats]);
 
   return (
     <div className="space-y-6 pb-12 max-w-7xl mx-auto font-sans text-slate-900 dark:text-slate-100">
@@ -260,41 +304,77 @@ export default function AdminPackagesPage() {
         </div>
       </div>
 
-      {/* 2. Thẻ KPI Tóm Tắt */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <Card className="p-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs">
-          <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">Đang Mở Bán Trực Tuyến</div>
-          <div className="text-2xl font-bold text-slate-900 dark:text-white mt-1">
-            {activeCount} <span className="text-xs font-normal text-slate-400">/ {packages.length} gói</span>
+      {/* 2. Thống Kê Lượt Đăng Ký Theo Từng Gói (Tập trung số lượt mua, không lặp lại doanh thu bên Hóa đơn) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        {packageSalesStats.map((stat) => (
+          <Card
+            key={stat.id}
+            className="p-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs space-y-2.5"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">
+                {stat.name}
+              </span>
+              <span className="text-[11px] font-bold text-[#007D99] dark:text-[#00B8DD] bg-[#00B8DD]/10 px-2 py-0.5 rounded-full shrink-0">
+                {stat.sharePct}% lượt chọn
+              </span>
+            </div>
+
+            <div className="text-2xl font-bold text-slate-900 dark:text-white">
+              {stat.soldCount}{' '}
+              <span className="text-xs font-medium text-slate-400">lượt đã mua</span>
+            </div>
+
+            <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-[#00B8DD] transition-all duration-500"
+                style={{ width: `${Math.min(100, stat.sharePct)}%` }}
+              />
+            </div>
+          </Card>
+        ))}
+
+        <Card className="p-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+              Tổng Gói Đã Mua
+            </span>
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+              <CheckCircle2 className="w-3.5 h-3.5" /> {activeCount}/{packages.length} đang mở
+            </span>
           </div>
-          <p className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1 flex items-center gap-1">
-            <CheckCircle2 className="w-3.5 h-3.5" /> Hiển thị công khai trên trang Bảng giá
-          </p>
-        </Card>
 
-        <Card className="p-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs">
-          <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">Gói Trả Phí (PRO / VIP)</div>
-          <div className="text-2xl font-bold text-[#00B8DD] mt-1">{paidCount} gói</div>
-          <p className="text-[11px] text-slate-400 mt-1">
-            Tích hợp thanh toán tự động qua VietQR & PayOS
-          </p>
-        </Card>
+          <div className="text-2xl font-bold text-slate-900 dark:text-white my-1">
+            {paidOrders.length}{' '}
+            <span className="text-xs font-medium text-slate-400">lượt đăng ký</span>
+          </div>
 
-        <Card className="p-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs">
-          <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">Gói Mặc Định Miễn Phí</div>
-          <div className="text-2xl font-bold text-slate-900 dark:text-white mt-1">{freeCount} gói</div>
-          <p className="text-[11px] text-slate-400 mt-1">
-            Tự động cấp 9 Tia Sáng ✨ mỗi ngày cho học sinh mới
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            {topSellingPkg && topSellingPkg.soldCount > 0 ? (
+              <>
+                Phổ biến nhất: <strong className="text-[#007D99] dark:text-[#00B8DD]">{topSellingPkg.name}</strong> ({topSellingPkg.soldCount} lượt)
+              </>
+            ) : (
+              'Chưa có lượt đăng ký gói trả phí'
+            )}
           </p>
         </Card>
       </div>
 
-      {/* 3. Lưới Các Gói Dịch Vụ - Thiết Kế Nổi Bật Phân Cấp */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-2 items-stretch">
+      {/* 3. Lưới Các Gói Dịch Vụ — Đồng nhất 100% thiết kế với trang /pricing (không có voucher) */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 pt-2 items-stretch">
         {packages.map((pkg) => {
           const isFree = Number(pkg.price) === 0;
+          const linkedOrdersCount = orders.filter((o) => o.subscription_id === pkg.id).length;
+          const isDeleteLocked = isFree || linkedOrdersCount > 0;
+          const deleteTooltip = isFree
+            ? 'Không thể xóa gói Miễn Phí mặc định'
+            : linkedOrdersCount > 0
+            ? `Gói đã có ${linkedOrdersCount} hóa đơn — không thể xóa, hãy bấm "Tạm dừng"`
+            : 'Xóa gói';
           const meta = getPackageMeta(pkg);
           const isVip = meta.tier === 'VIP';
+          const isPopular = meta.tier === 'PRO';
           const features: string[] = Array.isArray(pkg.features)
             ? pkg.features
             : typeof pkg.features === 'string'
@@ -304,61 +384,73 @@ export default function AdminPackagesPage() {
           return (
             <div
               key={pkg.id}
-              className={`rounded-3xl p-6 sm:p-7 flex flex-col justify-between transition-all duration-200 relative ${meta.cardClass} ${
+              className={`relative rounded-2xl p-6 sm:p-7 flex flex-col justify-between transition-all duration-200 ${meta.cardClass} ${
                 !pkg.is_active ? 'opacity-60 grayscale-[0.3]' : ''
               }`}
             >
-              {/* Top Banner cho gói VIP */}
-              {isVip && (
-                <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-[#00B8DD] text-white text-[11px] font-bold px-3.5 py-0.5 rounded-full uppercase tracking-wider flex items-center gap-1.5 shadow-xs whitespace-nowrap">
-                  <Sparkles className="w-3.5 h-3.5 fill-white" />
-                  <span>Gói Khuyên Dùng • Thủ Khoa 9+</span>
-                </div>
-              )}
-
-              <div className="space-y-4">
-                {/* Header card: Tag phân loại & Nút trạng thái */}
-                <div className="flex items-center justify-between pt-1">
-                  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${meta.badgeClass}`}>
+              <div>
+                {/* Header card: Badge đồng nhất /pricing & Nút bật/tắt trạng thái */}
+                <div className="flex items-center justify-between gap-2 mb-4">
+                  <span className={`inline-block px-3 py-1 rounded-full text-[11px] font-bold tracking-wide ${meta.badgeClass}`}>
                     {meta.badge}
                   </span>
 
                   <button
                     type="button"
                     onClick={() => handleToggleActive(pkg)}
-                    className="cursor-pointer transition-transform active:scale-95"
+                    className="cursor-pointer transition-transform active:scale-95 shrink-0"
                     title="Bấm để bật/tắt hiển thị gói"
                   >
                     <span
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 hover:border-slate-300 transition-colors"
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${
+                        isVip
+                          ? 'bg-white/15 text-white border-white/25 hover:bg-white/25'
+                          : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200/80 dark:border-slate-700 hover:border-slate-300'
+                      }`}
                     >
-                      <span className={`w-1.5 h-1.5 rounded-full ${pkg.is_active ? 'bg-emerald-500' : 'bg-slate-400'}`} />
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          pkg.is_active ? (isVip ? 'bg-white' : 'bg-emerald-500') : 'bg-slate-400'
+                        }`}
+                      />
                       {pkg.is_active ? 'Đang mở bán' : 'Tạm dừng'}
                     </span>
                   </button>
                 </div>
 
                 {/* Tên gói & Mô tả */}
-                <div>
-                  <h3 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-                    {pkg.name}
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2 min-h-[32px]">
-                    {pkg.description || 'Gói dịch vụ luyện thi chuẩn hóa GDPT 2018 trên Schoolify.'}
-                  </p>
-                </div>
+                <h3
+                  className={`text-xl sm:text-2xl font-extrabold tracking-tight ${
+                    isVip ? 'text-white' : 'text-slate-900 dark:text-white'
+                  }`}
+                >
+                  {pkg.name}
+                </h3>
+                <p
+                  className={`text-xs sm:text-[13px] mt-1.5 leading-relaxed min-h-[38px] ${
+                    isVip ? 'text-white/90' : 'text-slate-500 dark:text-slate-400'
+                  }`}
+                >
+                  {pkg.description || meta.defaultTagline}
+                </p>
 
                 {/* Giá tiền nổi bật */}
-                <div className="pt-2 pb-1 border-t border-slate-100 dark:border-slate-800">
-                  <div className="flex items-baseline gap-1.5">
-                    <span className={`text-3xl sm:text-4xl font-extrabold tracking-tight ${
-                      isVip ? 'text-[#00B8DD]' : 'text-slate-900 dark:text-white'
-                    }`}>
-                      {isFree ? 'Miễn phí' : formatVND(Number(pkg.price || 0))}
+                <div
+                  className={`mt-5 mb-6 pb-5 border-b ${
+                    isVip ? 'border-white/25' : 'border-slate-100 dark:border-slate-800'
+                  }`}
+                >
+                  <div className="flex items-baseline gap-1.5 flex-wrap">
+                    <span
+                      className={`text-3xl sm:text-4xl font-black tracking-tight ${
+                        isVip ? 'text-white' : 'text-slate-900 dark:text-white'
+                      }`}
+                    >
+                      {isFree ? 'Miễn Phí' : formatVND(Number(pkg.price || 0))}
                     </span>
                     {!isFree && (
-                      <span className="text-xs text-slate-400 font-medium">
-                        /{pkg.billing_cycle === 'YEARLY' ? 'năm' : pkg.billing_cycle === 'LIFETIME' ? 'trọn đời' : 'tháng'}
+                      <span className={`text-xs font-medium ${isVip ? 'text-white/85' : 'text-slate-500'}`}>
+                        / {pkg.billing_cycle === 'YEARLY' ? 'năm' : pkg.billing_cycle === 'LIFETIME' ? 'trọn đời' : 'tháng'}
                         {pkg.billing_cycle !== 'LIFETIME' && pkg.duration_days
                           ? ` (${pkg.duration_days} ngày)`
                           : ''}
@@ -367,69 +459,83 @@ export default function AdminPackagesPage() {
                   </div>
                 </div>
 
-                {/* KHUNG QUYỀN LỢI CỐT LÕI (HIGHLIGHT BOX) */}
-                <div className="p-3.5 rounded-2xl border border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/50 space-y-1">
-                  <div className="flex items-center gap-2 font-bold text-xs text-slate-900 dark:text-white flex-wrap">
-                    <span className="inline-flex items-center gap-1 text-slate-800 dark:text-slate-200">
-                      <TiaSangIcon className="w-3.5 h-3.5" flat />
-                      {meta.sparks}
-                    </span>
-                    {meta.gems && (
-                      <>
-                        <span className="text-slate-300 dark:text-slate-600">•</span>
-                        <span className="inline-flex items-center gap-1 text-[#00B8DD]">
-                          <NgocIcon className="w-3.5 h-3.5" flat />
-                          {meta.gems}
-                        </span>
-                      </>
-                    )}
-                    {meta.extraTag && (
-                      <span className="text-[10px] bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200 px-2 py-0.5 rounded-md font-semibold whitespace-nowrap">
-                        {meta.extraTag}
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                    {meta.sparksSub}
-                  </p>
-                </div>
-
-                {/* Danh sách quyền lợi chi tiết - ĐỒNG BỘ CHECKMARK #00B8DD TOÀN BỘ CÁC GÓI */}
-                <div className="space-y-2 pt-1">
-                  <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                    Toàn bộ quyền lợi:
-                  </div>
-                  {features.length > 0 ? (
-                    <ul className="space-y-2 text-xs">
-                      {features.map((feat, idx) => (
-                        <li key={idx} className="flex items-start gap-2 text-slate-700 dark:text-slate-300">
-                          <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-[#00B8DD]" />
-                          <span className="leading-snug">{feat}</span>
+                {/* Danh sách quyền lợi — đồng nhất kiểu checkmark tròn của /pricing */}
+                {features.length > 0 ? (
+                  <ul className="space-y-3 mb-7">
+                    {features.map((feat, idx) => {
+                      const isInherit = feat.toLowerCase().includes('bao gồm toàn bộ');
+                      return (
+                        <li key={idx} className="flex items-start gap-2.5 text-[13px] leading-snug">
+                          <span
+                            className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${
+                              isVip
+                                ? 'bg-white/20 text-white'
+                                : isInherit
+                                ? 'bg-[#00B8DD]/15 text-[#007D99] dark:text-[#00B8DD]'
+                                : 'bg-slate-100 dark:bg-slate-800 text-[#00B8DD]'
+                            }`}
+                          >
+                            <Check className="w-2.5 h-2.5 stroke-[3]" />
+                          </span>
+                          <span
+                            className={
+                              isInherit
+                                ? isVip
+                                  ? 'font-bold text-white'
+                                  : 'font-bold text-slate-900 dark:text-white'
+                                : isVip
+                                ? 'text-white/95'
+                                : 'text-slate-700 dark:text-slate-300'
+                            }
+                          >
+                            {feat}
+                          </span>
                         </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="text-xs text-slate-400 italic">Chưa có quyền lợi cụ thể</p>
-                  )}
-                </div>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <p className={`text-xs italic mb-7 ${isVip ? 'text-white/75' : 'text-slate-400'}`}>
+                    Chưa có quyền lợi cụ thể
+                  </p>
+                )}
               </div>
 
-              {/* Action buttons chân thẻ */}
-              <div className="pt-5 mt-6 border-t border-slate-100 dark:border-slate-800 flex items-center gap-2">
+              {/* Action buttons chân thẻ (Admin Edit / Delete) */}
+              <div
+                className={`pt-4 border-t flex items-center gap-2 ${
+                  isVip ? 'border-white/20' : 'border-slate-100 dark:border-slate-800'
+                }`}
+              >
                 <Button
-                  variant="outline"
+                  variant={isPopular ? 'primary' : 'outline'}
                   size="sm"
                   onClick={() => openEditModal(pkg)}
-                  className="flex-1 h-9 text-xs font-semibold rounded-xl border-slate-200/90 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                  className={`flex-1 h-10 text-xs font-bold rounded-xl cursor-pointer transition-all ${
+                    isVip
+                      ? 'bg-white hover:bg-cyan-50 text-[#007999] border-transparent shadow-sm'
+                      : isPopular
+                      ? 'bg-[#00B8DD] hover:bg-[#009FC0] text-white border-transparent shadow-sm'
+                      : 'border-slate-300 dark:border-slate-700 hover:border-[#00B8DD] hover:text-[#007D99] text-slate-800 dark:text-slate-200 bg-transparent'
+                  }`}
                 >
-                  <Edit2 className="w-3.5 h-3.5 mr-1.5 text-slate-400" /> Sửa thông tin
+                  <Edit2 className="w-3.5 h-3.5 mr-1.5" /> Sửa thông tin
                 </Button>
                 <Button
                   variant="ghost"
                   size="sm"
                   onClick={() => handleDelete(pkg)}
-                  className="h-9 px-2.5 text-xs text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl cursor-pointer transition-colors"
-                  title="Xóa gói"
+                  disabled={isDeleteLocked}
+                  className={`h-10 px-2.5 text-xs rounded-xl transition-colors ${
+                    isDeleteLocked
+                      ? isVip
+                        ? 'text-white/35 cursor-not-allowed'
+                        : 'text-slate-300 dark:text-slate-600 cursor-not-allowed'
+                      : isVip
+                      ? 'text-white/80 hover:text-white hover:bg-white/15 cursor-pointer'
+                      : 'text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer'
+                  }`}
+                  title={deleteTooltip}
                 >
                   <Trash2 className="w-4 h-4" />
                 </Button>
@@ -487,11 +593,9 @@ export default function AdminPackagesPage() {
                 <select
                   value={billingCycle}
                   onChange={(e) => {
-                    const next = e.target.value as 'MONTHLY' | 'YEARLY' | 'LIFETIME';
+                    const next = e.target.value as 'MONTHLY' | 'YEARLY';
                     setBillingCycle(next);
-                    if (next === 'LIFETIME') {
-                      setDurationDays('');
-                    } else if (next === 'YEARLY' && (!durationDays || durationDays === '30')) {
+                    if (next === 'YEARLY' && (!durationDays || durationDays === '30')) {
                       setDurationDays('365');
                     } else if (next === 'MONTHLY' && (!durationDays || durationDays === '365')) {
                       setDurationDays('30');
@@ -499,9 +603,8 @@ export default function AdminPackagesPage() {
                   }}
                   className="w-full h-9 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-700 dark:text-slate-200 font-medium focus:outline-none focus:border-[#00B8DD]"
                 >
-                  <option value="MONTHLY">Hàng tháng (Monthly)</option>
-                  <option value="YEARLY">Hàng năm (Yearly)</option>
-                  <option value="LIFETIME">Trọn đời (Lifetime)</option>
+                  <option value="MONTHLY">Hàng tháng</option>
+                  <option value="YEARLY">Hàng năm</option>
                 </select>
               </div>
 
@@ -512,11 +615,10 @@ export default function AdminPackagesPage() {
                 <Input
                   type="number"
                   min="1"
-                  disabled={billingCycle === 'LIFETIME'}
-                  placeholder={billingCycle === 'LIFETIME' ? 'Vô thời hạn' : '30'}
+                  placeholder={billingCycle === 'YEARLY' ? '365' : '30'}
                   value={durationDays}
                   onChange={(e) => setDurationDays(e.target.value)}
-                  className="h-9 text-xs disabled:opacity-60"
+                  className="h-9 text-xs"
                 />
               </div>
             </div>
@@ -528,7 +630,7 @@ export default function AdminPackagesPage() {
               </label>
               <textarea
                 rows={2}
-                placeholder="Ví dụ: +5 Điểm Xịn mỗi ngày, +9 Điểm Free để tạo & luyện đề thả ga..."
+                placeholder="Ví dụ: Luyện thi chuyên sâu hàng ngày, bứt tốc vững chắc từ 6–7 lên 8–9 điểm."
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 text-xs text-slate-700 dark:text-slate-200 focus:outline-none focus:border-[#00B8DD]"
@@ -542,7 +644,7 @@ export default function AdminPackagesPage() {
               </label>
               <textarea
                 rows={4}
-                placeholder={`+5 Điểm Xịn (💎) mỗi ngày\n+9 Điểm Free (✨) mỗi ngày\nLuyện đề không giới hạn`}
+                placeholder={`Bao gồm toàn bộ quyền lợi của gói Tân Binh (Miễn Phí)\nTổng 18 Tia Sáng / ngày\nTích lũy tự động +5 Ngọc Tri Thức / ngày`}
                 value={featuresText}
                 onChange={(e) => setFeaturesText(e.target.value)}
                 className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 text-xs font-mono text-slate-700 dark:text-slate-200 focus:outline-none focus:border-[#00B8DD]"
