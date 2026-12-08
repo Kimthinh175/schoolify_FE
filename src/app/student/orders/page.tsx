@@ -12,6 +12,10 @@ import {
   Copy,
   ArrowUpRight,
   QrCode,
+  Search,
+  X,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -22,6 +26,7 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 
 const PENDING_EXPIRE_MINUTES = 15;
+const PAGE_SIZE = 10;
 
 const isAutoExpiredOrder = (order: OrderItem) =>
   order.status === 'CANCELLED' &&
@@ -38,6 +43,21 @@ const getPendingMinutesLeft = (createdAt?: string | null) => {
 export default function StudentOrdersPage() {
   const [orders, setOrders] = React.useState<OrderItem[]>([]);
   const [statusFilter, setStatusFilter] = React.useState<'ALL' | 'PAID' | 'PENDING' | 'CANCELLED'>('ALL');
+  const [searchInput, setSearchInput] = React.useState('');
+  const [debouncedSearch, setDebouncedSearch] = React.useState('');
+  const [page, setPage] = React.useState(1);
+  const [pagination, setPagination] = React.useState({
+    page: 1,
+    limit: PAGE_SIZE,
+    total: 0,
+    totalPages: 1,
+  });
+  const [counts, setCounts] = React.useState({
+    ALL: 0,
+    PAID: 0,
+    PENDING: 0,
+    CANCELLED: 0,
+  });
   const [isLoading, setIsLoading] = React.useState(true);
   const [detailOrder, setDetailOrder] = React.useState<OrderItem | null>(null);
   const [resumingOrder, setResumingOrder] = React.useState<OrderItem | null>(null);
@@ -53,20 +73,42 @@ export default function StudentOrdersPage() {
     }
   }, []);
 
+  // Debounce từ khóa tìm kiếm 300ms và đưa về trang 1
+  React.useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchInput.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
   const loadOrders = React.useCallback(async () => {
     setIsLoading(true);
     try {
-      const data = await catalogService.getMyOrders();
-      setOrders(data);
+      const res = await catalogService.getMyOrders({
+        page,
+        limit: PAGE_SIZE,
+        status: statusFilter,
+        search: debouncedSearch,
+      });
+      setOrders(res.items);
+      setPagination(res.pagination);
+      setCounts(res.counts);
+      if (res.pagination.page !== page) {
+        setPage(res.pagination.page);
+      }
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [page, statusFilter, debouncedSearch]);
 
   React.useEffect(() => {
     loadOrders();
+  }, [loadOrders]);
+
+  React.useEffect(() => {
     return () => stopPolling();
-  }, [loadOrders, stopPolling]);
+  }, [stopPolling]);
 
   // Đếm ngược & polling PayOS khi mở lại popup tiếp tục thanh toán
   React.useEffect(() => {
@@ -154,13 +196,13 @@ export default function StudentOrdersPage() {
     try {
       const res = await catalogService.cancelOrder(order.id, 'Người dùng tự hủy giao dịch');
       if (res?.order) {
-        setOrders((prev) => prev.map((o) => (o.id === order.id ? res.order : o)));
         if (detailOrder?.id === order.id) setDetailOrder(res.order);
         if (resumingOrder?.id === order.id) {
           stopPolling();
           setResumingOrder(null);
         }
         toast.success(`Đã hủy giao dịch #${order.code}.`);
+        loadOrders();
       } else {
         toast.error('Không thể hủy giao dịch này.');
       }
@@ -169,14 +211,25 @@ export default function StudentOrdersPage() {
     }
   };
 
-  const paidOrders = orders.filter((o) => o.status === 'PAID');
-  const pendingOrders = orders.filter((o) => o.status === 'PENDING');
-  const cancelledOrders = orders.filter((o) => o.status === 'CANCELLED');
+  const pageNumbers = React.useMemo(() => {
+    const total = pagination.totalPages;
+    const current = pagination.page;
+    if (total <= 5) {
+      return Array.from({ length: total }, (_, idx) => idx + 1);
+    }
+    const pages: (number | 'ellipsis')[] = [1];
+    if (current > 3) pages.push('ellipsis');
+    const start = Math.max(2, current - 1);
+    const end = Math.min(total - 1, current + 1);
+    for (let i = start; i <= end; i += 1) pages.push(i);
+    if (current < total - 2) pages.push('ellipsis');
+    pages.push(total);
+    return pages;
+  }, [pagination.page, pagination.totalPages]);
 
-  const filteredOrders = React.useMemo(() => {
-    if (statusFilter === 'ALL') return orders;
-    return orders.filter((o) => o.status === statusFilter);
-  }, [orders, statusFilter]);
+  const rangeStart = pagination.total === 0 ? 0 : (pagination.page - 1) * pagination.limit + 1;
+  const rangeEnd = Math.min(pagination.total, pagination.page * pagination.limit);
+  const hasActiveFilter = statusFilter !== 'ALL' || Boolean(debouncedSearch);
 
   return (
     <div className="space-y-6 pb-12 max-w-5xl mx-auto font-sans text-slate-900 dark:text-slate-100">
@@ -188,7 +241,7 @@ export default function StudentOrdersPage() {
               Lịch Sử Thanh Toán
             </h1>
             <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#00B8DD]/10 text-[#007D99] dark:text-[#00B8DD]">
-              {orders.length} giao dịch
+              {counts.ALL} giao dịch
             </span>
           </div>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
@@ -219,28 +272,54 @@ export default function StudentOrdersPage() {
         </div>
       </div>
 
-      {/* Filter Tabs */}
-      <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl border border-slate-200/60 dark:border-slate-700/60 text-xs w-fit">
-        {[
-          { id: 'ALL', label: `Tất cả (${orders.length})` },
-          { id: 'PAID', label: `Đã thanh toán (${paidOrders.length})` },
-          { id: 'PENDING', label: `Đang chờ (${pendingOrders.length})` },
-          { id: 'CANCELLED', label: `Hết hạn / Đã hủy (${cancelledOrders.length})` },
-        ].map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setStatusFilter(tab.id as any)}
-            className={cn(
-              'px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer',
-              statusFilter === tab.id
-                ? 'bg-white dark:bg-slate-900 text-[#007D99] dark:text-[#00B8DD] shadow-2xs'
-                : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
-            )}
-          >
-            {tab.label}
-          </button>
-        ))}
+      {/* Filter Tabs + Search Input */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl border border-slate-200/60 dark:border-slate-700/60 text-xs w-full md:w-fit">
+          {[
+            { id: 'ALL', label: `Tất cả (${counts.ALL})` },
+            { id: 'PAID', label: `Đã thanh toán (${counts.PAID})` },
+            { id: 'PENDING', label: `Đang chờ (${counts.PENDING})` },
+            { id: 'CANCELLED', label: `Hết hạn / Đã hủy (${counts.CANCELLED})` },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => {
+                setStatusFilter(tab.id as any);
+                setPage(1);
+              }}
+              className={cn(
+                'px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer',
+                statusFilter === tab.id
+                  ? 'bg-white dark:bg-slate-900 text-[#007D99] dark:text-[#00B8DD] shadow-2xs'
+                  : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+              )}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="relative w-full md:w-72">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="Tìm mã hóa đơn, tên gói, voucher..."
+            className="w-full h-9 pl-9 pr-8 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00B8DD]/30 focus:border-[#00B8DD] transition-all"
+          />
+          {searchInput && (
+            <button
+              type="button"
+              onClick={() => setSearchInput('')}
+              aria-label="Xóa từ khóa tìm kiếm"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Orders List */}
@@ -249,21 +328,39 @@ export default function StudentOrdersPage() {
           <div className="py-14 text-center text-xs text-slate-400">
             Đang tải lịch sử thanh toán...
           </div>
-        ) : filteredOrders.length === 0 ? (
+        ) : orders.length === 0 ? (
           <div className="py-14 px-4 text-center space-y-3">
             <div className="w-11 h-11 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto">
               <Receipt className="w-5 h-5" />
             </div>
             <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
-              Chưa có giao dịch nào
+              {hasActiveFilter ? 'Không tìm thấy giao dịch phù hợp' : 'Chưa có giao dịch nào'}
             </p>
             <p className="text-xs text-slate-400">
-              Khi bạn đăng ký hoặc gia hạn gói học tập, hóa đơn sẽ hiển thị tại đây.
+              {hasActiveFilter
+                ? 'Hãy thử đổi từ khóa tìm kiếm hoặc chọn lại trạng thái lọc.'
+                : 'Khi bạn đăng ký hoặc gia hạn gói học tập, hóa đơn sẽ hiển thị tại đây.'}
             </p>
+            {hasActiveFilter && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setSearchInput('');
+                  setDebouncedSearch('');
+                  setStatusFilter('ALL');
+                  setPage(1);
+                }}
+                className="h-8 px-3 text-xs font-semibold cursor-pointer"
+              >
+                Xóa bộ lọc
+              </Button>
+            )}
           </div>
         ) : (
-          <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
-            {filteredOrders.map((order) => {
+          <>
+            <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
+              {orders.map((order) => {
               const isPaid = order.status === 'PAID';
               const isPending = order.status === 'PENDING';
               const isCancelled = order.status === 'CANCELLED';
@@ -359,9 +456,74 @@ export default function StudentOrdersPage() {
                     </div>
                   </div>
                 </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+
+            {/* Pagination Footer */}
+            <div className="px-4 sm:px-5 py-3.5 border-t border-slate-100 dark:border-slate-800/80 bg-slate-50/50 dark:bg-slate-900/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+              <span className="text-slate-500 dark:text-slate-400 text-center sm:text-left">
+                Hiển thị{' '}
+                <strong className="font-semibold text-slate-700 dark:text-slate-200">
+                  {rangeStart}–{rangeEnd}
+                </strong>{' '}
+                trên tổng{' '}
+                <strong className="font-semibold text-slate-700 dark:text-slate-200">
+                  {pagination.total}
+                </strong>{' '}
+                giao dịch
+              </span>
+
+              {pagination.totalPages > 1 && (
+                <div className="flex items-center justify-center gap-1">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={pagination.page <= 1 || isLoading}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    className="h-8 px-2.5 text-xs font-semibold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 cursor-pointer"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5 sm:mr-1" />
+                    <span className="hidden sm:inline">Trước</span>
+                  </Button>
+
+                  {pageNumbers.map((item, idx) =>
+                    item === 'ellipsis' ? (
+                      <span key={`e-${idx}`} className="px-1.5 text-slate-400 select-none">
+                        …
+                      </span>
+                    ) : (
+                      <button
+                        key={item}
+                        type="button"
+                        disabled={isLoading}
+                        onClick={() => setPage(item)}
+                        className={cn(
+                          'min-w-[32px] h-8 px-2 rounded-lg text-xs font-semibold transition-all cursor-pointer',
+                          item === pagination.page
+                            ? 'bg-[#00B8DD] text-white shadow-2xs'
+                            : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800'
+                        )}
+                      >
+                        {item}
+                      </button>
+                    )
+                  )}
+
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={pagination.page >= pagination.totalPages || isLoading}
+                    onClick={() => setPage((p) => Math.min(pagination.totalPages, p + 1))}
+                    className="h-8 px-2.5 text-xs font-semibold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 cursor-pointer"
+                  >
+                    <span className="hidden sm:inline">Sau</span>
+                    <ChevronRight className="w-3.5 h-3.5 sm:ml-1" />
+                  </Button>
+                </div>
+              )}
+            </div>
+          </>
         )}
       </Card>
 

@@ -143,6 +143,22 @@ export interface SystemStats {
   recentPointLogs?: any[];
 }
 
+export interface MyOrdersResponse {
+  items: OrderItem[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+  counts: {
+    ALL: number;
+    PAID: number;
+    PENDING: number;
+    CANCELLED: number;
+  };
+}
+
 export const catalogService = {
   /** Lấy danh sách gói cước từ PostgreSQL (`GET /api/v1/catalog/packages`) */
   async getPackages(): Promise<SubscriptionPackage[]> {
@@ -357,19 +373,56 @@ export const catalogService = {
 
 
   /** Lấy danh sách đơn hàng của chính user đang đăng nhập (`GET /api/v1/catalog/orders/me`) */
-  async getMyOrders(): Promise<OrderItem[]> {
+  async getMyOrders(params?: {
+    page?: number;
+    limit?: number;
+    status?: 'ALL' | 'PAID' | 'PENDING' | 'CANCELLED';
+    search?: string;
+  }): Promise<MyOrdersResponse> {
+    const fallback: MyOrdersResponse = {
+      items: [],
+      pagination: { page: params?.page || 1, limit: params?.limit || 10, total: 0, totalPages: 1 },
+      counts: { ALL: 0, PAID: 0, PENDING: 0, CANCELLED: 0 },
+    };
     try {
-      const res = await fetch('/api/v1/catalog/orders/me', {
+      const qs = new URLSearchParams();
+      if (params?.page) qs.set('page', String(params.page));
+      if (params?.limit) qs.set('limit', String(params.limit));
+      if (params?.status && params.status !== 'ALL') qs.set('status', params.status);
+      if (params?.search?.trim()) qs.set('search', params.search.trim());
+      const queryStr = qs.toString();
+
+      const res = await fetch(`/api/v1/catalog/orders/me${queryStr ? `?${queryStr}` : ''}`, {
         method: 'GET',
         credentials: 'include',
         cache: 'no-store',
       });
-      if (!res.ok) return [];
+      if (!res.ok) return fallback;
       const json = await res.json();
-      return Array.isArray(json?.data) ? json.data : [];
+      const data = json?.data;
+      if (data && Array.isArray(data.items)) {
+        return {
+          items: data.items,
+          pagination: data.pagination || fallback.pagination,
+          counts: data.counts || fallback.counts,
+        };
+      }
+      if (Array.isArray(data)) {
+        return {
+          items: data,
+          pagination: { page: 1, limit: data.length || 10, total: data.length, totalPages: 1 },
+          counts: {
+            ALL: data.length,
+            PAID: data.filter((o: OrderItem) => o.status === 'PAID').length,
+            PENDING: data.filter((o: OrderItem) => o.status === 'PENDING').length,
+            CANCELLED: data.filter((o: OrderItem) => o.status === 'CANCELLED').length,
+          },
+        };
+      }
+      return fallback;
     } catch (err) {
       console.warn('[catalogService.getMyOrders] Failed:', err);
-      return [];
+      return fallback;
     }
   },
 
