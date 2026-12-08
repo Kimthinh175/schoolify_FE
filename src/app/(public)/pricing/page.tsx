@@ -350,19 +350,22 @@ export default function PricingPage() {
 
   // Đồng bộ trạng thái gói hiện tại của user đang đăng nhập (nhận diện Gia hạn / Đã bao gồm trong VIP)
   React.useEffect(() => {
-    if (!user?.id) {
-      setUserPlan({ activePackage: 'FREE', expiresAt: null });
-      return;
-    }
     let alive = true;
     (async () => {
       try {
         const res = await fetch('/api/v1/auth/me', { credentials: 'include', cache: 'no-store' });
-        if (!res.ok || !alive) return;
+        if (!res.ok || !alive) {
+          if (alive) setUserPlan({ activePackage: 'FREE', expiresAt: null });
+          return;
+        }
         const json = await res.json();
-        const profile = json?.data?.student_profile || json?.student_profile;
-        const rawPkg = String(profile?.active_package || 'FREE').toUpperCase();
-        const expIso: string | null = profile?.package_expires_at || null;
+        const u = json?.user || json?.data?.user || json?.data || json || {};
+        const sp = u?.student_profile || {};
+        const rawPkg = String(
+          u?.active_package || u?.activePackage || sp?.active_package || 'FREE'
+        ).toUpperCase();
+        const expIso: string | null =
+          u?.package_expires_at || u?.packageExpiresAt || sp?.package_expires_at || null;
         const isExpired = expIso ? new Date(expIso).getTime() <= Date.now() : false;
         if (!isExpired && (rawPkg === 'STUDENT_50K' || rawPkg === 'STUDENT_100K')) {
           setUserPlan({ activePackage: rawPkg, expiresAt: expIso });
