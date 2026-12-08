@@ -66,9 +66,9 @@ export function ForumSidebarWidgets({
   return (
     <aside className="space-y-4 lg:sticky lg:top-20">
       {/* Widget 1: Bàn trà đầu giờ */}
-      <div className="rounded-[20px] border border-[#EBD3B4] dark:border-[#E8AE68]/30 bg-gradient-to-br from-[#FBF1E4] via-white to-white dark:from-[#E8AE68]/12 dark:via-[#131B27] dark:to-[#131B27] p-5 shadow-[0_2px_8px_-2px_rgba(29,43,58,0.05)]">
+      <div className="rounded-[20px] border border-[#00B8DD]/25 dark:border-[#22C3E6]/25 bg-gradient-to-br from-sky-50/80 via-white to-white dark:from-[#00B8DD]/12 dark:via-[#131B27] dark:to-[#131B27] p-5 shadow-[0_2px_8px_-2px_rgba(29,43,58,0.05)]">
         <div className="flex items-center gap-2 text-sm font-extrabold text-[#1D2B3A] dark:text-[#F2EEE6] mb-2.5">
-          <Coffee className="w-4 h-4 text-[#C07A3A] dark:text-[#E8AE68]" />
+          <Coffee className="w-4 h-4 text-[#0C7C98] dark:text-[#22C3E6]" />
           <span>Bàn trà đầu giờ</span>
         </div>
         <p className="text-[13px] leading-relaxed text-[#475569] dark:text-[#C2CBD6] mb-3">
@@ -78,21 +78,21 @@ export function ForumSidebarWidgets({
           <button
             type="button"
             onClick={() => onQuickCompose('CHAT', 'Chuyện vui ở lớp hôm nay: ')}
-            className="px-3 py-1.5 rounded-[10px] border border-[#D6CEBE] dark:border-white/15 bg-white dark:bg-[#131B27] text-xs font-bold text-[#1D2B3A] dark:text-[#F2EEE6] hover:border-[#00A8CC] hover:text-[#0C7C98] dark:hover:text-[#67E0FA] hover:-translate-y-0.5 transition-all cursor-pointer"
+            className="px-3 py-1.5 rounded-[10px] border border-slate-200 dark:border-white/15 bg-white dark:bg-[#131B27] text-xs font-bold text-[#1D2B3A] dark:text-[#F2EEE6] hover:border-[#00A8CC] hover:text-[#0C7C98] dark:hover:text-[#67E0FA] hover:-translate-y-0.5 transition-all cursor-pointer"
           >
             Kể chuyện lớp
           </button>
           <button
             type="button"
             onClick={() => onQuickCompose('STRESS', 'Góc xả stress mùa thi: ')}
-            className="px-3 py-1.5 rounded-[10px] border border-[#D6CEBE] dark:border-white/15 bg-white dark:bg-[#131B27] text-xs font-bold text-[#1D2B3A] dark:text-[#F2EEE6] hover:border-[#00A8CC] hover:text-[#0C7C98] dark:hover:text-[#67E0FA] hover:-translate-y-0.5 transition-all cursor-pointer"
+            className="px-3 py-1.5 rounded-[10px] border border-slate-200 dark:border-white/15 bg-white dark:bg-[#131B27] text-xs font-bold text-[#1D2B3A] dark:text-[#F2EEE6] hover:border-[#00A8CC] hover:text-[#0C7C98] dark:hover:text-[#67E0FA] hover:-translate-y-0.5 transition-all cursor-pointer"
           >
             Xả stress
           </button>
           <button
             type="button"
             onClick={() => onQuickCompose('QA', 'Nhờ mọi người gỡ giúp câu này: ')}
-            className="px-3 py-1.5 rounded-[10px] border border-[#D6CEBE] dark:border-white/15 bg-white dark:bg-[#131B27] text-xs font-bold text-[#1D2B3A] dark:text-[#F2EEE6] hover:border-[#00A8CC] hover:text-[#0C7C98] dark:hover:text-[#67E0FA] hover:-translate-y-0.5 transition-all cursor-pointer"
+            className="px-3 py-1.5 rounded-[10px] border border-slate-200 dark:border-white/15 bg-white dark:bg-[#131B27] text-xs font-bold text-[#1D2B3A] dark:text-[#F2EEE6] hover:border-[#00A8CC] hover:text-[#0C7C98] dark:hover:text-[#67E0FA] hover:-translate-y-0.5 transition-all cursor-pointer"
           >
             Hỏi bài KaTeX
           </button>
@@ -101,7 +101,7 @@ export function ForumSidebarWidgets({
 
       {/* Widget 2: Đang rôm rả hôm nay */}
       {hotPosts.length > 0 && (
-        <div className="rounded-[20px] border border-[#E7E1D5] dark:border-white/10 bg-white dark:bg-[#131B27] p-5 shadow-[0_2px_8px_-2px_rgba(29,43,58,0.05)]">
+        <div className="rounded-[20px] border border-slate-200 dark:border-white/10 bg-white dark:bg-[#131B27] p-5 shadow-[0_2px_8px_-2px_rgba(29,43,58,0.05)]">
           <div className="flex items-center gap-2 text-sm font-extrabold text-[#1D2B3A] dark:text-[#F2EEE6] mb-3.5">
             <Flame className="w-4 h-4 text-[#0C7C98] dark:text-[#22C3E6]" />
             <span>Đang rôm rả hôm nay</span>
@@ -111,14 +111,14 @@ export function ForumSidebarWidgets({
               <Link
                 key={hp.id}
                 href={`/forum/${encodeURIComponent(hp.slug || hp.id)}`}
-                className="flex items-start gap-2.5 p-1.5 -mx-1.5 rounded-xl hover:bg-[#F7F4EC] dark:hover:bg-[#1B2637] transition-colors group"
+                className="flex items-start gap-2.5 p-1.5 -mx-1.5 rounded-xl hover:bg-slate-50 dark:hover:bg-[#1B2637] transition-colors group"
               >
                 <span
                   className={cn(
                     'w-[22px] h-[22px] rounded-[7px] text-[11px] font-extrabold flex items-center justify-center shrink-0 mt-0.5',
                     i === 0
-                      ? 'bg-[#FBF1E4] dark:bg-[#E8AE68]/15 text-[#C07A3A] dark:text-[#E8AE68]'
-                      : 'bg-[#F3EFE6] dark:bg-[#1B2637] text-[#727E8C] dark:text-[#8492A6]'
+                      ? 'bg-amber-100 dark:bg-amber-400/20 text-amber-800 dark:text-amber-300'
+                      : 'bg-slate-100 dark:bg-[#1B2637] text-[#727E8C] dark:text-[#8492A6]'
                   )}
                 >
                   {i + 1}
@@ -138,10 +138,10 @@ export function ForumSidebarWidgets({
       )}
 
       {/* Widget 3: Gương mặt thân quen tuần này */}
-      <div className="rounded-[20px] border border-[#E7E1D5] dark:border-white/10 bg-white dark:bg-[#131B27] p-5 shadow-[0_2px_8px_-2px_rgba(29,43,58,0.05)]">
+      <div className="rounded-[20px] border border-slate-200 dark:border-white/10 bg-white dark:bg-[#131B27] p-5 shadow-[0_2px_8px_-2px_rgba(29,43,58,0.05)]">
         <div className="flex items-center justify-between gap-2 mb-3.5">
           <div className="flex items-center gap-2 text-sm font-extrabold text-[#1D2B3A] dark:text-[#F2EEE6]">
-            <Award className="w-4 h-4 text-[#C07A3A] dark:text-[#E8AE68]" />
+            <Award className="w-4 h-4 text-[#0C7C98] dark:text-[#22C3E6]" />
             <span>Gương mặt thân quen</span>
           </div>
           <span className="text-[11px] font-semibold text-[#727E8C] dark:text-[#8492A6]">
@@ -154,13 +154,13 @@ export function ForumSidebarWidgets({
               {[1, 2, 3].map((slot) => (
                 <div key={slot} className="flex items-center justify-between gap-2.5">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-6 h-6 rounded-full bg-[#EFEAE0] dark:bg-[#1B2637]" />
+                    <div className="w-6 h-6 rounded-full bg-slate-200 dark:bg-[#1B2637]" />
                     <div className="space-y-1.5">
-                      <div className="h-3 w-24 rounded bg-[#EFEAE0] dark:bg-[#1B2637]" />
-                      <div className="h-2.5 w-20 rounded bg-[#F5F1E8] dark:bg-[#161F2D]" />
+                      <div className="h-3 w-24 rounded bg-slate-200 dark:bg-[#1B2637]" />
+                      <div className="h-2.5 w-20 rounded bg-slate-100 dark:bg-[#161F2D]" />
                     </div>
                   </div>
-                  <div className="h-3 w-14 rounded bg-[#EFEAE0] dark:bg-[#1B2637]" />
+                  <div className="h-3 w-14 rounded bg-slate-200 dark:bg-[#1B2637]" />
                 </div>
               ))}
             </div>
@@ -184,7 +184,7 @@ export function ForumSidebarWidgets({
                         rankIdx === 2 &&
                           'bg-orange-100 text-orange-800 dark:bg-orange-400/20 dark:text-orange-300',
                         rankIdx > 2 &&
-                          'bg-[#F3EFE6] text-[#727E8C] dark:bg-[#1B2637] dark:text-[#8492A6]'
+                          'bg-slate-100 text-[#727E8C] dark:bg-[#1B2637] dark:text-[#8492A6]'
                       )}
                     >
                       {m.rank || i + 1}
@@ -214,7 +214,7 @@ export function ForumSidebarWidgets({
       </div>
 
       {/* Widget 4: Giữ góc tám dễ thương */}
-      <div className="rounded-[20px] border border-[#E7E1D5] dark:border-white/10 bg-white dark:bg-[#131B27] p-5 shadow-[0_2px_8px_-2px_rgba(29,43,58,0.05)]">
+      <div className="rounded-[20px] border border-slate-200 dark:border-white/10 bg-white dark:bg-[#131B27] p-5 shadow-[0_2px_8px_-2px_rgba(29,43,58,0.05)]">
         <div className="flex items-center gap-2 text-sm font-extrabold text-[#1D2B3A] dark:text-[#F2EEE6] mb-3">
           <ShieldCheck className="w-4 h-4 text-[#467841] dark:text-[#7BC474]" />
           <span>Giữ góc tám dễ thương</span>

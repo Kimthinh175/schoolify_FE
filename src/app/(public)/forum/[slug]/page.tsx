@@ -428,11 +428,11 @@ export default function ForumDetailPage() {
     return (
       <div className="min-h-screen bg-white dark:bg-[#0E141D] text-[#1D2B3A] dark:text-[#F2EEE6]">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-5 pt-6 sm:pt-8 pb-16 space-y-6">
-          <div className="h-4 w-48 bg-[#EFEAE0] dark:bg-slate-800 rounded animate-pulse" />
-          <div className="p-6 sm:p-7 rounded-[20px] border border-[#E7E1D5] dark:border-white/10 bg-white dark:bg-[#131B27] space-y-4 animate-pulse">
-            <div className="h-6 w-2/3 bg-[#EFEAE0] dark:bg-slate-800 rounded" />
-            <div className="h-4 w-full bg-[#F5F1E8] dark:bg-slate-800/70 rounded" />
-            <div className="h-4 w-4/5 bg-[#F5F1E8] dark:bg-slate-800/70 rounded" />
+          <div className="h-4 w-48 bg-slate-200 dark:bg-slate-800 rounded animate-pulse" />
+          <div className="p-6 sm:p-7 rounded-[20px] border border-slate-200 dark:border-white/10 bg-white dark:bg-[#131B27] space-y-4 animate-pulse">
+            <div className="h-6 w-2/3 bg-slate-200 dark:bg-slate-800 rounded" />
+            <div className="h-4 w-full bg-slate-100 dark:bg-slate-800/70 rounded" />
+            <div className="h-4 w-4/5 bg-slate-100 dark:bg-slate-800/70 rounded" />
           </div>
         </div>
       </div>
@@ -443,8 +443,8 @@ export default function ForumDetailPage() {
     return (
       <div className="min-h-screen bg-white dark:bg-[#0E141D] text-[#1D2B3A] dark:text-[#F2EEE6] py-16 px-4">
         <div className="max-w-3xl mx-auto text-center">
-          <div className="p-10 rounded-[20px] border border-dashed border-[#D6CEBE] dark:border-white/15 bg-white dark:bg-[#131B27] space-y-3 shadow-[0_2px_8px_-2px_rgba(29,43,58,0.05)]">
-            <HelpCircle className="w-12 h-12 text-[#C07A3A]/50 mx-auto" />
+          <div className="p-10 rounded-[20px] border border-dashed border-slate-300 dark:border-white/15 bg-white dark:bg-[#131B27] space-y-3 shadow-[0_2px_8px_-2px_rgba(29,43,58,0.05)]">
+            <HelpCircle className="w-12 h-12 text-[#00B8DD]/60 mx-auto" />
             <h2 className="text-lg font-extrabold text-[#1D2B3A] dark:text-[#F2EEE6]">
               Không tìm thấy bài thảo luận
             </h2>
@@ -501,8 +501,8 @@ export default function ForumDetailPage() {
                 'relative rounded-[20px] border p-5 sm:p-7 space-y-5 transition-all',
                 'shadow-[0_2px_8px_-2px_rgba(29,43,58,0.05),0_1px_2px_rgba(29,43,58,0.03)] dark:shadow-[0_2px_10px_-2px_rgba(0,0,0,0.35)]',
                 post.isPinned
-                  ? 'bg-gradient-to-b from-[#FCFBF8] to-white dark:from-[#17202E] dark:to-[#131B27] border-[#EBD3B4] dark:border-[#E8AE68]/30'
-                  : 'bg-white dark:bg-[#131B27] border-[#E7E1D5] dark:border-white/10'
+                  ? 'bg-gradient-to-b from-sky-50/45 to-white dark:from-[#17202E] dark:to-[#131B27] border-[#00B8DD]/35 dark:border-[#22C3E6]/30'
+                  : 'bg-white dark:bg-[#131B27] border-slate-200 dark:border-white/10'
               )}
             >
               {/* Huy hiệu thành tựu người đăng bài sở hữu ở góc trên cùng bên trái */}
@@ -522,7 +522,7 @@ export default function ForumDetailPage() {
               )}
 
               {/* Header: Author info & Badges */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-dashed border-[#E7E1D5] dark:border-white/10 pb-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-dashed border-slate-200 dark:border-white/10 pb-4">
                 <div className="flex items-center gap-3 min-w-0">
                   <Avatar src={post.author.avatar} alt={post.author.name} size="md" />
                   <div className="min-w-0">
@@ -575,7 +575,7 @@ export default function ForumDetailPage() {
 
                 <div className="flex items-center gap-1.5 flex-wrap justify-end shrink-0">
                   {post.isPinned && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FBF1E4] dark:bg-[#E8AE68]/15 text-[#C07A3A] dark:text-[#E8AE68] border border-[#EBD3B4] dark:border-[#E8AE68]/30">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60">
                       <Pin className="w-3 h-3 rotate-45" /> Ghim
                     </span>
                   )}
@@ -588,9 +588,9 @@ export default function ForumDetailPage() {
                       topicMeta.pillTone === 'sage' &&
                         'bg-[#EEF5EC] dark:bg-[#7BC474]/15 text-[#467841] dark:text-[#7BC474]',
                       topicMeta.pillTone === 'warm' &&
-                        'bg-[#FBF1E4] dark:bg-[#E8AE68]/15 text-[#C07A3A] dark:text-[#E8AE68]',
+                        'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300',
                       topicMeta.pillTone === 'neutral' &&
-                        'bg-[#F3EFE6] dark:bg-[#1B2637] text-[#475569] dark:text-[#C2CBD6]'
+                        'bg-slate-100 dark:bg-[#1B2637] text-[#475569] dark:text-[#C2CBD6]'
                     )}
                   >
                     {topicMeta.label}
@@ -661,7 +661,7 @@ export default function ForumDetailPage() {
               {/* Nội dung chi tiết (khung giấy kẻ ô khi có công thức KaTeX như bên ngoài) */}
               {containsLatex ? (
                 <div
-                  className="rounded-[14px] border border-[#00A8CC]/25 dark:border-[#22C3E6]/25 bg-[#FCFBF8] dark:bg-[#17202E] px-4 py-3.5 sm:px-5 sm:py-4 text-[13.5px] sm:text-[14.5px] text-[#475569] dark:text-[#C2CBD6] leading-relaxed space-y-3"
+                  className="rounded-[14px] border border-[#00A8CC]/25 dark:border-[#22C3E6]/25 bg-slate-50/50 dark:bg-[#17202E] px-4 py-3.5 sm:px-5 sm:py-4 text-[13.5px] sm:text-[14.5px] text-[#475569] dark:text-[#C2CBD6] leading-relaxed space-y-3"
                   style={{
                     backgroundImage:
                       'linear-gradient(to right, rgba(0,168,204,0.05) 1px, transparent 1px), linear-gradient(to bottom, rgba(0,168,204,0.05) 1px, transparent 1px)',
@@ -701,7 +701,7 @@ export default function ForumDetailPage() {
                           setZoomScale(1);
                         }}
                         title="Bấm vào để phóng to xem toàn màn hình"
-                        className="group relative rounded-[16px] overflow-hidden border border-[#E7E1D5] dark:border-white/10 bg-[#FCFBF8] dark:bg-[#17202E] shadow-2xs hover:shadow-md hover:border-[#00A8CC]/60 transition-all cursor-zoom-in flex items-center justify-center p-1.5 sm:p-2.5"
+                        className="group relative rounded-[16px] overflow-hidden border border-slate-200 dark:border-white/10 bg-slate-50/60 dark:bg-[#17202E] shadow-2xs hover:shadow-md hover:border-[#00A8CC]/60 transition-all cursor-zoom-in flex items-center justify-center p-1.5 sm:p-2.5"
                       >
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
@@ -728,11 +728,11 @@ export default function ForumDetailPage() {
 
               {/* Ghi chú cá nhân riêng tư — CHỈ tài khoản đã lưu bài & tạo ghi chú mới nhìn thấy */}
               {Boolean(loggedInUserId && isBookmarked && bookmarkNote) && (
-                <div className="flex items-start justify-between gap-3 rounded-[11px] bg-[#FBF1E4] dark:bg-[#E8AE68]/12 border border-[#EBD3B4] dark:border-[#E8AE68]/30 border-l-[3px] border-l-[#C07A3A] dark:border-l-[#E8AE68] px-3.5 py-2.5 text-xs sm:text-[13px] text-[#475569] dark:text-[#C2CBD6]">
+                <div className="flex items-start justify-between gap-3 rounded-[11px] bg-sky-50/80 dark:bg-[#00B8DD]/12 border border-[#00B8DD]/25 dark:border-[#22C3E6]/30 border-l-[3px] border-l-[#00B8DD] dark:border-l-[#22C3E6] px-3.5 py-2.5 text-xs sm:text-[13px] text-[#475569] dark:text-[#C2CBD6]">
                   <div className="flex items-start gap-2.5 min-w-0">
-                    <StickyNote className="w-4 h-4 text-[#C07A3A] dark:text-[#E8AE68] shrink-0 mt-0.5" />
+                    <StickyNote className="w-4 h-4 text-[#0C7C98] dark:text-[#67E0FA] shrink-0 mt-0.5" />
                     <div className="min-w-0">
-                      <strong className="text-[#C07A3A] dark:text-[#E8AE68]">
+                      <strong className="text-[#0C7C98] dark:text-[#67E0FA]">
                         Ghi chú riêng của bạn:{' '}
                       </strong>
                       <span className="break-words">{bookmarkNote}</span>
@@ -741,7 +741,7 @@ export default function ForumDetailPage() {
                   <button
                     type="button"
                     onClick={handleOpenNoteModal}
-                    className="shrink-0 text-xs font-bold text-[#C07A3A] dark:text-[#E8AE68] hover:underline cursor-pointer"
+                    className="shrink-0 text-xs font-bold text-[#0C7C98] dark:text-[#67E0FA] hover:underline cursor-pointer"
                   >
                     Sửa
                   </button>
@@ -769,7 +769,7 @@ export default function ForumDetailPage() {
                       <Link
                         key={idx}
                         href={`/forum?tag=${encodeURIComponent(cleanTag)}`}
-                        className="px-2.5 py-0.5 rounded-lg text-[11.5px] font-semibold bg-[#F3EFE6] dark:bg-[#1B2637] text-[#727E8C] dark:text-[#94A3B8] hover:bg-[#00A8CC]/10 hover:text-[#0C7C98] dark:hover:text-[#67E0FA] transition-colors"
+                        className="px-2.5 py-0.5 rounded-lg text-[11.5px] font-semibold bg-slate-100 dark:bg-[#1B2637] text-[#727E8C] dark:text-[#94A3B8] hover:bg-[#00A8CC]/10 hover:text-[#0C7C98] dark:hover:text-[#67E0FA] transition-colors"
                       >
                         #{cleanTag}
                       </Link>
@@ -777,7 +777,7 @@ export default function ForumDetailPage() {
                   })}
                 </div>
 
-                <div className="flex items-center justify-between gap-2 pt-3.5 border-t border-dashed border-[#E7E1D5] dark:border-white/10">
+                <div className="flex items-center justify-between gap-2 pt-3.5 border-t border-dashed border-slate-200 dark:border-white/10">
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
@@ -786,7 +786,7 @@ export default function ForumDetailPage() {
                         'inline-flex items-center gap-1.5 h-[34px] px-3.5 rounded-[10px] border text-[12.5px] font-bold transition-all cursor-pointer',
                         hasLikedPost
                           ? 'bg-[#FDF0F0] dark:bg-[#F28B8B]/15 text-[#C85A5A] dark:text-[#F28B8B] border-[#C85A5A]/25'
-                          : 'bg-[#F3EFE6] dark:bg-[#1B2637] border-transparent text-[#475569] dark:text-[#C2CBD6] hover:bg-[#00A8CC]/10 hover:text-[#0C7C98] dark:hover:text-[#67E0FA]'
+                          : 'bg-slate-100 dark:bg-[#1B2637] border-transparent text-[#475569] dark:text-[#C2CBD6] hover:bg-[#00A8CC]/10 hover:text-[#0C7C98] dark:hover:text-[#67E0FA]'
                       )}
                     >
                       <Heart className={cn('w-3.5 h-3.5', hasLikedPost && 'fill-current')} />
@@ -795,7 +795,7 @@ export default function ForumDetailPage() {
 
                     <a
                       href="#forum-comments-section"
-                      className="inline-flex items-center gap-1.5 h-[34px] px-3.5 rounded-[10px] bg-[#F3EFE6] dark:bg-[#1B2637] text-[#475569] dark:text-[#C2CBD6] hover:bg-[#00A8CC]/10 hover:text-[#0C7C98] dark:hover:text-[#67E0FA] text-[12.5px] font-bold transition-colors"
+                      className="inline-flex items-center gap-1.5 h-[34px] px-3.5 rounded-[10px] bg-slate-100 dark:bg-[#1B2637] text-[#475569] dark:text-[#C2CBD6] hover:bg-[#00A8CC]/10 hover:text-[#0C7C98] dark:hover:text-[#67E0FA] text-[12.5px] font-bold transition-colors"
                     >
                       <MessageSquare className="w-3.5 h-3.5" />
                       <span className="tabular-nums">{post.repliesCount || 0} bình luận</span>
@@ -808,8 +808,8 @@ export default function ForumDetailPage() {
                     className={cn(
                       'inline-flex items-center gap-1.5 h-[34px] px-3.5 rounded-[10px] border text-[12.5px] font-bold transition-all cursor-pointer',
                       isBookmarked
-                        ? 'bg-[#FBF1E4] dark:bg-[#E8AE68]/15 text-[#C07A3A] dark:text-[#E8AE68] border-[#EBD3B4] dark:border-[#E8AE68]/30'
-                        : 'bg-[#F3EFE6] dark:bg-[#1B2637] border-transparent text-[#475569] dark:text-[#C2CBD6] hover:bg-[#FBF1E4] hover:text-[#C07A3A] dark:hover:bg-[#E8AE68]/15 dark:hover:text-[#E8AE68]'
+                        ? 'bg-sky-50 dark:bg-[#00B8DD]/15 text-[#0C7C98] dark:text-[#67E0FA] border-[#00B8DD]/30 dark:border-[#22C3E6]/30'
+                        : 'bg-slate-100 dark:bg-[#1B2637] border-transparent text-[#475569] dark:text-[#C2CBD6] hover:bg-sky-50 hover:text-[#0C7C98] dark:hover:bg-[#00B8DD]/15 dark:hover:text-[#67E0FA]'
                     )}
                   >
                     <Bookmark className={cn('w-3.5 h-3.5', isBookmarked && 'fill-current')} />

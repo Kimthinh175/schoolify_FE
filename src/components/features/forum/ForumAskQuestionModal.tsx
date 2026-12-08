@@ -1021,7 +1021,7 @@ export function ForumAskQuestionModal({
       isOpen={isOpen}
       onClose={onClose}
       maxWidth="2xl"
-      className="bg-white dark:bg-[#131B27] border-[#E7E1D5] dark:border-slate-800 rounded-3xl"
+      className="bg-white dark:bg-[#131B27] border-slate-200 dark:border-slate-800 rounded-3xl"
       title={
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-xl bg-[#00A8CC]/12 text-[#0C7C98] dark:text-[#22C3E6] flex items-center justify-center">
@@ -1061,7 +1061,7 @@ export function ForumAskQuestionModal({
             maxLength={200}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="w-full px-3.5 py-2.5 rounded-xl border border-[#E7E1D5] dark:border-slate-700/80 bg-[#FCFBF8] dark:bg-[#17202E] text-[#1D2B3A] dark:text-[#F2EEE6] text-sm font-semibold focus:outline-none focus:border-[#00A8CC] focus:ring-2 focus:ring-[#00A8CC]/20 transition-all"
+            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-[#17202E] text-[#1D2B3A] dark:text-[#F2EEE6] text-sm font-semibold focus:outline-none focus:border-[#00A8CC] focus:ring-2 focus:ring-[#00A8CC]/20 transition-all"
           />
         </div>
 
@@ -1090,7 +1090,7 @@ export function ForumAskQuestionModal({
                   if (subject === 'Chuyện chung') setSubject('Toán Học');
                 }
               }}
-              className="w-full h-10 px-3 rounded-xl border border-[#E7E1D5] dark:border-slate-700/80 bg-[#FCFBF8] dark:bg-[#17202E] text-[#1D2B3A] dark:text-[#F2EEE6] text-[13px] font-semibold focus:outline-none focus:border-[#00A8CC] focus:ring-2 focus:ring-[#00A8CC]/20 cursor-pointer transition-all"
+              className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-[#17202E] text-[#1D2B3A] dark:text-[#F2EEE6] text-[13px] font-semibold focus:outline-none focus:border-[#00A8CC] focus:ring-2 focus:ring-[#00A8CC]/20 cursor-pointer transition-all"
             >
               {FORUM_TOPICS.map((t) => (
                 <option key={t.key} value={t.key}>
@@ -1113,7 +1113,7 @@ export function ForumAskQuestionModal({
                   id="forum-post-subject"
                   value={subject}
                   onChange={(e) => setSubject(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl border border-[#E7E1D5] dark:border-slate-700/80 bg-[#FCFBF8] dark:bg-[#17202E] text-[#1D2B3A] dark:text-[#F2EEE6] text-[13px] font-semibold focus:outline-none focus:border-[#00A8CC] focus:ring-2 focus:ring-[#00A8CC]/20 cursor-pointer transition-all"
+                  className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-[#17202E] text-[#1D2B3A] dark:text-[#F2EEE6] text-[13px] font-semibold focus:outline-none focus:border-[#00A8CC] focus:ring-2 focus:ring-[#00A8CC]/20 cursor-pointer transition-all"
                 >
                   {SUBJECT_OPTIONS.map((s) => (
                     <option key={s} value={s}>
@@ -1134,7 +1134,7 @@ export function ForumAskQuestionModal({
                   id="forum-post-grade"
                   value={grade}
                   onChange={(e) => setGrade(Number(e.target.value))}
-                  className="w-full h-10 px-3 rounded-xl border border-[#E7E1D5] dark:border-slate-700/80 bg-[#FCFBF8] dark:bg-[#17202E] text-[#1D2B3A] dark:text-[#F2EEE6] text-[13px] font-semibold focus:outline-none focus:border-[#00A8CC] focus:ring-2 focus:ring-[#00A8CC]/20 cursor-pointer transition-all"
+                  className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-[#17202E] text-[#1D2B3A] dark:text-[#F2EEE6] text-[13px] font-semibold focus:outline-none focus:border-[#00A8CC] focus:ring-2 focus:ring-[#00A8CC]/20 cursor-pointer transition-all"
                 >
                   {GRADE_OPTIONS.map((g) => (
                     <option key={g} value={g}>
@@ -1163,7 +1163,7 @@ export function ForumAskQuestionModal({
 
           <div
             onClick={() => tagInputRef.current?.focus()}
-            className="flex flex-wrap items-center gap-1.5 px-2.5 py-2 min-h-[44px] rounded-xl border border-[#E7E1D5] dark:border-slate-700/80 bg-[#FCFBF8] dark:bg-[#17202E] focus-within:border-[#00A8CC] focus-within:ring-2 focus-within:ring-[#00A8CC]/20 transition-all cursor-text"
+            className="flex flex-wrap items-center gap-1.5 px-2.5 py-2 min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-[#17202E] focus-within:border-[#00A8CC] focus-within:ring-2 focus-within:ring-[#00A8CC]/20 transition-all cursor-text"
           >
             {tags.map((tag) => (
               <span
@@ -1233,7 +1233,7 @@ export function ForumAskQuestionModal({
                     'px-2 py-0.5 rounded-md text-[11px] font-semibold border border-dashed transition-colors cursor-pointer',
                     alreadyAdded
                       ? 'border-[#00A8CC]/30 bg-[#00A8CC]/10 text-[#0C7C98] dark:text-[#67E0FA] opacity-60 cursor-default'
-                      : 'border-[#D6CEBE] dark:border-slate-700 bg-white dark:bg-[#131B27] text-[#727E8C] dark:text-slate-400 hover:border-[#00A8CC] hover:text-[#0C7C98] dark:hover:text-[#67E0FA]'
+                      : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-[#131B27] text-[#727E8C] dark:text-slate-400 hover:border-[#00A8CC] hover:text-[#0C7C98] dark:hover:text-[#67E0FA]'
                   )}
                 >
                   + #{sug}
@@ -1269,7 +1269,7 @@ export function ForumAskQuestionModal({
                   'inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border text-xs font-bold transition-all cursor-pointer',
                   showKatexBar
                     ? 'border-[#00A8CC]/35 bg-[#00A8CC]/12 text-[#0C7C98] dark:text-[#67E0FA]'
-                    : 'border-[#E7E1D5] dark:border-slate-700 bg-white dark:bg-[#17202E] text-[#475569] dark:text-slate-300 hover:border-[#00A8CC]/45 hover:text-[#0C7C98]'
+                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-[#17202E] text-[#475569] dark:text-slate-300 hover:border-[#00A8CC]/45 hover:text-[#0C7C98]'
                 )}
               >
                 <Sigma className="w-3.5 h-3.5" />
@@ -1279,7 +1279,7 @@ export function ForumAskQuestionModal({
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-[#E7E1D5] dark:border-slate-700 bg-white dark:bg-[#17202E] text-[#475569] dark:text-slate-300 hover:border-[#00A8CC]/45 hover:text-[#0C7C98] dark:hover:text-[#67E0FA] text-xs font-bold transition-all cursor-pointer"
+                className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#17202E] text-[#475569] dark:text-slate-300 hover:border-[#00A8CC]/45 hover:text-[#0C7C98] dark:hover:text-[#67E0FA] text-xs font-bold transition-all cursor-pointer"
               >
                 <ImageIcon className="w-3.5 h-3.5" />
                 <span>Đính ảnh</span>
@@ -1359,7 +1359,7 @@ export function ForumAskQuestionModal({
               {images.map((img) => (
                 <div
                   key={img.id}
-                  className="relative w-24 h-18 rounded-xl overflow-hidden border border-[#E7E1D5] dark:border-slate-700 bg-[#F3EFE6] dark:bg-slate-900 shrink-0"
+                  className="relative w-24 h-18 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-900 shrink-0"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
@@ -1382,12 +1382,12 @@ export function ForumAskQuestionModal({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#E7E1D5] dark:border-slate-800">
+        <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-200 dark:border-slate-800">
           <Button
             type="button"
             variant="outline"
             onClick={onClose}
-            className="rounded-xl border-[#D6CEBE] dark:border-slate-700 text-xs font-bold"
+            className="rounded-xl border-slate-300 dark:border-slate-700 text-xs font-bold"
           >
             Hủy
           </Button>

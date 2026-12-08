@@ -1154,7 +1154,7 @@ export function ForumCommentSection({
   return (
     <div className={cn('space-y-8', className)}>
       {/* ── TIÊU ĐỀ KHU VỰC THẢO LUẬN ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E7E1D5] dark:border-white/10 pb-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 dark:border-white/10 pb-4">
         <div className="flex items-center gap-2.5">
           <div className="w-9 h-9 rounded-xl bg-[#00A8CC]/10 dark:bg-[#22C3E6]/15 text-[#0C7C98] dark:text-[#67E0FA] flex items-center justify-center font-bold">
             <MessageSquare className="w-5 h-5" />
@@ -1193,7 +1193,7 @@ export function ForumCommentSection({
           </div>
         </Card>
       ) : !isLoggedIn ? (
-        <Card className="p-5 sm:p-6 rounded-[20px] border border-[#E7E1D5] dark:border-white/10 bg-white dark:bg-[#131B27] shadow-[0_2px_8px_-2px_rgba(29,43,58,0.05)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <Card className="p-5 sm:p-6 rounded-[20px] border border-slate-200 dark:border-white/10 bg-white dark:bg-[#131B27] shadow-[0_2px_8px_-2px_rgba(29,43,58,0.05)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
             <div className="w-10 h-10 rounded-xl bg-[#00A8CC]/10 dark:bg-[#22C3E6]/15 text-[#0C7C98] dark:text-[#67E0FA] flex items-center justify-center shrink-0">
               <LogIn className="w-5 h-5" />
@@ -1216,8 +1216,8 @@ export function ForumCommentSection({
           </Link>
         </Card>
       ) : (
-        <Card className="p-4 sm:p-5 rounded-[20px] border border-[#E7E1D5] dark:border-white/10 bg-white dark:bg-[#131B27] shadow-[0_2px_8px_-2px_rgba(29,43,58,0.05)] space-y-4">
-        <div className="flex items-center justify-between gap-3 border-b border-dashed border-[#E7E1D5] dark:border-white/10 pb-3">
+        <Card className="p-4 sm:p-5 rounded-[20px] border border-slate-200 dark:border-white/10 bg-white dark:bg-[#131B27] shadow-[0_2px_8px_-2px_rgba(29,43,58,0.05)] space-y-4">
+        <div className="flex items-center justify-between gap-3 border-b border-dashed border-slate-200 dark:border-white/10 pb-3">
           <div className="flex items-center gap-2">
             <Edit3 className="w-4 h-4 text-[#0C7C98] dark:text-[#67E0FA]" />
             <h4 className="text-xs sm:text-sm font-extrabold text-[#1D2B3A] dark:text-[#F2EEE6]">
@@ -1226,7 +1226,7 @@ export function ForumCommentSection({
           </div>
 
           {/* Tab Soạn thảo / Xem trước KaTeX */}
-          <div className="flex items-center gap-1 bg-[#F3EFE6] dark:bg-[#1B2637] p-0.5 rounded-lg text-xs">
+          <div className="flex items-center gap-1 bg-slate-100 dark:bg-[#1B2637] p-0.5 rounded-lg text-xs">
             <button
               type="button"
               onClick={() => setActiveTab('write')}
@@ -1257,7 +1257,7 @@ export function ForumCommentSection({
         {/* Thanh phím tắt chèn nhanh công thức Toán KaTeX */}
         <div className="flex flex-wrap items-center gap-1.5 pt-1">
           <span className="text-[11px] font-bold text-[#727E8C] dark:text-[#8492A6] mr-1 flex items-center gap-1">
-            <Sparkles className="w-3 h-3 text-[#C07A3A] dark:text-[#E8AE68]" /> Chèn nhanh:
+            <Sparkles className="w-3 h-3 text-[#0C7C98] dark:text-[#67E0FA]" /> Chèn nhanh:
           </span>
           {QUICK_MATH_SNIPPETS.map((snip, i) => (
             <button
@@ -1265,7 +1265,7 @@ export function ForumCommentSection({
               type="button"
               title={snip.desc}
               onClick={() => handleInsertSnippet(snip.insert)}
-              className="px-2 py-0.5 rounded-md text-[11px] font-mono font-bold bg-[#F3EFE6] dark:bg-[#1B2637] text-[#475569] dark:text-[#C2CBD6] hover:bg-[#00A8CC]/10 hover:text-[#0C7C98] dark:hover:text-[#67E0FA] border border-[#E7E1D5] dark:border-white/10 transition-colors cursor-pointer"
+              className="px-2 py-0.5 rounded-md text-[11px] font-mono font-bold bg-slate-100 dark:bg-[#1B2637] text-[#475569] dark:text-[#C2CBD6] hover:bg-[#00A8CC]/10 hover:text-[#0C7C98] dark:hover:text-[#67E0FA] border border-slate-200 dark:border-white/10 transition-colors cursor-pointer"
             >
               {snip.label}
             </button>
@@ -1285,11 +1285,11 @@ export function ForumCommentSection({
                   if (commentError) setCommentError(null);
                 }}
                 placeholder="Nhập lời giải chi tiết của bạn tại đây... Dùng $...$ cho công thức toán inline hoặc $$...$$ cho khối công thức riêng..."
-                className="w-full p-3.5 rounded-[13px] border border-[#E7E1D5] dark:border-white/12 bg-slate-50/60 dark:bg-[#0E141D] text-xs sm:text-sm text-[#1D2B3A] dark:text-[#F2EEE6] placeholder:text-[#727E8C] focus:outline-none focus:border-[#00A8CC] focus:ring-2 focus:ring-[#00A8CC]/25 transition-all font-sans leading-relaxed"
+                className="w-full p-3.5 rounded-[13px] border border-slate-200 dark:border-white/12 bg-slate-50/60 dark:bg-[#0E141D] text-xs sm:text-sm text-[#1D2B3A] dark:text-[#F2EEE6] placeholder:text-[#727E8C] focus:outline-none focus:border-[#00A8CC] focus:ring-2 focus:ring-[#00A8CC]/25 transition-all font-sans leading-relaxed"
               />
             </div>
           ) : (
-            <div className="p-4 rounded-[13px] border border-[#E7E1D5] dark:border-white/12 bg-slate-50/60 dark:bg-[#0E141D] min-h-[100px] text-xs sm:text-sm leading-relaxed">
+            <div className="p-4 rounded-[13px] border border-slate-200 dark:border-white/12 bg-slate-50/60 dark:bg-[#0E141D] min-h-[100px] text-xs sm:text-sm leading-relaxed">
               {content.trim() ? (
                 <MathRenderer text={content} />
               ) : (
@@ -1387,8 +1387,8 @@ export function ForumCommentSection({
       {/* ── DANH SÁCH LỜI GIẢI PHÂN CẤP 2 CẤP & KHUNG NỔI BẬT LỜI GIẢI ĐƯỢC CÔNG NHẬN (#10B981) ── */}
       <div className="space-y-5">
         {sortedComments.length === 0 ? (
-          <div className="p-8 text-center rounded-[20px] border border-dashed border-[#D6CEBE] dark:border-white/15 bg-white dark:bg-[#131B27]">
-            <HelpCircle className="w-8 h-8 text-[#C07A3A]/50 mx-auto mb-2" />
+          <div className="p-8 text-center rounded-[20px] border border-dashed border-slate-300 dark:border-white/15 bg-white dark:bg-[#131B27]">
+            <HelpCircle className="w-8 h-8 text-[#00B8DD]/60 mx-auto mb-2" />
             <p className="text-xs text-[#727E8C] dark:text-[#8492A6] font-medium">
               Chưa có lời giải nào. Hãy là người đầu tiên chia sẻ đáp án chuẩn cho bài tập này!
             </p>
@@ -1413,7 +1413,7 @@ export function ForumCommentSection({
                 <Card
                   id={domId}
                   className={cn(
-                    'p-5 sm:p-6 rounded-[20px] transition-all relative border border-[#E7E1D5] dark:border-white/10 bg-white dark:bg-[#131B27] hover:border-[#D6CEBE] dark:hover:border-white/20 shadow-[0_2px_8px_-2px_rgba(29,43,58,0.05)]',
+                    'p-5 sm:p-6 rounded-[20px] transition-all relative border border-slate-200 dark:border-white/10 bg-white dark:bg-[#131B27] hover:border-slate-300 dark:hover:border-white/20 shadow-[0_2px_8px_-2px_rgba(29,43,58,0.05)]',
                     isHighlighted &&
                       'ring-4 ring-[#00A8CC] border-[#00A8CC] shadow-xl animate-pulse scale-[1.005]'
                   )}
@@ -1552,7 +1552,7 @@ export function ForumCommentSection({
                   )}
 
                   {/* Footer tương tác: Nút Hữu ích (Like), Số bình luận & Lượt xem */}
-                  <div className="flex items-center justify-between gap-3 pt-4 border-t border-dashed border-[#E7E1D5] dark:border-white/10 mt-4">
+                  <div className="flex items-center justify-between gap-3 pt-4 border-t border-dashed border-slate-200 dark:border-white/10 mt-4">
                     <div className="flex flex-wrap items-center gap-2">
                       {/* Nút Hữu ích (Like/ThumbsUp) với bộ đếm */}
                       <button
@@ -1562,7 +1562,7 @@ export function ForumCommentSection({
                           'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] text-xs font-bold transition-all cursor-pointer border',
                           rootCmt.isLiked
                             ? 'bg-[#00A8CC] text-white border-[#00A8CC] shadow-sm'
-                            : 'bg-[#F3EFE6] dark:bg-[#1B2637] text-[#475569] dark:text-[#C2CBD6] border-transparent hover:bg-[#00A8CC]/10 hover:text-[#0C7C98] dark:hover:text-[#67E0FA]'
+                            : 'bg-slate-100 dark:bg-[#1B2637] text-[#475569] dark:text-[#C2CBD6] border-transparent hover:bg-[#00A8CC]/10 hover:text-[#0C7C98] dark:hover:text-[#67E0FA]'
                         )}
                       >
                         <ThumbsUp className="w-3.5 h-3.5" />
@@ -1570,7 +1570,7 @@ export function ForumCommentSection({
                       </button>
 
                       {/* Số lượng bình luận phản hồi */}
-                      <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[10px] text-xs font-semibold text-[#727E8C] dark:text-[#8492A6] bg-[#F3EFE6] dark:bg-[#1B2637]">
+                      <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[10px] text-xs font-semibold text-[#727E8C] dark:text-[#8492A6] bg-slate-100 dark:bg-[#1B2637]">
                         <MessageSquare className="w-3.5 h-3.5" />
                         <span>{rootCmt.replies?.length || 0} bình luận</span>
                       </div>
@@ -1584,7 +1584,7 @@ export function ForumCommentSection({
                               replyingToId === rootCmt.id ? null : rootCmt.id
                             )
                           }
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] text-xs font-semibold text-[#475569] dark:text-[#C2CBD6] hover:bg-[#F3EFE6] dark:hover:bg-[#1B2637] hover:text-[#0C7C98] transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] text-xs font-semibold text-[#475569] dark:text-[#C2CBD6] hover:bg-slate-100 dark:hover:bg-[#1B2637] hover:text-[#0C7C98] transition-colors cursor-pointer"
                         >
                           <CornerDownRight className="w-3.5 h-3.5" />
                           <span>Trả lời</span>
@@ -1596,7 +1596,7 @@ export function ForumCommentSection({
 
                 {/* ── FORM TRẢ LỜI LỒNG CẤP 2 (KHI BẤM NÚT TRẢ LỜI) ── */}
                 {replyingToId === rootCmt.id && (
-                  <Card className="ml-2.5 sm:ml-10 p-3 sm:p-4 rounded-[16px] border border-[#00A8CC]/35 bg-[#FCFBF8] dark:bg-[#17202E] space-y-3 shadow-xs max-w-full overflow-hidden">
+                  <Card className="ml-2.5 sm:ml-10 p-3 sm:p-4 rounded-[16px] border border-[#00A8CC]/35 bg-slate-50/70 dark:bg-[#17202E] space-y-3 shadow-xs max-w-full overflow-hidden">
                     <div className="flex items-center justify-between gap-2 border-b border-slate-200/60 dark:border-slate-700/60 pb-2">
                       <span className="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
                         <CornerDownRight className="w-3.5 h-3.5 text-[#007D99] dark:text-[#00B8DD]" />
@@ -1718,7 +1718,7 @@ export function ForumCommentSection({
                           id={replyDomId}
                           key={reply.id}
                           className={cn(
-                            'p-3.5 sm:p-4 rounded-[16px] border border-[#E7E1D5] dark:border-white/10 bg-[#FCFBF8] dark:bg-[#17202E] space-y-2 hover:border-[#D6CEBE] dark:hover:border-white/20 transition-all relative',
+                            'p-3.5 sm:p-4 rounded-[16px] border border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-[#17202E] space-y-2 hover:border-slate-300 dark:hover:border-white/20 transition-all relative',
                             isReplyHighlighted &&
                               'ring-4 ring-[#00A8CC] border-[#00A8CC] shadow-xl animate-pulse scale-[1.005]'
                           )}
