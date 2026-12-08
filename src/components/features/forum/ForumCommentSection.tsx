@@ -1284,7 +1284,7 @@ export function ForumCommentSection({
                   setContent(e.target.value);
                   if (commentError) setCommentError(null);
                 }}
-                placeholder="Nhập lời giải chi tiết của bạn tại đây... Dùng $...$ cho công thức toán inline hoặc $$...$$ cho khối công thức riêng..."
+                placeholder="Viết bình luận..."
                 className="w-full p-3.5 rounded-[13px] border border-slate-200 dark:border-white/12 bg-slate-50/60 dark:bg-[#0E141D] text-xs sm:text-sm text-[#1D2B3A] dark:text-[#F2EEE6] placeholder:text-[#727E8C] focus:outline-none focus:border-[#00A8CC] focus:ring-2 focus:ring-[#00A8CC]/25 transition-all font-sans leading-relaxed"
               />
             </div>
