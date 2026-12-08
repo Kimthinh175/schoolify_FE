@@ -5,7 +5,7 @@ import { HOMEPAGE_FINAL_HTML } from '@/components/features/home/homepage-final-h
 import { HomePageSkeletonOverlay } from '@/components/skeletons/home-skeleton';
 import { formatVietnameseDate, newsService } from '@/services/news.service';
 import { MOCK_NEWS_ARTICLES, MOCK_NEWS_CATEGORIES } from '@/services/mock/news-data';
-import type { NewsArticle, NewsCategory } from '@/types';
+import type { NewsArticle } from '@/types';
 
 const DESKTOP_CSS_HREF = '/homepage/styles.css?v=20261209_desktop_v35';
 const MOBILE_CSS_HREF = '/homepage/mobile.css?v=20261209_mobile_v14';
@@ -98,15 +98,29 @@ export default function HomePage() {
       '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>';
 
     let currentArticles: NewsArticle[] = [];
-    let currentCategories: NewsCategory[] = [];
-    let activeCatId = 'ALL';
+
+    // Đưa nút "Xem tất cả tin tức →" lên vị trí thanh bộ lọc ở góc phải header (bỏ bộ lọc tab)
+    const headActionsHtml = `<a href="/news" class="news-more-link">Xem tất cả tin tức ${ARROW_SVG}</a>`;
+    if (filtersWrap) {
+      const actionHost = document.createElement('div');
+      actionHost.className = 'news-head-action';
+      actionHost.innerHTML = headActionsHtml;
+      filtersWrap.replaceWith(actionHost);
+    } else if (!newsSection.querySelector('.news-head-action')) {
+      const headEl = newsSection.querySelector('.news-head');
+      if (headEl) {
+        const actionHost = document.createElement('div');
+        actionHost.className = 'news-head-action';
+        actionHost.innerHTML = headActionsHtml;
+        headEl.appendChild(actionHost);
+      }
+    }
+
+    // Gỡ nút ở phía dưới lưới nếu còn sót lại
+    newsSection.querySelector('.news-more-wrap')?.remove();
 
     const renderCards = () => {
-      const filtered =
-        activeCatId === 'ALL'
-          ? currentArticles
-          : currentArticles.filter((a) => a.category_id === activeCatId);
-      const visible = filtered.slice(0, 3);
+      const visible = currentArticles.slice(0, 3);
 
       newsGrid.innerHTML = visible
         .map((article) => {
@@ -159,43 +173,12 @@ export default function HomePage() {
         .join('');
     };
 
-    const renderFilters = () => {
-      if (!filtersWrap) return;
-      const topCats = currentCategories.slice(0, 3);
-      filtersWrap.innerHTML = [
-        `<button type="button" class="news-filter-btn ${activeCatId === 'ALL' ? 'is-active' : ''}" data-cat-id="ALL">Tất cả</button>`,
-        ...topCats.map(
-          (c) =>
-            `<button type="button" class="news-filter-btn ${activeCatId === c.id ? 'is-active' : ''}" data-cat-id="${escapeHtml(c.id)}">${escapeHtml(c.name)}</button>`
-        ),
-      ].join('');
-
-      filtersWrap.querySelectorAll<HTMLButtonElement>('.news-filter-btn').forEach((btn) => {
-        btn.onclick = () => {
-          activeCatId = btn.dataset.catId || 'ALL';
-          filtersWrap.querySelectorAll('.news-filter-btn').forEach((b) => b.classList.remove('is-active'));
-          btn.classList.add('is-active');
-          renderCards();
-        };
-      });
-    };
-
-    // Thêm nút "Xem tất cả tin tức →" phía dưới lưới tin tức (nếu chưa có)
-    if (!newsSection.querySelector('.news-more-wrap')) {
-      const moreWrap = document.createElement('div');
-      moreWrap.className = 'news-more-wrap';
-      moreWrap.innerHTML = `<a href="/news" class="news-more-link">Xem tất cả tin tức ${ARROW_SVG}</a>`;
-      newsGrid.insertAdjacentElement('afterend', moreWrap);
-    }
-
     // 1. Render ngay lập tức bằng fallback giống /news để không bị nháy box cũ
     const fallbackCatMap = new Map(MOCK_NEWS_CATEGORIES.map((c) => [c.id, c]));
-    currentCategories = MOCK_NEWS_CATEGORIES;
     currentArticles = MOCK_NEWS_ARTICLES.map((a) => ({
       ...a,
       category: a.category || fallbackCatMap.get(a.category_id),
     }));
-    renderFilters();
     renderCards();
 
     // 2. Đồng bộ bài viết thật từ CMS API (nếu có)
@@ -204,24 +187,15 @@ export default function HomePage() {
       newsService.getArticles({ onlyPublic: true }),
     ])
       .then(([cats, arts]) => {
-        if (!mounted) return;
-        let updated = false;
-        if (cats.length > 0) {
-          currentCategories = cats;
-          updated = true;
-        }
-        if (arts.length > 0) {
-          const catMap = new Map(currentCategories.map((c) => [c.id, c]));
-          currentArticles = arts.map((a) => ({
-            ...a,
-            category: a.category || catMap.get(a.category_id),
-          }));
-          updated = true;
-        }
-        if (updated) {
-          renderFilters();
-          renderCards();
-        }
+        if (!mounted || arts.length === 0) return;
+        const catMap = new Map(
+          (cats.length > 0 ? cats : MOCK_NEWS_CATEGORIES).map((c) => [c.id, c])
+        );
+        currentArticles = arts.map((a) => ({
+          ...a,
+          category: a.category || catMap.get(a.category_id),
+        }));
+        renderCards();
       })
       .catch(() => {});
 
