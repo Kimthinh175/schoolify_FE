@@ -1431,7 +1431,7 @@ export default function AdminAchievementsPage() {
                         Bấm vào để chọn
                       </span>
                     </div>
-                    <div className="grid grid-cols-6 gap-1.5 max-h-52 overflow-y-auto pr-0.5">
+                    <div className="grid grid-cols-6 gap-1.5 max-h-[152px] overflow-y-scroll overscroll-contain p-1 pr-1.5 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-slate-100 dark:[&::-webkit-scrollbar-track]:bg-slate-800 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-300 dark:[&::-webkit-scrollbar-thumb]:bg-slate-600 hover:[&::-webkit-scrollbar-thumb]:bg-[#00B8DD]">
                       {ACHIEVEMENT_ICON_PRESETS.map((preset) => {
                         const isSelected = (editingItem.icon || '').trim() === preset.icon;
                         return (
