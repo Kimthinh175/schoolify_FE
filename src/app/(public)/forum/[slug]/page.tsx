@@ -12,7 +12,6 @@ import {
   Lock,
   Pin,
   Bookmark,
-  Sparkles,
   Award,
   ChevronRight,
   HelpCircle,
@@ -29,10 +28,12 @@ import {
 } from 'lucide-react';
 import {
   FORUM_TOPIC_MAP,
+  type ForumTopicKey,
   resolveForumPostTopic,
   isGeneralChatSubject,
   postHasLatexFormula,
 } from '@/components/features/forum/forum-topics';
+import { ForumSidebarWidgets } from '@/components/features/forum/ForumSidebarWidgets';
 import { Button } from '@/components/ui/button';
 import { Avatar } from '@/components/ui/avatar';
 import { MathRenderer } from '@/components/ui/math-renderer';
@@ -86,6 +87,11 @@ export default function ForumDetailPage() {
   const [bookmarkNote, setBookmarkNote] = React.useState('');
   const [isNoteModalOpen, setIsNoteModalOpen] = React.useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = React.useState(false);
+  const [isNewPostModalOpen, setIsNewPostModalOpen] = React.useState(false);
+  const [composerPreset, setComposerPreset] = React.useState<{
+    topic: ForumTopicKey;
+    title: string;
+  }>({ topic: 'CHAT', title: '' });
   const [isReportModalOpen, setIsReportModalOpen] = React.useState(false);
   const [clockNow, setClockNow] = React.useState<number>(() => Date.now());
 
@@ -116,6 +122,39 @@ export default function ForumDetailPage() {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
+
+  const hotPosts = React.useMemo(() => {
+    const pool =
+      allPostsList.length > 0
+        ? allPostsList
+        : ((ALL_FORUM_SEED_POSTS as unknown as ForumPost[]) || []);
+    return [...pool]
+      .filter((p) => !p.isHidden)
+      .sort(
+        (a, b) =>
+          (b.repliesCount || 0) * 2 +
+          (b.likesCount || 0) -
+          ((a.repliesCount || 0) * 2 + (a.likesCount || 0))
+      )
+      .slice(0, 4);
+  }, [allPostsList]);
+
+  const handleOpenNewPostModal = React.useCallback(
+    (presetTopic: ForumTopicKey = 'CHAT', presetTitle = '') => {
+      if (!loggedInUserId) {
+        toast.error('Vui lòng đăng nhập tài khoản để viết bài trên Diễn đàn!');
+        router.push(
+          `/login/student?redirect=${encodeURIComponent(
+            `/forum/${encodeURIComponent(decodedSlug)}`
+          )}`
+        );
+        return;
+      }
+      setComposerPreset({ topic: presetTopic, title: presetTitle });
+      setIsNewPostModalOpen(true);
+    },
+    [loggedInUserId, router, decodedSlug]
+  );
 
   // Xác định xem bài viết này có phải là bài viết Top 1 tháng toàn diễn đàn hay không (nhiều Like, Xem & Bình luận nhất -> Thưởng 5 Ngọc)
   const isTopPostOfMonth = React.useMemo(() => {
@@ -794,47 +833,11 @@ export default function ForumDetailPage() {
             </div>
           </div>
 
-          {/* Cozy Right Sidebar (336px — đồng bộ trang ngoài) */}
-          <aside className="space-y-4 lg:sticky lg:top-20">
-            {/* Thông tin hỗ trợ */}
-            <div className="rounded-[20px] border border-[#E7E1D5] dark:border-white/10 bg-white dark:bg-[#131B27] p-5 space-y-3 shadow-[0_2px_8px_-2px_rgba(29,43,58,0.05)]">
-              <div className="flex items-center gap-2 text-[#0C7C98] dark:text-[#67E0FA] font-extrabold text-sm">
-                <Sparkles className="w-4 h-4" />
-                <span>Gợi Ý Viết Lời Giải Hay</span>
-              </div>
-              <ul className="space-y-2.5 text-[12.5px] leading-relaxed text-[#475569] dark:text-[#C2CBD6]">
-                <li className="flex items-start gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#00A8CC] mt-2 shrink-0" />
-                  <span>
-                    Trình bày rõ từng bước biến đổi và nêu phương pháp (cô lập $m$, đạo hàm, bảo toàn).
-                  </span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#00A8CC] mt-2 shrink-0" />
-                  <span>
-                    Gõ công thức Toán đẹp bằng KaTeX: dùng <code className="text-[#0C7C98] dark:text-[#67E0FA] font-bold">$...$</code> hoặc bấm phím tắt chèn nhanh.
-                  </span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#00A8CC] mt-2 shrink-0" />
-                  <span>
-                    Chụp ảnh rõ nét vở giải bài (dung lượng &lt;= 5MB) nếu bạn đã trình bày sẵn ra giấy.
-                  </span>
-                </li>
-              </ul>
-            </div>
-
-            {/* Quy chế thưởng ngọc */}
-            <div className="rounded-[20px] border border-[#EBD3B4] dark:border-[#E8AE68]/30 bg-gradient-to-br from-[#FBF1E4] via-white to-white dark:from-[#E8AE68]/12 dark:via-[#131B27] dark:to-[#131B27] p-5 space-y-2.5 shadow-[0_2px_8px_-2px_rgba(29,43,58,0.05)]">
-              <div className="flex items-center gap-2 text-[#1D2B3A] dark:text-[#F2EEE6] font-extrabold text-sm">
-                <Award className="w-4 h-4 text-[#C07A3A] dark:text-[#E8AE68]" />
-                <span>Quy Chế Thưởng Ngọc Diễn Đàn</span>
-              </div>
-              <p className="text-[12.5px] text-[#475569] dark:text-[#C2CBD6] leading-relaxed">
-                Trong mỗi tháng, bài viết có nhiều lượt thích, xem và bình luận nhất toàn diễn đàn được trao thưởng <strong className="text-[#1D2B3A] dark:text-[#F2EEE6]">+5 Ngọc Tri Thức (💎)</strong> và gắn huy hiệu. Bình luận có nhiều lượt thích và phản hồi nhất trong bài viết đó được trao thưởng <strong className="text-[#1D2B3A] dark:text-[#F2EEE6]">+2 Ngọc Tri Thức (💎)</strong> và gắn huy hiệu!
-              </p>
-            </div>
-          </aside>
+          {/* Cozy Right Sidebar (336px — đồng bộ 4 bảng bên ngoài) */}
+          <ForumSidebarWidgets
+            hotPosts={hotPosts}
+            onQuickCompose={handleOpenNewPostModal}
+          />
         </div>
       </div>
 
@@ -903,6 +906,19 @@ export default function ForumDetailPage() {
           </div>
         </div>
       )}
+
+      {/* Modal Viết bài mới từ widget Bàn trà đầu giờ */}
+      <ForumAskQuestionModal
+        isOpen={Boolean(loggedInUserId) && isNewPostModalOpen}
+        onClose={() => setIsNewPostModalOpen(false)}
+        defaultTopic={composerPreset.topic}
+        defaultTitle={composerPreset.title}
+        onPostCreated={(createdPost) => {
+          router.push(
+            `/forum/${encodeURIComponent(createdPost.slug || createdPost.id)}`
+          );
+        }}
+      />
 
       {/* Modal Chỉnh sửa bài viết */}
       <ForumAskQuestionModal
