@@ -31,6 +31,11 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { ALL_FORUM_SEED_POSTS } from '@/data/forum-seed-posts';
+import {
+  forumService,
+  applyModerationOverrides,
+  type AdminForumReportItem,
+} from '@/services/forum.service';
 
 interface AdminForumPost {
   id: string;
@@ -64,95 +69,217 @@ interface AdminForumReport {
   targetTitleOrSnippet: string;
   reason: string;
   reasonLabel: string;
+  reasonLabels?: string[];
   description?: string;
   evidenceUrls?: string[];
   status: 'PENDING' | 'RESOLVED' | 'REJECTED';
   moderationAction?: string;
   adminNote?: string;
   createdAt: string;
+  reportCount?: number;
+  reportIds?: string[];
+  reporters?: Array<{ id: string; name: string; role: string }>;
 }
-
-const DEFAULT_REPORTS: AdminForumReport[] = [
-  {
-    id: 'rep-seed-01',
-    reporterId: 'std-002',
-    reporterName: 'Trần Thị Mai',
-    reporterRole: 'Học sinh',
-    targetType: 'POST',
-    targetId: 'toan-11-tim-so-nghiem-phuong-trinh-luong-giac-tren-doan',
-    targetTitleOrSnippet: 'Tìm số nghiệm phương trình lượng giác trên đoạn [0; 2pi]',
-    reason: 'SPAM',
-    reasonLabel: 'Spam / Quảng cáo',
-    description: 'Chủ đề có chèn liên kết nhóm kéo cờ bạc, không phục vụ mục đích học bài.',
-    status: 'PENDING',
-    createdAt: '15 phút trước',
-  },
-  {
-    id: 'rep-seed-02',
-    reporterId: 'tch-001',
-    reporterName: 'Thầy Lê Hoàng Nam',
-    reporterRole: 'Giáo viên',
-    targetType: 'COMMENT',
-    targetId: 'cmt-spam-09',
-    targetTitleOrSnippet: 'Cách giải này hoàn toàn sai bản chất, bạn giải vớ vẩn quá...',
-    reason: 'OFFENSIVE_LANGUAGE',
-    reasonLabel: 'Ngôn từ thiếu chuẩn mực',
-    description: 'Bình luận mang tính thóa mạ bạn học, công kích cá nhân.',
-    status: 'PENDING',
-    createdAt: '45 phút trước',
-  },
-  {
-    id: 'rep-seed-03',
-    reporterId: 'std-005',
-    reporterName: 'Nguyễn Đăng Khoa',
-    reporterRole: 'Học sinh',
-    targetType: 'COMMENT',
-    targetId: 'cmt-misinfo-01',
-    targetTitleOrSnippet: 'Áp dụng công thức tính nhanh: S = a * b * c / 2 (sai công thức)',
-    reason: 'MISINFORMATION',
-    reasonLabel: 'Sai kiến thức nghiêm trọng',
-    description: 'Hướng dẫn công thức hình học bịa đặt, khiến nhiều bạn làm sai đề thi.',
-    status: 'RESOLVED',
-    moderationAction: 'HIDE_CONTENT',
-    adminNote: 'Đã ẩn bình luận sai kiến thức tránh gây hiểu lầm',
-    createdAt: '2 giờ trước',
-  },
-];
 
 export default function AdminForumPage() {
   const [activeTab, setActiveTab] = React.useState<'POSTS' | 'REPORTS'>('POSTS');
   const [searchQuery, setSearchQuery] = React.useState('');
   const [subjectFilter, setSubjectFilter] = React.useState('ALL');
+  const [gradeFilter, setGradeFilter] = React.useState('ALL');
   const [statusFilter, setStatusFilter] = React.useState('ALL');
-  const [reportStatusFilter, setReportStatusFilter] = React.useState<string>('ALL');
+  const [reportStatusFilter, setReportStatusFilter] = React.useState<string>('PENDING');
+  const [highlightedReportId, setHighlightedReportId] = React.useState<string | null>(null);
+  const [previewEvidenceUrl, setPreviewEvidenceUrl] = React.useState<string | null>(null);
 
-  // Dữ liệu quản trị bài viết
+  // Dữ liệu quản trị bài viết: Khởi tạo với 20 câu seed chuẩn mới nhất từ Huân kèm override Ghim/Khóa/Ẩn
   const [posts, setPosts] = React.useState<AdminForumPost[]>(() =>
-    ALL_FORUM_SEED_POSTS.map((p) => ({
-      id: p.id,
-      title: p.title,
-      slug: p.slug,
-      subject: p.subject,
-      grade: p.grade,
-      content: p.content || '',
-      author: p.author,
-      repliesCount: p.repliesCount,
-      likesCount: p.likesCount,
-      viewsCount: p.viewsCount,
-      isSolved: Boolean(p.isSolved),
-      isPinned: Boolean(p.isPinned),
-      isLocked: Boolean((p as any).isLocked || (p as any).is_locked),
-      isHidden: false,
-      timeAgo: p.timeAgo,
-    }))
+    ALL_FORUM_SEED_POSTS.map((p) => {
+      const merged = applyModerationOverrides(p);
+      return {
+        id: merged.id,
+        title: merged.title,
+        slug: merged.slug,
+        subject: merged.subject,
+        grade: merged.grade,
+        content: merged.content || '',
+        author: merged.author,
+        repliesCount: merged.repliesCount,
+        likesCount: merged.likesCount,
+        viewsCount: merged.viewsCount,
+        isSolved: Boolean(merged.isSolved),
+        isPinned: Boolean(merged.isPinned),
+        isLocked: Boolean(merged.isLocked),
+        isHidden: Boolean((merged as any).isHidden),
+        timeAgo: merged.timeAgo,
+      };
+    })
   );
 
-  // Dữ liệu quản trị báo cáo
-  const [reports, setReports] = React.useState<AdminForumReport[]>(DEFAULT_REPORTS);
+  // Dữ liệu quản trị báo cáo (tải trực tiếp từ Backend / đồng bộ từ Diễn đàn)
+  const [reports, setReports] = React.useState<AdminForumReport[]>([]);
   const [selectedReport, setSelectedReport] = React.useState<AdminForumReport | null>(null);
   const [adminNoteInput, setAdminNoteInput] = React.useState('');
   const [actionSuccessMsg, setActionSuccessMsg] = React.useState<string | null>(null);
   const [isLoading, setIsLoading] = React.useState(false);
+
+  const loadAdminPosts = React.useCallback(async () => {
+    try {
+      const res = await forumService.getPosts({
+        page: 1,
+        limit: 100,
+        includeHidden: true,
+      });
+      if (res.items) {
+        setPosts(
+          res.items.map((p) => ({
+            id: p.id,
+            title: p.title,
+            slug: p.slug,
+            subject: p.subject,
+            grade: p.grade,
+            content: p.content || '',
+            author: p.author,
+            repliesCount: p.repliesCount,
+            likesCount: p.likesCount,
+            viewsCount: p.viewsCount,
+            isSolved: Boolean(p.isSolved),
+            isPinned: Boolean(p.isPinned),
+            isLocked: Boolean(p.isLocked),
+            isHidden: Boolean((p as any).isHidden),
+            timeAgo: p.timeAgo,
+          }))
+        );
+      }
+    } catch {
+      // ignore transient network error
+    }
+  }, []);
+
+  const loadAdminReports = React.useCallback(async () => {
+    try {
+      const fetched: AdminForumReportItem[] = await forumService.getAdminReports();
+      setReports(fetched);
+      return fetched;
+    } catch {
+      setReports([]);
+      return [] as AdminForumReportItem[];
+    }
+  }, []);
+
+  const focusReportById = React.useCallback(
+    async (reportId?: string) => {
+      const fetched = await loadAdminReports();
+      if (!reportId) {
+        setReportStatusFilter('PENDING');
+        return;
+      }
+      const matched = fetched.find(
+        (r) => r.id === reportId || (r.reportIds && r.reportIds.includes(reportId))
+      );
+      if (matched) {
+        setReportStatusFilter(matched.status);
+        setHighlightedReportId(matched.id);
+        setTimeout(() => {
+          const el =
+            document.querySelector(`[data-report-row="${CSS.escape(matched.id)}"]`) ||
+            document.getElementById(`admin-report-${matched.id}`);
+          if (el) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+        }, 180);
+        setTimeout(() => {
+          setHighlightedReportId((cur) => (cur === matched.id ? null : cur));
+        }, 4500);
+      } else {
+        setReportStatusFilter('PENDING');
+      }
+    },
+    [loadAdminReports]
+  );
+
+  const handleRefreshAll = React.useCallback(async () => {
+    setIsLoading(true);
+    try {
+      await Promise.all([loadAdminPosts(), loadAdminReports()]);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [loadAdminPosts, loadAdminReports]);
+
+  // Đồng bộ tải dữ liệu bài viết & báo cáo mới nhất từ API + tự động cập nhật real-time không cần F5
+  React.useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const tabParam = params.get('tab');
+      const reportIdParam = params.get('reportId') || undefined;
+      if (tabParam === 'REPORTS' || tabParam === 'POSTS') {
+        setActiveTab(tabParam);
+      }
+      if (tabParam === 'REPORTS' && reportIdParam) {
+        void loadAdminPosts();
+        void focusReportById(reportIdParam);
+      } else {
+        void handleRefreshAll();
+      }
+    } else {
+      void handleRefreshAll();
+    }
+
+    const handleReportsUpdated = () => {
+      void loadAdminReports();
+    };
+
+    const handleStorageChange = (e: StorageEvent) => {
+      if (e.key === 'schoolify_forum_reports_v1') {
+        void loadAdminReports();
+      }
+    };
+
+    const handleOpenTab = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (detail?.tab === 'REPORTS' || detail?.tab === 'POSTS') {
+        setActiveTab(detail.tab);
+        if (detail.tab === 'REPORTS') {
+          void focusReportById(detail.reportId);
+        }
+      }
+    };
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        void loadAdminReports();
+      }
+    };
+
+    window.addEventListener('schoolify:forum-reports-updated', handleReportsUpdated);
+    window.addEventListener('storage', handleStorageChange);
+    window.addEventListener('schoolify:admin-forum-open-tab', handleOpenTab);
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+
+    // Tự động đồng bộ báo cáo mới từ Backend mỗi 15 giây khi đang mở trang Admin
+    const pollTimer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void loadAdminReports();
+      }
+    }, 15000);
+
+    return () => {
+      window.clearInterval(pollTimer);
+      window.removeEventListener('schoolify:forum-reports-updated', handleReportsUpdated);
+      window.removeEventListener('storage', handleStorageChange);
+      window.removeEventListener('schoolify:admin-forum-open-tab', handleOpenTab);
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+    };
+  }, [handleRefreshAll, loadAdminPosts, loadAdminReports, focusReportById]);
+
+  // Tải lại danh sách báo cáo mỗi khi Admin chuyển sang tab Báo cáo vi phạm
+  React.useEffect(() => {
+    if (activeTab === 'REPORTS') {
+      void loadAdminReports();
+    }
+  }, [activeTab, loadAdminReports]);
 
   const showToast = (msg: string) => {
     setActionSuccessMsg(msg);
@@ -161,9 +288,12 @@ export default function AdminForumPage() {
 
   // Thống kê 4 thẻ KPI
   const totalPosts = posts.length;
-  const totalSolved = posts.filter((p) => p.isSolved).length;
+  const totalNormal = posts.filter((p) => !p.isLocked && !p.isHidden).length;
   const totalLocked = posts.filter((p) => p.isLocked).length;
   const totalPendingReports = reports.filter((r) => r.status === 'PENDING').length;
+  const totalResolvedReports = reports.filter((r) => r.status === 'RESOLVED').length;
+  const totalRejectedReports = reports.filter((r) => r.status === 'REJECTED').length;
+  const totalHandledReports = totalResolvedReports + totalRejectedReports;
 
   // Lọc bài viết
   const filteredPosts = React.useMemo(() => {
@@ -178,13 +308,16 @@ export default function AdminForumPage() {
       if (subjectFilter !== 'ALL' && p.subject !== subjectFilter) {
         return false;
       }
+      if (gradeFilter !== 'ALL' && String(p.grade) !== gradeFilter) {
+        return false;
+      }
       if (statusFilter === 'PINNED' && !p.isPinned) return false;
       if (statusFilter === 'LOCKED' && !p.isLocked) return false;
       if (statusFilter === 'HIDDEN' && !p.isHidden) return false;
-      if (statusFilter === 'SOLVED' && !p.isSolved) return false;
+      if (statusFilter === 'NORMAL' && (p.isLocked || p.isHidden)) return false;
       return true;
     });
-  }, [posts, searchQuery, subjectFilter, statusFilter]);
+  }, [posts, searchQuery, subjectFilter, gradeFilter, statusFilter]);
 
   // Lọc báo cáo vi phạm
   const filteredReports = React.useMemo(() => {
@@ -206,14 +339,14 @@ export default function AdminForumPage() {
       prev.map((p) => (p.id === postId ? { ...p, isPinned: nextState } : p))
     );
 
-    try {
-      await fetch(`http://localhost:3005/api/v1/forum/moderation/posts/${postId}/pin`, {
-        method: 'PATCH',
-      });
-    } catch {
-      // offline fallback
+    const ok = await forumService.togglePinPost(postId, nextState, post.slug);
+    if (!ok) {
+      setPosts((prev) =>
+        prev.map((p) => (p.id === postId ? { ...p, isPinned: !nextState } : p))
+      );
+      showToast('Không thể cập nhật trạng thái ghim bài viết (vui lòng kiểm tra quyền quản trị).');
+      return;
     }
-
     showToast(nextState ? '📌 Đã ghim bài viết lên đầu diễn đàn!' : 'Đã bỏ ghim bài viết.');
   };
 
@@ -227,14 +360,14 @@ export default function AdminForumPage() {
       prev.map((p) => (p.id === postId ? { ...p, isLocked: nextState } : p))
     );
 
-    try {
-      await fetch(`http://localhost:3005/api/v1/forum/moderation/posts/${postId}/lock`, {
-        method: 'PATCH',
-      });
-    } catch {
-      // offline fallback
+    const ok = await forumService.toggleLockPost(postId, nextState, post.slug);
+    if (!ok) {
+      setPosts((prev) =>
+        prev.map((p) => (p.id === postId ? { ...p, isLocked: !nextState } : p))
+      );
+      showToast('Không thể cập nhật trạng thái khóa bình luận.');
+      return;
     }
-
     showToast(
       nextState
         ? '🔒 Đã khóa bình luận bài viết (ngăn chặn spam phản hồi).'
@@ -252,14 +385,14 @@ export default function AdminForumPage() {
       prev.map((p) => (p.id === postId ? { ...p, isHidden: nextState } : p))
     );
 
-    try {
-      await fetch(`http://localhost:3005/api/v1/forum/moderation/posts/${postId}/hide`, {
-        method: 'PATCH',
-      });
-    } catch {
-      // offline fallback
+    const ok = await forumService.toggleHidePost(postId, nextState, post.slug);
+    if (!ok) {
+      setPosts((prev) =>
+        prev.map((p) => (p.id === postId ? { ...p, isHidden: !nextState } : p))
+      );
+      showToast('Không thể cập nhật trạng thái ẩn bài viết.');
+      return;
     }
-
     showToast(
       nextState
         ? '👁️‍🗨️ Đã ẩn bài viết vi phạm khỏi diễn đàn công cộng.'
@@ -274,6 +407,17 @@ export default function AdminForumPage() {
     action: string = 'NONE',
     note?: string
   ) => {
+    const targetRep = reports.find((r) => r.id === reportId);
+    const resolvedNote =
+      note ||
+      (status === 'RESOLVED'
+        ? action === 'HIDE_CONTENT'
+          ? 'Đã duyệt & ẩn nội dung vi phạm'
+          : action === 'DELETE_CONTENT'
+            ? 'Đã duyệt & xóa nội dung vi phạm'
+            : 'Đã duyệt báo cáo vi phạm'
+        : 'Bác bỏ báo cáo không có cơ sở');
+
     setReports((prev) =>
       prev.map((r) =>
         r.id === reportId
@@ -281,38 +425,35 @@ export default function AdminForumPage() {
               ...r,
               status,
               moderationAction: action,
-              adminNote: note || r.adminNote,
+              adminNote: resolvedNote,
             }
           : r
       )
     );
 
-    // Nếu hành động là ẩn nội dung thì cập nhật bảng bài viết
-    if (action === 'HIDE_CONTENT') {
-      const targetRep = reports.find((r) => r.id === reportId);
-      if (targetRep && targetRep.targetType === 'POST') {
-        setPosts((prev) =>
-          prev.map((p) => (p.id === targetRep.targetId ? { ...p, isHidden: true } : p))
-        );
-      }
+    // Nếu hành động là ẩn/xóa nội dung thì cập nhật bảng bài viết
+    if (
+      (action === 'HIDE_CONTENT' || action === 'DELETE_CONTENT') &&
+      targetRep &&
+      targetRep.targetType === 'POST'
+    ) {
+      setPosts((prev) =>
+        prev.map((p) =>
+          p.id === targetRep.targetId || p.slug === targetRep.targetId
+            ? { ...p, isHidden: true }
+            : p
+        )
+      );
     }
 
-    try {
-      await fetch(
-        `http://localhost:3005/api/v1/forum/moderation/reports/${reportId}/resolve`,
-        {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            status,
-            moderationAction: action,
-            adminNote: note,
-          }),
-        }
-      );
-    } catch {
-      // offline fallback
-    }
+    await forumService.resolveAdminReport(reportId, {
+      status,
+      moderationAction: action,
+      adminNote: resolvedNote,
+      targetType: targetRep?.targetType,
+      targetId: targetRep?.targetId,
+      reportIds: targetRep?.reportIds,
+    });
 
     setSelectedReport(null);
     showToast(
@@ -320,6 +461,45 @@ export default function AdminForumPage() {
         ? `✅ Đã duyệt báo cáo & áp dụng chế tài: ${action === 'HIDE_CONTENT' ? 'Ẩn nội dung vi phạm' : action === 'DELETE_CONTENT' ? 'Xóa vĩnh viễn' : 'Cảnh báo'}`
         : '❌ Đã bác bỏ báo cáo vi phạm không có cơ sở.'
     );
+  };
+
+  // Xóa 1 lịch sử báo cáo đã xử lý (Đã giải quyết / Đã bác bỏ)
+  const handleDeleteResolvedReport = async (rep: AdminForumReport) => {
+    if (rep.status === 'PENDING') return;
+    const confirmed = window.confirm(
+      'Bạn có chắc muốn xóa lịch sử báo cáo đã xử lý này không?'
+    );
+    if (!confirmed) return;
+
+    const idSet = new Set([rep.id, ...(rep.reportIds || [])]);
+    setReports((prev) => prev.filter((item) => !idSet.has(item.id)));
+
+    const res = await forumService.deleteAdminReport(rep.id, rep.reportIds);
+    if (!res.ok) {
+      await loadAdminReports();
+      showToast(res.message || 'Không thể xóa lịch sử báo cáo này.');
+      return;
+    }
+    showToast('🗑️ Đã xóa lịch sử báo cáo khỏi danh sách.');
+  };
+
+  // Dọn sạch toàn bộ lịch sử báo cáo đã xử lý (giữ nguyên các báo cáo đang chờ duyệt)
+  const handleClearResolvedReports = async () => {
+    if (totalHandledReports === 0) return;
+    const confirmed = window.confirm(
+      `Bạn có chắc muốn dọn sạch toàn bộ ${totalHandledReports} báo cáo đã xử lý (Đã giải quyết & Đã bác bỏ) không? Các báo cáo đang Chờ duyệt sẽ được giữ nguyên.`
+    );
+    if (!confirmed) return;
+
+    setReports((prev) => prev.filter((item) => item.status === 'PENDING'));
+
+    const res = await forumService.clearResolvedAdminReports();
+    if (!res.ok) {
+      await loadAdminReports();
+      showToast(res.message || 'Không thể dọn lịch sử báo cáo.');
+      return;
+    }
+    showToast(`🧹 ${res.message || 'Đã dọn sạch toàn bộ lịch sử báo cáo đã xử lý.'}`);
   };
 
   return (
@@ -339,6 +519,15 @@ export default function AdminForumPage() {
         </div>
 
         <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
+          <button
+            type="button"
+            onClick={() => void handleRefreshAll()}
+            disabled={isLoading}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:border-[#00B8DD] hover:text-[#00B8DD] transition-all shadow-xs cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw className={cn('w-3.5 h-3.5', isLoading && 'animate-spin')} />
+            <span>Làm mới</span>
+          </button>
           <Link
             href="/forum"
             target="_blank"
@@ -378,17 +567,17 @@ export default function AdminForumPage() {
         <Card className="p-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-              Đã Giải Quyết (Chuẩn)
+              Trạng Thái Bình Thường
             </span>
             <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
               <ShieldCheck className="w-4 h-4" />
             </div>
           </div>
           <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-2">
-            {totalSolved}
+            {totalNormal}
           </div>
           <p className="text-[11px] text-slate-400 mt-0.5">
-            Đạt {totalPosts > 0 ? Math.round((totalSolved / totalPosts) * 100) : 0}% lời giải chuẩn
+            Đạt {totalPosts > 0 ? Math.round((totalNormal / totalPosts) * 100) : 0}% chủ đề đang hiển thị
           </p>
         </Card>
 
@@ -490,12 +679,25 @@ export default function AdminForumPage() {
                 >
                   <option value="ALL">Môn học: Tất cả</option>
                   <option value="Toán Học">Toán Học</option>
+                  <option value="Tin Học">Tin Học</option>
                   <option value="Vật Lý">Vật Lý</option>
                   <option value="Hóa Học">Hóa Học</option>
-                  <option value="Tin Học">Tin Học</option>
                   <option value="Tiếng Anh">Tiếng Anh</option>
                   <option value="Sinh Học">Sinh Học</option>
                   <option value="Ngữ Văn">Ngữ Văn</option>
+                  <option value="Hệ Thống">Hệ Thống (Nội Quy)</option>
+                </select>
+
+                {/* Lọc khối lớp */}
+                <select
+                  value={gradeFilter}
+                  onChange={(e) => setGradeFilter(e.target.value)}
+                  className="h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-xs font-semibold text-slate-700 dark:text-slate-300 focus:outline-none cursor-pointer"
+                >
+                  <option value="ALL">Khối lớp: Tất cả</option>
+                  <option value="12">Lớp 12</option>
+                  <option value="11">Lớp 11</option>
+                  <option value="10">Lớp 10</option>
                 </select>
 
                 {/* Lọc trạng thái */}
@@ -505,10 +707,10 @@ export default function AdminForumPage() {
                   className="h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-xs font-semibold text-slate-700 dark:text-slate-300 focus:outline-none cursor-pointer"
                 >
                   <option value="ALL">Trạng thái: Tất cả</option>
+                  <option value="NORMAL">Bình thường</option>
                   <option value="PINNED">Đã ghim (Pin)</option>
                   <option value="LOCKED">Bị khóa bình luận (Lock)</option>
                   <option value="HIDDEN">Đã ẩn (Hidden)</option>
-                  <option value="SOLVED">Đã có lời giải chuẩn (Solved)</option>
                 </select>
               </div>
             </div>
@@ -547,9 +749,9 @@ export default function AdminForumPage() {
                               Đã ẩn
                             </span>
                           )}
-                          {post.isSolved && (
+                          {!post.isLocked && !post.isHidden && (
                             <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 flex items-center gap-0.5">
-                              <ShieldCheck className="w-2.5 h-2.5" /> Chuẩn nhất
+                              <ShieldCheck className="w-2.5 h-2.5" /> Bình thường
                             </span>
                           )}
                         </div>
@@ -696,13 +898,10 @@ export default function AdminForumPage() {
                                 Ẩn
                               </span>
                             )}
-                            {post.isSolved && (
+                            {!post.isLocked && !post.isHidden && (
                               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 flex items-center gap-0.5">
-                                <ShieldCheck className="w-2.5 h-2.5" /> Đã xong
+                                <ShieldCheck className="w-2.5 h-2.5" /> Bình thường
                               </span>
-                            )}
-                            {!post.isPinned && !post.isLocked && !post.isHidden && !post.isSolved && (
-                              <span className="text-slate-400 text-[11px]">Bình thường</span>
                             )}
                           </div>
                         </td>
@@ -769,28 +968,43 @@ export default function AdminForumPage() {
       {/* ── TAB 2: XỬ LÝ BÁO CÁO VI PHẠM (DUYỆT 1 CHẠM) ── */}
       {activeTab === 'REPORTS' && (
         <div className="space-y-4">
-          {/* Bộ lọc báo cáo */}
-          <div className="flex items-center gap-1.5 p-1 bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 text-xs w-fit">
-            {[
-              { id: 'ALL', label: `Tất cả (${reports.length})` },
-              { id: 'PENDING', label: `Chờ duyệt (${totalPendingReports})` },
-              { id: 'RESOLVED', label: 'Đã giải quyết' },
-              { id: 'REJECTED', label: 'Đã bác bỏ' },
-            ].map((tab) => (
-              <button
-                key={tab.id}
+          {/* Bộ lọc báo cáo + Nút dọn lịch sử đã xử lý */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-1.5 p-1 bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 text-xs w-fit">
+              {[
+                { id: 'PENDING', label: `Chờ duyệt (${totalPendingReports})` },
+                { id: 'RESOLVED', label: `Đã giải quyết (${totalResolvedReports})` },
+                { id: 'REJECTED', label: `Đã bác bỏ (${totalRejectedReports})` },
+                { id: 'ALL', label: `Tất cả (${reports.length})` },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setReportStatusFilter(tab.id)}
+                  className={cn(
+                    'px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer',
+                    reportStatusFilter === tab.id
+                      ? 'bg-[#00B8DD] text-white shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  )}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {totalHandledReports > 0 && (
+              <Button
                 type="button"
-                onClick={() => setReportStatusFilter(tab.id)}
-                className={cn(
-                  'px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer',
-                  reportStatusFilter === tab.id
-                    ? 'bg-[#00B8DD] text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
-                )}
+                size="sm"
+                variant="outline"
+                onClick={handleClearResolvedReports}
+                className="rounded-xl text-xs font-bold text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-900/60 hover:bg-rose-50 dark:hover:bg-rose-950/40 gap-1.5"
               >
-                {tab.label}
-              </button>
-            ))}
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Dọn lịch sử đã xử lý ({totalHandledReports})</span>
+              </Button>
+            )}
           </div>
 
           {/* Danh sách báo cáo vi phạm */}
@@ -803,7 +1017,16 @@ export default function AdminForumPage() {
                 </div>
               ) : (
                 filteredReports.map((rep) => (
-                  <div key={rep.id} className="p-3.5 sm:p-4 space-y-3 w-full max-w-full">
+                  <div
+                    key={rep.id}
+                    id={`admin-report-${rep.id}`}
+                    data-report-row={rep.id}
+                    className={cn(
+                      'p-3.5 sm:p-4 space-y-3 w-full max-w-full transition-colors',
+                      highlightedReportId === rep.id &&
+                        'bg-[#00B8DD]/10 ring-2 ring-inset ring-[#00B8DD]'
+                    )}
+                  >
                     <div className="flex items-start justify-between gap-2">
                       <div className="space-y-1 min-w-0 flex-1">
                         <div className="flex items-center gap-1.5 flex-wrap">
@@ -818,9 +1041,29 @@ export default function AdminForumPage() {
                             {rep.targetType === 'POST' ? 'Bài hỏi' : 'Bình luận'}
                           </span>
 
-                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-500/15 text-rose-700 dark:text-rose-400">
-                            {rep.reasonLabel}
+                          <span
+                            className={cn(
+                              'inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-black tabular-nums',
+                              (rep.reportCount ?? 1) > 1
+                                ? 'bg-rose-600 text-white shadow-xs'
+                                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                            )}
+                          >
+                            <Flag className="w-2.5 h-2.5" />
+                            <span>{rep.reportCount ?? 1} lượt báo cáo</span>
                           </span>
+
+                          {(rep.reasonLabels && rep.reasonLabels.length > 0
+                            ? rep.reasonLabels
+                            : [rep.reasonLabel]
+                          ).map((label) => (
+                            <span
+                              key={label}
+                              className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-500/15 text-rose-700 dark:text-rose-400"
+                            >
+                              {label}
+                            </span>
+                          ))}
 
                           <span
                             className={cn(
@@ -853,8 +1096,34 @@ export default function AdminForumPage() {
                       </p>
                     )}
 
+                    {rep.evidenceUrls && rep.evidenceUrls.length > 0 && (
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        {rep.evidenceUrls.map((url, i) => (
+                          <button
+                            key={i}
+                            type="button"
+                            onClick={() => setPreviewEvidenceUrl(url)}
+                            className="group relative rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 hover:border-[#00B8DD] transition-colors cursor-pointer"
+                            title={`Xem ảnh bằng chứng #${i + 1}`}
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={url}
+                              alt={`Bằng chứng #${i + 1}`}
+                              className="w-16 h-12 object-cover"
+                            />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
                     <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1 border-t border-slate-100 dark:border-slate-800">
-                      <span>Báo cáo bởi: <b>{rep.reporterName}</b> ({rep.reporterRole})</span>
+                      <span>
+                        Báo cáo bởi: <b>{rep.reporterName}</b>
+                        {(rep.reporters?.length ?? 1) > 1
+                          ? ` +${(rep.reporters?.length ?? 1) - 1} người khác`
+                          : ` (${rep.reporterRole})`}
+                      </span>
                       <span>{rep.createdAt}</span>
                     </div>
 
@@ -894,8 +1163,21 @@ export default function AdminForumPage() {
                         </Button>
                       </div>
                     ) : (
-                      <div className="text-[11px] font-semibold text-slate-400 italic">
-                        Đã xử lý: {rep.adminNote || 'Không có ghi chú'}
+                      <div className="flex items-center justify-between gap-2 pt-1">
+                        <span className="text-[11px] font-semibold text-slate-400 italic">
+                          Đã xử lý: {rep.adminNote || 'Không có ghi chú'}
+                        </span>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleDeleteResolvedReport(rep)}
+                          title="Xóa lịch sử báo cáo này"
+                          className="text-[10px] font-bold text-rose-500 border-rose-200 dark:border-rose-900/60 hover:bg-rose-50 dark:hover:bg-rose-950/40 h-7 px-2 rounded-lg gap-1 shrink-0"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          <span>Xóa</span>
+                        </Button>
                       </div>
                     )}
                   </div>
@@ -926,10 +1208,15 @@ export default function AdminForumPage() {
                     filteredReports.map((rep) => (
                       <tr
                         key={rep.id}
-                        className="hover:bg-slate-50/70 dark:hover:bg-slate-850/50 transition-colors"
+                        data-report-row={rep.id}
+                        className={cn(
+                          'hover:bg-slate-50/70 dark:hover:bg-slate-850/50 transition-colors',
+                          highlightedReportId === rep.id &&
+                            'bg-[#00B8DD]/10 ring-2 ring-inset ring-[#00B8DD]'
+                        )}
                       >
                         <td className="py-3.5 px-4 max-w-sm">
-                          <div className="flex items-center gap-1.5 mb-1">
+                          <div className="flex items-center gap-1.5 flex-wrap mb-1">
                             <span
                               className={cn(
                                 'px-2 py-0.2 rounded text-[10px] font-bold uppercase',
@@ -940,29 +1227,78 @@ export default function AdminForumPage() {
                             >
                               {rep.targetType === 'POST' ? 'Bài hỏi' : 'Bình luận'}
                             </span>
+                            <span
+                              className={cn(
+                                'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black tabular-nums',
+                                (rep.reportCount ?? 1) > 1
+                                  ? 'bg-rose-600 text-white shadow-xs'
+                                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                              )}
+                            >
+                              <Flag className="w-2.5 h-2.5" />
+                              <span>{rep.reportCount ?? 1} lượt báo cáo</span>
+                            </span>
                             <span className="text-[10px] text-slate-400">{rep.createdAt}</span>
                           </div>
                           <p className="font-semibold text-slate-900 dark:text-white break-words line-clamp-2 italic">
                             &ldquo;{rep.targetTitleOrSnippet}&rdquo;
                           </p>
                           {rep.description && (
-                            <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-1">
+                            <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-2">
                               Mô tả: {rep.description}
                             </p>
                           )}
+                          {rep.evidenceUrls && rep.evidenceUrls.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-2 mt-1.5">
+                              {rep.evidenceUrls.map((url, i) => (
+                                <button
+                                  key={i}
+                                  type="button"
+                                  onClick={() => setPreviewEvidenceUrl(url)}
+                                  className="group relative rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 hover:border-[#00B8DD] transition-colors cursor-pointer"
+                                  title={`Xem ảnh bằng chứng #${i + 1}`}
+                                >
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img
+                                    src={url}
+                                    alt={`Bằng chứng #${i + 1}`}
+                                    className="w-14 h-10 object-cover"
+                                  />
+                                </button>
+                              ))}
+                            </div>
+                          )}
                         </td>
 
-                        <td className="py-3.5 px-3 whitespace-nowrap">
-                          <span className="px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-800">
-                            {rep.reasonLabel}
-                          </span>
-                        </td>
-
-                        <td className="py-3.5 px-3 whitespace-nowrap">
-                          <div className="font-semibold text-slate-800 dark:text-slate-200">
-                            {rep.reporterName}
+                        <td className="py-3.5 px-3">
+                          <div className="flex flex-wrap gap-1">
+                            {(rep.reasonLabels && rep.reasonLabels.length > 0
+                              ? rep.reasonLabels
+                              : [rep.reasonLabel]
+                            ).map((label) => (
+                              <span
+                                key={label}
+                                className="px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-800 whitespace-nowrap"
+                              >
+                                {label}
+                              </span>
+                            ))}
                           </div>
-                          <span className="text-[10px] text-slate-400">{rep.reporterRole}</span>
+                        </td>
+
+                        <td className="py-3.5 px-3 whitespace-nowrap">
+                          <div className="font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                            <span>{rep.reporterName}</span>
+                            {(rep.reporters?.length ?? 1) > 1 && (
+                              <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300">
+                                +{(rep.reporters?.length ?? 1) - 1} người khác
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-[10px] text-slate-400">
+                            {rep.reporterRole}
+                            {(rep.reportCount ?? 1) > 1 ? ` • Tổng ${rep.reportCount} lượt` : ''}
+                          </span>
                         </td>
 
                         <td className="py-3.5 px-3 whitespace-nowrap">
@@ -1026,9 +1362,19 @@ export default function AdminForumPage() {
                               </Button>
                             </div>
                           ) : (
-                            <span className="text-xs text-slate-400 italic">
-                              {rep.adminNote || 'Đã xử lý xong'}
-                            </span>
+                            <div className="flex items-center justify-end gap-2">
+                              <span className="text-xs text-slate-400 italic">
+                                {rep.adminNote || 'Đã xử lý xong'}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteResolvedReport(rep)}
+                                title="Xóa lịch sử báo cáo này"
+                                className="w-7 h-7 rounded-lg inline-flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-transparent hover:border-rose-200 dark:hover:border-rose-800 transition-colors cursor-pointer shrink-0"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
                           )}
                         </td>
                       </tr>
@@ -1038,6 +1384,40 @@ export default function AdminForumPage() {
               </table>
             </div>
           </Card>
+        </div>
+      )}
+
+      {/* Modal xem phóng to ảnh bằng chứng vi phạm */}
+      {previewEvidenceUrl && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setPreviewEvidenceUrl(null)}
+        >
+          <div
+            className="relative max-w-3xl w-full bg-white dark:bg-slate-900 rounded-2xl p-3 border border-slate-200 dark:border-slate-800 shadow-2xl space-y-2"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-1">
+              <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                Ảnh bằng chứng báo cáo vi phạm
+              </span>
+              <button
+                type="button"
+                onClick={() => setPreviewEvidenceUrl(null)}
+                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <XCircle className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="max-h-[75vh] overflow-auto rounded-xl bg-slate-100 dark:bg-slate-950 flex items-center justify-center">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={previewEvidenceUrl}
+                alt="Ảnh bằng chứng vi phạm"
+                className="max-w-full max-h-[75vh] object-contain"
+              />
+            </div>
+          </div>
         </div>
       )}
     </div>

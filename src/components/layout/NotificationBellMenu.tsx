@@ -26,6 +26,7 @@ import {
 import { useSonner, toast } from 'sonner';
 import {
   useNotificationsStore,
+  isAdminOnlyNotification,
   NOTIFICATION_CATEGORY_META,
   resolveNotificationLink,
   type AppNotificationItem,
@@ -33,7 +34,6 @@ import {
   type NotificationCategory,
 } from '@/store/notifications.store';
 import { useAuthStore } from '@/store/auth.store';
-import { examPointsService } from '@/services/exam-points.service';
 import { Dialog } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -81,8 +81,8 @@ function formatRelativeTime(iso: string): string {
 }
 
 /**
- * Lọc bỏ các toast phản hồi nhập liệu form tạm thời hoặc thao tác UI nội bộ của chuông thông báo
- * để tránh làm rác hoặc trùng lặp trong Trung tâm Thông báo.
+ * Kiểm tra xem toast của Sonner có phải là lỗi nhập liệu form tạm thời hoặc thao tác phản hồi UI nội bộ hay không
+ * để tránh làm rác hoặc trùng lặp trong Trung tâm Thông báo hệ thống.
  */
 function isTransientValidationToast(title: string): boolean {
   const lower = title.trim().toLowerCase();
@@ -113,7 +113,10 @@ function isTransientValidationToast(title: string): boolean {
     lower.startsWith('hôm nay bạn đã điểm danh') ||
     lower.startsWith('bạn cần ') ||
     lower.startsWith('không thể ') ||
-    lower.startsWith('lỗi kết nối') ||
+    lower.startsWith('lỗi ') ||
+    lower.startsWith('phiên đăng nhập') ||
+    lower === 'unauthorized' ||
+    lower.includes('unauthorized') ||
     lower.startsWith('có lỗi xảy ra')
   );
 }
@@ -141,10 +144,9 @@ export function SonnerNotificationSync() {
       if (seenIdsRef.current.has(key)) continue;
       seenIdsRef.current.add(key);
 
-      const mappedType = mapSonnerType(t.type);
       addNotification({
         id: key,
-        type: mappedType,
+        type: mapSonnerType(t.type),
         title,
         description,
         message: description,
@@ -197,6 +199,7 @@ function NotificationTypeBadge({
       </span>
     );
   }
+
   if (type === 'success') {
     return (
       <span className="w-8 h-8 rounded-xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
@@ -209,6 +212,19 @@ function NotificationTypeBadge({
       <Info className="w-4 h-4" />
     </span>
   );
+}
+
+function getCategoryMeta(cat?: string): {
+  label: string;
+  muteLabel: string;
+  badgeClass: string;
+  category: NotificationCategory;
+} {
+  if (cat && cat in NOTIFICATION_CATEGORY_META) {
+    const validCat = cat as NotificationCategory;
+    return { ...NOTIFICATION_CATEGORY_META[validCat], category: validCat };
+  }
+  return { ...NOTIFICATION_CATEGORY_META.SYSTEM, category: 'SYSTEM' };
 }
 
 /**
@@ -234,8 +250,8 @@ function NotificationActionMenu({
   onMuteCategory: (cat: NotificationCategory) => void;
   onReport: () => void;
 }) {
-  const category: NotificationCategory = item.category || 'SYSTEM';
-  const catMeta = NOTIFICATION_CATEGORY_META[category] || NOTIFICATION_CATEGORY_META.SYSTEM;
+  const catMeta = getCategoryMeta(item.category);
+  const category = catMeta.category;
   const triggerRef = React.useRef<HTMLButtonElement>(null);
   const [coords, setCoords] = React.useState<{ top: number; left: number; openUpward: boolean } | null>(null);
 
@@ -285,7 +301,7 @@ function NotificationActionMenu({
               left: coords.left,
               transform: coords.openUpward ? 'translateY(-100%)' : undefined,
             }}
-            className="w-64 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl shadow-slate-900/15 dark:shadow-black/60 p-1.5 z-[120] text-left"
+            className="w-64 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl shadow-slate-900/15 dark:shadow-black/60 p-1.5 z-[1005] text-left"
           >
             <button
               type="button"
@@ -336,10 +352,7 @@ function NotificationActionMenu({
       : null;
 
   return (
-    <div
-      className="relative shrink-0"
-      onClick={(e) => e.stopPropagation()}
-    >
+    <div className="relative shrink-0" onClick={(e) => e.stopPropagation()}>
       <button
         ref={triggerRef}
         type="button"
@@ -391,17 +404,21 @@ export function NotificationBellMenu() {
   const containerRef = React.useRef<HTMLDivElement>(null);
 
   const { isAuthenticated, user, currentRole } = useAuthStore();
-  const isAdmin =
-    currentRole === 'SUPER_ADMIN' ||
-    user?.role === 'SUPER_ADMIN' ||
-    (user?.role as string) === 'ADMIN';
+  const normalizedRole = String(user?.role || currentRole || '').toUpperCase();
+  const isAdminUser =
+    isAuthenticated && (normalizedRole === 'SUPER_ADMIN' || normalizedRole === 'ADMIN');
 
-  const items = useNotificationsStore((s) => s.items);
+  const rawItems = useNotificationsStore((s) => s.items);
   const mutedCategories = useNotificationsStore((s) => s.mutedCategories);
+  const items = React.useMemo(() => {
+    if (!isAuthenticated) return [];
+    return rawItems.filter((it) => isAdminUser || !isAdminOnlyNotification(it));
+  }, [rawItems, isAuthenticated, isAdminUser]);
+
   const isSyncing = useNotificationsStore((s) => s.isSyncing);
   const hydrate = useNotificationsStore((s) => s.hydrate);
+  const rehydrateFromStorage = useNotificationsStore((s) => s.rehydrateFromStorage);
   const syncFromBackend = useNotificationsStore((s) => s.syncFromBackend);
-  const ensureDailySmartReminders = useNotificationsStore((s) => s.ensureDailySmartReminders);
   const muteCategory = useNotificationsStore((s) => s.muteCategory);
   const unmuteCategory = useNotificationsStore((s) => s.unmuteCategory);
   const reportNotificationIssue = useNotificationsStore((s) => s.reportNotificationIssue);
@@ -410,102 +427,45 @@ export function NotificationBellMenu() {
   const removeNotification = useNotificationsStore((s) => s.removeNotification);
   const clearAll = useNotificationsStore((s) => s.clearAll);
 
-  React.useEffect(() => {
-    hydrate();
-  }, [hydrate]);
-
-  // Đồng bộ từ Backend khi đăng nhập + kích hoạt nhắc nhở thông minh hằng ngày (điểm danh, luyện thi, thành tựu)
-  React.useEffect(() => {
-    if (!isMounted) return;
-    if (!isAuthenticated || !user?.id) {
-      useNotificationsStore.setState({ items: [] });
-      return;
-    }
-
-    let cancelled = false;
-    async function initNotifications() {
-      await syncFromBackend();
-      if (cancelled || !user?.id || isAdmin) return;
-      try {
-        const bal = await examPointsService.getBalance(user.id);
-        if (cancelled) return;
-        ensureDailySmartReminders({
-          userId: user.id,
-          isAdmin: false,
-          alreadyClaimedToday: Boolean(bal?.alreadyClaimedToday),
-        });
-      } catch {
-        // ignore offline
-      }
-    }
-
-    void initNotifications();
-
-    const interval = window.setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        void syncFromBackend();
-      }
-    }, 60000);
-
-    return () => {
-      cancelled = true;
-      window.clearInterval(interval);
-    };
-  }, [isMounted, isAuthenticated, user?.id, isAdmin, syncFromBackend, ensureDailySmartReminders]);
-
-  React.useEffect(() => {
-    if (!isOpen || !isAuthenticated) return;
-    void syncFromBackend();
-    const handleOutside = (e: MouseEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (target?.closest?.('[data-notif-action-menu]')) return;
-      if (containerRef.current && !containerRef.current.contains(target)) {
-        setIsOpen(false);
-        setOpenMenuId(null);
-      }
-    };
-    const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setOpenMenuId(null);
-        setIsOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleOutside);
-    window.addEventListener('keydown', handleEsc);
-    return () => {
-      document.removeEventListener('mousedown', handleOutside);
-      window.removeEventListener('keydown', handleEsc);
-    };
-  }, [isOpen, isAuthenticated, syncFromBackend]);
-
-  // Lọc bỏ các nhóm thông báo người dùng đã chủ động tắt (vẫn giữ thông báo lỗi nếu có)
-  const visibleItems = React.useMemo(() => {
-    if (mutedCategories.length === 0) return items;
-    const mutedSet = new Set(mutedCategories);
-    return items.filter((it) => it.type === 'error' || !mutedSet.has(it.category || 'SYSTEM'));
-  }, [items, mutedCategories]);
-
-  const unreadCount = isMounted ? visibleItems.filter((it) => !it.read).length : 0;
-
-  const filteredItems = React.useMemo(() => {
-    switch (activeTab) {
-      case 'UNREAD':
-        return visibleItems.filter((it) => !it.read);
-      case 'LEARNING':
-        return visibleItems.filter((it) => it.category === 'LEARNING');
-      case 'REWARD':
-        return visibleItems.filter((it) => it.category === 'REWARD');
-      default:
-        return visibleItems;
-    }
-  }, [visibleItems, activeTab]);
-
-  const handleNavigateNotification = (item: AppNotificationItem) => {
+  const handleItemClick = (item: AppNotificationItem) => {
     markAsRead(item.id);
     setOpenMenuId(null);
     setIsOpen(false);
     setIsCenterModalOpen(false);
-    const destination = resolveNotificationLink(item, isAdmin);
+    const destination = resolveNotificationLink(item, isAdminUser);
+
+    if (typeof window !== 'undefined') {
+      try {
+        const url = new URL(destination, window.location.origin);
+        const postSlug =
+          url.searchParams.get('post') ||
+          (url.pathname.startsWith('/forum/') ? url.pathname.replace('/forum/', '') : null);
+
+        if (postSlug && window.location.pathname === '/forum') {
+          if (url.hash) {
+            window.location.hash = url.hash;
+          }
+          window.dispatchEvent(
+            new CustomEvent('schoolify:open-forum-post', {
+              detail: { postSlug, hash: url.hash },
+            })
+          );
+        }
+
+        if (url.pathname === '/admin/forum') {
+          const targetTab = url.searchParams.get('tab') || 'REPORTS';
+          const reportId = url.searchParams.get('reportId') || undefined;
+          if (targetTab === 'REPORTS' || targetTab === 'POSTS') {
+            window.dispatchEvent(
+              new CustomEvent('schoolify:admin-forum-open-tab', {
+                detail: { tab: targetTab, reportId },
+              })
+            );
+          }
+        }
+      } catch {}
+    }
+
     router.push(destination);
   };
 
@@ -536,11 +496,12 @@ export function NotificationBellMenu() {
     if (!reportTarget) return;
     setIsSubmittingReport(true);
     try {
+      const catMeta = getCategoryMeta(reportTarget.category);
       const result = await reportNotificationIssue({
         notificationId: reportTarget.id,
         notificationTitle: reportTarget.title,
         notificationMessage: reportTarget.message || reportTarget.description,
-        notificationCategory: reportTarget.category || 'SYSTEM',
+        notificationCategory: catMeta.category,
         issueType: reportIssueType,
         details: reportDetails.trim(),
       });
@@ -558,6 +519,142 @@ export function NotificationBellMenu() {
       setIsSubmittingReport(false);
     }
   };
+
+  React.useEffect(() => {
+    hydrate();
+  }, [hydrate]);
+
+  // Đồng bộ từ Backend khi đăng nhập / đổi tài khoản, tự động cập nhật thông báo Admin khi có báo cáo mới & poll mỗi 30s
+  React.useEffect(() => {
+    if (!isMounted) return;
+    if (!isAuthenticated) {
+      useNotificationsStore.setState({ items: [] });
+      return;
+    }
+    rehydrateFromStorage();
+    syncFromBackend();
+
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === 'schoolify_notifications_v1') {
+        rehydrateFromStorage();
+      } else if (
+        isAdminUser &&
+        (e.key === 'schoolify_admin_notifications_v1' || e.key === 'schoolify_forum_reports_v1')
+      ) {
+        rehydrateFromStorage();
+        syncFromBackend();
+      }
+    };
+
+    const handleAdminReportsUpdated = () => {
+      if (!isAdminUser) return;
+      rehydrateFromStorage();
+      syncFromBackend();
+    };
+
+    let visSyncTimer: number | null = null;
+    const isHomepageScrolling = () =>
+      Boolean((window as unknown as { __hpScrolling?: boolean }).__hpScrolling);
+
+    const handleVisibility = () => {
+      if (visSyncTimer !== null) {
+        window.clearTimeout(visSyncTimer);
+        visSyncTimer = null;
+      }
+      if (document.visibilityState === 'visible') {
+        // Debounce tab-return sync so returning to homepage and clicking Auto-Scroll
+        // never triggers network + localStorage + Navbar re-render churn on frame 1
+        visSyncTimer = window.setTimeout(() => {
+          visSyncTimer = null;
+          if (document.visibilityState !== 'visible' || isHomepageScrolling()) return;
+          rehydrateFromStorage();
+          syncFromBackend({ silent: true });
+        }, 1800);
+      }
+    };
+
+    window.addEventListener('storage', handleStorage);
+    if (isAdminUser) {
+      window.addEventListener('schoolify:admin-notifications-updated', handleAdminReportsUpdated);
+      window.addEventListener('schoolify:forum-reports-updated', handleAdminReportsUpdated);
+    }
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible' && !isHomepageScrolling()) {
+        syncFromBackend({ silent: true });
+      }
+    }, 30000);
+
+    return () => {
+      if (visSyncTimer !== null) {
+        window.clearTimeout(visSyncTimer);
+      }
+      window.clearInterval(interval);
+      window.removeEventListener('storage', handleStorage);
+      if (isAdminUser) {
+        window.removeEventListener(
+          'schoolify:admin-notifications-updated',
+          handleAdminReportsUpdated
+        );
+        window.removeEventListener('schoolify:forum-reports-updated', handleAdminReportsUpdated);
+      }
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [isMounted, isAuthenticated, user?.id, isAdminUser, syncFromBackend, rehydrateFromStorage]);
+
+  React.useEffect(() => {
+    if (!isOpen || !isAuthenticated) return;
+    syncFromBackend();
+    const handleOutside = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest?.('[data-notif-action-menu]')) return;
+      if (containerRef.current && !containerRef.current.contains(target)) {
+        setIsOpen(false);
+        setOpenMenuId(null);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpenMenuId(null);
+        setIsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [isOpen, isAuthenticated, syncFromBackend]);
+
+  // Lọc bỏ các nhóm thông báo người dùng đã chủ động tắt (vẫn giữ lỗi, cảnh báo kiểm duyệt và báo cáo Admin)
+  const visibleItems = React.useMemo(() => {
+    if (mutedCategories.length === 0) return items;
+    const mutedSet = new Set(mutedCategories);
+    return items.filter(
+      (it) =>
+        it.type === 'error' ||
+        it.type === 'warning' ||
+        isAdminOnlyNotification(it) ||
+        !mutedSet.has(getCategoryMeta(it.category).category)
+    );
+  }, [items, mutedCategories]);
+
+  const unreadCount = isMounted ? visibleItems.filter((it) => !it.read).length : 0;
+
+  const filteredItems = React.useMemo(() => {
+    switch (activeTab) {
+      case 'UNREAD':
+        return visibleItems.filter((it) => !it.read);
+      case 'LEARNING':
+        return visibleItems.filter((it) => it.category === 'LEARNING');
+      case 'REWARD':
+        return visibleItems.filter((it) => it.category === 'REWARD');
+      default:
+        return visibleItems;
+    }
+  }, [visibleItems, activeTab]);
 
   const filterTabs: Array<{ id: FilterTabId; label: string; count?: number }> = [
     { id: 'ALL', label: 'Tất cả', count: visibleItems.length },
@@ -604,8 +701,7 @@ export function NotificationBellMenu() {
           data-lenis-prevent=""
           data-lenis-prevent-wheel=""
           data-lenis-prevent-touch=""
-          onWheel={(e) => e.stopPropagation()}
-          className="fixed inset-x-3 top-[68px] sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[410px] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xl shadow-slate-900/15 dark:shadow-black/60 z-50 overflow-hidden text-slate-800 dark:text-slate-100"
+          className="fixed inset-x-3 top-[68px] sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[400px] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xl shadow-slate-900/15 dark:shadow-black/60 z-[999] overflow-hidden text-slate-800 dark:text-slate-100"
         >
           {/* Header */}
           <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-900/80">
@@ -621,7 +717,7 @@ export function NotificationBellMenu() {
             <div className="flex items-center gap-1">
               <button
                 type="button"
-                onClick={() => void syncFromBackend()}
+                onClick={() => syncFromBackend()}
                 disabled={isSyncing}
                 title="Đồng bộ thông báo mới"
                 className="inline-flex items-center justify-center w-7 h-7 rounded-lg text-slate-400 hover:text-[#00B8DD] hover:bg-[#00B8DD]/10 transition-colors cursor-pointer"
@@ -652,7 +748,7 @@ export function NotificationBellMenu() {
             </div>
           </div>
 
-          {/* Filter Tabs */}
+          {/* Filter Tabs (Tất cả / Chưa đọc / Học tập / Điểm & Quà) */}
           <div className="px-3 py-2 border-b border-slate-100 dark:border-slate-800 flex items-center gap-1 bg-white dark:bg-slate-900 overflow-x-auto no-scrollbar">
             {filterTabs.map((tab) => {
               const active = activeTab === tab.id;
@@ -730,15 +826,13 @@ export function NotificationBellMenu() {
                     : 'Chưa có thông báo nào trong mục này'}
                 </p>
                 <p className="text-[11px] text-slate-400 dark:text-slate-500">
-                  Nhắc điểm danh, lộ trình luyện thi, thành tựu và đổi quà sẽ xuất hiện tại đây.
+                  Các thông báo về kết quả làm bài, Tia Sáng và lộ trình sẽ xuất hiện tại đây.
                 </p>
               </div>
             ) : (
               filteredItems.map((item) => {
                 const bodyText = item.message || item.description;
-                const catMeta =
-                  NOTIFICATION_CATEGORY_META[item.category || 'SYSTEM'] ||
-                  NOTIFICATION_CATEGORY_META.SYSTEM;
+                const catMeta = getCategoryMeta(item.category);
                 const menuKey = `drop:${item.id}`;
 
                 return (
@@ -751,10 +845,10 @@ export function NotificationBellMenu() {
                   >
                     <button
                       type="button"
-                      onClick={() => handleNavigateNotification(item)}
+                      onClick={() => handleItemClick(item)}
                       className="flex items-start gap-3 flex-1 min-w-0 text-left cursor-pointer"
                     >
-                      <NotificationTypeBadge type={item.type} category={item.category} />
+                      <NotificationTypeBadge type={item.type} category={catMeta.category} />
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex items-start justify-between gap-2">
                           <p
@@ -813,7 +907,7 @@ export function NotificationBellMenu() {
             )}
           </div>
 
-          {/* Footer: Mở Trung Tâm Thông Báo */}
+          {/* Footer: Mở Trung Tâm Thông Báo (Xem tất cả & Tìm kiếm) */}
           <div className="px-3.5 py-2.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/80 flex items-center justify-between">
             <span className="text-[11px] text-slate-400 dark:text-slate-500">
               Tổng cộng {visibleItems.length} thông báo
@@ -825,7 +919,7 @@ export function NotificationBellMenu() {
                 setOpenMenuId(null);
                 setIsCenterModalOpen(true);
                 if (isAuthenticated) {
-                  void syncFromBackend();
+                  syncFromBackend();
                 }
               }}
               className="inline-flex items-center gap-1.5 text-xs font-bold text-[#00B8DD] hover:text-[#009BBD] transition-colors cursor-pointer"
@@ -837,7 +931,7 @@ export function NotificationBellMenu() {
         </div>
       )}
 
-      {/* ── MODAL TRUNG TÂM THÔNG BÁO (PORTAL RA BODY, CUỘN MƯỢT & MENU 3 CHẤM ĐẦY ĐỦ) ── */}
+      {/* ── MODAL TRUNG TÂM THÔNG BÁO (PORTAL RA BODY, CUỘN MƯỢT & KHÔNG LỖI CẮT KHUNG) ── */}
       <Dialog
         isOpen={isCenterModalOpen}
         onClose={() => {
@@ -845,6 +939,7 @@ export function NotificationBellMenu() {
           setIsCenterModalOpen(false);
         }}
         maxWidth="2xl"
+        containerClassName="z-[999]"
         className="h-[85dvh] sm:h-[82dvh] max-h-[760px]"
         bodyClassName="flex flex-col overflow-hidden pr-0 pt-3.5 pb-0"
         title={
@@ -898,7 +993,7 @@ export function NotificationBellMenu() {
 
           return (
             <div className="flex flex-col flex-1 min-h-0 gap-3">
-              {/* Khu vực ghim cố định phía trên */}
+              {/* Khu vực ghim cố định phía trên: Tìm kiếm + Hành động + Tabs */}
               <div className="shrink-0 space-y-2.5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div className="relative flex-1 min-w-0">
@@ -915,7 +1010,7 @@ export function NotificationBellMenu() {
                       type="button"
                       variant="outline"
                       size="sm"
-                      onClick={() => void syncFromBackend()}
+                      onClick={() => syncFromBackend()}
                       disabled={isSyncing}
                       title="Đồng bộ thông báo mới"
                       className="h-9 px-2.5 rounded-xl text-xs border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-[#00B8DD]/60 hover:text-[#00B8DD] cursor-pointer"
@@ -949,7 +1044,7 @@ export function NotificationBellMenu() {
                   </div>
                 </div>
 
-                {/* Thanh lọc chuyên mục */}
+                {/* Thanh lọc chuyên mục (cuộn ngang mượt trên mobile) */}
                 <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
                   {centerTabs.map((tab) => {
                     const active = centerCategoryFilter === tab.id;
@@ -1008,7 +1103,7 @@ export function NotificationBellMenu() {
                 )}
               </div>
 
-              {/* Vùng danh sách cuộn độc lập duy nhất */}
+              {/* Vùng danh sách cuộn độc lập duy nhất (overscroll-contain, flex-1 min-h-0) */}
               <div
                 data-lenis-prevent=""
                 data-lenis-prevent-wheel=""
@@ -1029,7 +1124,7 @@ export function NotificationBellMenu() {
                     <p className="text-xs text-slate-400 dark:text-slate-500">
                       {hasCenterFilter
                         ? 'Thử xóa từ khóa tìm kiếm hoặc chuyển về mục Tất cả.'
-                        : 'Các thông báo về điểm danh, lộ trình luyện thi và thành tựu sẽ xuất hiện tại đây.'}
+                        : 'Các thông báo về kết quả làm bài, Tia Sáng và lộ trình sẽ xuất hiện tại đây.'}
                     </p>
                     {hasCenterFilter && (
                       <Button
@@ -1049,9 +1144,7 @@ export function NotificationBellMenu() {
                 ) : (
                   filteredCenterList.map((item) => {
                     const bodyText = item.message || item.description;
-                    const catMeta =
-                      NOTIFICATION_CATEGORY_META[item.category || 'SYSTEM'] ||
-                      NOTIFICATION_CATEGORY_META.SYSTEM;
+                    const catMeta = getCategoryMeta(item.category);
                     const menuKey = `center:${item.id}`;
 
                     return (
@@ -1064,10 +1157,10 @@ export function NotificationBellMenu() {
                       >
                         <button
                           type="button"
-                          onClick={() => handleNavigateNotification(item)}
+                          onClick={() => handleItemClick(item)}
                           className="flex items-start gap-3 min-w-0 flex-1 text-left cursor-pointer"
                         >
-                          <NotificationTypeBadge type={item.type} category={item.category} />
+                          <NotificationTypeBadge type={item.type} category={catMeta.category} />
                           <div className="min-w-0 flex-1 space-y-1">
                             <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                               <span
@@ -1110,7 +1203,7 @@ export function NotificationBellMenu() {
                             type="button"
                             size="sm"
                             variant="outline"
-                            onClick={() => handleNavigateNotification(item)}
+                            onClick={() => handleItemClick(item)}
                             className="h-8 px-2.5 rounded-xl text-[11px] font-semibold border-slate-200 dark:border-slate-700 hover:border-[#00B8DD] hover:text-[#00B8DD] gap-1 cursor-pointer"
                           >
                             <span className="hidden sm:inline">Mở mục</span>
@@ -1169,6 +1262,7 @@ export function NotificationBellMenu() {
         isOpen={Boolean(reportTarget)}
         onClose={() => setReportTarget(null)}
         maxWidth="lg"
+        containerClassName="z-[1002]"
         title={
           <div className="flex items-center gap-2.5">
             <span className="w-8 h-8 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-200/80 dark:border-rose-900/50 inline-flex items-center justify-center shrink-0">
@@ -1181,7 +1275,6 @@ export function NotificationBellMenu() {
       >
         {reportTarget && (
           <form onSubmit={handleSubmitReport} className="space-y-4 text-xs">
-            {/* Thông báo đang báo cáo */}
             <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1">
               <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                 Thông báo gặp sự cố
@@ -1194,7 +1287,6 @@ export function NotificationBellMenu() {
               )}
             </div>
 
-            {/* Chọn loại sự cố */}
             <div className="space-y-2">
               <label className="block font-bold text-slate-800 dark:text-slate-200">
                 Chọn loại sự cố bạn gặp phải
@@ -1221,7 +1313,6 @@ export function NotificationBellMenu() {
               </div>
             </div>
 
-            {/* Mô tả chi tiết */}
             <div className="space-y-1.5">
               <label
                 htmlFor="notif-report-details"

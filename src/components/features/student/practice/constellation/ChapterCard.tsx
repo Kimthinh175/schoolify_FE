@@ -20,6 +20,7 @@ interface ChapterCardProps {
   node: ChapterRoadmapNode;
   chapterLabel?: string;
   level: LevelMeta;
+  canJump: boolean;
   isJumping: boolean;
   caretSide?: 'top' | 'left' | 'right' | 'none';
   caretOffsetPx?: number;
@@ -36,6 +37,7 @@ export function ChapterCard({
   node,
   chapterLabel,
   level,
+  canJump,
   isJumping,
   caretSide = 'none',
   caretOffsetPx,
@@ -127,41 +129,51 @@ export function ChapterCard({
             <span>
               {showPrev
                 ? `Vượt qua ${eyebrow} mức ${level.prevLevelTitle} (từ 5.0đ) để mở cổng mức ${level.title}.`
-                : `Hoàn thành chương liền trước ở mức ${level.title} (từ 5.0đ) để mở chương này.`}
+                : level.code === 'ADVANCED'
+                  ? `Mức ${level.title} bắt buộc làm lần lượt từng chương (từ 5.0đ ở chương liền trước) — không hỗ trợ nhảy chương.`
+                  : !canJump
+                    ? `Cần mở khóa mức ${level.title} trước (hoàn thành mức ${level.prevLevelTitle} từ 5.0đ) rồi mới được nhảy chương ở mức này.`
+                    : `Hoàn thành chương liền trước ở mức ${level.title} (từ 5.0đ) để mở chương này.`}
             </span>
           </p>
           <div className="flex flex-wrap items-center gap-2">
-            {showPrev && (
+            {(showPrev || (!canJump && level.prevLevelCode && level.prevLevelTitle)) && (
               <button
                 type="button"
                 onClick={() => onGoPrevLevel(level.prevLevelCode!)}
                 className={cn(btnBase, 'bg-[#00B8DD] text-white hover:bg-[#009BBD]')}
               >
-                <span>Qua {eyebrow} · {level.prevLevelTitle}</span>
+                <span>
+                  {showPrev
+                    ? `Qua ${eyebrow} · ${level.prevLevelTitle}`
+                    : `Qua mức ${level.prevLevelTitle}`}
+                </span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </button>
             )}
-            <button
-              type="button"
-              disabled={isJumping}
-              onClick={onJump}
-              className={cn(
-                btnBase,
-                'border border-white/20 bg-transparent text-slate-200 hover:border-[#00B8DD] hover:bg-[#00B8DD]/12',
-              )}
-            >
-              {isJumping ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                  Đang mở khóa...
-                </>
-              ) : (
-                <>
-                  <Unlock className="h-4 w-4 text-[#F59E0B]" aria-hidden="true" />
-                  Nhảy tới chương này
-                </>
-              )}
-            </button>
+            {canJump && (
+              <button
+                type="button"
+                disabled={isJumping}
+                onClick={onJump}
+                className={cn(
+                  btnBase,
+                  'border border-white/20 bg-transparent text-slate-200 hover:border-[#00B8DD] hover:bg-[#00B8DD]/12',
+                )}
+              >
+                {isJumping ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    Đang mở khóa...
+                  </>
+                ) : (
+                  <>
+                    <Unlock className="h-4 w-4 text-[#F59E0B]" aria-hidden="true" />
+                    Nhảy tới chương này
+                  </>
+                )}
+              </button>
+            )}
           </div>
         </div>
       )}

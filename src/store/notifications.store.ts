@@ -1,6 +1,7 @@
 'use client';
 
 import { create } from 'zustand';
+import { useAuthStore } from '@/store/auth.store';
 
 export type AppNotificationType = 'success' | 'info' | 'warning' | 'error';
 
@@ -16,9 +17,10 @@ export type NotificationCategory = 'LEARNING' | 'REWARD' | 'COMMUNITY' | 'SYSTEM
 export interface AppNotificationItem {
   id: string;
   userId?: string;
+  targetRole?: 'ADMIN' | 'USER' | 'ALL';
   type: AppNotificationType;
   rawType?: string;
-  category?: NotificationCategory;
+  category?: NotificationCategory | string;
   title: string;
   /** Nội dung thông báo (đồng bộ với cột `message` trong ERD và `description` trên UI) */
   message?: string;
@@ -41,8 +43,8 @@ export interface NotificationReportPayload {
 }
 
 const STORAGE_KEY = 'schoolify_notifications_v1';
+const ADMIN_STORAGE_KEY = 'schoolify_admin_notifications_v1';
 const MUTED_CATEGORIES_PREFIX = 'schoolify_notif_muted_v1_';
-const DAILY_REMINDER_PREFIX = 'schoolify_notif_daily_reminders_v1_';
 const MAX_ITEMS = 50;
 
 export const NOTIFICATION_CATEGORY_META: Record<
@@ -74,6 +76,53 @@ export const NOTIFICATION_CATEGORY_META: Record<
     defaultLink: '/student',
   },
 };
+
+export function isAdminOnlyNotification(item: {
+  id?: string;
+  title?: string;
+  link?: string;
+  targetRole?: string;
+}): boolean {
+  if (String(item.targetRole || '').toUpperCase() === 'ADMIN') return true;
+  if (String(item.id || '').startsWith('forum-report-')) return true;
+  if (String(item.link || '').startsWith('/admin')) return true;
+  const t = String(item.title || '').toLowerCase();
+  if (t.includes('báo cáo vi phạm mới')) return true;
+  return false;
+}
+
+function getCurrentAuthMeta(): { isAuthenticated: boolean; isAdmin: boolean; userId: string } {
+  try {
+    const authState = useAuthStore.getState();
+    if (authState?.isAuthenticated && authState?.user) {
+      const role = String(authState.user.role || authState.currentRole || '').toUpperCase();
+      return {
+        isAuthenticated: true,
+        isAdmin: role === 'SUPER_ADMIN' || role === 'ADMIN',
+        userId: String(authState.user.id || ''),
+      };
+    }
+  } catch {
+    // fallback to localStorage below
+  }
+
+  if (typeof window === 'undefined') {
+    return { isAuthenticated: false, isAdmin: false, userId: '' };
+  }
+  try {
+    const raw = window.localStorage.getItem('schoolify-auth-storage');
+    if (!raw) return { isAuthenticated: false, isAdmin: false, userId: '' };
+    const parsed = JSON.parse(raw);
+    const state = parsed?.state || {};
+    const isAuthenticated = Boolean(state.isAuthenticated && state.user);
+    const role = String(state.user?.role || state.currentRole || '').toUpperCase();
+    const isAdmin = isAuthenticated && (role === 'SUPER_ADMIN' || role === 'ADMIN');
+    const userId = String(state.user?.id || '');
+    return { isAuthenticated, isAdmin, userId };
+  } catch {
+    return { isAuthenticated: false, isAdmin: false, userId: '' };
+  }
+}
 
 function normalizeNotificationType(rawType?: string): AppNotificationType {
   const norm = String(rawType || 'info').trim().toLowerCase();
@@ -116,7 +165,6 @@ export function inferNotificationCategory(item: {
   ) {
     return 'LEARNING';
   }
-  // Thành tựu, Bảng xếp hạng, Đổi quà / Voucher luôn thuộc nhóm Điểm & Quà (trước từ khóa luyện tập chung)
   if (
     combined.includes('thành tựu') ||
     combined.includes('huy hiệu') ||
@@ -163,17 +211,13 @@ export function inferNotificationCategory(item: {
   return 'SYSTEM';
 }
 
-/**
- * Luôn đảm bảo mọi thông báo khi click vào sẽ điều hướng chính xác đến đúng trang/mục liên quan.
- */
 export function resolveNotificationLink(
   item: Pick<AppNotificationItem, 'link' | 'title' | 'message' | 'description' | 'category' | 'rawType'>,
   isAdmin = false
 ): string {
   const text = `${item.title || ''} ${item.message || ''} ${item.description || ''} ${item.rawType || ''}`.toLowerCase();
-
-  // Nếu có link tường minh từ BE/FE và không phải link fallback sai cho kết quả bài thi -> dùng ngay
   const explicitLink = item.link?.trim();
+
   const isExamScoreNotification =
     /đạt\s*\d+(\.\d+)?\s*\/\s*10/.test(text) ||
     text.includes('câu đúng') ||
@@ -188,23 +232,18 @@ export function resolveNotificationLink(
     return explicitLink;
   }
 
-  // 1. Kết quả bài thi / Điểm bài làm (ưu tiên kiểm tra trước từ khóa "ngọc" / "tia sáng")
   if (isExamScoreNotification || text.includes('lịch sử luyện đề')) {
     return '/student/exams';
   }
-  // 2. Thành tựu & Huy hiệu (kiểm tra trước "luyện tập" để thông báo thành tựu luyện tập về đúng trang Thành Tựu)
   if (text.includes('thành tựu') || text.includes('huy hiệu') || text.includes('danh hiệu')) {
     return '/student/achievements';
   }
-  // 3. Bảng xếp hạng / Mùa giải
   if (text.includes('bảng xếp hạng') || text.includes('mùa giải') || text.includes('đua top')) {
     return '/leaderboard';
   }
-  // 4. Túi đồ / Voucher vừa đổi
   if (text.includes('túi đồ') || text.includes('voucher') || text.includes('đổi quà')) {
-    return '/student/rewards?tab=INVENTORY';
+    return '/student/inventory';
   }
-  // 5. Bài khắc phục / Lộ trình / Chuyên đề / Luyện thi
   if (
     text.includes('bài khắc phục') ||
     text.includes('khắc phục') ||
@@ -219,19 +258,15 @@ export function resolveNotificationLink(
   ) {
     return '/student/practice';
   }
-  // 6. Điểm danh / Tia Sáng / Ngọc / Cửa hàng
   if (text.includes('điểm danh') || text.includes('tia sáng') || text.includes('ngọc') || text.includes('cửa hàng')) {
     return '/student/rewards';
   }
-  // 7. Diễn đàn & Hỏi đáp
   if (text.includes('diễn đàn') || text.includes('bình luận') || text.includes('câu hỏi')) {
     return '/forum';
   }
-  // 8. Gói đăng ký / Thanh toán
   if (text.includes('gói ') || text.includes('thanh toán') || text.includes('nâng cấp') || text.includes('vip')) {
     return '/pricing';
   }
-  // 9. Hồ sơ cá nhân / Số điện thoại / Mật khẩu
   if (
     text.includes('thông tin cá nhân') ||
     text.includes('hồ sơ') ||
@@ -242,7 +277,11 @@ export function resolveNotificationLink(
     return isAdmin ? '/admin/users' : '/student';
   }
 
-  const cat = item.category || inferNotificationCategory({ title: item.title, message: item.message, rawType: item.rawType });
+  const rawCat = item.category;
+  const cat: NotificationCategory =
+    rawCat === 'LEARNING' || rawCat === 'REWARD' || rawCat === 'COMMUNITY' || rawCat === 'SYSTEM'
+      ? rawCat
+      : inferNotificationCategory({ title: item.title, message: item.message, rawType: item.rawType });
   if (cat === 'SYSTEM' && isAdmin) return '/admin/dashboard';
   return NOTIFICATION_CATEGORY_META[cat]?.defaultLink || '/student';
 }
@@ -266,11 +305,27 @@ export function mapRawNotificationToItem(
     (rawCategory === 'LEARNING' && inferredCategory === 'REWARD')
       ? inferredCategory
       : rawCategory;
-  const link = resolveNotificationLink({ link: rawLink, title, message: textBody, category, rawType });
+
+  const rawTargetRole =
+    typeof n.targetRole === 'string'
+      ? (n.targetRole.toUpperCase() as AppNotificationItem['targetRole'])
+      : isAdminOnlyNotification({
+            id: String(n.id || ''),
+            title,
+            link: rawLink,
+          })
+        ? 'ADMIN'
+        : undefined;
+
+  const link = resolveNotificationLink(
+    { link: rawLink, title, message: textBody, category, rawType },
+    rawTargetRole === 'ADMIN'
+  );
 
   return {
     id: String(n.id || `notif-${Date.now()}`),
     userId: n.user_id ? String(n.user_id) : n.userId ? String(n.userId) : undefined,
+    targetRole: rawTargetRole,
     type: normalizeNotificationType(rawType),
     rawType,
     category,
@@ -318,8 +373,9 @@ function readMutedCategories(userId?: string): NotificationCategory[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter((c): c is NotificationCategory =>
-      c === 'LEARNING' || c === 'REWARD' || c === 'COMMUNITY' || c === 'SYSTEM'
+    return parsed.filter(
+      (c): c is NotificationCategory =>
+        c === 'LEARNING' || c === 'REWARD' || c === 'COMMUNITY' || c === 'SYSTEM'
     );
   } catch {
     return [];
@@ -350,7 +406,6 @@ function deduplicateNotifications(list: AppNotificationItem[]): AppNotificationI
   const seenTitleWithBody = new Map<string, number>();
   const result: AppNotificationItem[] = [];
 
-  // Ưu tiên giữ các bản ghi remote / có nội dung chi tiết hơn trước khi loại bỏ bản ghi ngắn lặp lại
   const sortedPriority = [...list].sort((a, b) => {
     const tDiff = new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
     if (Math.abs(tDiff) <= 5 * 60 * 1000) {
@@ -372,8 +427,6 @@ function deduplicateNotifications(list: AppNotificationItem[]): AppNotificationI
     if (prevSigTs !== undefined && Math.abs(prevSigTs - ts) <= 5 * 60 * 1000) {
       continue;
     }
-
-    // Nếu bản ghi này chỉ là toast rỗng nội dung nhưng đã có thông báo cùng tiêu đề đầy đủ hơn trong vòng 5 phút -> bỏ qua
     const prevTitleTs = seenTitleWithBody.get(titleSig);
     if (!bodyText && prevTitleTs !== undefined && Math.abs(prevTitleTs - ts) <= 5 * 60 * 1000) {
       continue;
@@ -389,71 +442,77 @@ function deduplicateNotifications(list: AppNotificationItem[]): AppNotificationI
   return result.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 }
 
-const DISMISSED_SMART_PREFIX = 'schoolify_dismissed_smart_notif_v1_';
-
-function isCheckinSuccessText(text: string): boolean {
-  const lower = text.toLowerCase();
-  return (
-    lower.includes('điểm danh thành công') ||
-    lower.includes('điểm danh nhận 9 tia sáng') ||
-    lower.includes('nhận +9 tia sáng năng lượng đầu ngày')
-  );
-}
-
-function isUnclaimedCheckinReminder(item: Pick<AppNotificationItem, 'id' | 'title'>): boolean {
-  return (
-    item.id.startsWith('smart-daily-checkin-') ||
-    item.title.toLowerCase().includes('bạn chưa điểm danh')
-  );
-}
-
-function pruneStaleCheckinReminders(list: AppNotificationItem[]): AppNotificationItem[] {
-  const today = new Date().toISOString().slice(0, 10);
-  const hasCheckinSuccessToday = list.some((it) => {
-    const day = String(it.createdAt || it.created_at || '').slice(0, 10);
-    return day === today && isCheckinSuccessText(`${it.title} ${it.message || ''}`);
-  });
-  if (!hasCheckinSuccessToday) return list;
-  return list.filter((it) => !isUnclaimedCheckinReminder(it));
-}
-
-function readDismissedSmartIds(today: string): Set<string> {
-  if (typeof window === 'undefined') return new Set();
+function readAdminLocalNotifications(): AppNotificationItem[] {
+  if (typeof window === 'undefined') return [];
   try {
-    const raw = window.localStorage.getItem(`${DISMISSED_SMART_PREFIX}${today}`);
-    if (!raw) return new Set();
+    const raw = localStorage.getItem(ADMIN_STORAGE_KEY);
+    if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? new Set(parsed.map(String)) : new Set();
+    if (!Array.isArray(parsed)) return [];
+    return deduplicateNotifications(
+      parsed.slice(0, MAX_ITEMS).map((item) => ({
+        ...mapRawNotificationToItem(item, Boolean(item?.remote)),
+        targetRole: 'ADMIN' as const,
+      }))
+    );
   } catch {
-    return new Set();
+    return [];
   }
 }
 
-function markSmartIdsDismissed(ids: string[]) {
-  if (typeof window === 'undefined' || ids.length === 0) return;
+function persistAdminLocalNotifications(items: AppNotificationItem[]) {
+  if (typeof window === 'undefined') return;
   try {
-    const today = new Date().toISOString().slice(0, 10);
-    const key = `${DISMISSED_SMART_PREFIX}${today}`;
-    const current = readDismissedSmartIds(today);
-    for (const id of ids) {
-      if (id.startsWith('smart-daily-')) current.add(id);
-    }
-    window.localStorage.setItem(key, JSON.stringify(Array.from(current)));
+    const adminOnly = items
+      .filter((it) => isAdminOnlyNotification(it))
+      .map((it) => ({ ...it, targetRole: 'ADMIN' as const }))
+      .slice(0, MAX_ITEMS);
+    localStorage.setItem(ADMIN_STORAGE_KEY, JSON.stringify(adminOnly));
   } catch {}
 }
 
 function readInitialNotifications(): AppNotificationItem[] {
   if (typeof window === 'undefined') return [];
   try {
+    const { isAuthenticated, isAdmin } = getCurrentAuthMeta();
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return pruneStaleCheckinReminders(
-      deduplicateNotifications(
-        parsed.slice(0, MAX_ITEMS).map((item) => mapRawNotificationToItem(item, Boolean(item?.remote)))
-      )
-    );
+    let userItems: AppNotificationItem[] = [];
+    let migratedAdminItems: AppNotificationItem[] = [];
+
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        const mapped = parsed
+          .slice(0, MAX_ITEMS)
+          .map((item) => mapRawNotificationToItem(item, Boolean(item?.remote)))
+          .filter((it) => it.title.trim().toLowerCase() !== 'unauthorized');
+
+        // Tách sạch các thông báo báo cáo dành riêng cho Admin nếu trước đây bị lưu nhầm vào kho chung
+        migratedAdminItems = mapped.filter((it) => isAdminOnlyNotification(it));
+        userItems = mapped.filter((it) => !isAdminOnlyNotification(it));
+
+        if (migratedAdminItems.length > 0) {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(userItems.slice(0, MAX_ITEMS)));
+          const existingAdmin = readAdminLocalNotifications();
+          persistAdminLocalNotifications(
+            deduplicateNotifications([...migratedAdminItems, ...existingAdmin])
+          );
+        }
+      }
+    }
+
+    if (!isAuthenticated) return [];
+
+    if (isAdmin) {
+      const adminItems = readAdminLocalNotifications();
+      return deduplicateNotifications(
+        [...adminItems, ...userItems].sort(
+          (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        )
+      ).slice(0, MAX_ITEMS);
+    }
+
+    return deduplicateNotifications(userItems).slice(0, MAX_ITEMS);
   } catch {
     return [];
   }
@@ -462,8 +521,28 @@ function readInitialNotifications(): AppNotificationItem[] {
 function persistNotifications(items: AppNotificationItem[]) {
   if (typeof window === 'undefined') return;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(items.slice(0, MAX_ITEMS)));
+    const { isAdmin } = getCurrentAuthMeta();
+    const normalItems = items.filter((it) => !isAdminOnlyNotification(it)).slice(0, MAX_ITEMS);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(normalItems));
+
+    if (isAdmin) {
+      const adminItems = items.filter((it) => isAdminOnlyNotification(it));
+      persistAdminLocalNotifications(adminItems);
+    }
   } catch {}
+}
+
+let isBackendSyncInFlight = false;
+
+function getNotificationStateSignature(
+  items: AppNotificationItem[],
+  mutedCategories: NotificationCategory[]
+): string {
+  const itemsSig = items
+    .map((it) => `${it.id}:${it.read ? 1 : 0}:${it.title}:${it.createdAt}`)
+    .join('|');
+  const mutedSig = mutedCategories.slice().sort().join(',');
+  return `${itemsSig}##${mutedSig}`;
 }
 
 interface NotificationsState {
@@ -472,14 +551,8 @@ interface NotificationsState {
   hydrated: boolean;
   isSyncing: boolean;
   hydrate: () => void;
-  syncFromBackend: () => Promise<void>;
-  ensureDailySmartReminders: (params: {
-    userId: string;
-    isAdmin?: boolean;
-    alreadyClaimedToday?: boolean;
-    nextPracticeTopic?: string | null;
-    achievementHint?: string | null;
-  }) => void;
+  rehydrateFromStorage: () => void;
+  syncFromBackend: (options?: { silent?: boolean }) => Promise<void>;
   addNotification: (payload: {
     id: string;
     type: AppNotificationType;
@@ -487,8 +560,18 @@ interface NotificationsState {
     description?: string;
     message?: string;
     link?: string;
-    category?: NotificationCategory;
+    category?: NotificationCategory | string;
     userId?: string;
+    targetRole?: 'ADMIN' | 'USER' | 'ALL';
+  }) => void;
+  addAdminNotification: (payload: {
+    id: string;
+    type: AppNotificationType;
+    title: string;
+    description?: string;
+    message?: string;
+    link?: string;
+    category?: NotificationCategory | string;
   }) => void;
   sendSystemNotification: (payload: {
     userId?: string | 'ALL';
@@ -523,9 +606,36 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
     }
   },
 
-  syncFromBackend: async () => {
-    if (typeof window === 'undefined' || get().isSyncing) return;
-    set({ isSyncing: true });
+  rehydrateFromStorage: () => {
+    const latest = readInitialNotifications();
+    const muted = readMutedCategories();
+    const cur = get();
+    if (
+      cur.hydrated &&
+      getNotificationStateSignature(cur.items, cur.mutedCategories) ===
+        getNotificationStateSignature(latest, muted)
+    ) {
+      return;
+    }
+    set({ items: latest, mutedCategories: muted, hydrated: true });
+  },
+
+  syncFromBackend: async (options) => {
+    if (typeof window === 'undefined' || isBackendSyncInFlight || get().isSyncing) return;
+    const silent = Boolean(options?.silent);
+    const { isAuthenticated, isAdmin } = getCurrentAuthMeta();
+    if (!isAuthenticated) {
+      const cur = get();
+      if (cur.items.length || cur.mutedCategories.length || !cur.hydrated || cur.isSyncing) {
+        set({ items: [], mutedCategories: [], hydrated: true, isSyncing: false });
+      }
+      return;
+    }
+
+    isBackendSyncInFlight = true;
+    if (!silent) {
+      set({ isSyncing: true });
+    }
     try {
       const headers = getAuthHeaders();
       const [res, prefRes] = await Promise.all([
@@ -548,15 +658,24 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
         const prefJson = await prefRes.json().catch(() => null);
         const serverMuted = prefJson?.data?.mutedCategories;
         if (!prefJson?.fallback && Array.isArray(serverMuted)) {
-          nextMuted = serverMuted.filter((c: unknown): c is NotificationCategory =>
-            c === 'LEARNING' || c === 'REWARD' || c === 'COMMUNITY' || c === 'SYSTEM'
+          nextMuted = serverMuted.filter(
+            (c: unknown): c is NotificationCategory =>
+              c === 'LEARNING' || c === 'REWARD' || c === 'COMMUNITY' || c === 'SYSTEM'
           );
-          persistMutedCategories(nextMuted);
+          const curMutedSig = get().mutedCategories.slice().sort().join(',');
+          const nextMutedSig = nextMuted.slice().sort().join(',');
+          if (curMutedSig !== nextMutedSig) {
+            persistMutedCategories(nextMuted);
+          }
         }
       }
 
       if (!res.ok) {
-        set({ mutedCategories: nextMuted });
+        const curMutedSig = get().mutedCategories.slice().sort().join(',');
+        const nextMutedSig = nextMuted.slice().sort().join(',');
+        if (curMutedSig !== nextMutedSig) {
+          set({ mutedCategories: nextMuted });
+        }
         return;
       }
       const json = await res.json().catch(() => null);
@@ -568,9 +687,9 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
             ? json.data
             : [];
 
-      const remoteItems: AppNotificationItem[] = rawList.map((n: Record<string, unknown>) =>
-        mapRawNotificationToItem(n, true)
-      );
+      const remoteItems: AppNotificationItem[] = rawList
+        .map((n: Record<string, unknown>) => mapRawNotificationToItem(n, true))
+        .filter((it: AppNotificationItem) => isAdmin || !isAdminOnlyNotification(it));
 
       // Giữ trạng thái đã đọc (read) nếu người dùng vừa đánh dấu đọc ở local
       const existingReadMap = new Map<string, boolean>();
@@ -583,120 +702,122 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
       );
 
       const remoteIds = new Set(syncedRemote.map((it) => it.id));
-      const localOnly = get().items.filter((it) => !it.remote && !remoteIds.has(it.id));
+      const adminLocal = isAdmin ? readAdminLocalNotifications() : [];
+      const localCandidates = [
+        ...get().items.filter((it) => !it.remote && !remoteIds.has(it.id)),
+        ...adminLocal.filter((it) => !remoteIds.has(it.id)),
+      ].filter((it) => isAdmin || !isAdminOnlyNotification(it));
+
+      const existingIds = new Set(get().items.map((it) => it.id));
+      const hasNewForumReportNotification =
+        isAdmin &&
+        syncedRemote.some(
+          (it) =>
+            !existingIds.has(it.id) &&
+            (Boolean(it.link?.includes('/admin/forum')) ||
+              it.title.toLowerCase().includes('báo cáo vi phạm'))
+        );
+
       const merged = deduplicateNotifications(
-        [...syncedRemote, ...localOnly].sort(
+        [...syncedRemote, ...localCandidates].sort(
           (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
         )
       ).slice(0, MAX_ITEMS);
 
-      persistNotifications(merged);
-      set({ items: merged, mutedCategories: nextMuted, hydrated: true });
+      const curState = get();
+      const unchanged =
+        curState.hydrated &&
+        getNotificationStateSignature(curState.items, curState.mutedCategories) ===
+          getNotificationStateSignature(merged, nextMuted);
+
+      if (!unchanged) {
+        persistNotifications(merged);
+        set({ items: merged, mutedCategories: nextMuted, hydrated: true });
+      }
+
+      if (hasNewForumReportNotification && typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('schoolify:forum-reports-updated'));
+      }
     } catch {
       // ignore offline
     } finally {
-      set({ isSyncing: false });
-    }
-  },
-
-  ensureDailySmartReminders: ({
-    userId,
-    isAdmin = false,
-    alreadyClaimedToday = false,
-    nextPracticeTopic,
-    achievementHint,
-  }) => {
-    if (typeof window === 'undefined' || !userId || isAdmin) return;
-    const today = new Date().toISOString().slice(0, 10);
-    const markerKey = `${DAILY_REMINDER_PREFIX}${userId}_${today}`;
-    const muted = new Set(get().mutedCategories);
-
-    // 1. Nhắc điểm danh hàng ngày nếu chưa nhận +9 Tia Sáng hôm nay (và tự gỡ lời nhắc ngay khi hôm nay đã điểm danh)
-    const checkinId = `smart-daily-checkin-${userId}-${today}`;
-    const dismissedToday = readDismissedSmartIds(today);
-    const hasCheckinSuccessToday = get().items.some((it) => {
-      const day = String(it.createdAt || it.created_at || '').slice(0, 10);
-      return day === today && isCheckinSuccessText(`${it.title} ${it.message || ''}`);
-    });
-
-    if (alreadyClaimedToday || hasCheckinSuccessToday) {
-      const hasStaleCheckinReminder = get().items.some((it) => isUnclaimedCheckinReminder(it));
-      if (hasStaleCheckinReminder) {
-        set((state) => {
-          const next = state.items.filter((it) => !isUnclaimedCheckinReminder(it));
-          persistNotifications(next);
-          return { items: next };
-        });
-      }
-    } else if (!muted.has('REWARD') && !dismissedToday.has(checkinId)) {
-      if (!get().items.some((it) => it.id === checkinId)) {
-        get().addNotification({
-          id: checkinId,
-          userId,
-          type: 'warning',
-          category: 'REWARD',
-          title: 'Bạn chưa điểm danh nhận +9 Tia Sáng hôm nay',
-          message:
-            'Điểm danh ngay để cộng thêm +9 Tia Sáng tích lũy không giới hạn vào ví năng lượng luyện đề.',
-          link: '/student/rewards',
-        });
-      }
-    }
-
-    // Chỉ sinh nhắc lộ trình & thành tựu 1 lần mỗi ngày cho mỗi tài khoản
-    try {
-      if (window.localStorage.getItem(markerKey) === '1') return;
-      window.localStorage.setItem(markerKey, '1');
-    } catch {}
-
-    // 2. Nhắc bước luyện thi tiếp theo trên lộ trình
-    if (!muted.has('LEARNING')) {
-      const practiceId = `smart-daily-practice-${userId}-${today}`;
-      if (!dismissedToday.has(practiceId)) {
-        get().addNotification({
-          id: practiceId,
-          userId,
-          type: 'info',
-          category: 'LEARNING',
-          title: nextPracticeTopic
-            ? `Lộ trình tiếp theo: ${nextPracticeTopic}`
-            : 'Tiếp tục luyện tập chuyên đề tiếp theo trên lộ trình',
-          message:
-            'Hoàn thành bài luyện tập hôm nay để cải thiện độ thành thạo Bloom và tích lũy thêm Tia Sáng.',
-          link: '/student/practice',
-        });
-      }
-    }
-
-    // 3. Nhắc tiến độ mở khóa Thành tựu & Huy hiệu
-    if (!muted.has('REWARD')) {
-      const achId = `smart-daily-achievement-${userId}-${today}`;
-      if (!dismissedToday.has(achId)) {
-        get().addNotification({
-          id: achId,
-          userId,
-          type: 'info',
-          category: 'REWARD',
-          title: 'Theo dõi tiến độ mở khóa Thành tựu & Huy hiệu',
-          message:
-            achievementHint ||
-            'Hoàn thành thêm 1 đề đạt 8.5+ điểm hoặc duy trì chuỗi học tập để mở khóa danh hiệu & nhận thưởng Ngọc.',
-          link: '/student/achievements',
-        });
+      isBackendSyncInFlight = false;
+      if (!silent) {
+        set({ isSyncing: false });
       }
     }
   },
 
-  addNotification: ({ id, type, title, description, message, link, category, userId }) => {
+  addAdminNotification: ({ id, type, title, description, message, link, category }) => {
     const cleanTitle = title.trim();
     if (!cleanTitle) return;
     const bodyText = (message ?? description)?.trim() || undefined;
-    const resolvedCategory =
+    const nowIso = new Date().toISOString();
+
+    const newItem: AppNotificationItem = {
+      id,
+      targetRole: 'ADMIN',
+      type,
+      category:
+        category ||
+        inferNotificationCategory({ rawType: type, title: cleanTitle, message: bodyText, link }),
+      title: cleanTitle,
+      message: bodyText,
+      description: bodyText,
+      link,
+      remote: false,
+      createdAt: nowIso,
+      created_at: nowIso,
+      read: false,
+      is_read: false,
+    };
+
+    const existingAdmin = readAdminLocalNotifications();
+    if (!existingAdmin.some((it) => it.id === id)) {
+      const nextAdmin = deduplicateNotifications([newItem, ...existingAdmin]).slice(0, MAX_ITEMS);
+      persistAdminLocalNotifications(nextAdmin);
+    }
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('schoolify:admin-notifications-updated', { detail: newItem }));
+    }
+
+    // Chỉ cập nhật vào chuông hiện tại nếu phiên đang đăng nhập là tài khoản Admin
+    const { isAdmin } = getCurrentAuthMeta();
+    if (!isAdmin) return;
+
+    set((state) => {
+      if (state.items.some((it) => it.id === id)) {
+        return state;
+      }
+      const next = deduplicateNotifications([newItem, ...state.items]).slice(0, MAX_ITEMS);
+      return { items: next, hydrated: true };
+    });
+  },
+
+  addNotification: ({ id, type, title, description, message, link, category, userId, targetRole }) => {
+    const cleanTitle = title.trim();
+    if (!cleanTitle) return;
+
+    if (isAdminOnlyNotification({ id, title: cleanTitle, link, targetRole })) {
+      get().addAdminNotification({ id, type, title: cleanTitle, description, message, link, category });
+      return;
+    }
+
+    const { isAuthenticated } = getCurrentAuthMeta();
+    if (!isAuthenticated) return;
+
+    const bodyText = (message ?? description)?.trim() || undefined;
+    const rawCat =
       category ||
       inferNotificationCategory({ rawType: type, title: cleanTitle, message: bodyText, link });
+    const resolvedCategory: NotificationCategory =
+      rawCat === 'LEARNING' || rawCat === 'REWARD' || rawCat === 'COMMUNITY' || rawCat === 'SYSTEM'
+        ? rawCat
+        : 'SYSTEM';
 
-    // Tôn trọng tùy chọn tắt nhóm thông báo của người dùng (trừ thông báo lỗi trực tiếp)
-    if (type !== 'error' && get().mutedCategories.includes(resolvedCategory)) {
+    // Tôn trọng nhóm thông báo đã tắt (không bao giờ tắt thông báo lỗi hoặc cảnh báo)
+    if (type !== 'error' && type !== 'warning' && get().mutedCategories.includes(resolvedCategory)) {
       return;
     }
 
@@ -717,6 +838,7 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
       const newItem: AppNotificationItem = {
         id,
         userId,
+        targetRole,
         type,
         category: resolvedCategory,
         title: cleanTitle,
@@ -729,10 +851,7 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
         read: false,
         is_read: false,
       };
-      const baseItems = isCheckinSuccessText(`${cleanTitle} ${bodyText || ''}`)
-        ? state.items.filter((it) => !isUnclaimedCheckinReminder(it))
-        : state.items;
-      const next = deduplicateNotifications([newItem, ...baseItems]).slice(0, MAX_ITEMS);
+      const next = deduplicateNotifications([newItem, ...state.items]).slice(0, MAX_ITEMS);
       persistNotifications(next);
       return { items: next, hydrated: true };
     });
@@ -747,14 +866,6 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
     const nowIso = new Date().toISOString();
     const authHeaders = getAuthHeaders();
     const currentUserId = authHeaders['x-user-id'];
-    const resolvedLink =
-      link?.trim() ||
-      resolveNotificationLink({
-        title: cleanTitle,
-        message: cleanMessage,
-        category,
-        rawType: type,
-      });
 
     // Chỉ thêm vào quả chuông hiện tại nếu là Broadcast toàn hệ thống hoặc gửi cho chính user đang đăng nhập
     if (userId === 'ALL' || !userId || (currentUserId && userId === currentUserId)) {
@@ -765,7 +876,7 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
         title: cleanTitle,
         message: cleanMessage,
         description: cleanMessage,
-        link: resolvedLink,
+        link: link?.trim() || undefined,
         category,
       });
     }
@@ -783,10 +894,9 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
           user_id: userId === 'ALL' ? null : userId,
           target: userId === 'ALL' ? 'BROADCAST_ALL' : 'SINGLE_USER',
           type,
-          category,
           title: cleanTitle,
           message: cleanMessage,
-          link: resolvedLink,
+          link: link?.trim() || null,
           is_read: false,
           created_at: nowIso,
         }),
@@ -900,9 +1010,6 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
 
   removeNotification: (id) => {
     const target = get().items.find((it) => it.id === id);
-    if (id.startsWith('smart-daily-')) {
-      markSmartIdsDismissed([id]);
-    }
     set((state) => {
       const next = state.items.filter((it) => it.id !== id);
       persistNotifications(next);
@@ -918,10 +1025,6 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
   },
 
   clearAll: () => {
-    const smartIds = get()
-      .items.map((it) => it.id)
-      .filter((id) => id.startsWith('smart-daily-'));
-    markSmartIdsDismissed(smartIds);
     persistNotifications([]);
     set({ items: [], hydrated: true });
     fetch('/api/v1/notifications/clear-all', {

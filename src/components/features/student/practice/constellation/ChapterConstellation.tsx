@@ -110,6 +110,7 @@ interface ChapterConstellationProps {
   onStartPractice: (payload: StartChapterPracticePayload) => void;
   onRequestAuth?: () => void;
   onGradeChange?: (grade: 10 | 11 | 12) => void;
+  onRetakeDiagnostic?: (grade: 10 | 11 | 12) => void;
   /** 'page': phủ kín khung cha, 'embedded': bo góc, nằm trong một trang có nội dung khác */
   variant?: 'page' | 'embedded';
   className?: string;
@@ -145,6 +146,7 @@ export function ChapterConstellation({
   onStartPractice,
   onRequestAuth,
   onGradeChange,
+  onRetakeDiagnostic,
   variant = 'page',
   className,
 }: ChapterConstellationProps) {
@@ -602,22 +604,46 @@ export function ChapterConstellation({
       questionCount: 10,
     });
 
+  const isChapterJumpAllowed = React.useCallback(
+    (node: ChapterRoadmapNode, targetLevel: RoadmapDifficultyLevel): boolean => {
+      // Mức Khó (Nâng cao) bắt buộc làm lần lượt từng chương
+      if (targetLevel === 'ADVANCED') return false;
+      const sourceTrack =
+        roadmap?.tracks.find((t) => t.trackCode === node.track) || track;
+      const trackNodes = sourceTrack?.chapters ?? [];
+      if (trackNodes.length === 0) return targetLevel === 'BASIC';
+      return trackNodes.some((c) => Boolean(c.levels[targetLevel]?.unlocked));
+    },
+    [roadmap, track],
+  );
+
   const handleManualJump = async (node: ChapterRoadmapNode) => {
+    if (!isChapterJumpAllowed(node, selectedLevel)) {
+      toast.error(
+        selectedLevel === 'ADVANCED'
+          ? 'Mức Nâng cao bắt buộc làm lần lượt từng chương, không hỗ trợ nhảy chương.'
+          : `Bạn cần mở khóa mức ${level.title} ở nhánh này trước mới có thể nhảy chương cùng cấp độ.`,
+      );
+      return;
+    }
+
     setJumpingId(node.id);
     try {
       if (isLoggedIn) {
-        const ok = await chapterRoadmapService.unlockChapterJump({
+        const res = await chapterRoadmapService.unlockChapterJump({
           subject: subjectSlug,
           grade: selectedGrade,
           chapterId: node.id,
           level: selectedLevel,
         });
-        if (ok) {
+        if (res.ok) {
           toast.success(`Đã mở khóa "${node.shortName}" trên lộ trình ${level.title}!`);
           await fetchRoadmap();
           setActiveChapterId(node.id);
         } else {
-          toast.error('Không thể mở khóa chương lúc này, vui lòng thử lại.');
+          toast.error(
+            res.message || 'Không thể mở khóa chương lúc này, vui lòng thử lại.',
+          );
         }
       } else {
         startPractice(node);
@@ -764,6 +790,7 @@ export function ChapterConstellation({
                     node={c}
                     chapterLabel={eyebrow}
                     level={level}
+                    canJump={isChapterJumpAllowed(c, level.code)}
                     isJumping={jumpingId === c.id}
                     caretSide="top"
                     onStart={() => startPractice(c)}
@@ -817,6 +844,7 @@ export function ChapterConstellation({
                       `Chương ${selectedNode.trackOrder}`
                     }
                     level={level}
+                    canJump={isChapterJumpAllowed(selectedNode, level.code)}
                     isJumping={jumpingId === selectedNode.id}
                     caretSide={caretSide}
                     caretOffsetPx={caretOffsetPx}
@@ -898,6 +926,18 @@ export function ChapterConstellation({
               </ul>
             )}
           </div>
+          {onRetakeDiagnostic && roadmap?.diagnosticStatus?.inheritedFromGrade ? (
+            <button
+              type="button"
+              onClick={() => onRetakeDiagnostic(selectedGrade)}
+              title={`Làm bài đánh giá năng lực riêng cho Lớp ${selectedGrade} (20 câu · 25 phút · Miễn phí)`}
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[#00B8DD]/35 bg-[#00B8DD]/10 px-3 text-[11px] font-semibold text-[#5CE1FF] backdrop-blur-md hover:bg-[#00B8DD]/20 hover:text-white transition-colors cursor-pointer"
+            >
+              {roadmap.diagnosticStatus.diagnosticCompleted
+                ? `Kế thừa từ Lớp ${roadmap.diagnosticStatus.inheritedFromGrade} · Đánh giá riêng Lớp ${selectedGrade}`
+                : `Đánh giá riêng Lớp ${selectedGrade}`}
+            </button>
+          ) : null}
         </div>
 
         <h1 className="mt-1 text-[28px] font-extrabold leading-[1.1] tracking-tight text-white md:text-[34px]">

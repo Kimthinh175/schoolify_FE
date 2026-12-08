@@ -7,9 +7,9 @@ import { toast } from 'sonner';
 import { Loader2 } from 'lucide-react';
 import { isAuthPopup, initAuthPopupSession, notifyAuthSuccessAndKillPopup } from '@/lib/auth-popup';
 
-const GOOGLE_CLIENT_ID =
-  process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ||
-  '353464933030-gs4nius9ik1kikb6meq9acigl5kju766.apps.googleusercontent.com';
+const BUILD_TIME_GOOGLE_CLIENT_ID = (
+  process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || ''
+).trim();
 
 export interface GoogleLoginButtonProps {
   role?: 'STUDENT';
@@ -53,11 +53,22 @@ export function GoogleLoginButton({
   const { login } = useAuthStore();
   const [isLoading, setIsLoading] = React.useState(false);
   const [gsiReady, setGsiReady] = React.useState(false);
+  const [googleClientId, setGoogleClientId] = React.useState(BUILD_TIME_GOOGLE_CLIENT_ID);
 
-  // Nạp script Google Identity Services (GSI) chính thức từ Google
+  // Nạp runtime Google Client ID (nếu không được bake lúc build) + script Google Identity Services (GSI)
   React.useEffect(() => {
     if (typeof window === 'undefined') return;
     initAuthPopupSession();
+    if (!BUILD_TIME_GOOGLE_CLIENT_ID) {
+      fetch('/api/v1/auth/firebase-config', { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (typeof d?.googleClientId === 'string' && d.googleClientId.trim()) {
+            setGoogleClientId(d.googleClientId.trim());
+          }
+        })
+        .catch(() => {});
+    }
     if ((window as any).google?.accounts?.oauth2) {
       setGsiReady(true);
       return;
@@ -89,8 +100,13 @@ export function GoogleLoginButton({
     try {
       const profileType = 'STUDENT';
 
+      if (typeof document !== 'undefined') {
+        document.cookie = 'access_token=; path=/; max-age=0; SameSite=Lax';
+      }
+
       const res = await fetch('/api/v1/auth/google', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           idToken: payload.idToken,
@@ -146,6 +162,13 @@ export function GoogleLoginButton({
   };
 
   const handleOpenGoogleAuth = () => {
+    if (!googleClientId) {
+      toast.error('Chưa cấu hình Google OAuth Client ID', {
+        description: 'Vui lòng khai báo NEXT_PUBLIC_GOOGLE_CLIENT_ID trong file .env của máy chủ.',
+      });
+      return;
+    }
+
     const g = (window as any).google;
     if (!g?.accounts?.oauth2) {
       toast.error('Đang tải thư viện Google Sign-In', {
@@ -156,7 +179,7 @@ export function GoogleLoginButton({
 
     try {
       const tokenClient = g.accounts.oauth2.initTokenClient({
-        client_id: GOOGLE_CLIENT_ID,
+        client_id: googleClientId,
         scope: 'openid email profile',
         prompt: 'select_account',
         callback: (tokenResponse: any) => {

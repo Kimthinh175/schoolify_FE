@@ -160,6 +160,24 @@ export default function RegisterPage() {
           >
             Hoàn Tất Đăng Ký
           </Button>
+
+          <p className="text-[11px] text-center text-slate-500 dark:text-slate-400 leading-relaxed pt-1">
+            Bằng việc đăng ký tài khoản, bạn đồng ý với{' '}
+            <Link
+              href="/chinh-sach/dieu-khoan-dich-vu"
+              className="text-[#007D99] dark:text-[#00B8DD] font-semibold hover:underline"
+            >
+              Điều khoản dịch vụ
+            </Link>{' '}
+            và{' '}
+            <Link
+              href="/chinh-sach/bao-mat-thong-tin"
+              className="text-[#007D99] dark:text-[#00B8DD] font-semibold hover:underline"
+            >
+              Chính sách bảo mật thông tin
+            </Link>{' '}
+            của Schoolify.
+          </p>
         </form>
 
         <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-3">

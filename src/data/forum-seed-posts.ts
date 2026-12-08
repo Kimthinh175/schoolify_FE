@@ -15,7 +15,9 @@ export interface ForumCommentItemDef {
   content: string;
   attachments?: string[] | null;
   timeAgo: string;
+  createdAt?: string;
   likesCount: number;
+  viewsCount?: number;
   isLiked?: boolean;
   isAccepted?: boolean;
   replies?: ForumCommentItemDef[];
@@ -43,7 +45,9 @@ export interface ForumPostItem {
   isSolved: boolean;
   isPinned: boolean;
   isLocked?: boolean;
+  isHidden?: boolean;
   timeAgo: string;
+  createdAt?: string;
   tags: string[];
   initialComments: ForumCommentItemDef[];
 }
@@ -1037,6 +1041,7 @@ export const ALL_FORUM_SEED_POSTS: ForumPostItem[] = FORUM_SEED_TOPICS.map((topi
         },
         content: topic.root_comment.nested_reply.content,
         timeAgo: '10 phút trước',
+        createdAt: '2026-11-28T10:15:00.000Z',
         likesCount: topic.root_comment.nested_reply.likes_count,
         isLiked: false,
       });
@@ -1056,7 +1061,9 @@ export const ALL_FORUM_SEED_POSTS: ForumPostItem[] = FORUM_SEED_TOPICS.map((topi
       content: topic.root_comment.content,
       attachments: null,
       timeAgo: '1 giờ trước',
+      createdAt: '2026-11-28T09:30:00.000Z',
       likesCount: topic.root_comment.likes_count,
+      viewsCount: Math.round(topic.root_comment.likes_count * 4.2 + 25),
       isLiked: false,
       isAccepted: Boolean(topic.root_comment.is_accepted),
       replies,
@@ -1078,7 +1085,9 @@ export const ALL_FORUM_SEED_POSTS: ForumPostItem[] = FORUM_SEED_TOPICS.map((topi
       content: topic.extra_comment.content,
       attachments: null,
       timeAgo: '30 phút trước',
+      createdAt: '2026-11-28T09:50:00.000Z',
       likesCount: topic.extra_comment.likes_count,
+      viewsCount: Math.round(topic.extra_comment.likes_count * 3.6 + 18),
       isLiked: false,
       isAccepted: false,
       replies: [],
@@ -1088,6 +1097,31 @@ export const ALL_FORUM_SEED_POSTS: ForumPostItem[] = FORUM_SEED_TOPICS.map((topi
   const repliesCount =
     (topic.root_comment ? 1 + (topic.root_comment.nested_reply ? 1 : 0) : 0) +
     (topic.extra_comment ? 1 : 0);
+
+  const nowMs = Date.now();
+  let timeAgo = 'Hôm nay';
+  let createdAt = new Date(nowMs).toISOString();
+
+  if (topic.is_pinned) {
+    timeAgo = 'Đã ghim';
+    createdAt = new Date(nowMs - 2 * 3600 * 1000).toISOString();
+  } else if (index % 4 === 0) {
+    const hours = ((index + 2) % 10) + 1;
+    timeAgo = `${hours} giờ trước`;
+    createdAt = new Date(nowMs - hours * 3600 * 1000).toISOString();
+  } else if (index % 4 === 1) {
+    const days = (index % 4) + 2;
+    timeAgo = `${days} ngày trước`;
+    createdAt = new Date(nowMs - days * 24 * 3600 * 1000).toISOString();
+  } else if (index % 4 === 2) {
+    const days = 10 + (index % 5) * 3;
+    timeAgo = `${Math.floor(days / 7)} tuần trước`;
+    createdAt = new Date(nowMs - days * 24 * 3600 * 1000).toISOString();
+  } else {
+    const days = 35 + index * 2;
+    timeAgo = `${Math.floor(days / 30)} tháng trước`;
+    createdAt = new Date(nowMs - days * 24 * 3600 * 1000).toISOString();
+  }
 
   return {
     id: postId,
@@ -1110,7 +1144,8 @@ export const ALL_FORUM_SEED_POSTS: ForumPostItem[] = FORUM_SEED_TOPICS.map((topi
     isSolved: Boolean(topic.is_solved),
     isPinned: Boolean(topic.is_pinned),
     isLocked: Boolean(topic.is_locked),
-    timeAgo: topic.is_pinned ? 'Đã ghim' : 'Hôm nay',
+    timeAgo,
+    createdAt,
     tags: topic.tags,
     initialComments,
   };

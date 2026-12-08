@@ -89,7 +89,7 @@ export function Dialog({
           data-lenis-prevent-wheel=""
           data-lenis-prevent-touch=""
           className={cn(
-            'fixed inset-0 z-[100] flex justify-center overflow-hidden',
+            'fixed inset-0 z-[999] flex justify-center overflow-hidden',
             fullscreen
               ? 'p-0 items-stretch bg-white dark:bg-slate-950'
               : cn(
@@ -202,7 +202,7 @@ export function Dialog({
             {/* Body */}
             <div
               className={cn(
-                'overflow-y-auto overscroll-contain flex-1 min-h-0 pr-1',
+                'overflow-y-auto overscroll-contain flex-1 min-h-0 px-1 -mx-1',
                 Boolean(title || description) ? 'pt-3.5 pb-1' : 'pt-0 pb-1',
                 fullscreen && 'py-4 sm:py-6',
                 bodyClassName

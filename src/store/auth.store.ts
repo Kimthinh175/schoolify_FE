@@ -23,11 +23,7 @@ export function notifyProfileUpdated(userPartial?: Partial<User>) {
   } catch {}
 }
 
-function mergeUserWithProfile(
-  current: User | null,
-  incoming: Partial<User>,
-  preserveMissingOptionalFromCurrent = false
-): User {
+function mergeUserWithProfile(current: User | null, incoming: Partial<User>): User {
   const curSp = (
     (current as unknown as { student_profile?: Record<string, unknown> })?.student_profile || {}
   ) as Record<string, unknown>;
@@ -37,9 +33,6 @@ function mergeUserWithProfile(
   const incSp: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(incSpRaw)) {
     if (v === undefined) continue;
-    if (preserveMissingOptionalFromCurrent && (v === null || v === '') && curSp[k]) {
-      continue;
-    }
     incSp[k] = v;
   }
   const mergedSp =
@@ -88,11 +81,18 @@ export const useAuthStore = create<AuthStoreState>()(
       login: (user, token, role) => {
         const resolvedRole = resolveUserRole(user, role);
         const prevUserId = get().user?.id;
-        if (typeof window !== 'undefined' && prevUserId && prevUserId !== user.id) {
+        if (typeof window !== 'undefined') {
           try {
-            window.localStorage.removeItem('schoolify_notifications_v1');
-            window.localStorage.removeItem('schoolify_user_tokens');
-            window.localStorage.removeItem('schoolify_user_diamonds');
+            // Luôn đồng bộ hoặc xóa cookie access_token cũ (tránh cookie Admin cũ đè lên phiên Học sinh)
+            document.cookie = 'access_token=; path=/; max-age=0; SameSite=Lax';
+            if (typeof token === 'string' && token.trim().split('.').length === 3) {
+              document.cookie = `access_token=${token.trim()}; path=/; max-age=604800; SameSite=Lax`;
+            }
+            if (prevUserId && prevUserId !== user.id) {
+              window.localStorage.removeItem('schoolify_notifications_v1');
+              window.localStorage.removeItem('schoolify_user_tokens');
+              window.localStorage.removeItem('schoolify_user_diamonds');
+            }
           } catch {}
         }
 
@@ -108,14 +108,13 @@ export const useAuthStore = create<AuthStoreState>()(
         if (typeof window !== 'undefined') {
           fetch('/api/v1/auth/logout', { method: 'POST', credentials: 'include' }).catch(() => {});
           try {
+            document.cookie = 'access_token=; path=/; max-age=0; SameSite=Lax';
             window.localStorage.removeItem('schoolify_user_tokens');
             window.localStorage.removeItem('schoolify_user_diamonds');
             window.localStorage.removeItem('schoolify_notifications_v1');
             window.localStorage.removeItem('schoolify-notifications-storage');
             window.localStorage.removeItem('schoolify_guest_onboarding');
-            window.dispatchEvent(
-              new CustomEvent('exam-points-updated', { detail: { points: 0, diamonds: 0 } })
-            );
+            window.dispatchEvent(new CustomEvent('exam-points-updated', { detail: { points: 0, diamonds: 0 } }));
             window.dispatchEvent(new Event('knowledge-profile-updated'));
           } catch {}
         }
@@ -128,7 +127,7 @@ export const useAuthStore = create<AuthStoreState>()(
       },
 
       fetchMe: async () => {
-        const { token, isAuthenticated, currentRole } = get();
+        const { token, isAuthenticated, currentRole, user: currentBefore } = get();
         try {
           const res = await fetch('/api/v1/auth/me', {
             method: 'GET',
@@ -147,8 +146,12 @@ export const useAuthStore = create<AuthStoreState>()(
           if (!res.ok) return null;
           const data = await res.json().catch(() => null);
           if (data?.user) {
-            const current = get().user;
-            const merged = mergeUserWithProfile(current, data.user as Partial<User>, true);
+            const current = get().user || currentBefore;
+            // Chống ghi đè sai phiên khi cookie cũ của tài khoản khác (VD: Admin) còn sót trên trình duyệt
+            if (current?.id && data.user.id && String(current.id) !== String(data.user.id)) {
+              return current;
+            }
+            const merged = mergeUserWithProfile(current, data.user as Partial<User>);
             const resolvedRole =
               merged.role === 'SUPER_ADMIN' || (merged.role as string) === 'ADMIN'
                 ? 'SUPER_ADMIN'
@@ -173,8 +176,7 @@ export const useAuthStore = create<AuthStoreState>()(
       updateUser: (userPartial) => {
         const currentUser = get().user;
         if (!currentUser) return;
-        const merged = mergeUserWithProfile(currentUser, userPartial);
-        set({ user: merged });
+        set({ user: mergeUserWithProfile(currentUser, userPartial) });
       },
     }),
     {

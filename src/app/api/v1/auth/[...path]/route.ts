@@ -104,6 +104,12 @@ export async function POST(
         'Content-Type': 'application/json',
         cookie: req.headers.get('cookie') || '',
         authorization: req.headers.get('authorization') || '',
+        ...(req.headers.get('cf-connecting-ip')
+          ? { 'cf-connecting-ip': req.headers.get('cf-connecting-ip')! }
+          : {}),
+        ...(req.headers.get('x-forwarded-for')
+          ? { 'x-forwarded-for': req.headers.get('x-forwarded-for')! }
+          : {}),
       },
       body: JSON.stringify(body),
     });
@@ -118,6 +124,16 @@ export async function POST(
 
     return res;
   } catch (error: any) {
+    if (subPath === 'firebase-phone' || subPath === 'firebase-phone/can-send') {
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'Không thể kết nối đến máy chủ xác thực Schoolify. Vui lòng thử lại sau.',
+        },
+        { status: 503 },
+      );
+    }
+
     // Fallback sang Local Demo Auth khi Backend (port 3005) chưa bật
     if (subPath === 'send-otp') {
       return NextResponse.json({

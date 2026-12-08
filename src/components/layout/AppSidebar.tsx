@@ -94,6 +94,13 @@ const NAV_ITEMS: NavItem[] = [
     roles: ['SUPER_ADMIN'],
   },
   {
+    label: 'Thành Tựu & Danh Hiệu',
+    href: '/admin/achievements',
+    icon: <Award className="w-5 h-5 text-amber-500" />,
+    badge: '5 Cấp',
+    roles: ['SUPER_ADMIN'],
+  },
+  {
     label: 'Gói Đăng Ký',
     href: '/admin/packages',
     icon: <Package className="w-5 h-5" />,
@@ -111,29 +118,22 @@ const NAV_ITEMS: NavItem[] = [
     icon: <Users className="w-5 h-5" />,
     roles: ['SUPER_ADMIN'],
   },
-  {
-    label: 'Bảng Xếp Hạng & Mùa Giải',
-    href: '/admin/leaderboard',
-    icon: <Trophy className="w-5 h-5 text-amber-500" />,
-    badge: 'Mùa 1',
-    roles: ['SUPER_ADMIN'],
-  },
 
   // STUDENT (Người Luyện Thi & Quản Lý Cá Nhân)
   {
-    label: 'Cổng Luyện Thi K-12',
+    label: 'Hồ Sơ Năng Lực',
     href: '/student/practice',
     icon: <Sparkles className="w-5 h-5" />,
     roles: ['STUDENT'],
   },
   {
-    label: 'Tài Khoản Cá Nhân',
+    label: 'Thông Tin Cá Nhân',
     href: '/student',
     icon: <User className="w-5 h-5" />,
     roles: ['STUDENT'],
   },
   {
-    label: 'Lịch Sử Luyện Đề & Điểm',
+    label: 'Lịch Sử Luyện Đề',
     href: '/student/exams',
     icon: <Award className="w-5 h-5" />,
     roles: ['STUDENT'],
@@ -145,15 +145,21 @@ const NAV_ITEMS: NavItem[] = [
     roles: ['STUDENT'],
   },
   {
-    label: 'Thành Tựu & Huy Hiệu',
+    label: 'Thành Tựu & Danh Hiệu',
     href: '/student/achievements',
     icon: <Trophy className="w-5 h-5" />,
     roles: ['STUDENT'],
   },
   {
-    label: 'Cửa Hàng & Túi Đồ',
+    label: 'Cửa Hàng',
     href: '/student/rewards',
     icon: <ShoppingBag className="w-5 h-5" />,
+    roles: ['STUDENT'],
+  },
+  {
+    label: 'Túi Đồ',
+    href: '/student/inventory',
+    icon: <Gift className="w-5 h-5" />,
     roles: ['STUDENT'],
   },
 ];
@@ -200,18 +206,32 @@ export function AppSidebar({
               </div>
             ) : (
               <div className="flex items-center">
-                <img
-                  src="/schoolify-logo.png"
-                  alt="Schoolify"
-                  suppressHydrationWarning
-                  className="h-11 sm:h-12 w-auto object-contain dark:hidden"
-                />
-                <img
-                  src="/am-ban.png"
-                  alt="Schoolify"
-                  suppressHydrationWarning
-                  className="h-11 sm:h-12 w-auto object-contain hidden dark:block"
-                />
+                <picture className="block dark:hidden">
+                  <source srcSet="/schoolify-logo-nav.webp" type="image/webp" />
+                  <img
+                    src="/schoolify-logo.png"
+                    alt="Schoolify"
+                    width={672}
+                    height={224}
+                    loading="eager"
+                    decoding="sync"
+                    suppressHydrationWarning
+                    className="h-11 sm:h-12 w-auto object-contain"
+                  />
+                </picture>
+                <picture className="hidden dark:block">
+                  <source srcSet="/am-ban-nav.webp" type="image/webp" />
+                  <img
+                    src="/am-ban.png"
+                    alt="Schoolify"
+                    width={672}
+                    height={224}
+                    loading="eager"
+                    decoding="sync"
+                    suppressHydrationWarning
+                    className="h-11 sm:h-12 w-auto object-contain"
+                  />
+                </picture>
               </div>
             )}
           </Link>
@@ -237,11 +257,7 @@ export function AppSidebar({
       {/* Nav links */}
       <div className="flex-1 overflow-y-auto p-3 space-y-1.5 no-scrollbar">
         {filteredNavItems.map((item) => {
-          const matches = (href: string) =>
-            pathname === href ||
-            pathname.startsWith(href + '/') ||
-            (href === '/student/rewards' &&
-              (pathname.startsWith('/student/store') || pathname.startsWith('/student/inventory')));
+          const matches = (href: string) => pathname === href || pathname.startsWith(href + '/');
           // Chỉ active mục khớp cụ thể nhất (tránh /student và /student/exams cùng sáng)
           const isActive =
             matches(item.href) &&

@@ -1,5 +1,4 @@
 import { NewsArticle, NewsCategory, NewsStatus, NewsTocItem } from '@/types';
-import { MOCK_NEWS_ARTICLES, MOCK_NEWS_CATEGORIES } from './mock/news-data';
 
 /** Chuyển chuỗi tiếng Việt có dấu thành không dấu (phục vụ tìm kiếm & tạo slug) */
 export function removeVietnameseTones(str: string): string {
@@ -191,13 +190,8 @@ export const newsService = {
       fetchNewsJson<NewsArticle[]>('/api/v1/news/articles?onlyPublic=false'),
     ]);
 
-    const baseCats = apiCats !== null ? apiCats : MOCK_NEWS_CATEGORIES;
-    const articles =
-      apiArticles !== null
-        ? onlyActive && apiArticles.length === 0
-          ? MOCK_NEWS_ARTICLES
-          : apiArticles
-        : MOCK_NEWS_ARTICLES;
+    const baseCats = apiCats ?? [];
+    const articles = apiArticles ?? [];
     const nowMs = Date.now();
 
     return baseCats
@@ -228,13 +222,8 @@ export const newsService = {
       fetchNewsJson<NewsArticle[]>(`/api/v1/news/articles?onlyPublic=${onlyPublic}`),
     ]);
 
-    const cats = apiCats && apiCats.length > 0 ? apiCats : MOCK_NEWS_CATEGORIES;
-    const rawArticles =
-      apiArticles !== null
-        ? onlyPublic && apiArticles.length === 0
-          ? MOCK_NEWS_ARTICLES
-          : apiArticles
-        : MOCK_NEWS_ARTICLES;
+    const cats = apiCats ?? [];
+    const rawArticles = apiArticles ?? [];
 
     const catMap = new Map(cats.map((c) => [c.id, c]));
     const nowMs = Date.now();
