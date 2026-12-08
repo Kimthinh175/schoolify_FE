@@ -1406,19 +1406,76 @@ export default function StudentOrdersPage() {
                         </span>
                       </div>
 
-                      {payos?.description && (
-                        <div className="flex justify-between items-center gap-2 pt-1 border-t border-slate-200/60 dark:border-slate-700/60">
-                          <span className="text-slate-500">Nội dung CK:</span>
+                      <div className="flex justify-between items-center gap-2">
+                        <span className="text-slate-500">Ngân hàng thụ hưởng:</span>
+                        <span className="font-bold text-slate-900 dark:text-white text-right">
+                          MB Bank (Ngân hàng Quân Đội)
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between items-center gap-2">
+                        <span className="text-slate-500">Số tài khoản:</span>
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-bold font-mono text-slate-900 dark:text-white bg-slate-200/60 dark:bg-slate-700/60 px-2 py-0.5 rounded">
+                            {payos?.accountNumber || '0903888899'}
+                          </span>
                           <button
                             type="button"
-                            onClick={() => copyText(payos.description, 'nội dung chuyển khoản')}
-                            className="inline-flex items-center gap-1 font-mono font-bold text-slate-800 dark:text-white hover:text-[#00B8DD] cursor-pointer"
+                            onClick={() =>
+                              copyText(payos?.accountNumber || '0903888899', 'số tài khoản')
+                            }
+                            className="p-1 text-slate-500 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+                            title="Sao chép số tài khoản"
                           >
-                            <span>{payos.description}</span>
-                            <Copy className="w-3 h-3 opacity-70" />
+                            <Copy className="w-3.5 h-3.5" />
                           </button>
                         </div>
-                      )}
+                      </div>
+
+                      <div className="flex justify-between items-center gap-2">
+                        <span className="text-slate-500">Chủ tài khoản:</span>
+                        <span className="font-medium text-slate-900 dark:text-white text-right">
+                          {payos?.accountName || 'CONG TY CO PHAN SCHOOLIFY'}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between items-center gap-2">
+                        <span className="text-slate-500">Nội dung CK:</span>
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-bold font-mono text-slate-900 dark:text-white bg-slate-200/60 dark:bg-slate-700/60 px-2 py-0.5 rounded">
+                            {payos?.description || `SCH ${payos?.orderCode || resumingOrder.code}`}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              copyText(
+                                payos?.description || `SCH ${payos?.orderCode || resumingOrder.code}`,
+                                'nội dung chuyển khoản'
+                              )
+                            }
+                            className="p-1 text-slate-500 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+                            title="Sao chép nội dung"
+                          >
+                            <Copy className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Trạng thái lắng nghe tự động (Real-time Auto-Detection) */}
+                    <div className="w-full rounded-2xl bg-emerald-50/90 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/60 p-3.5 flex items-center gap-3">
+                      <div className="relative flex h-3 w-3 shrink-0">
+                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                        <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
+                      </div>
+                      <div className="text-left">
+                        <p className="text-xs font-extrabold text-emerald-700 dark:text-emerald-300">
+                          Đang tự động nhận diện giao dịch...
+                        </p>
+                        <p className="text-[11px] text-emerald-700/80 dark:text-emerald-400/80 mt-0.5 leading-snug">
+                          Hệ thống sẽ tự động kích hoạt ngay khi bạn chuyển tiền xong trên App ngân hàng. Không cần gửi ảnh biên lai!
+                        </p>
+                      </div>
                     </div>
                   </>
                 )}
