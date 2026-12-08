@@ -7,8 +7,9 @@ import { toast } from 'sonner';
 import {
   ArrowLeft,
   Clock,
-  ThumbsUp,
-  CheckCircle2,
+  Heart,
+  MessageSquare,
+  Lock,
   Pin,
   Bookmark,
   Sparkles,
@@ -23,11 +24,15 @@ import {
   ZoomOut,
   RotateCcw,
   X,
-  Maximize2,
   StickyNote,
+  Sigma,
 } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
-import { Card } from '@/components/ui/card';
+import {
+  FORUM_TOPIC_MAP,
+  resolveForumPostTopic,
+  isGeneralChatSubject,
+  postHasLatexFormula,
+} from '@/components/features/forum/forum-topics';
 import { Button } from '@/components/ui/button';
 import { Avatar } from '@/components/ui/avatar';
 import { MathRenderer } from '@/components/ui/math-renderer';
@@ -382,347 +387,454 @@ export default function ForumDetailPage() {
 
   if (isLoading) {
     return (
-      <div className="py-12 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-        <div className="h-4 w-48 bg-slate-200 dark:bg-slate-800 rounded animate-pulse" />
-        <Card className="p-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-4 animate-pulse">
-          <div className="h-6 w-2/3 bg-slate-200 dark:bg-slate-800 rounded" />
-          <div className="h-4 w-full bg-slate-100 dark:bg-slate-800/70 rounded" />
-          <div className="h-4 w-4/5 bg-slate-100 dark:bg-slate-800/70 rounded" />
-        </Card>
+      <div className="min-h-screen bg-[#FAF8F3] dark:bg-[#0E141D] text-[#1D2B3A] dark:text-[#F2EEE6]">
+        <div className="max-w-[1200px] mx-auto px-4 sm:px-5 pt-6 sm:pt-8 pb-16 space-y-6">
+          <div className="h-4 w-48 bg-[#EFEAE0] dark:bg-slate-800 rounded animate-pulse" />
+          <div className="p-6 sm:p-7 rounded-[20px] border border-[#E7E1D5] dark:border-white/10 bg-white dark:bg-[#131B27] space-y-4 animate-pulse">
+            <div className="h-6 w-2/3 bg-[#EFEAE0] dark:bg-slate-800 rounded" />
+            <div className="h-4 w-full bg-[#F5F1E8] dark:bg-slate-800/70 rounded" />
+            <div className="h-4 w-4/5 bg-[#F5F1E8] dark:bg-slate-800/70 rounded" />
+          </div>
+        </div>
       </div>
     );
   }
 
   if (!post) {
     return (
-      <div className="py-16 max-w-3xl mx-auto px-4 text-center space-y-4">
-        <Card className="p-10 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-3">
-          <HelpCircle className="w-12 h-12 text-slate-300 dark:text-slate-600 mx-auto" />
-          <h2 className="text-lg font-bold text-slate-800 dark:text-slate-200">
-            Không tìm thấy bài thảo luận
-          </h2>
-          <p className="text-xs text-slate-500">
-            Bài thảo luận này không tồn tại hoặc máy chủ API chưa phản hồi dữ liệu.
-          </p>
-          <div className="pt-2">
-            <Link href="/forum">
-              <Button className="bg-[#00B8DD] hover:bg-[#009bbd] text-white font-bold rounded-xl text-xs">
-                Quay lại Diễn Đàn
-              </Button>
-            </Link>
+      <div className="min-h-screen bg-[#FAF8F3] dark:bg-[#0E141D] text-[#1D2B3A] dark:text-[#F2EEE6] py-16 px-4">
+        <div className="max-w-3xl mx-auto text-center">
+          <div className="p-10 rounded-[20px] border border-dashed border-[#D6CEBE] dark:border-white/15 bg-white dark:bg-[#131B27] space-y-3 shadow-[0_2px_8px_-2px_rgba(29,43,58,0.05)]">
+            <HelpCircle className="w-12 h-12 text-[#C07A3A]/50 mx-auto" />
+            <h2 className="text-lg font-extrabold text-[#1D2B3A] dark:text-[#F2EEE6]">
+              Không tìm thấy bài thảo luận
+            </h2>
+            <p className="text-xs text-[#727E8C] dark:text-[#8492A6]">
+              Bài thảo luận này không tồn tại hoặc máy chủ API chưa phản hồi dữ liệu.
+            </p>
+            <div className="pt-2">
+              <Link href="/forum">
+                <Button className="bg-gradient-to-br from-[#00B8DD] to-[#0092B3] text-white font-bold rounded-[13px] text-xs shadow-[0_10px_22px_-8px_rgba(0,168,204,0.45)]">
+                  Quay lại Góc Tám Chuyện
+                </Button>
+              </Link>
+            </div>
           </div>
-        </Card>
+        </div>
       </div>
     );
   }
 
+  const postTopicKey = resolveForumPostTopic(post);
+  const topicMeta = FORUM_TOPIC_MAP[postTopicKey];
+  const showSubjectPill =
+    postTopicKey !== 'CHAT' && !isGeneralChatSubject(post.subject);
+  const containsLatex = Boolean(post.hasMath) || postHasLatexFormula(post.content);
+
   return (
-    <div className="py-8 sm:py-12 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-      {/* ── BREADCRUMB ── */}
-      <nav className="flex items-center gap-2 text-xs font-semibold text-slate-500">
-        <Link
-          href="/forum"
-          className="hover:text-[#007D99] dark:hover:text-[#00B8DD] flex items-center gap-1 transition-colors"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" /> Góc Tám Chuyện
-        </Link>
-        <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-        <span className="text-slate-400">{post.subject}</span>
-        <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-        <span className="text-slate-800 dark:text-slate-200 truncate max-w-[200px] sm:max-w-md">
-          {post.title}
-        </span>
-      </nav>
+    <div className="min-h-screen bg-[#FAF8F3] dark:bg-[#0E141D] text-[#1D2B3A] dark:text-[#F2EEE6] transition-colors">
+      <div className="max-w-[1200px] mx-auto px-4 sm:px-5 pt-6 sm:pt-8 pb-16 sm:pb-20 space-y-6">
+        {/* ── BREADCRUMB ── */}
+        <nav className="flex items-center gap-2 text-[13px] font-semibold text-[#727E8C] dark:text-[#8492A6]">
+          <Link
+            href="/forum"
+            className="hover:text-[#0C7C98] dark:hover:text-[#67E0FA] flex items-center gap-1.5 transition-colors"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" /> Góc Tám Chuyện
+          </Link>
+          <ChevronRight className="w-3.5 h-3.5 opacity-60" />
+          <span className="text-[#727E8C] dark:text-[#8492A6]">
+            {showSubjectPill ? post.subject : topicMeta.label}
+          </span>
+          <ChevronRight className="w-3.5 h-3.5 opacity-60" />
+          <span className="text-[#1D2B3A] dark:text-[#F2EEE6] font-bold truncate max-w-[200px] sm:max-w-md">
+            <MathRenderer text={post.title} inline />
+          </span>
+        </nav>
 
-      {/* ── NỘI DUNG CHÍNH (8 COLS) + SIDEBAR (4 COLS) ── */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* Main Content (8 cols) */}
-        <div className="lg:col-span-8 space-y-8">
-          {/* Card Đề Bài / Câu Hỏi */}
-          <Card className="p-6 sm:p-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-5 shadow-sm relative">
-            {/* Huy hiệu thành tựu người đăng bài sở hữu ở góc trên cùng bên trái */}
-            <ForumCornerAchievementBadge badge={post.author.achievementBadge} />
+        {/* ── NỘI DUNG CHÍNH + SIDEBAR 336PX ĐỒNG BỘ BÊN NGOÀI ── */}
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_336px] gap-7 items-start">
+          {/* Main Content */}
+          <div className="space-y-6 min-w-0">
+            {/* Card Đề Bài / Câu Hỏi */}
+            <article
+              className={cn(
+                'relative rounded-[20px] border p-5 sm:p-7 space-y-5 transition-all',
+                'shadow-[0_2px_8px_-2px_rgba(29,43,58,0.05),0_1px_2px_rgba(29,43,58,0.03)] dark:shadow-[0_2px_10px_-2px_rgba(0,0,0,0.35)]',
+                post.isPinned
+                  ? 'bg-gradient-to-b from-[#FCFBF8] to-white dark:from-[#17202E] dark:to-[#131B27] border-[#EBD3B4] dark:border-[#E8AE68]/30'
+                  : 'bg-white dark:bg-[#131B27] border-[#E7E1D5] dark:border-white/10'
+              )}
+            >
+              {/* Huy hiệu thành tựu người đăng bài sở hữu ở góc trên cùng bên trái */}
+              <ForumCornerAchievementBadge badge={post.author.achievementBadge} />
 
-            {/* Huy hiệu Top 1 ở góc trái trên */}
-            {isTopPostOfMonth && (
-              <div
-                className={cn(
-                  'absolute -top-2.5 z-10 w-8 h-8 rounded-2xl bg-gradient-to-br from-[#00B8DD] to-[#007D99] text-white flex items-center justify-center font-bold shadow-md shadow-[#00B8DD]/35 ring-2 ring-white dark:ring-slate-900',
-                  post.author.achievementBadge ? 'left-7' : '-left-2.5'
-                )}
-                title="Bài viết Top 1 dẫn đầu (+5 Ngọc Tri Thức)"
-              >
-                <Award className="w-4 h-4 fill-white" />
-              </div>
-            )}
-
-            {/* Header: Author info & Badges */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
-              <div className="flex items-center gap-3">
-                <Avatar src={post.author.avatar} alt={post.author.name} size="md" />
-                <div>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h4 className="text-sm font-bold text-slate-900 dark:text-white">
-                      {post.author.name}
-                    </h4>
-                    {(post.author.achievementBadge || post.author.badgeTitle) && (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#00B8DD]/10 text-[#007D99] dark:text-[#5CE1FF] border border-[#00B8DD]/30 shadow-xs">
-                        {post.author.achievementBadge ? (
-                          <AchievementBadgeIcon
-                            code={post.author.achievementBadge.code}
-                            icon={post.author.achievementBadge.icon}
-                            size={14}
-                          />
-                        ) : (
-                          '👑'
-                        )}
-                        <span>
-                          {post.author.achievementBadge?.badgeTitle ||
-                            post.author.badgeTitle ||
-                            post.author.achievementBadge?.title}
-                        </span>
-                      </span>
-                    )}
-                  </div>
-                  <span className="text-[10px] text-slate-400 flex items-center gap-2 mt-0.5">
-                    {(() => {
-                      const ts = formatForumPostTimestamp(post, clockNow);
-                      return (
-                        <span className="flex items-center gap-1" title={ts.exactTooltip}>
-                          <Clock className="w-3 h-3" /> Đăng {ts.label}
-                        </span>
-                      );
-                    })()}
-                    <span>•</span>
-                    <span className="flex items-center gap-1 text-slate-500 font-semibold">
-                      <Eye className="w-3 h-3 text-slate-400" />
-                      {post.viewsCount || 0} lượt xem
-                    </span>
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 flex-wrap justify-end">
-                {post.isPinned && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#00B8DD]/15 text-[#007D99] dark:text-[#00B8DD] border border-[#00B8DD]/30">
-                    <Pin className="w-3 h-3 rotate-45" /> Đã ghim
-                  </span>
-                )}
-                {(() => {
-                  const canManage = canUserManagePost(post, loggedInUser);
-                  const canEdit = canManage && (!post.isLocked || isAdminUser);
-                  const menuItems: ForumActionMenuItem[] = [
-                    {
-                      id: 'save',
-                      label: isBookmarked ? 'Bỏ lưu bài viết' : 'Lưu bài viết',
-                      icon: (
-                        <Bookmark
-                          className={cn('w-4 h-4', isBookmarked && 'fill-current')}
-                        />
-                      ),
-                      active: isBookmarked,
-                      onClick: toggleBookmark,
-                    },
-                    {
-                      id: 'note',
-                      label: bookmarkNote ? 'Sửa ghi chú cá nhân' : 'Ghi chú cá nhân',
-                      icon: <StickyNote className="w-4 h-4" />,
-                      active: Boolean(bookmarkNote),
-                      onClick: handleOpenNoteModal,
-                    },
-                  ];
-                  if (canEdit) {
-                    menuItems.push({
-                      id: 'edit',
-                      label: 'Chỉnh sửa bài viết',
-                      icon: <Edit3 className="w-4 h-4" />,
-                      onClick: handleOpenEditPost,
-                    });
-                  }
-                  if (canManage) {
-                    menuItems.push({
-                      id: 'delete',
-                      label: 'Xóa bài viết',
-                      icon: <Trash2 className="w-4 h-4" />,
-                      danger: true,
-                      onClick: handleDeletePost,
-                    });
-                  }
-                  menuItems.push({
-                    id: 'report',
-                    label: 'Báo cáo bài viết',
-                    icon: <Flag className="w-4 h-4" />,
-                    dividerBefore: true,
-                    onClick: () => setIsReportModalOpen(true),
-                  });
-                  return (
-                    <ForumActionMenu
-                      items={menuItems}
-                      ariaLabel="Tùy chọn bài viết"
-                    />
-                  );
-                })()}
-              </div>
-            </div>
-
-            {/* Tiêu đề câu hỏi (render KaTeX) */}
-            <h1 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white leading-snug tracking-tight">
-              <MathRenderer text={post.title} inline />
-            </h1>
-
-            {/* Nội dung đề bài chi tiết (render KaTeX) */}
-            <div className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed font-sans space-y-3">
-              <MathRenderer text={post.content} />
-            </div>
-
-            {/* Hiển thị ảnh chụp đề bài đính kèm (To rõ nét, full-width nếu 1 ảnh, hỗ trợ phóng to toàn màn hình) */}
-            {post.attachments && post.attachments.length > 0 && (() => {
-              const attachments = post.attachments;
-              const isSingle = attachments.length === 1;
-              return (
+              {/* Huy hiệu Top 1 ở góc trái trên */}
+              {isTopPostOfMonth && (
                 <div
                   className={cn(
-                    'pt-2',
-                    isSingle ? 'w-full' : 'grid grid-cols-1 sm:grid-cols-2 gap-4'
+                    'absolute -top-2.5 z-10 w-8 h-8 rounded-2xl bg-gradient-to-br from-[#00B8DD] to-[#0C7C98] text-white flex items-center justify-center font-bold shadow-md shadow-[#00A8CC]/30 ring-2 ring-[#FAF8F3] dark:ring-[#0E141D]',
+                    post.author.achievementBadge ? 'left-7' : '-left-2.5'
                   )}
+                  title="Bài viết Top 1 dẫn đầu (+5 Ngọc Tri Thức)"
                 >
-                  {attachments.map((imgUrl, idx) => (
-                    <div
-                      key={idx}
-                      onClick={() => {
-                        setSelectedZoomImage(imgUrl);
-                        setZoomScale(1);
-                      }}
-                      title="Bấm vào để phóng to xem toàn màn hình"
-                      className="group relative rounded-2xl overflow-hidden border border-slate-200/90 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/80 shadow-xs hover:shadow-md hover:border-[#00B8DD]/60 transition-all cursor-zoom-in flex items-center justify-center p-1 sm:p-2"
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={imgUrl}
-                        alt={`Ảnh chụp đề bài ${idx + 1}`}
-                        className={cn(
-                          'w-full object-contain transition-transform duration-300 group-hover:scale-[1.01]',
-                          isSingle
-                            ? 'max-h-[650px] sm:max-h-[800px] min-h-[300px]'
-                            : 'max-h-[480px]'
-                        )}
-                      />
-
-                      {/* Nút gợi ý phóng to ảnh */}
-                      <div className="absolute bottom-3 right-3 opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity bg-slate-900/80 hover:bg-slate-900 text-white backdrop-blur-md px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-lg pointer-events-none">
-                        <ZoomIn className="w-3.5 h-3.5 text-[#00B8DD]" />
-                        <span>Bấm để phóng to</span>
-                      </div>
-                    </div>
-                  ))}
+                  <Award className="w-4 h-4 fill-white" />
                 </div>
-              );
-            })()}
+              )}
 
-            {/* Ghi chú cá nhân riêng tư — CHỈ tài khoản đã lưu bài & tạo ghi chú mới nhìn thấy */}
-            {Boolean(loggedInUserId && isBookmarked && bookmarkNote) && (
-              <div className="flex items-start justify-between gap-3 rounded-xl bg-[#00B8DD]/[0.06] dark:bg-[#00B8DD]/10 border border-[#00B8DD]/25 border-l-[3px] border-l-[#00B8DD] px-3.5 py-2.5 text-xs sm:text-sm text-slate-700 dark:text-slate-200">
-                <div className="flex items-start gap-2.5 min-w-0">
-                  <StickyNote className="w-4 h-4 text-[#007D99] dark:text-[#5CE1FF] shrink-0 mt-0.5" />
+              {/* Header: Author info & Badges */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-dashed border-[#E7E1D5] dark:border-white/10 pb-4">
+                <div className="flex items-center gap-3 min-w-0">
+                  <Avatar src={post.author.avatar} alt={post.author.name} size="md" />
                   <div className="min-w-0">
-                    <span className="font-bold text-[#007D99] dark:text-[#5CE1FF]">
-                      Ghi chú riêng của bạn:{' '}
-                    </span>
-                    <span className="break-words text-slate-700 dark:text-slate-200">
-                      {bookmarkNote}
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <h4 className="text-sm font-bold text-[#1D2B3A] dark:text-[#F2EEE6]">
+                        {post.author.name}
+                      </h4>
+                      {(post.author.achievementBadge || post.author.badgeTitle) && (
+                        <span className="inline-flex items-center gap-1 text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-[#00A8CC]/10 dark:bg-[#22C3E6]/15 text-[#0C7C98] dark:text-[#67E0FA]">
+                          {post.author.achievementBadge ? (
+                            <AchievementBadgeIcon
+                              code={post.author.achievementBadge.code}
+                              icon={post.author.achievementBadge.icon}
+                              size={13}
+                            />
+                          ) : (
+                            '👑'
+                          )}
+                          <span>
+                            {post.author.achievementBadge?.badgeTitle ||
+                              post.author.badgeTitle ||
+                              post.author.achievementBadge?.title}
+                          </span>
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-[11.5px] text-[#727E8C] dark:text-[#8492A6] flex items-center gap-1.5 flex-wrap mt-0.5">
+                      {post.author.grade && (
+                        <>
+                          <span>{post.author.grade}</span>
+                          <span>·</span>
+                        </>
+                      )}
+                      {(() => {
+                        const ts = formatForumPostTimestamp(post, clockNow);
+                        return (
+                          <span className="inline-flex items-center gap-1" title={ts.exactTooltip}>
+                            <Clock className="w-3 h-3" /> {ts.label}
+                          </span>
+                        );
+                      })()}
+                      <span>·</span>
+                      <span className="inline-flex items-center gap-1 font-semibold">
+                        <Eye className="w-3 h-3" />
+                        {post.viewsCount || 0} lượt xem
+                      </span>
                     </span>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleOpenNoteModal}
-                  className="shrink-0 text-xs font-bold text-[#007D99] dark:text-[#5CE1FF] hover:text-[#00B8DD] hover:underline cursor-pointer"
-                >
-                  Sửa
-                </button>
-              </div>
-            )}
 
-            {/* Tags & Action Buttons */}
-            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-3">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="px-2.5 py-1 rounded-md text-[11px] font-bold bg-[#00B8DD]/10 text-[#007D99] dark:text-[#00B8DD]">
-                  {post.subject} • Khối {post.grade}
-                </span>
-                {post.tags.map((t, idx) => (
-                  <span
-                    key={idx}
-                    className="px-2.5 py-1 rounded-md text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
-                  >
-                    #{t}
-                  </span>
-                ))}
-              </div>
-
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={togglePostLike}
-                  leftIcon={<ThumbsUp className="w-3.5 h-3.5" />}
-                  className={cn(
-                    'rounded-xl text-xs font-bold transition-all',
-                    hasLikedPost &&
-                      'bg-[#00B8DD] text-white border-[#00B8DD] hover:bg-[#009bbd]'
+                <div className="flex items-center gap-1.5 flex-wrap justify-end shrink-0">
+                  {post.isPinned && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FBF1E4] dark:bg-[#E8AE68]/15 text-[#C07A3A] dark:text-[#E8AE68] border border-[#EBD3B4] dark:border-[#E8AE68]/30">
+                      <Pin className="w-3 h-3 rotate-45" /> Ghim
+                    </span>
                   )}
-                >
-                  Thích ({postLikes})
-                </Button>
+
+                  <span
+                    className={cn(
+                      'inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold',
+                      topicMeta.pillTone === 'cyan' &&
+                        'bg-[#00A8CC]/10 dark:bg-[#22C3E6]/15 text-[#0C7C98] dark:text-[#67E0FA]',
+                      topicMeta.pillTone === 'sage' &&
+                        'bg-[#EEF5EC] dark:bg-[#7BC474]/15 text-[#467841] dark:text-[#7BC474]',
+                      topicMeta.pillTone === 'warm' &&
+                        'bg-[#FBF1E4] dark:bg-[#E8AE68]/15 text-[#C07A3A] dark:text-[#E8AE68]',
+                      topicMeta.pillTone === 'neutral' &&
+                        'bg-[#F3EFE6] dark:bg-[#1B2637] text-[#475569] dark:text-[#C2CBD6]'
+                    )}
+                  >
+                    {topicMeta.label}
+                  </span>
+
+                  {(() => {
+                    const canManage = canUserManagePost(post, loggedInUser);
+                    const canEdit = canManage && (!post.isLocked || isAdminUser);
+                    const menuItems: ForumActionMenuItem[] = [
+                      {
+                        id: 'save',
+                        label: isBookmarked ? 'Bỏ lưu bài viết' : 'Lưu bài viết',
+                        icon: (
+                          <Bookmark
+                            className={cn('w-4 h-4', isBookmarked && 'fill-current')}
+                          />
+                        ),
+                        active: isBookmarked,
+                        onClick: toggleBookmark,
+                      },
+                      {
+                        id: 'note',
+                        label: bookmarkNote ? 'Sửa ghi chú cá nhân' : 'Ghi chú cá nhân',
+                        icon: <StickyNote className="w-4 h-4" />,
+                        active: Boolean(bookmarkNote),
+                        onClick: handleOpenNoteModal,
+                      },
+                    ];
+                    if (canEdit) {
+                      menuItems.push({
+                        id: 'edit',
+                        label: 'Chỉnh sửa bài viết',
+                        icon: <Edit3 className="w-4 h-4" />,
+                        onClick: handleOpenEditPost,
+                      });
+                    }
+                    if (canManage) {
+                      menuItems.push({
+                        id: 'delete',
+                        label: 'Xóa bài viết',
+                        icon: <Trash2 className="w-4 h-4" />,
+                        danger: true,
+                        onClick: handleDeletePost,
+                      });
+                    }
+                    menuItems.push({
+                      id: 'report',
+                      label: 'Báo cáo bài viết',
+                      icon: <Flag className="w-4 h-4" />,
+                      dividerBefore: true,
+                      onClick: () => setIsReportModalOpen(true),
+                    });
+                    return (
+                      <ForumActionMenu
+                        items={menuItems}
+                        ariaLabel="Tùy chọn bài viết"
+                      />
+                    );
+                  })()}
+                </div>
               </div>
-            </div>
-          </Card>
 
-          {/* ── COMPONENT FORUM COMMENT SECTION ── */}
-          <div id="forum-comments-section">
-            <ForumCommentSection
-              postId={post.id}
-              postSlug={post.slug}
-              postTitle={post.title}
-              postAuthorId={(post as any).author?.id || (post as any).author_id || 'seed-student-01'}
-              initialComments={(post as any).initialComments}
-              isLocked={Boolean((post as any).isLocked || (post as any).is_locked)}
-              isGlobalTopPostOfMonth={isTopPostOfMonth}
-            />
+              {/* Tiêu đề câu hỏi (render KaTeX) */}
+              <h1 className="text-xl sm:text-[23px] font-extrabold text-[#1D2B3A] dark:text-[#F2EEE6] leading-snug tracking-[-0.02em]">
+                <MathRenderer text={post.title} inline />
+              </h1>
+
+              {/* Nội dung chi tiết (khung giấy kẻ ô khi có công thức KaTeX như bên ngoài) */}
+              {containsLatex ? (
+                <div
+                  className="rounded-[14px] border border-[#00A8CC]/25 dark:border-[#22C3E6]/25 bg-[#FCFBF8] dark:bg-[#17202E] px-4 py-3.5 sm:px-5 sm:py-4 text-[13.5px] sm:text-[14.5px] text-[#475569] dark:text-[#C2CBD6] leading-relaxed space-y-3"
+                  style={{
+                    backgroundImage:
+                      'linear-gradient(to right, rgba(0,168,204,0.05) 1px, transparent 1px), linear-gradient(to bottom, rgba(0,168,204,0.05) 1px, transparent 1px)',
+                    backgroundSize: '18px 18px',
+                  }}
+                >
+                  <div className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider text-[#0C7C98] dark:text-[#67E0FA]">
+                    <Sigma className="w-3 h-3" />
+                    <span>Công thức KaTeX</span>
+                  </div>
+                  <div className="text-[#1D2B3A] dark:text-[#F2EEE6] space-y-2.5">
+                    <MathRenderer text={post.content} />
+                  </div>
+                </div>
+              ) : (
+                <div className="text-sm sm:text-[15px] text-[#475569] dark:text-[#C2CBD6] leading-relaxed font-sans space-y-3">
+                  <MathRenderer text={post.content} />
+                </div>
+              )}
+
+              {/* Hiển thị ảnh chụp đề bài đính kèm (To rõ nét, hỗ trợ phóng to toàn màn hình) */}
+              {post.attachments && post.attachments.length > 0 && (() => {
+                const attachments = post.attachments;
+                const isSingle = attachments.length === 1;
+                return (
+                  <div
+                    className={cn(
+                      'pt-1',
+                      isSingle ? 'w-full' : 'grid grid-cols-1 sm:grid-cols-2 gap-4'
+                    )}
+                  >
+                    {attachments.map((imgUrl, idx) => (
+                      <div
+                        key={idx}
+                        onClick={() => {
+                          setSelectedZoomImage(imgUrl);
+                          setZoomScale(1);
+                        }}
+                        title="Bấm vào để phóng to xem toàn màn hình"
+                        className="group relative rounded-[16px] overflow-hidden border border-[#E7E1D5] dark:border-white/10 bg-[#FCFBF8] dark:bg-[#17202E] shadow-2xs hover:shadow-md hover:border-[#00A8CC]/60 transition-all cursor-zoom-in flex items-center justify-center p-1.5 sm:p-2.5"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={imgUrl}
+                          alt={`Ảnh chụp đề bài ${idx + 1}`}
+                          className={cn(
+                            'w-full object-contain transition-transform duration-300 group-hover:scale-[1.01] rounded-xl',
+                            isSingle
+                              ? 'max-h-[650px] sm:max-h-[800px] min-h-[280px]'
+                              : 'max-h-[480px]'
+                          )}
+                        />
+
+                        {/* Nút gợi ý phóng to ảnh */}
+                        <div className="absolute bottom-3 right-3 opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity bg-[#1D2B3A]/85 hover:bg-[#1D2B3A] text-white backdrop-blur-md px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-lg pointer-events-none">
+                          <ZoomIn className="w-3.5 h-3.5 text-[#22C3E6]" />
+                          <span>Bấm để phóng to</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                );
+              })()}
+
+              {/* Ghi chú cá nhân riêng tư — CHỈ tài khoản đã lưu bài & tạo ghi chú mới nhìn thấy */}
+              {Boolean(loggedInUserId && isBookmarked && bookmarkNote) && (
+                <div className="flex items-start justify-between gap-3 rounded-[11px] bg-[#FBF1E4] dark:bg-[#E8AE68]/12 border border-[#EBD3B4] dark:border-[#E8AE68]/30 border-l-[3px] border-l-[#C07A3A] dark:border-l-[#E8AE68] px-3.5 py-2.5 text-xs sm:text-[13px] text-[#475569] dark:text-[#C2CBD6]">
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <StickyNote className="w-4 h-4 text-[#C07A3A] dark:text-[#E8AE68] shrink-0 mt-0.5" />
+                    <div className="min-w-0">
+                      <strong className="text-[#C07A3A] dark:text-[#E8AE68]">
+                        Ghi chú riêng của bạn:{' '}
+                      </strong>
+                      <span className="break-words">{bookmarkNote}</span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleOpenNoteModal}
+                    className="shrink-0 text-xs font-bold text-[#C07A3A] dark:text-[#E8AE68] hover:underline cursor-pointer"
+                  >
+                    Sửa
+                  </button>
+                </div>
+              )}
+
+              {/* Tags & Action Buttons */}
+              <div className="space-y-3.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {showSubjectPill && (
+                    <span className="px-2.5 py-0.5 rounded-lg text-[11.5px] font-bold bg-[#00A8CC]/10 dark:bg-[#22C3E6]/15 text-[#0C7C98] dark:text-[#67E0FA]">
+                      {post.subject}
+                      {post.grade ? ` · Khối ${post.grade}` : ''}
+                    </span>
+                  )}
+                  {post.isLocked && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[11px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-300/70 dark:border-amber-700/50">
+                      <Lock className="w-3 h-3" /> Đã khóa
+                    </span>
+                  )}
+                  {post.tags.map((rawTag, idx) => {
+                    const cleanTag = String(rawTag).trim().replace(/^#/, '');
+                    if (!cleanTag) return null;
+                    return (
+                      <Link
+                        key={idx}
+                        href={`/forum?tag=${encodeURIComponent(cleanTag)}`}
+                        className="px-2.5 py-0.5 rounded-lg text-[11.5px] font-semibold bg-[#F3EFE6] dark:bg-[#1B2637] text-[#727E8C] dark:text-[#94A3B8] hover:bg-[#00A8CC]/10 hover:text-[#0C7C98] dark:hover:text-[#67E0FA] transition-colors"
+                      >
+                        #{cleanTag}
+                      </Link>
+                    );
+                  })}
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pt-3.5 border-t border-dashed border-[#E7E1D5] dark:border-white/10">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={togglePostLike}
+                      className={cn(
+                        'inline-flex items-center gap-1.5 h-[34px] px-3.5 rounded-[10px] border text-[12.5px] font-bold transition-all cursor-pointer',
+                        hasLikedPost
+                          ? 'bg-[#FDF0F0] dark:bg-[#F28B8B]/15 text-[#C85A5A] dark:text-[#F28B8B] border-[#C85A5A]/25'
+                          : 'bg-[#F3EFE6] dark:bg-[#1B2637] border-transparent text-[#475569] dark:text-[#C2CBD6] hover:bg-[#00A8CC]/10 hover:text-[#0C7C98] dark:hover:text-[#67E0FA]'
+                      )}
+                    >
+                      <Heart className={cn('w-3.5 h-3.5', hasLikedPost && 'fill-current')} />
+                      <span className="tabular-nums">Thích ({postLikes})</span>
+                    </button>
+
+                    <a
+                      href="#forum-comments-section"
+                      className="inline-flex items-center gap-1.5 h-[34px] px-3.5 rounded-[10px] bg-[#F3EFE6] dark:bg-[#1B2637] text-[#475569] dark:text-[#C2CBD6] hover:bg-[#00A8CC]/10 hover:text-[#0C7C98] dark:hover:text-[#67E0FA] text-[12.5px] font-bold transition-colors"
+                    >
+                      <MessageSquare className="w-3.5 h-3.5" />
+                      <span className="tabular-nums">{post.repliesCount || 0} bình luận</span>
+                    </a>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={toggleBookmark}
+                    className={cn(
+                      'inline-flex items-center gap-1.5 h-[34px] px-3.5 rounded-[10px] border text-[12.5px] font-bold transition-all cursor-pointer',
+                      isBookmarked
+                        ? 'bg-[#FBF1E4] dark:bg-[#E8AE68]/15 text-[#C07A3A] dark:text-[#E8AE68] border-[#EBD3B4] dark:border-[#E8AE68]/30'
+                        : 'bg-[#F3EFE6] dark:bg-[#1B2637] border-transparent text-[#475569] dark:text-[#C2CBD6] hover:bg-[#FBF1E4] hover:text-[#C07A3A] dark:hover:bg-[#E8AE68]/15 dark:hover:text-[#E8AE68]'
+                    )}
+                  >
+                    <Bookmark className={cn('w-3.5 h-3.5', isBookmarked && 'fill-current')} />
+                    <span>{isBookmarked ? 'Đã lưu' : 'Lưu'}</span>
+                  </button>
+                </div>
+              </div>
+            </article>
+
+            {/* ── COMPONENT FORUM COMMENT SECTION ── */}
+            <div id="forum-comments-section">
+              <ForumCommentSection
+                postId={post.id}
+                postSlug={post.slug}
+                postTitle={post.title}
+                postAuthorId={(post as any).author?.id || (post as any).author_id || 'seed-student-01'}
+                initialComments={(post as any).initialComments}
+                isLocked={Boolean((post as any).isLocked || (post as any).is_locked)}
+                isGlobalTopPostOfMonth={isTopPostOfMonth}
+              />
+            </div>
           </div>
-        </div>
 
-        {/* Sidebar (4 cols) */}
-        <div className="lg:col-span-4 space-y-6">
-          {/* Thông tin hỗ trợ */}
-          <Card className="p-5 rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-3.5 shadow-xs">
-            <div className="flex items-center gap-2 text-[#007D99] dark:text-[#00B8DD] font-bold text-sm">
-              <Sparkles className="w-4 h-4" />
-              <span>Gợi Ý Viết Lời Giải Hay</span>
+          {/* Cozy Right Sidebar (336px — đồng bộ trang ngoài) */}
+          <aside className="space-y-4 lg:sticky lg:top-20">
+            {/* Thông tin hỗ trợ */}
+            <div className="rounded-[20px] border border-[#E7E1D5] dark:border-white/10 bg-white dark:bg-[#131B27] p-5 space-y-3 shadow-[0_2px_8px_-2px_rgba(29,43,58,0.05)]">
+              <div className="flex items-center gap-2 text-[#0C7C98] dark:text-[#67E0FA] font-extrabold text-sm">
+                <Sparkles className="w-4 h-4" />
+                <span>Gợi Ý Viết Lời Giải Hay</span>
+              </div>
+              <ul className="space-y-2.5 text-[12.5px] leading-relaxed text-[#475569] dark:text-[#C2CBD6]">
+                <li className="flex items-start gap-2">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#00A8CC] mt-2 shrink-0" />
+                  <span>
+                    Trình bày rõ từng bước biến đổi và nêu phương pháp (cô lập $m$, đạo hàm, bảo toàn).
+                  </span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#00A8CC] mt-2 shrink-0" />
+                  <span>
+                    Gõ công thức Toán đẹp bằng KaTeX: dùng <code className="text-[#0C7C98] dark:text-[#67E0FA] font-bold">$...$</code> hoặc bấm phím tắt chèn nhanh.
+                  </span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#00A8CC] mt-2 shrink-0" />
+                  <span>
+                    Chụp ảnh rõ nét vở giải bài (dung lượng &lt;= 5MB) nếu bạn đã trình bày sẵn ra giấy.
+                  </span>
+                </li>
+              </ul>
             </div>
-            <ul className="text-xs text-slate-600 dark:text-slate-400 space-y-2 list-disc pl-4 leading-relaxed">
-              <li>
-                Trình bày rõ từng bước biến đổi và nêu phương pháp (cô lập $m$, đạo hàm, bảo toàn).
-              </li>
-              <li>
-                Gõ công thức Toán đẹp bằng KaTeX: dùng <code className="text-[#007D99] font-bold">$...$</code> hoặc bấm phím tắt chèn nhanh.
-              </li>
-              <li>
-                Chụp ảnh rõ nét vở giải bài (dung lượng &lt;= 5MB) nếu bạn đã trình bày sẵn ra giấy.
-              </li>
-            </ul>
-          </Card>
 
-          {/* Quy chế thưởng ngọc */}
-          <Card className="p-5 rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-3 shadow-xs">
-            <div className="flex items-center gap-2 text-slate-900 dark:text-white font-bold text-sm">
-              <Award className="w-4 h-4 text-amber-500" />
-              <span>Quy Chế Thưởng Ngọc Diễn Đàn</span>
+            {/* Quy chế thưởng ngọc */}
+            <div className="rounded-[20px] border border-[#EBD3B4] dark:border-[#E8AE68]/30 bg-gradient-to-br from-[#FBF1E4] via-white to-white dark:from-[#E8AE68]/12 dark:via-[#131B27] dark:to-[#131B27] p-5 space-y-2.5 shadow-[0_2px_8px_-2px_rgba(29,43,58,0.05)]">
+              <div className="flex items-center gap-2 text-[#1D2B3A] dark:text-[#F2EEE6] font-extrabold text-sm">
+                <Award className="w-4 h-4 text-[#C07A3A] dark:text-[#E8AE68]" />
+                <span>Quy Chế Thưởng Ngọc Diễn Đàn</span>
+              </div>
+              <p className="text-[12.5px] text-[#475569] dark:text-[#C2CBD6] leading-relaxed">
+                Trong mỗi tháng, bài viết có nhiều lượt thích, xem và bình luận nhất toàn diễn đàn được trao thưởng <strong className="text-[#1D2B3A] dark:text-[#F2EEE6]">+5 Ngọc Tri Thức (💎)</strong> và gắn huy hiệu. Bình luận có nhiều lượt thích và phản hồi nhất trong bài viết đó được trao thưởng <strong className="text-[#1D2B3A] dark:text-[#F2EEE6]">+2 Ngọc Tri Thức (💎)</strong> và gắn huy hiệu!
+              </p>
             </div>
-            <p className="text-xs text-slate-500 leading-relaxed">
-              Trong mỗi tháng, bài viết có nhiều lượt thích, xem và bình luận nhất toàn diễn đàn được trao thưởng <strong>+5 Ngọc Tri Thức (💎)</strong> và gắn huy hiệu. Bình luận có nhiều lượt thích và phản hồi nhất trong bài viết đó được trao thưởng <strong>+2 Ngọc Tri Thức (💎)</strong> và gắn huy hiệu!
-            </p>
-          </Card>
+          </aside>
         </div>
       </div>
 
