@@ -628,24 +628,18 @@ export default function PricingPage() {
 
 
   return (
-    <div className="relative overflow-hidden py-10 sm:py-16 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div className="relative overflow-hidden pt-4 pb-12 sm:pt-6 sm:pb-16 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
       {/* Subtle Brand Ambient Glow */}
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-4xl h-[280px] bg-[#00B8DD]/8 blur-[110px] rounded-full pointer-events-none -z-10" />
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-4xl h-[240px] bg-[#00B8DD]/8 blur-[110px] rounded-full pointer-events-none -z-10" />
 
-      {/* Header đồng nhất với Trang chủ */}
-      <div className="text-center max-w-4xl mx-auto space-y-3">
+      {/* Header gọn gàng */}
+      <div className="text-center max-w-4xl mx-auto space-y-2.5">
         <span className="inline-block text-xs font-bold uppercase tracking-widest text-[#007D99] dark:text-[#00B8DD]">
           Gói học &amp; Đặc quyền
         </span>
-        <h1 className="text-2xl sm:text-3xl lg:text-[34px] font-extrabold tracking-tight text-slate-900 dark:text-white text-balance leading-tight">
-          Học miễn phí mỗi ngày, mở khoá các gói đăng ký ưu đãi khác
-        </h1>
-        <p className="text-sm text-slate-500 dark:text-slate-400 text-balance max-w-3xl mx-auto">
-          Chọn gói luyện thi phù hợp mục tiêu điểm số. Mọi gói trả phí đều bao gồm trọn vẹn quyền lợi của gói Miễn&nbsp;Phí.
-        </p>
 
         {/* Monthly / Yearly Billing Toggle */}
-        <div className="pt-3 flex items-center justify-center">
+        <div className="pt-1 flex items-center justify-center">
           <div className="inline-flex flex-wrap items-center justify-center gap-1 p-1 bg-slate-100 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 text-xs font-semibold">
             <button
               type="button"
@@ -730,7 +724,7 @@ export default function PricingPage() {
       {/* ========================================================
           A. GRID 3 GÓI HỌC SINH — ĐỒNG NHẤT 100% VỚI TRANG CHỦ
       ======================================================== */}
-      <div className="mt-10 grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
+      <div className="mt-6 sm:mt-7 grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
         {studentPackages.map((pkg) => {
           const isPopular = pkg.isPopular;
           const isVip = pkg.isVip;
