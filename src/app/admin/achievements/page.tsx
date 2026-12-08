@@ -1397,39 +1397,32 @@ export default function AdminAchievementsPage() {
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                   Icon (Emoji / Ký hiệu):
                 </label>
-                <div className="flex items-center gap-1">
-                  <Input
-                    value={editingItem.icon || ''}
-                    onChange={(e) =>
-                      setEditingItem((prev) => (prev ? { ...prev, icon: e.target.value } : prev))
-                    }
-                    placeholder="VD: 🥉, 💎, 👑"
-                    className="h-9 text-center text-lg flex-1 min-w-0"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setIsIconPickerOpen((prev) => !prev)}
-                    title="Chọn nhanh 30 icon thành tựu"
-                    aria-label="Mở danh sách chọn icon thành tựu"
-                    aria-expanded={isIconPickerOpen}
+                <button
+                  type="button"
+                  onClick={() => setIsIconPickerOpen((prev) => !prev)}
+                  title="Bấm để chọn icon thành tựu"
+                  aria-label="Chọn icon thành tựu"
+                  aria-expanded={isIconPickerOpen}
+                  className={cn(
+                    'w-full h-9 px-3 rounded-lg border inline-flex items-center justify-between gap-2 transition-all cursor-pointer',
+                    isIconPickerOpen
+                      ? 'bg-sky-50/70 dark:bg-[#00B8DD]/15 border-[#00B8DD] ring-2 ring-[#00B8DD]/25 text-slate-900 dark:text-slate-100'
+                      : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 hover:border-[#00B8DD] hover:bg-sky-50/40 dark:hover:bg-slate-700'
+                  )}
+                >
+                  <span className="flex-1 text-center text-lg leading-none select-none">
+                    {editingItem.icon || '🏆'}
+                  </span>
+                  <ChevronDown
                     className={cn(
-                      'h-9 px-2 rounded-lg border inline-flex items-center justify-center shrink-0 transition-all cursor-pointer',
-                      isIconPickerOpen
-                        ? 'bg-sky-50 dark:bg-[#00B8DD]/15 border-[#00B8DD] text-[#0089A7] dark:text-[#5CE1FF]'
-                        : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-500 hover:border-[#00B8DD] hover:text-[#00B8DD] hover:bg-sky-50/70 dark:hover:bg-slate-700'
+                      'w-4 h-4 text-slate-500 shrink-0 transition-transform duration-150',
+                      isIconPickerOpen && 'rotate-180 text-[#00B8DD]'
                     )}
-                  >
-                    <ChevronDown
-                      className={cn(
-                        'w-4 h-4 transition-transform duration-150',
-                        isIconPickerOpen && 'rotate-180'
-                      )}
-                    />
-                  </button>
-                </div>
+                  />
+                </button>
 
                 {isIconPickerOpen && (
-                  <div className="absolute left-0 top-full mt-1.5 z-50 w-[300px] sm:w-[340px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-2.5 shadow-xl ring-1 ring-slate-900/5 space-y-2">
+                  <div className="absolute left-0 top-full mt-1.5 z-50 w-[300px] sm:w-[340px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-2.5 shadow-xl ring-1 ring-slate-900/5 space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
                         Chọn icon ({ACHIEVEMENT_ICON_PRESETS.length} mẫu)
@@ -1464,6 +1457,21 @@ export default function AdminAchievementsPage() {
                           </button>
                         );
                       })}
+                    </div>
+                    <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center gap-2">
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400 shrink-0">
+                        Hoặc nhập:
+                      </span>
+                      <Input
+                        value={editingItem.icon || ''}
+                        onChange={(e) =>
+                          setEditingItem((prev) =>
+                            prev ? { ...prev, icon: e.target.value } : prev
+                          )
+                        }
+                        placeholder="Dán emoji khác..."
+                        className="h-7 text-center text-sm flex-1"
+                      />
                     </div>
                   </div>
                 )}
