@@ -1349,11 +1349,6 @@ export default function ForumPage() {
                           {post.grade ? ` · Khối ${post.grade}` : ''}
                         </span>
                       )}
-                      {post.isLocked && (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[11px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60">
-                          <Lock className="w-3 h-3" /> Đã khóa
-                        </span>
-                      )}
                       {(post.tags || []).map((rawTag, i) => {
                         const cleanTag = String(rawTag).trim().replace(/^#/, '');
                         if (!cleanTag) return null;
@@ -1417,19 +1412,28 @@ export default function ForumPage() {
                         </span>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={(e) => toggleSavePost(post.id, e, post.slug)}
-                        className={cn(
-                          'inline-flex items-center gap-1.5 h-[33px] px-3 rounded-[10px] border text-[12.5px] font-bold transition-all cursor-pointer',
-                          isSaved
-                            ? 'bg-sky-50 dark:bg-[#00B8DD]/15 text-[#0C7C98] dark:text-[#67E0FA] border-[#00B8DD]/30 dark:border-[#22C3E6]/30'
-                            : 'bg-slate-100 dark:bg-[#1B2637] border-transparent text-[#475569] dark:text-[#C2CBD6] hover:bg-sky-50 hover:text-[#0C7C98] dark:hover:bg-[#00B8DD]/15 dark:hover:text-[#67E0FA]'
+                      <div className="flex items-center gap-2 shrink-0">
+                        {post.isLocked && (
+                          <span className="inline-flex items-center gap-1.5 h-[33px] px-3 rounded-[10px] border text-[12.5px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200/80 dark:border-amber-800/60">
+                            <Lock className="w-3.5 h-3.5" />
+                            <span>Đã khóa</span>
+                          </span>
                         )}
-                      >
-                        <Bookmark className={cn('w-3.5 h-3.5', isSaved && 'fill-current')} />
-                        <span>{isSaved ? 'Đã lưu' : 'Lưu'}</span>
-                      </button>
+
+                        <button
+                          type="button"
+                          onClick={(e) => toggleSavePost(post.id, e, post.slug)}
+                          className={cn(
+                            'inline-flex items-center gap-1.5 h-[33px] px-3 rounded-[10px] border text-[12.5px] font-bold transition-all cursor-pointer',
+                            isSaved
+                              ? 'bg-sky-50 dark:bg-[#00B8DD]/15 text-[#0C7C98] dark:text-[#67E0FA] border-[#00B8DD]/30 dark:border-[#22C3E6]/30'
+                              : 'bg-slate-100 dark:bg-[#1B2637] border-transparent text-[#475569] dark:text-[#C2CBD6] hover:bg-sky-50 hover:text-[#0C7C98] dark:hover:bg-[#00B8DD]/15 dark:hover:text-[#67E0FA]'
+                          )}
+                        >
+                          <Bookmark className={cn('w-3.5 h-3.5', isSaved && 'fill-current')} />
+                          <span>{isSaved ? 'Đã lưu' : 'Lưu'}</span>
+                        </button>
+                      </div>
                     </div>
                   </motion.article>
                 );
