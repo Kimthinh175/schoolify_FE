@@ -691,10 +691,6 @@ export default function PricingPage() {
                   </span>
                 )}
               </span>
-              <span className="text-slate-300 dark:text-slate-600 hidden md:inline">•</span>
-              <span className="text-slate-500 dark:text-slate-400">
-                Luôn ưu tiên chạy gói cao hơn, gói thấp hơn tự bảo lưu
-              </span>
             </div>
 
             {userPlan.queuedPackages.length > 0 && (
