@@ -50,11 +50,17 @@ export function ForumSidebarWidgets({
     };
     window.addEventListener('schoolify:forum-comment-added', handleRefresh);
     window.addEventListener('schoolify:forum-comments-updated', handleRefresh);
+    window.addEventListener('schoolify:forum-post-created', handleRefresh);
+    window.addEventListener('schoolify:forum-post-deleted', handleRefresh);
+    window.addEventListener('schoolify:forum-stats-dirty', handleRefresh);
 
     return () => {
       active = false;
       window.removeEventListener('schoolify:forum-comment-added', handleRefresh);
       window.removeEventListener('schoolify:forum-comments-updated', handleRefresh);
+      window.removeEventListener('schoolify:forum-post-created', handleRefresh);
+      window.removeEventListener('schoolify:forum-post-deleted', handleRefresh);
+      window.removeEventListener('schoolify:forum-stats-dirty', handleRefresh);
     };
   }, [loadContributors]);
   return (
@@ -160,10 +166,10 @@ export function ForumSidebarWidgets({
             </div>
           ) : contributors.length === 0 ? (
             <p className="text-[12px] leading-relaxed text-[#727E8C] dark:text-[#8492A6]">
-              Chưa có bình luận nào tuần này — hãy vào một bài viết và mở lời đầu tiên!
+              Chưa có hoạt động nào tuần này — hãy đăng bài hoặc bình luận đầu tiên!
             </p>
           ) : (
-            contributors.map((m, i) => {
+            contributors.slice(0, 3).map((m, i) => {
               const rankIdx = m.rank > 0 ? m.rank - 1 : i;
               return (
                 <div key={m.user_id} className="flex items-center justify-between gap-2.5">
@@ -193,11 +199,11 @@ export function ForumSidebarWidgets({
                     </div>
                   </div>
                   <div className="text-right shrink-0">
-                    <span className="block text-[11.5px] font-bold text-[#467841] dark:text-[#7BC474]">
-                      {m.comments_label}
+                    <span className="block text-[11.5px] font-bold text-[#0C7C98] dark:text-[#67E0FA]">
+                      {m.posts_label}
                     </span>
-                    <span className="text-[11px] font-bold text-[#C07A3A] dark:text-[#E8AE68]">
-                      {m.diamonds_label}
+                    <span className="block text-[11px] font-semibold text-[#467841] dark:text-[#7BC474]">
+                      {m.comments_label}
                     </span>
                   </div>
                 </div>

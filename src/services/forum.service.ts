@@ -1321,6 +1321,9 @@ export const forumService = {
         credentials: 'include',
       });
     } catch {}
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('schoolify:forum-stats-dirty'));
+    }
     return true;
   },
 
@@ -1714,6 +1717,7 @@ export const forumService = {
             viewsCount: 0,
           };
           if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('schoolify:forum-stats-dirty'));
             window.dispatchEvent(
               new CustomEvent('tokens-updated', { detail: { refreshFromBackend: true } })
             );
@@ -2451,30 +2455,31 @@ export const forumService = {
         ? data.top_contributors
         : [];
 
-      const topContributors: ForumContributor[] = rawList.map(
-        (item: any, index: number) => {
+      const topContributors: ForumContributor[] = rawList
+        .slice(0, 3)
+        .map((item: any, index: number) => {
+          const postsCount = Number(item?.posts_count ?? 0);
           const commentsCount = Number(
             item?.comments_count ?? item?.answers_count ?? 0,
           );
-          const rewardDiamonds = Number(item?.reward_diamonds ?? commentsCount * 10);
+          const totalActivity = Number(
+            item?.total_activity ?? postsCount + commentsCount,
+          );
           return {
             rank: Number(item?.rank ?? index + 1),
             user_id: String(item?.user_id ?? `user-${index}`),
             name: String(item?.name ?? 'Thành viên Schoolify'),
             avatar_url: item?.avatar_url ? String(item.avatar_url) : null,
             role: String(item?.role ?? 'Thành viên Diễn đàn'),
+            posts_count: postsCount,
             comments_count: commentsCount,
-            likes_received: Number(item?.likes_received ?? 0),
-            reward_diamonds: rewardDiamonds,
+            total_activity: totalActivity,
+            posts_label: String(item?.posts_label || `${postsCount} bài đăng`),
             comments_label: String(
               item?.comments_label || `${commentsCount} bình luận`,
             ),
-            diamonds_label: String(
-              item?.diamonds_label || `+${rewardDiamonds} 💎`,
-            ),
           };
-        },
-      );
+        });
 
       return {
         ok: true,
@@ -2493,9 +2498,9 @@ export interface ForumContributor {
   name: string;
   avatar_url?: string | null;
   role: string;
+  posts_count: number;
   comments_count: number;
-  likes_received: number;
-  reward_diamonds: number;
+  total_activity: number;
+  posts_label: string;
   comments_label: string;
-  diamonds_label: string;
 }
