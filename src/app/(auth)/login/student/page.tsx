@@ -397,25 +397,25 @@ function StudentLoginForm() {
                 className="bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white font-mono flex-1"
                 required
               />
-              <button
-                type="button"
-                onClick={handleSendOtp}
-                disabled={countdown > 0 || isSendingOtp || !phone.trim() || firebaseReady === false}
-                className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 active:bg-emerald-700 text-white font-bold text-xs transition-all disabled:opacity-50 shrink-0 cursor-pointer shadow-xs inline-flex items-center gap-1.5 font-mono"
-              >
-                {isSendingOtp ? (
-                  <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    <span className="font-sans">Đang gửi</span>
-                  </>
-                ) : countdown > 0 ? (
-                  formatCountdown(countdown)
-                ) : otpSent ? (
-                  <span className="font-sans">Gửi lại</span>
-                ) : (
-                  <span className="font-sans">Gửi mã OTP</span>
-                )}
-              </button>
+              {otpSent && (
+                <button
+                  type="button"
+                  onClick={handleSendOtp}
+                  disabled={countdown > 0 || isSendingOtp || !phone.trim() || firebaseReady === false}
+                  className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs transition-all disabled:opacity-50 shrink-0 cursor-pointer inline-flex items-center gap-1.5 font-mono"
+                >
+                  {isSendingOtp ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span className="font-sans">Đang gửi</span>
+                    </>
+                  ) : countdown > 0 ? (
+                    formatCountdown(countdown)
+                  ) : (
+                    <span className="font-sans">Gửi lại</span>
+                  )}
+                </button>
+              )}
             </div>
             {countdown > 0 && (
               <p
@@ -466,15 +466,31 @@ function StudentLoginForm() {
             </p>
           ) : null}
 
-          <Button
-            type="submit"
-            isLoading={isLoading}
-            disabled={!otpSent || otpCode.length < 6}
-            className="w-full justify-center h-11 bg-emerald-500 hover:bg-emerald-600 active:bg-emerald-700 text-white font-black text-sm shadow-md shadow-emerald-500/20 transition-all cursor-pointer"
-            rightIcon={<ArrowRight className="w-4 h-4" />}
-          >
-            Xác Thực OTP &amp; Đăng Nhập
-          </Button>
+          {otpSent ? (
+            <Button
+              type="submit"
+              isLoading={isLoading}
+              disabled={otpCode.length < 6}
+              className="w-full justify-center h-11 bg-emerald-500 hover:bg-emerald-600 active:bg-emerald-700 text-white font-black text-sm shadow-md shadow-emerald-500/20 transition-all cursor-pointer"
+              rightIcon={<ArrowRight className="w-4 h-4" />}
+            >
+              Xác Thực OTP &amp; Đăng Nhập
+            </Button>
+          ) : (
+            <Button
+              type="submit"
+              isLoading={isSendingOtp}
+              disabled={countdown > 0 || !phone.trim() || firebaseReady === false}
+              className="w-full justify-center h-11 bg-emerald-500 hover:bg-emerald-600 active:bg-emerald-700 text-white font-black text-sm shadow-md shadow-emerald-500/20 transition-all cursor-pointer"
+              rightIcon={countdown === 0 ? <ArrowRight className="w-4 h-4" /> : undefined}
+            >
+              {isSendingOtp
+                ? 'Đang gửi mã OTP...'
+                : countdown > 0
+                  ? `Gửi lại mã sau ${formatCountdown(countdown)}`
+                  : 'Gửi mã OTP'}
+            </Button>
+          )}
         </form>
 
         {/* Primary Action 2: Google Login */}
