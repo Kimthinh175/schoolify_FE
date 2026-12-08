@@ -21,6 +21,7 @@ import {
   Wallet,
   Printer,
   Tag,
+  RotateCcw,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -756,6 +757,18 @@ export default function StudentOrdersPage() {
                         >
                           Hủy
                         </Button>
+                      )}
+                      {!isPending && (
+                        <Link href="/pricing">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-8 px-2.5 text-xs font-semibold border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-[#00B8DD] hover:text-[#007D99] dark:hover:text-[#00B8DD] cursor-pointer"
+                          >
+                            <RotateCcw className="w-3 h-3 mr-1" />
+                            Mua lại
+                          </Button>
+                        </Link>
                       )}
                       <Button
                         size="sm"
