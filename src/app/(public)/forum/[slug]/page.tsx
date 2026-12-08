@@ -758,7 +758,7 @@ export default function ForumDetailPage() {
                     </span>
                   )}
                   {post.isLocked && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[11px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-300/70 dark:border-amber-700/50">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[11px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60">
                       <Lock className="w-3 h-3" /> Đã khóa
                     </span>
                   )}
