@@ -1249,12 +1249,34 @@ export default function PricingPage() {
       <Dialog
         isOpen={!!selectedStudentPkg}
         onClose={handleCloseModal}
-        title={
-          selectedStudentPkg
-            ? `Nâng Cấp Gói Luyện Thi: ${selectedStudentPkg.name}`
-            : 'Nâng Cấp Gói Luyện Thi'
-        }
-        description="Quét mã VietQR chuyển khoản để kích hoạt tức thì quyền lợi AI và điểm thưởng."
+        title={(() => {
+          if (!selectedStudentPkg) return 'Thanh Toán Gói Luyện Thi';
+          const isRenew =
+            (selectedStudentPkg.isVip && userPlan.activePackage === 'STUDENT_100K') ||
+            (selectedStudentPkg.isPopular && userPlan.activePackage === 'STUDENT_50K');
+          const isQueue =
+            selectedStudentPkg.isPopular && userPlan.activePackage === 'STUDENT_100K';
+          if (isRenew) return `Gia Hạn Gói: ${selectedStudentPkg.name}`;
+          if (isQueue) return `Mua Bảo Lưu: ${selectedStudentPkg.name}`;
+          return `Nâng Cấp Gói: ${selectedStudentPkg.name}`;
+        })()}
+        description={(() => {
+          if (!selectedStudentPkg) {
+            return 'Quét mã VietQR chuyển khoản để kích hoạt tức thì quyền lợi AI và điểm thưởng.';
+          }
+          const isRenew =
+            (selectedStudentPkg.isVip && userPlan.activePackage === 'STUDENT_100K') ||
+            (selectedStudentPkg.isPopular && userPlan.activePackage === 'STUDENT_50K');
+          const isQueue =
+            selectedStudentPkg.isPopular && userPlan.activePackage === 'STUDENT_100K';
+          if (isRenew) {
+            return 'Quét mã VietQR để cộng dồn thêm thời gian sử dụng cho gói hiện tại của bạn.';
+          }
+          if (isQueue) {
+            return 'Quét mã VietQR để bảo lưu gói vào hàng chờ — tự động kích hoạt ngay khi gói VIP hết hạn.';
+          }
+          return 'Quét mã VietQR chuyển khoản để kích hoạt tức thì quyền lợi AI và điểm thưởng.';
+        })()}
       >
         <div className="py-2 flex flex-col items-center text-center space-y-4">
           {isCreatingPayment ? (
