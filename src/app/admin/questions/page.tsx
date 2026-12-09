@@ -162,7 +162,7 @@ const CORE_SUBJECT_CONFIG: Record<
   },
 };
 
-// Thang màu đơn sắc từ Cyan nhạt -> Brand Cyan -> Deep Teal -> Slate đậm (tinh gọn, dễ phân tầng)
+// Thang màu chuẩn Brand (#00B8DD) + 1 màu điểm nhấn (Amber cho Vận dụng cao)
 export const BLOOM_DIFFICULTY_META: Record<
   string,
   {
@@ -177,47 +177,47 @@ export const BLOOM_DIFFICULTY_META: Record<
 > = {
   RECOGNITION: {
     label: 'Nhận biết',
-    shortDesc: 'Mức độ Dễ • Nhớ & nhận diện kiến thức cơ bản',
-    dotClass: 'bg-[#7ADCEB]',
-    barClass: 'bg-[#7ADCEB]',
+    shortDesc: 'Mức độ cơ bản',
+    dotClass: 'bg-sky-300',
+    barClass: 'bg-sky-300',
     badgeClass:
-      'bg-[#00B8DD]/8 dark:bg-[#00B8DD]/15 text-[#007D99] dark:text-[#7ADCEB] border-[#00B8DD]/25 dark:border-[#00B8DD]/30',
+      'bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border-sky-200/80 dark:border-sky-800',
     cardBorderClass:
       'border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-[#00B8DD]/50',
-    textClass: 'text-slate-800 dark:text-slate-100',
+    textClass: 'text-slate-700 dark:text-slate-200',
   },
   UNDERSTANDING: {
     label: 'Thông hiểu',
-    shortDesc: 'Mức độ Trung bình • Hiểu bản chất & suy luận trực tiếp',
+    shortDesc: 'Hiểu bản chất',
     dotClass: 'bg-[#00B8DD]',
     barClass: 'bg-[#00B8DD]',
     badgeClass:
-      'bg-[#00B8DD]/12 dark:bg-[#00B8DD]/20 text-[#006B82] dark:text-[#00D4FF] border-[#00B8DD]/35 dark:border-[#00B8DD]/40',
+      'bg-[#00B8DD]/10 dark:bg-[#00B8DD]/20 text-[#007D99] dark:text-[#00D4FF] border-[#00B8DD]/30',
     cardBorderClass:
       'border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-[#00B8DD]/50',
-    textClass: 'text-slate-800 dark:text-slate-100',
+    textClass: 'text-slate-700 dark:text-slate-200',
   },
   APPLICATION: {
     label: 'Vận dụng',
-    shortDesc: 'Mức độ Khá • Áp dụng công thức giải bài toán tổng hợp',
+    shortDesc: 'Bài toán tổng hợp',
     dotClass: 'bg-[#007D99]',
     barClass: 'bg-[#007D99]',
     badgeClass:
-      'bg-slate-100 dark:bg-slate-800 text-[#005B70] dark:text-sky-300 border-slate-200 dark:border-slate-700',
+      'bg-cyan-950/5 dark:bg-cyan-900/30 text-[#005F75] dark:text-cyan-300 border-cyan-800/20 dark:border-cyan-700/50',
     cardBorderClass:
       'border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-[#00B8DD]/50',
-    textClass: 'text-slate-800 dark:text-slate-100',
+    textClass: 'text-slate-700 dark:text-slate-200',
   },
   ADVANCED_APPLICATION: {
     label: 'Vận dụng cao',
-    shortDesc: 'Mức độ Khó • Tư duy phân loại 9+ & bài toán thực tiễn',
-    dotClass: 'bg-slate-800 dark:bg-slate-200',
-    barClass: 'bg-slate-800 dark:bg-slate-300',
+    shortDesc: 'Phân loại 9+',
+    dotClass: 'bg-amber-500',
+    barClass: 'bg-amber-500',
     badgeClass:
-      'bg-slate-900/90 dark:bg-slate-200 text-white dark:text-slate-900 border-slate-800 dark:border-slate-300',
+      'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border-amber-200/80 dark:border-amber-800',
     cardBorderClass:
-      'border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-[#00B8DD]/50',
-    textClass: 'text-slate-800 dark:text-slate-100',
+      'border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-amber-400/60',
+    textClass: 'text-slate-700 dark:text-slate-200',
   },
 };
 
@@ -753,56 +753,43 @@ export default function AdminQuestionsPage() {
         </div>
       </div>
 
-      {/* KHUNG TỔNG QUAN & BẢNG CHÚ GIẢI MÀU SẮC THANG ĐO NHẬN THỨC BLOOM (DÙNG CHUNG CHO TOÀN TRANG) */}
-      <Card
+      {/* KHỐI TỔNG QUAN BENTO: TỔNG KHO (TRÁI) + 4 MỨC ĐỘ BLOOM (PHẢI) */}
+      <div
         data-testid="bloom-color-legend-banner"
-        className="p-4 sm:p-5 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-xs space-y-4"
+        className="grid grid-cols-1 lg:grid-cols-12 gap-3.5"
       >
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-slate-800 text-white flex items-center gap-3">
-              <div>
-                <div className="text-[10px] uppercase tracking-wider text-slate-300 font-semibold">
-                  Tổng kho toàn sàn
-                </div>
-                <div className="text-xl font-black leading-tight">
-                  {globalBloomCounts.total}{' '}
-                  <span className="text-xs font-normal text-slate-300">câu hỏi</span>
-                </div>
-              </div>
-              <div className="h-7 w-px bg-slate-700" />
-              <div>
-                <div className="text-[10px] uppercase tracking-wider text-slate-300 font-semibold">
-                  Độ phủ môn
-                </div>
-                <div className="text-sm font-bold text-[#00B8DD]">
-                  {globalBloomCounts.activeSubjects}/{subjectStats.length} môn
-                </div>
-              </div>
-            </div>
-
+        {/* Thẻ Tổng Kho Toàn Sàn (4/12) */}
+        <Card className="lg:col-span-4 p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-[#00B8DD]/[0.07] via-white to-white dark:from-[#00B8DD]/12 dark:via-slate-900 dark:to-slate-900 border border-[#00B8DD]/30 shadow-2xs flex flex-col justify-between gap-3.5">
+          <div className="flex items-start justify-between gap-3">
             <div>
-              <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                <span>Bảng Chú Giải Màu Sắc Mức Độ Nhận Thức (Chuẩn GDPT 2018)</span>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#007D99] dark:text-[#00B8DD]">
+                Tổng kho câu hỏi
+              </span>
+              <div className="flex items-baseline gap-1.5 mt-1">
+                <span className="text-3xl font-black text-slate-900 dark:text-white tracking-tight tabular-nums">
+                  {globalBloomCounts.total.toLocaleString('vi-VN')}
+                </span>
+                <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  câu hỏi
+                </span>
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                Màu sắc dưới đây được áp dụng thống nhất trên thanh phân bố của tất cả các môn học. Nhấn vào từng thẻ màu để lọc nhanh câu hỏi.
-              </p>
             </div>
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#00B8DD]/12 text-[#007D99] dark:text-[#00B8DD] border border-[#00B8DD]/25 shrink-0">
+              {globalBloomCounts.activeSubjects}/{subjectStats.length} môn
+            </span>
           </div>
 
-          {/* Thanh tỷ lệ tổng quát toàn sàn */}
-          <div className="w-full lg:w-80 space-y-1">
-            <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-              <span className="whitespace-nowrap">Tỷ lệ độ khó toàn sàn</span>
-              <span className="font-mono font-bold text-slate-700 dark:text-slate-200 whitespace-nowrap">
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+              <span>Phân bố chuẩn GDPT 2018</span>
+              <span className="font-mono font-semibold text-slate-700 dark:text-slate-300">
                 {globalBloomCounts.recPct}% • {globalBloomCounts.undPct}% • {globalBloomCounts.appPct}% • {globalBloomCounts.advPct}%
               </span>
             </div>
-            <div className="w-full h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 flex overflow-hidden p-0.5 gap-0.5">
+            <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 flex overflow-hidden gap-0.5">
               <div
                 style={{ width: `${globalBloomCounts.recPct}%` }}
-                className="bg-[#7ADCEB] rounded-l-full transition-all"
+                className="bg-sky-300 rounded-l-full transition-all"
                 title={`Nhận biết: ${globalBloomCounts.rec} câu (${globalBloomCounts.recPct}%)`}
               />
               <div
@@ -817,15 +804,15 @@ export default function AdminQuestionsPage() {
               />
               <div
                 style={{ width: `${globalBloomCounts.advPct}%` }}
-                className="bg-slate-800 dark:bg-slate-300 rounded-r-full transition-all"
+                className="bg-amber-500 rounded-r-full transition-all"
                 title={`Vận dụng cao: ${globalBloomCounts.adv} câu (${globalBloomCounts.advPct}%)`}
               />
             </div>
           </div>
-        </div>
+        </Card>
 
-        {/* 4 Ô Giải Thích Màu Sắc (Click để lọc nhanh) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5">
+        {/* 4 Thẻ Mức Độ Bloom (8/12 — Click để lọc nhanh, không bị cắt chữ) */}
+        <div className="lg:col-span-8 grid grid-cols-2 sm:grid-cols-4 gap-3">
           {[
             {
               key: 'RECOGNITION',
@@ -859,43 +846,46 @@ export default function AdminQuestionsPage() {
                 key={item.key}
                 type="button"
                 onClick={() => handleFilterByDifficultyLegend(item.key)}
-                className={`text-left p-3 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-3 ${item.cardBorderClass} ${
+                className={`text-left p-4 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between gap-3 shadow-2xs ${
                   isSelected
-                    ? 'ring-2 ring-[#00B8DD] shadow-xs'
-                    : 'hover:brightness-95 dark:hover:brightness-110'
+                    ? 'border-[#00B8DD] bg-[#00B8DD]/[0.05] dark:bg-[#00B8DD]/10 ring-2 ring-[#00B8DD]/25'
+                    : 'border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-[#00B8DD]/50 hover:shadow-xs'
                 }`}
                 title={`Nhấn để lọc câu hỏi mức độ ${item.label}`}
               >
-                <div className="flex items-start gap-2.5 min-w-0">
-                  <span
-                    className={`w-3.5 h-3.5 rounded-full shrink-0 mt-0.5 ring-4 ring-white/80 dark:ring-slate-900/80 ${item.dotClass}`}
-                  />
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span className={`text-xs font-extrabold ${item.textClass}`}>
-                        {item.label}
-                      </span>
-                      <span className="text-[10px] font-semibold px-1.5 py-0.2 rounded bg-white/80 dark:bg-slate-900/80 text-slate-600 dark:text-slate-300 border border-slate-200/60 dark:border-slate-700">
-                        {item.pct}%
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                      {item.shortDesc}
-                    </p>
-                  </div>
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-200">
+                    <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${item.dotClass}`} />
+                    <span>{item.label}</span>
+                  </span>
+                  <span className="text-[11px] font-mono font-bold text-slate-400 dark:text-slate-500">
+                    {item.pct}%
+                  </span>
                 </div>
 
-                <div className="text-right shrink-0">
-                  <div className="text-lg font-black text-slate-900 dark:text-white leading-none">
-                    {item.count}
+                <div>
+                  <div className="flex items-baseline gap-1">
+                    <span className="text-2xl font-black text-slate-900 dark:text-white leading-none tabular-nums">
+                      {item.count}
+                    </span>
+                    <span className="text-[11px] font-medium text-slate-400">câu</span>
                   </div>
-                  <div className="text-[10px] text-slate-400 font-medium mt-0.5">câu</div>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                    {item.shortDesc}
+                  </p>
+                </div>
+
+                <div className="w-full h-1 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                  <div
+                    style={{ width: `${Math.max(4, item.pct)}%` }}
+                    className={`h-full rounded-full transition-all ${item.barClass}`}
+                  />
                 </div>
               </button>
             );
           })}
         </div>
-      </Card>
+      </div>
 
       {/* Chuyển Đổi Chế Độ Xem & Bộ Lọc Nâng Cao Cho Subject Hub */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
@@ -1058,15 +1048,15 @@ export default function AdminQuestionsPage() {
 
                     {/* Thanh phân bố độ khó nhận thức theo màu (Đã gộp giải thích màu lên phía trên) */}
                     <div className="space-y-2 pt-0.5">
-                      {/* Multi-segment Tonal Bar (Brand Cyan -> Slate scale) */}
-                      <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 flex overflow-hidden p-0.5 gap-0.5">
+                      {/* Multi-segment Tonal Bar (Sky -> Brand Cyan -> Deep Teal -> Amber) */}
+                      <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 flex overflow-hidden gap-0.5">
                         {hasQuestions ? (
                           <>
                             {sub.recognition > 0 && (
                               <div
                                 style={{ width: `${recPct}%` }}
                                 title={`Nhận biết: ${sub.recognition} câu (${recPct}%)`}
-                                className="bg-[#7ADCEB] rounded-l-full transition-all"
+                                className="bg-sky-300 rounded-l-full transition-all"
                               />
                             )}
                             {sub.understanding > 0 && (
@@ -1087,7 +1077,7 @@ export default function AdminQuestionsPage() {
                               <div
                                 style={{ width: `${advPct}%` }}
                                 title={`Vận dụng cao: ${sub.advanced} câu (${advPct}%)`}
-                                className="bg-slate-800 dark:bg-slate-300 rounded-r-full transition-all"
+                                className="bg-amber-500 rounded-r-full transition-all"
                               />
                             )}
                           </>
@@ -1104,7 +1094,7 @@ export default function AdminQuestionsPage() {
                               className="inline-flex items-center gap-1.5"
                               title={`Nhận biết: ${sub.recognition} câu (${recPct}%)`}
                             >
-                              <span className="w-2 h-2 rounded-full bg-[#7ADCEB]" />
+                              <span className="w-2 h-2 rounded-full bg-sky-300" />
                               {sub.recognition}
                             </span>
                             <span
@@ -1125,7 +1115,7 @@ export default function AdminQuestionsPage() {
                               className="inline-flex items-center gap-1.5"
                               title={`Vận dụng cao: ${sub.advanced} câu (${advPct}%)`}
                             >
-                              <span className="w-2 h-2 rounded-full bg-slate-800 dark:bg-slate-300" />
+                              <span className="w-2 h-2 rounded-full bg-amber-500" />
                               {sub.advanced}
                             </span>
                           </div>
@@ -1144,49 +1134,26 @@ export default function AdminQuestionsPage() {
 
                     {/* Độ phủ định dạng THPT 2025 & Gợi ý bổ sung tinh gọn */}
                     <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800/80 space-y-2">
-                      <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
-                        <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold">
-                          TN 4 lựa chọn: <strong>{sub.singleChoiceCount}</strong>
+                      <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                        <span>
+                          TN4: <strong className="text-slate-700 dark:text-slate-200">{sub.singleChoiceCount}</strong>
+                          {' • '}
+                          Đ/S: <strong className={sub.trueFalseCount > 0 ? 'text-slate-700 dark:text-slate-200' : 'text-amber-600 dark:text-amber-400'}>{sub.trueFalseCount}</strong>
+                          {' • '}
+                          Ngắn: <strong className={sub.shortOrEssayCount > 0 ? 'text-slate-700 dark:text-slate-200' : 'text-amber-600 dark:text-amber-400'}>{sub.shortOrEssayCount}</strong>
                         </span>
-                        <span
-                          className={`px-2 py-0.5 rounded-md font-semibold ${
-                            sub.trueFalseCount > 0
-                              ? 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
-                              : 'bg-slate-50 dark:bg-slate-900 text-slate-400 dark:text-slate-500 border border-dashed border-slate-200 dark:border-slate-700'
-                          }`}
-                        >
-                          Đúng/Sai: <strong>{sub.trueFalseCount}</strong>
-                        </span>
-                        <span
-                          className={`px-2 py-0.5 rounded-md font-semibold ${
-                            sub.shortOrEssayCount > 0
-                              ? 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
-                              : 'bg-slate-50 dark:bg-slate-900 text-slate-400 dark:text-slate-500 border border-dashed border-slate-200 dark:border-slate-700'
-                          }`}
-                        >
-                          Trả lời ngắn: <strong>{sub.shortOrEssayCount}</strong>
-                        </span>
-                      </div>
-
-                      {(!hasQuestions || missingFormats.length > 0) && (
-                        <div
-                          onClick={(e) => e.stopPropagation()}
-                          className="flex flex-wrap items-center justify-between gap-1.5 p-2 rounded-xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/70"
-                        >
-                          <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300">
-                            {!hasQuestions
-                              ? 'Kho môn này đang trống'
-                              : missingFormats.join(' • ')}
-                          </span>
+                        {(!hasQuestions || missingFormats.length > 0) && (
                           <Link
                             href={`/admin/questions/import?mode=ai-docx&subject=${encodeURIComponent(sub.name)}`}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#00B8DD]/12 hover:bg-[#00B8DD] text-[#007D99] dark:text-[#00B8DD] hover:text-white text-[10px] font-bold transition-colors shrink-0"
+                            onClick={(e) => e.stopPropagation()}
+                            title={!hasQuestions ? 'Kho môn này đang trống' : missingFormats.join(' • ')}
+                            className="inline-flex items-center gap-1 text-[10px] font-bold text-[#007D99] dark:text-[#00B8DD] hover:underline shrink-0"
                           >
-                            <Sparkles className="w-2.5 h-2.5" />
-                            <span>AI Sinh bổ sung</span>
+                            <Sparkles className="w-3 h-3" />
+                            <span>AI Bổ sung</span>
                           </Link>
-                        </div>
-                      )}
+                        )}
+                      </div>
                     </div>
                   </div>
                 </Card>
@@ -1327,7 +1294,7 @@ export default function AdminQuestionsPage() {
 
                       <div className="flex items-center gap-2.5 text-[10px] font-mono font-semibold text-slate-600 dark:text-slate-400">
                         <span className="inline-flex items-center gap-1">
-                          <span className="w-1.5 h-1.5 rounded-full bg-[#7ADCEB]" />
+                          <span className="w-1.5 h-1.5 rounded-full bg-sky-300" />
                           {item.rec}
                         </span>
                         <span className="inline-flex items-center gap-1">
@@ -1339,7 +1306,7 @@ export default function AdminQuestionsPage() {
                           {item.app}
                         </span>
                         <span className="inline-flex items-center gap-1">
-                          <span className="w-1.5 h-1.5 rounded-full bg-slate-800 dark:bg-slate-300" />
+                          <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
                           {item.adv}
                         </span>
                       </div>
