@@ -71,97 +71,98 @@ export function normalizeSubjectName(raw?: string | null): string {
   return s;
 }
 
-// Danh sách 12 môn học chuẩn K-12 GDPT 2018 cùng biểu tượng và màu nhận diện
+// Danh sách 12 môn học chuẩn K-12 GDPT 2018 — đồng nhất tông nhận diện thương hiệu (#00B8DD & Slate)
 const CORE_SUBJECT_CONFIG: Record<
   string,
   { icon: React.ElementType; color: string; bg: string; border: string; category: 'NATURAL' | 'SOCIAL' | 'LANGUAGE' }
 > = {
   'Toán Học': {
     icon: Calculator,
-    color: 'text-indigo-600 dark:text-indigo-400',
-    bg: 'bg-indigo-50 dark:bg-indigo-950/60',
-    border: 'border-indigo-200 dark:border-indigo-800',
+    color: 'text-[#007D99] dark:text-[#00B8DD]',
+    bg: 'bg-[#00B8DD]/10 dark:bg-[#00B8DD]/15',
+    border: 'border-[#00B8DD]/25 dark:border-[#00B8DD]/30',
     category: 'NATURAL',
   },
   'Vật Lý': {
     icon: Atom,
-    color: 'text-cyan-600 dark:text-cyan-400',
-    bg: 'bg-cyan-50 dark:bg-cyan-950/60',
-    border: 'border-cyan-200 dark:border-cyan-800',
+    color: 'text-[#007D99] dark:text-[#00B8DD]',
+    bg: 'bg-[#00B8DD]/10 dark:bg-[#00B8DD]/15',
+    border: 'border-[#00B8DD]/25 dark:border-[#00B8DD]/30',
     category: 'NATURAL',
   },
   'Hóa Học': {
     icon: FlaskConical,
-    color: 'text-emerald-600 dark:text-emerald-400',
-    bg: 'bg-emerald-50 dark:bg-emerald-950/60',
-    border: 'border-emerald-200 dark:border-emerald-800',
+    color: 'text-[#007D99] dark:text-[#00B8DD]',
+    bg: 'bg-[#00B8DD]/10 dark:bg-[#00B8DD]/15',
+    border: 'border-[#00B8DD]/25 dark:border-[#00B8DD]/30',
     category: 'NATURAL',
   },
   'Sinh Học': {
     icon: Dna,
-    color: 'text-teal-600 dark:text-teal-400',
-    bg: 'bg-teal-50 dark:bg-teal-950/60',
-    border: 'border-teal-200 dark:border-teal-800',
+    color: 'text-[#007D99] dark:text-[#00B8DD]',
+    bg: 'bg-[#00B8DD]/10 dark:bg-[#00B8DD]/15',
+    border: 'border-[#00B8DD]/25 dark:border-[#00B8DD]/30',
     category: 'NATURAL',
   },
   'Tiếng Anh': {
     icon: Globe2,
-    color: 'text-violet-600 dark:text-violet-400',
-    bg: 'bg-violet-50 dark:bg-violet-950/60',
-    border: 'border-violet-200 dark:border-violet-800',
+    color: 'text-[#007D99] dark:text-[#00B8DD]',
+    bg: 'bg-[#00B8DD]/10 dark:bg-[#00B8DD]/15',
+    border: 'border-[#00B8DD]/25 dark:border-[#00B8DD]/30',
     category: 'LANGUAGE',
   },
   'Lịch Sử': {
     icon: Landmark,
-    color: 'text-amber-600 dark:text-amber-400',
-    bg: 'bg-amber-50 dark:bg-amber-950/60',
-    border: 'border-amber-200 dark:border-amber-800',
+    color: 'text-[#007D99] dark:text-[#00B8DD]',
+    bg: 'bg-[#00B8DD]/10 dark:bg-[#00B8DD]/15',
+    border: 'border-[#00B8DD]/25 dark:border-[#00B8DD]/30',
     category: 'SOCIAL',
   },
   'Địa Lý': {
     icon: Compass,
-    color: 'text-orange-600 dark:text-orange-400',
-    bg: 'bg-orange-50 dark:bg-orange-950/60',
-    border: 'border-orange-200 dark:border-orange-800',
+    color: 'text-[#007D99] dark:text-[#00B8DD]',
+    bg: 'bg-[#00B8DD]/10 dark:bg-[#00B8DD]/15',
+    border: 'border-[#00B8DD]/25 dark:border-[#00B8DD]/30',
     category: 'SOCIAL',
   },
   'Ngữ Văn': {
     icon: BookOpen,
-    color: 'text-rose-600 dark:text-rose-400',
-    bg: 'bg-rose-50 dark:bg-rose-950/60',
-    border: 'border-rose-200 dark:border-rose-800',
+    color: 'text-[#007D99] dark:text-[#00B8DD]',
+    bg: 'bg-[#00B8DD]/10 dark:bg-[#00B8DD]/15',
+    border: 'border-[#00B8DD]/25 dark:border-[#00B8DD]/30',
     category: 'SOCIAL',
   },
   'GDKT & Pháp Luật': {
     icon: Scale,
-    color: 'text-sky-600 dark:text-sky-400',
-    bg: 'bg-sky-50 dark:bg-sky-950/60',
-    border: 'border-sky-200 dark:border-sky-800',
+    color: 'text-[#007D99] dark:text-[#00B8DD]',
+    bg: 'bg-[#00B8DD]/10 dark:bg-[#00B8DD]/15',
+    border: 'border-[#00B8DD]/25 dark:border-[#00B8DD]/30',
     category: 'SOCIAL',
   },
   'Tin Học': {
     icon: Laptop,
-    color: 'text-blue-600 dark:text-blue-400',
-    bg: 'bg-blue-50 dark:bg-blue-950/60',
-    border: 'border-blue-200 dark:border-blue-800',
+    color: 'text-[#007D99] dark:text-[#00B8DD]',
+    bg: 'bg-[#00B8DD]/10 dark:bg-[#00B8DD]/15',
+    border: 'border-[#00B8DD]/25 dark:border-[#00B8DD]/30',
     category: 'NATURAL',
   },
   'Công Nghệ': {
     icon: Wrench,
-    color: 'text-amber-700 dark:text-amber-400',
-    bg: 'bg-amber-50 dark:bg-amber-950/60',
-    border: 'border-amber-200 dark:border-amber-800',
+    color: 'text-[#007D99] dark:text-[#00B8DD]',
+    bg: 'bg-[#00B8DD]/10 dark:bg-[#00B8DD]/15',
+    border: 'border-[#00B8DD]/25 dark:border-[#00B8DD]/30',
     category: 'NATURAL',
   },
   'Khoa Học Tự Nhiên': {
     icon: Microscope,
-    color: 'text-purple-600 dark:text-purple-400',
-    bg: 'bg-purple-50 dark:bg-purple-950/60',
-    border: 'border-purple-200 dark:border-purple-800',
+    color: 'text-[#007D99] dark:text-[#00B8DD]',
+    bg: 'bg-[#00B8DD]/10 dark:bg-[#00B8DD]/15',
+    border: 'border-[#00B8DD]/25 dark:border-[#00B8DD]/30',
     category: 'NATURAL',
   },
 };
 
+// Thang màu đơn sắc từ Cyan nhạt -> Brand Cyan -> Deep Teal -> Slate đậm (tinh gọn, dễ phân tầng)
 export const BLOOM_DIFFICULTY_META: Record<
   string,
   {
@@ -177,46 +178,46 @@ export const BLOOM_DIFFICULTY_META: Record<
   RECOGNITION: {
     label: 'Nhận biết',
     shortDesc: 'Mức độ Dễ • Nhớ & nhận diện kiến thức cơ bản',
-    dotClass: 'bg-emerald-500',
-    barClass: 'bg-emerald-500',
+    dotClass: 'bg-[#7ADCEB]',
+    barClass: 'bg-[#7ADCEB]',
     badgeClass:
-      'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
+      'bg-[#00B8DD]/8 dark:bg-[#00B8DD]/15 text-[#007D99] dark:text-[#7ADCEB] border-[#00B8DD]/25 dark:border-[#00B8DD]/30',
     cardBorderClass:
-      'border-emerald-200/90 dark:border-emerald-800/70 bg-emerald-50/40 dark:bg-emerald-950/20',
-    textClass: 'text-emerald-700 dark:text-emerald-400',
+      'border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-[#00B8DD]/50',
+    textClass: 'text-slate-800 dark:text-slate-100',
   },
   UNDERSTANDING: {
     label: 'Thông hiểu',
     shortDesc: 'Mức độ Trung bình • Hiểu bản chất & suy luận trực tiếp',
-    dotClass: 'bg-sky-500',
-    barClass: 'bg-sky-500',
+    dotClass: 'bg-[#00B8DD]',
+    barClass: 'bg-[#00B8DD]',
     badgeClass:
-      'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800',
+      'bg-[#00B8DD]/12 dark:bg-[#00B8DD]/20 text-[#006B82] dark:text-[#00D4FF] border-[#00B8DD]/35 dark:border-[#00B8DD]/40',
     cardBorderClass:
-      'border-sky-200/90 dark:border-sky-800/70 bg-sky-50/40 dark:bg-sky-950/20',
-    textClass: 'text-sky-700 dark:text-sky-400',
+      'border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-[#00B8DD]/50',
+    textClass: 'text-slate-800 dark:text-slate-100',
   },
   APPLICATION: {
     label: 'Vận dụng',
     shortDesc: 'Mức độ Khá • Áp dụng công thức giải bài toán tổng hợp',
-    dotClass: 'bg-amber-500',
-    barClass: 'bg-amber-500',
+    dotClass: 'bg-[#007D99]',
+    barClass: 'bg-[#007D99]',
     badgeClass:
-      'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800',
+      'bg-slate-100 dark:bg-slate-800 text-[#005B70] dark:text-sky-300 border-slate-200 dark:border-slate-700',
     cardBorderClass:
-      'border-amber-200/90 dark:border-amber-800/70 bg-amber-50/40 dark:bg-amber-950/20',
-    textClass: 'text-amber-700 dark:text-amber-400',
+      'border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-[#00B8DD]/50',
+    textClass: 'text-slate-800 dark:text-slate-100',
   },
   ADVANCED_APPLICATION: {
     label: 'Vận dụng cao',
     shortDesc: 'Mức độ Khó • Tư duy phân loại 9+ & bài toán thực tiễn',
-    dotClass: 'bg-rose-500',
-    barClass: 'bg-rose-500',
+    dotClass: 'bg-slate-800 dark:bg-slate-200',
+    barClass: 'bg-slate-800 dark:bg-slate-300',
     badgeClass:
-      'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800',
+      'bg-slate-900/90 dark:bg-slate-200 text-white dark:text-slate-900 border-slate-800 dark:border-slate-300',
     cardBorderClass:
-      'border-rose-200/90 dark:border-rose-800/70 bg-rose-50/40 dark:bg-rose-950/20',
-    textClass: 'text-rose-700 dark:text-rose-400',
+      'border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-[#00B8DD]/50',
+    textClass: 'text-slate-800 dark:text-slate-100',
   },
 };
 
@@ -704,18 +705,18 @@ export default function AdminQuestionsPage() {
           </p>
         </div>
 
-        {/* Nút thao tác nhanh trên desktop & laptop */}
+        {/* Nút thao tác nhanh — phân cấp rõ ràng theo Brand (#00B8DD + Slate) */}
         <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
             variant="outline"
             onClick={() => setIsBugReportsOpen(true)}
-            className="border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/50 text-amber-900 dark:text-amber-300 text-xs gap-1.5 font-semibold shadow-xs relative"
+            className="border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-[#00B8DD]/60 hover:text-[#007D99] dark:hover:text-[#00B8DD] text-slate-700 dark:text-slate-200 text-xs gap-1.5 font-semibold shadow-2xs relative cursor-pointer"
           >
-            <AlertTriangle className="w-4 h-4 text-amber-600" />
+            <AlertTriangle className="w-4 h-4 text-slate-500 dark:text-slate-400" />
             Báo cáo từ HS
             {pendingBugReportsCount > 0 && (
-              <span className="ml-0.5 px-1.5 py-0.2 rounded-full text-[10px] font-black bg-rose-500 text-white animate-pulse">
+              <span className="ml-0.5 px-1.5 py-0.2 rounded-full text-[10px] font-black bg-rose-500 text-white">
                 {pendingBugReportsCount}
               </span>
             )}
@@ -723,22 +724,28 @@ export default function AdminQuestionsPage() {
 
           <ImportGuidelineModal triggerText="Hướng dẫn & File mẫu" />
 
+          <Link href="/admin/questions/import?mode=raw">
+            <Button
+              variant="outline"
+              className="border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-[#00B8DD]/60 hover:text-[#007D99] dark:hover:text-[#00B8DD] text-slate-700 dark:text-slate-200 text-xs gap-1.5 font-semibold shadow-2xs cursor-pointer"
+            >
+              <FileSpreadsheet className="w-4 h-4 text-[#00B8DD]" />
+              Import Excel / Word
+            </Button>
+          </Link>
+
           <Link href="/admin/questions/import?mode=ai-docx">
-            <Button className="bg-[#00B8DD] hover:bg-[#00B8DD]/90 text-white text-xs gap-1.5 font-semibold shadow-xs">
+            <Button
+              variant="outline"
+              className="border-[#00B8DD]/35 bg-[#00B8DD]/10 hover:bg-[#00B8DD]/15 text-[#007D99] dark:text-[#00B8DD] text-xs gap-1.5 font-bold shadow-2xs cursor-pointer"
+            >
               <Sparkles className="w-4 h-4" />
               AI Quét Đề (.DOCX) & Sinh Câu Hỏi
             </Button>
           </Link>
 
-          <Link href="/admin/questions/import?mode=raw">
-            <Button className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs gap-1.5 font-medium shadow-xs">
-              <FileSpreadsheet className="w-4 h-4" />
-              Import Excel / Word
-            </Button>
-          </Link>
-
           <Link href="/admin/questions/create">
-            <Button className="bg-primary hover:bg-primary/90 text-white text-xs gap-1.5 font-semibold shadow-xs">
+            <Button className="bg-[#00B8DD] hover:bg-[#009FC0] text-white text-xs gap-1.5 font-bold shadow-xs cursor-pointer">
               <Plus className="w-4 h-4" />
               Soạn câu hỏi mới
             </Button>
@@ -795,22 +802,22 @@ export default function AdminQuestionsPage() {
             <div className="w-full h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 flex overflow-hidden p-0.5 gap-0.5">
               <div
                 style={{ width: `${globalBloomCounts.recPct}%` }}
-                className="bg-emerald-500 rounded-l-full transition-all"
+                className="bg-[#7ADCEB] rounded-l-full transition-all"
                 title={`Nhận biết: ${globalBloomCounts.rec} câu (${globalBloomCounts.recPct}%)`}
               />
               <div
                 style={{ width: `${globalBloomCounts.undPct}%` }}
-                className="bg-sky-500 transition-all"
+                className="bg-[#00B8DD] transition-all"
                 title={`Thông hiểu: ${globalBloomCounts.und} câu (${globalBloomCounts.undPct}%)`}
               />
               <div
                 style={{ width: `${globalBloomCounts.appPct}%` }}
-                className="bg-amber-500 transition-all"
+                className="bg-[#007D99] transition-all"
                 title={`Vận dụng: ${globalBloomCounts.app} câu (${globalBloomCounts.appPct}%)`}
               />
               <div
                 style={{ width: `${globalBloomCounts.advPct}%` }}
-                className="bg-rose-500 rounded-r-full transition-all"
+                className="bg-slate-800 dark:bg-slate-300 rounded-r-full transition-all"
                 title={`Vận dụng cao: ${globalBloomCounts.adv} câu (${globalBloomCounts.advPct}%)`}
               />
             </div>
@@ -1018,7 +1025,11 @@ export default function AdminQuestionsPage() {
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-3">
                         <div
-                          className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 border ${cfg.bg} ${cfg.border} ${cfg.color} shadow-2xs`}
+                          className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 border shadow-2xs transition-colors ${
+                            hasQuestions
+                              ? `${cfg.bg} ${cfg.border} ${cfg.color}`
+                              : 'bg-slate-100 dark:bg-slate-800/80 border-slate-200/80 dark:border-slate-700 text-slate-400 dark:text-slate-500'
+                          }`}
                         >
                           <IconComp className="w-5 h-5" />
                         </div>
@@ -1047,36 +1058,36 @@ export default function AdminQuestionsPage() {
 
                     {/* Thanh phân bố độ khó nhận thức theo màu (Đã gộp giải thích màu lên phía trên) */}
                     <div className="space-y-2 pt-0.5">
-                      {/* Multi-segment Color Bar */}
-                      <div className="w-full h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 flex overflow-hidden p-0.5 gap-0.5">
+                      {/* Multi-segment Tonal Bar (Brand Cyan -> Slate scale) */}
+                      <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 flex overflow-hidden p-0.5 gap-0.5">
                         {hasQuestions ? (
                           <>
                             {sub.recognition > 0 && (
                               <div
                                 style={{ width: `${recPct}%` }}
                                 title={`Nhận biết: ${sub.recognition} câu (${recPct}%)`}
-                                className="bg-emerald-500 rounded-l-full transition-all"
+                                className="bg-[#7ADCEB] rounded-l-full transition-all"
                               />
                             )}
                             {sub.understanding > 0 && (
                               <div
                                 style={{ width: `${undPct}%` }}
                                 title={`Thông hiểu: ${sub.understanding} câu (${undPct}%)`}
-                                className="bg-sky-500 transition-all"
+                                className="bg-[#00B8DD] transition-all"
                               />
                             )}
                             {sub.application > 0 && (
                               <div
                                 style={{ width: `${appPct}%` }}
                                 title={`Vận dụng: ${sub.application} câu (${appPct}%)`}
-                                className="bg-amber-500 transition-all"
+                                className="bg-[#007D99] transition-all"
                               />
                             )}
                             {sub.advanced > 0 && (
                               <div
                                 style={{ width: `${advPct}%` }}
                                 title={`Vận dụng cao: ${sub.advanced} câu (${advPct}%)`}
-                                className="bg-rose-500 rounded-r-full transition-all"
+                                className="bg-slate-800 dark:bg-slate-300 rounded-r-full transition-all"
                               />
                             )}
                           </>
@@ -1085,36 +1096,36 @@ export default function AdminQuestionsPage() {
                         )}
                       </div>
 
-                      {/* Chỉ báo số lượng tinh gọn bằng chấm màu (không lặp lại chữ viết tắt NB/TH/VD/VDC) */}
+                      {/* Chỉ báo số lượng tinh gọn bằng chấm tông màu */}
                       <div className="flex items-center justify-between text-xs pt-0.5">
                         {hasQuestions ? (
-                          <div className="flex flex-wrap items-center gap-3 font-mono font-bold">
+                          <div className="flex flex-wrap items-center gap-3 font-mono font-semibold text-slate-700 dark:text-slate-300">
                             <span
-                              className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400"
+                              className="inline-flex items-center gap-1.5"
                               title={`Nhận biết: ${sub.recognition} câu (${recPct}%)`}
                             >
-                              <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                              <span className="w-2 h-2 rounded-full bg-[#7ADCEB]" />
                               {sub.recognition}
                             </span>
                             <span
-                              className="inline-flex items-center gap-1.5 text-sky-700 dark:text-sky-400"
+                              className="inline-flex items-center gap-1.5"
                               title={`Thông hiểu: ${sub.understanding} câu (${undPct}%)`}
                             >
-                              <span className="w-2 h-2 rounded-full bg-sky-500" />
+                              <span className="w-2 h-2 rounded-full bg-[#00B8DD]" />
                               {sub.understanding}
                             </span>
                             <span
-                              className="inline-flex items-center gap-1.5 text-amber-700 dark:text-amber-400"
+                              className="inline-flex items-center gap-1.5"
                               title={`Vận dụng: ${sub.application} câu (${appPct}%)`}
                             >
-                              <span className="w-2 h-2 rounded-full bg-amber-500" />
+                              <span className="w-2 h-2 rounded-full bg-[#007D99]" />
                               {sub.application}
                             </span>
                             <span
-                              className="inline-flex items-center gap-1.5 text-rose-700 dark:text-rose-400"
+                              className="inline-flex items-center gap-1.5"
                               title={`Vận dụng cao: ${sub.advanced} câu (${advPct}%)`}
                             >
-                              <span className="w-2 h-2 rounded-full bg-rose-500" />
+                              <span className="w-2 h-2 rounded-full bg-slate-800 dark:bg-slate-300" />
                               {sub.advanced}
                             </span>
                           </div>
@@ -1124,14 +1135,14 @@ export default function AdminQuestionsPage() {
                           </span>
                         )}
 
-                        <span className="text-[11px] font-semibold text-primary dark:text-[#00B8DD] inline-flex items-center gap-1 whitespace-nowrap shrink-0 group-hover:translate-x-0.5 transition-transform">
+                        <span className="text-[11px] font-semibold text-[#007D99] dark:text-[#00B8DD] inline-flex items-center gap-1 whitespace-nowrap shrink-0 group-hover:translate-x-0.5 transition-transform">
                           Xem kho
                           <ArrowRight className="w-3.5 h-3.5" />
                         </span>
                       </div>
                     </div>
 
-                    {/* Độ phủ định dạng THPT 2025 & Cảnh báo lệch ma trận */}
+                    {/* Độ phủ định dạng THPT 2025 & Gợi ý bổ sung tinh gọn */}
                     <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800/80 space-y-2">
                       <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
                         <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold">
@@ -1141,7 +1152,7 @@ export default function AdminQuestionsPage() {
                           className={`px-2 py-0.5 rounded-md font-semibold ${
                             sub.trueFalseCount > 0
                               ? 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
-                              : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200/70 dark:border-amber-800/60'
+                              : 'bg-slate-50 dark:bg-slate-900 text-slate-400 dark:text-slate-500 border border-dashed border-slate-200 dark:border-slate-700'
                           }`}
                         >
                           Đúng/Sai: <strong>{sub.trueFalseCount}</strong>
@@ -1150,7 +1161,7 @@ export default function AdminQuestionsPage() {
                           className={`px-2 py-0.5 rounded-md font-semibold ${
                             sub.shortOrEssayCount > 0
                               ? 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
-                              : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200/70 dark:border-amber-800/60'
+                              : 'bg-slate-50 dark:bg-slate-900 text-slate-400 dark:text-slate-500 border border-dashed border-slate-200 dark:border-slate-700'
                           }`}
                         >
                           Trả lời ngắn: <strong>{sub.shortOrEssayCount}</strong>
@@ -1160,17 +1171,16 @@ export default function AdminQuestionsPage() {
                       {(!hasQuestions || missingFormats.length > 0) && (
                         <div
                           onClick={(e) => e.stopPropagation()}
-                          className="flex flex-wrap items-center justify-between gap-1.5 p-2 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/50"
+                          className="flex flex-wrap items-center justify-between gap-1.5 p-2 rounded-xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/70"
                         >
-                          <span className="text-[10px] font-semibold text-amber-800 dark:text-amber-300">
-                            ⚠️{' '}
+                          <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300">
                             {!hasQuestions
                               ? 'Kho môn này đang trống'
                               : missingFormats.join(' • ')}
                           </span>
                           <Link
                             href={`/admin/questions/import?mode=ai-docx&subject=${encodeURIComponent(sub.name)}`}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#00B8DD] hover:bg-[#009bbd] text-white text-[10px] font-bold transition-colors shrink-0"
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#00B8DD]/12 hover:bg-[#00B8DD] text-[#007D99] dark:text-[#00B8DD] hover:text-white text-[10px] font-bold transition-colors shrink-0"
                           >
                             <Sparkles className="w-2.5 h-2.5" />
                             <span>AI Sinh bổ sung</span>
@@ -1315,21 +1325,21 @@ export default function AdminQuestionsPage() {
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-2.5 text-[10px] font-mono font-bold">
-                        <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                      <div className="flex items-center gap-2.5 text-[10px] font-mono font-semibold text-slate-600 dark:text-slate-400">
+                        <span className="inline-flex items-center gap-1">
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#7ADCEB]" />
                           {item.rec}
                         </span>
-                        <span className="inline-flex items-center gap-1 text-sky-700 dark:text-sky-400">
-                          <span className="w-1.5 h-1.5 rounded-full bg-sky-500" />
+                        <span className="inline-flex items-center gap-1">
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#00B8DD]" />
                           {item.und}
                         </span>
-                        <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-400">
-                          <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                        <span className="inline-flex items-center gap-1">
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#007D99]" />
                           {item.app}
                         </span>
-                        <span className="inline-flex items-center gap-1 text-rose-700 dark:text-rose-400">
-                          <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                        <span className="inline-flex items-center gap-1">
+                          <span className="w-1.5 h-1.5 rounded-full bg-slate-800 dark:bg-slate-300" />
                           {item.adv}
                         </span>
                       </div>
@@ -1493,15 +1503,15 @@ export default function AdminQuestionsPage() {
                 </div>
               </Card>
 
-              {/* THANH THAO TÁC HÀNG LOẠT (BULK ACTIONS BAR) */}
+              {/* THANH THAO TÁC HÀNG LOẠT (BULK ACTIONS BAR — Brand Cyan Soft) */}
               {selectedQuestionIds.length > 0 && (
                 <Card
                   data-testid="bulk-action-bar"
-                  className="p-3.5 bg-amber-50/90 dark:bg-amber-950/40 border-2 border-amber-400/80 dark:border-amber-600/70 shadow-xs space-y-2.5 animate-in fade-in duration-150"
+                  className="p-3.5 bg-[#00B8DD]/[0.06] dark:bg-[#00B8DD]/10 border border-[#00B8DD]/40 shadow-xs space-y-2.5 animate-in fade-in duration-150"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <span className="px-2.5 py-1 rounded-lg bg-amber-500 text-white text-xs font-black">
+                      <span className="px-2.5 py-1 rounded-lg bg-[#00B8DD] text-white text-xs font-bold">
                         Đã chọn {selectedQuestionIds.length} câu hỏi
                       </span>
                       <button
@@ -1517,14 +1527,14 @@ export default function AdminQuestionsPage() {
                       size="sm"
                       variant="outline"
                       onClick={handleBulkDelete}
-                      className="h-8 text-xs border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold gap-1.5"
+                      className="h-8 text-xs border-rose-200 dark:border-rose-800 bg-white dark:bg-slate-900 hover:bg-rose-50 text-rose-600 dark:text-rose-400 font-semibold gap-1.5 cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       Xóa {selectedQuestionIds.length} câu đã chọn
                     </Button>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-amber-200/80 dark:border-amber-800/60">
+                  <div className="flex flex-wrap items-center gap-2 pt-1.5 border-t border-[#00B8DD]/20">
                     {/* Đổi độ khó Bloom hàng loạt */}
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
@@ -1533,7 +1543,7 @@ export default function AdminQuestionsPage() {
                       <select
                         value={bulkDifficulty}
                         onChange={(e) => setBulkDifficulty(e.target.value as DifficultyLevel)}
-                        className="h-8 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs font-semibold"
+                        className="h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs font-semibold"
                       >
                         <option value="RECOGNITION">Nhận biết</option>
                         <option value="UNDERSTANDING">Thông hiểu</option>
@@ -1543,13 +1553,13 @@ export default function AdminQuestionsPage() {
                       <Button
                         size="sm"
                         onClick={handleBulkUpdateDifficulty}
-                        className="h-8 bg-[#00B8DD] hover:bg-[#009bbd] text-white text-xs font-bold"
+                        className="h-8 bg-[#00B8DD] hover:bg-[#009FC0] text-white text-xs font-bold cursor-pointer"
                       >
                         Áp dụng mức độ
                       </Button>
                     </div>
 
-                    <div className="h-5 w-px bg-amber-300 dark:bg-amber-700 hidden sm:block" />
+                    <div className="h-5 w-px bg-[#00B8DD]/25 hidden sm:block" />
 
                     {/* Đổi Chương / Chuyên đề hàng loạt */}
                     <div className="flex flex-wrap items-center gap-1.5 flex-1 min-w-[240px]">
@@ -1564,8 +1574,9 @@ export default function AdminQuestionsPage() {
                       />
                       <Button
                         size="sm"
+                        variant="outline"
                         onClick={handleBulkUpdateChapter}
-                        className="h-8 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
+                        className="h-8 border-[#00B8DD]/40 bg-white dark:bg-slate-900 hover:bg-[#00B8DD] hover:text-white text-[#007D99] dark:text-[#00B8DD] text-xs font-bold cursor-pointer"
                       >
                         Gán chuyên đề
                       </Button>
@@ -1613,7 +1624,7 @@ export default function AdminQuestionsPage() {
                             {q.subject && (
                               <Badge
                                 variant="outline"
-                                className="text-[10px] bg-sky-50 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 border-sky-200 dark:border-sky-800 font-semibold"
+                                className="text-[10px] bg-[#00B8DD]/10 text-[#007D99] dark:text-[#00B8DD] border-[#00B8DD]/25 font-semibold"
                               >
                                 {normalizeSubjectName(q.subject)}
                               </Badge>
@@ -1717,7 +1728,7 @@ export default function AdminQuestionsPage() {
                         {/* Lời giải chi tiết nếu có */}
                         {!compactQuestionView && q.explain && (
                           <div className="text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/60 p-3 rounded-xl border border-slate-200/80 dark:border-slate-700/80">
-                            <span className="text-sky-700 dark:text-sky-400 font-semibold">Lời giải: </span>
+                            <span className="text-[#007D99] dark:text-[#00B8DD] font-semibold">Lời giải: </span>
                             <MathRenderer content={q.explain} inline />
                           </div>
                         )}
