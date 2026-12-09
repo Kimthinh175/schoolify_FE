@@ -34,6 +34,16 @@ export interface StoreItem {
   updated_at: string;
 }
 
+export interface PhysicalGiftPickupInfo {
+  method: 'CAMPUS' | 'DELIVERY';
+  location: string;
+  phone: string;
+  size?: string;
+  note?: string;
+  ticketCode: string;
+  submittedAt: string;
+}
+
 export interface StudentInventory {
   id: string;
   student_id: string;
@@ -45,4 +55,5 @@ export interface StudentInventory {
   item: StoreItem;
   code?: string;
   used_at?: string | null;
+  pickup_info?: PhysicalGiftPickupInfo;
 }

@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/auth.store';
 import { getStoreAvatarFrame, STORE_FRAME_AVATAR_OVERSCAN } from '@/lib/avatar-frames';
 
-export type AvatarFrameTier = 'DEFAULT' | 'FREE' | 'STUDENT_50K' | '50K' | 'STUDENT_100K' | '100K' | 'VIP';
+export type AvatarFrameTier = 'DEFAULT' | 'FREE' | 'STUDENT_50K' | '50K' | 'STUDENT_100K' | '100K' | 'VIP' | 'GALAXY';
 
 export interface AvatarFrameProps extends React.HTMLAttributes<HTMLDivElement> {
   tier?: AvatarFrameTier | string;
@@ -19,10 +19,11 @@ export interface AvatarFrameProps extends React.HTMLAttributes<HTMLDivElement> {
   children: React.ReactNode;
 }
 
-// Chuẩn hóa tier về 3 loại chính
-export function normalizeTier(tier?: string | null): 'DEFAULT' | 'STUDENT_50K' | 'STUDENT_100K' {
+// Chuẩn hóa tier về 4 loại chính
+export function normalizeTier(tier?: string | null): 'DEFAULT' | 'STUDENT_50K' | 'STUDENT_100K' | 'GALAXY' {
   if (!tier) return 'DEFAULT';
   const upper = String(tier).toUpperCase();
+  if (upper.includes('GALAXY')) return 'GALAXY';
   if (upper.includes('100K') || upper.includes('VIP')) return 'STUDENT_100K';
   if (upper.includes('50K')) return 'STUDENT_50K';
   return 'DEFAULT';
@@ -249,7 +250,37 @@ export function AvatarFrame({
         </>
       )}
 
-      {/* ── 3. GÓI MẶC ĐỊNH: TIÊU CHUẨN (Minimalist Clean Hairline) ── */}
+      {/* ── 3. GÓI DẢI NGÂN HÀ TRI THỨC (Reward Store Exclusive Aurora Galaxy) ── */}
+      {normalizedTier === 'GALAXY' && (
+        <>
+          <div
+            className={cn(
+              'relative rounded-full bg-gradient-to-tr from-[#00B8DD] via-indigo-500 to-fuchsia-500 shadow-[0_0_14px_rgba(99,102,241,0.35)] ring-1 ring-cyan-400/50',
+              sizeConfig.wrapPadding
+            )}
+          >
+            <div className={cn('rounded-full bg-white dark:bg-slate-950', sizeConfig.gapPadding)}>
+              <div className="relative rounded-full overflow-hidden flex items-center justify-center">
+                {children}
+              </div>
+            </div>
+          </div>
+
+          {showBadge && (
+            <div
+              className={cn(
+                'absolute z-10 flex items-center justify-center rounded-full bg-gradient-to-tr from-[#00B8DD] via-indigo-500 to-fuchsia-500 text-white ring-1.5 ring-white dark:ring-slate-900 shadow-sm select-none',
+                sizeConfig.badgeSize
+              )}
+              title="Dải Ngân Hà Tri Thức"
+            >
+              <FourPointStar className={sizeConfig.iconSize} />
+            </div>
+          )}
+        </>
+      )}
+
+      {/* ── 4. GÓI MẶC ĐỊNH: TIÊU CHUẨN (Minimalist Clean Hairline) ── */}
       {normalizedTier === 'DEFAULT' && (
         <div
           className={cn(

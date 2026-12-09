@@ -43,6 +43,12 @@ import { Input } from '@/components/ui/input';
 import { Avatar } from '@/components/ui/avatar';
 import { AvatarFrame, AvatarFrameSelector, useActiveAvatarFrame } from '@/components/ui/avatar-frame';
 import { useAuthStore, notifyProfileUpdated } from '@/store/auth.store';
+import {
+  useRewardEffects,
+  toggleEquippedBadge,
+  setGalaxyProfileEffect,
+  setCyberNeonEffect,
+} from '@/lib/reward-effects';
 import { cn } from '@/lib/utils';
 
 const PRESET_AVATARS = [
@@ -74,6 +80,7 @@ import { StudentAccountSkeleton } from '@/components/skeletons/page-skeletons';
 export function StudentAccountHub() {
   const { user, updateUser, fetchMe } = useAuthStore();
   const { frameTier, setTier: setFrameTier } = useActiveAvatarFrame();
+  const { effects: rewardEffects, isAiPro } = useRewardEffects(user?.id);
   const [isMounted, setIsMounted] = React.useState(false);
   const [authHydrated, setAuthHydrated] = React.useState(false);
 
@@ -432,10 +439,23 @@ export function StudentAccountHub() {
       {/* ── 1. Page Header (Thuần túy Thông Tin Cá Nhân) ── */}
       <div className="pb-4 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <Badge variant="outline" className="mb-2 bg-[#00B8DD]/10 text-[#007D99] dark:text-[#00B8DD] border-[#00B8DD]/25 font-bold">
-            <User className="w-3.5 h-3.5 mr-1 text-[#00B8DD]" />
-            Hồ Sơ Cá Nhân
-          </Badge>
+          <div className="flex flex-wrap items-center gap-2 mb-2">
+            <Badge variant="outline" className="bg-[#00B8DD]/10 text-[#007D99] dark:text-[#00B8DD] border-[#00B8DD]/25 font-bold">
+              <User className="w-3.5 h-3.5 mr-1 text-[#00B8DD]" />
+              Hồ Sơ Cá Nhân
+            </Badge>
+            {isAiPro && rewardEffects.aiProExpiresAt && (
+              <Badge className="bg-gradient-to-r from-[#00B8DD] to-indigo-500 text-white border-0 font-bold text-[11px]">
+                <Sparkles className="w-3 h-3 mr-1" />
+                AI Pro đến {new Date(rewardEffects.aiProExpiresAt).toLocaleDateString('vi-VN')}
+              </Badge>
+            )}
+            {rewardEffects.cyberNeonEnabled && (
+              <Badge variant="outline" className="border-cyan-400/60 bg-cyan-500/10 text-cyan-500 font-bold text-[11px]">
+                Cyber Neon đang bật
+              </Badge>
+            )}
+          </div>
           <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight">
             Thông Tin Cá Nhân
           </h1>
@@ -649,11 +669,70 @@ export function StudentAccountHub() {
       </Card>
 
       {/* ── 2. Card 1: Ảnh Đại Diện & Khung Danh Hiệu ── */}
-      <Card className="p-5 sm:p-6 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs space-y-6">
+      <Card
+        className={cn(
+          'p-5 sm:p-6 rounded-3xl border shadow-xs space-y-6 transition-all',
+          rewardEffects.galaxyProfileEnabled
+            ? 'border-indigo-400/50 bg-gradient-to-br from-slate-950 via-indigo-950 to-fuchsia-950 text-white shadow-[0_0_30px_rgba(99,102,241,0.22)]'
+            : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'
+        )}
+      >
+        {(rewardEffects.equippedBadges.length > 0 || rewardEffects.galaxyProfileEnabled || rewardEffects.cyberNeonEnabled) && (
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200/30 dark:border-slate-800/70">
+            <div className="flex flex-wrap items-center gap-2">
+              {rewardEffects.equippedBadges.map((badge) => (
+                <span
+                  key={badge.itemId}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-400/35"
+                >
+                  {badge.imageUrl && (
+                    <img src={badge.imageUrl} alt={badge.name} className="w-4 h-4 rounded-full object-cover" />
+                  )}
+                  <span>{badge.name}</span>
+                  <button
+                    type="button"
+                    onClick={() => toggleEquippedBadge(badge, user?.id)}
+                    className="ml-0.5 text-[10px] opacity-70 hover:opacity-100 cursor-pointer"
+                    title="Gỡ huy hiệu"
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
+              {rewardEffects.galaxyProfileEnabled && (
+                <button
+                  type="button"
+                  onClick={() => setGalaxyProfileEffect(false, user?.id)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-indigo-500/25 text-cyan-200 border border-cyan-400/40 cursor-pointer hover:bg-indigo-500/35"
+                  title="Bấm để tắt nền Dải Ngân Hà"
+                >
+                  <Sparkles className="w-3 h-3" />
+                  Dải Ngân Hà Tri Thức ×
+                </button>
+              )}
+              {rewardEffects.cyberNeonEnabled && (
+                <button
+                  type="button"
+                  onClick={() => setCyberNeonEffect(false, user?.id)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-cyan-500/20 text-cyan-400 border border-cyan-400/40 cursor-pointer hover:bg-cyan-500/30"
+                  title="Bấm để tắt giao diện Cyber Neon"
+                >
+                  Cyber Neon ×
+                </button>
+              )}
+            </div>
+            <Link
+              href="/student/rewards?tab=INVENTORY"
+              className="text-[11px] font-semibold text-[#00B8DD] hover:underline"
+            >
+              Túi đồ vật phẩm →
+            </Link>
+          </div>
+        )}
         <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5">
           {/* Avatar với AvatarFrame */}
           <div className="relative group shrink-0">
-            <AvatarFrame tier={frameTier} size="2xl">
+            <AvatarFrame tier={rewardEffects.galaxyProfileEnabled ? 'GALAXY' : frameTier} size="2xl">
               <Avatar
                 src={avatarUrl || user?.avatar_url}
                 alt={fullname}

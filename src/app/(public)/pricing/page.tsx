@@ -45,7 +45,17 @@ import { catalogService, PayOSLinkData } from '@/services/catalog.service';
 import { useAuthStore } from '@/store/auth.store';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
+<<<<<<< Updated upstream
 import { NgocIcon, TiaSangIcon } from '@/components/ui/point-icons';
+=======
+import { NgocIcon } from '@/components/ui/point-icons';
+import {
+  getLocalInventoryItems,
+  markInventoryItemUsed,
+  activateAiProPass,
+} from '@/lib/reward-effects';
+import { StudentInventory } from '@/types';
+>>>>>>> Stashed changes
 
 // Gói cước dành riêng cho học sinh
 interface StudentPackage {
@@ -273,6 +283,9 @@ export default function PricingPage() {
   const [isPaidSuccess, setIsPaidSuccess] = React.useState(false);
   const [awardedBonus, setAwardedBonus] = React.useState<number>(0);
   const [expandedFaq, setExpandedFaq] = React.useState<number | null>(null);
+  const [availableVouchers, setAvailableVouchers] = React.useState<StudentInventory[]>([]);
+  const [selectedVoucherId, setSelectedVoucherId] = React.useState<string>('');
+  const [voucherCodeInput, setVoucherCodeInput] = React.useState<string>('');
 
   // Voucher (nhận từ Cửa hàng đổi quà) cho gói tháng 50K / 100K
   const [voucherInputs, setVoucherInputs] = React.useState<Record<string, string>>({});
@@ -314,6 +327,15 @@ export default function PricingPage() {
     studentPkg: StudentPackage | null,
     pointsAwarded?: number
   ) => {
+    if (selectedVoucherId) {
+      markInventoryItemUsed(selectedVoucherId, user?.id);
+      const usedVoucher = availableVouchers.find((v) => v.id === selectedVoucherId);
+      if (usedVoucher?.item_id === 'item-05') {
+        activateAiProPass(7, user?.id);
+      }
+      setAvailableVouchers((prev) => prev.filter((v) => v.id !== selectedVoucherId));
+      setSelectedVoucherId('');
+    }
     setIsPaidSuccess(true);
     const bonusGems = Number(pointsAwarded || 0);
     if (studentPkg) {
@@ -397,6 +419,15 @@ export default function PricingPage() {
     setSelectedStudentPkg(pkg);
     setIsPaidSuccess(false);
     setAwardedBonus(0);
+    setSelectedVoucherId('');
+    setVoucherCodeInput('');
+    const vouchers = getLocalInventoryItems(user?.id).filter(
+      (i) =>
+        i.active &&
+        i.type === 'VOUCHER' &&
+        (!i.item?.expired || new Date(i.item.expired).getTime() >= Date.now())
+    );
+    setAvailableVouchers(vouchers);
     setIsCreatingPayment(true);
     setPayosData(null);
 
@@ -966,8 +997,111 @@ export default function PricingPage() {
               </p>
             </div>
           ) : !isPaidSuccess ? (
+            (() => {
+              const baseAmount =
+                payosData?.amount ||
+                (selectedStudentPkg
+                  ? isYearly
+                    ? selectedStudentPkg.priceYearly * 12
+                    : selectedStudentPkg.priceMonthly
+                  : 0);
+              const appliedVoucher = availableVouchers.find((v) => v.id === selectedVoucherId);
+              const discountPct = appliedVoucher?.item?.discount_value_pct ?? (appliedVoucher ? 50 : 0);
+              const finalAmount = Math.max(0, Math.round(baseAmount * (1 - discountPct / 100)));
+
+              return (
             <>
-              {/* Authentic VietQR Card Box */}
+              {/* Áp dụng Voucher từ Túi Đồ */}
+              <div className="w-full rounded-2xl bg-[#00B8DD]/5 border border-[#00B8DD]/25 p-3 text-left space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-[#007D99] dark:text-[#00B8DD] flex items-center gap-1.5">
+                    <Gift className="w-3.5 h-3.5" />
+                    Voucher ưu đãi từ Túi Đồ ({availableVouchers.length})
+                  </span>
+                  {appliedVoucher && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedVoucherId('')}
+                      className="text-[11px] font-semibold text-rose-500 hover:underline cursor-pointer"
+                    >
+                      Bỏ chọn
+                    </button>
+                  )}
+                </div>
+                {availableVouchers.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {availableVouchers.map((v) => {
+                      const pct = v.item?.discount_value_pct ?? 50;
+                      const isSelected = selectedVoucherId === v.id;
+                      return (
+                        <button
+                          key={v.id}
+                          type="button"
+                          onClick={() => setSelectedVoucherId(isSelected ? '' : v.id)}
+                          className={cn(
+                            'px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border transition-all cursor-pointer text-left',
+                            isSelected
+                              ? 'bg-[#00B8DD] text-white border-[#00B8DD] shadow-xs'
+                              : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-[#00B8DD]'
+                          )}
+                        >
+                          {v.item?.name || 'Voucher'} (-{pct}%)
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={voucherCodeInput}
+                      onChange={(e) => setVoucherCodeInput(e.target.value)}
+                      placeholder="Nhập mã voucher (hoặc đổi tại Cửa hàng quà)"
+                      className="flex-1 h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-8 text-xs rounded-lg"
+                      onClick={() => {
+                        const code = voucherCodeInput.trim().toUpperCase();
+                        if (!code) return;
+                        const match = getLocalInventoryItems(user?.id).find(
+                          (i) => i.active && i.type === 'VOUCHER' && i.code?.toUpperCase() === code
+                        );
+                        if (match) {
+                          setAvailableVouchers((prev) =>
+                            prev.some((p) => p.id === match.id) ? prev : [match, ...prev]
+                          );
+                          setSelectedVoucherId(match.id);
+                          toast.success(`Đã áp dụng mã ${code}!`);
+                        } else {
+                          toast.error('Mã voucher không hợp lệ hoặc đã sử dụng.');
+                        }
+                      }}
+                    >
+                      Áp dụng
+                    </Button>
+                  </div>
+                )}
+              </div>
+
+              {finalAmount === 0 && appliedVoucher ? (
+                <div className="w-full p-5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 space-y-3">
+                  <p className="text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                    🎉 Voucher giảm 100% đã được áp dụng! Số tiền cần thanh toán: 0 đ
+                  </p>
+                  <Button
+                    type="button"
+                    className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl"
+                    onClick={handleConfirmPayment}
+                  >
+                    Kích Hoạt Miễn Phí Bằng Voucher Ngay
+                  </Button>
+                </div>
+              ) : (
+              /* Authentic VietQR Card Box */
               <div className="p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-lg relative flex flex-col items-center max-w-[290px] w-full">
                 {/* VietQR Header */}
                 <div className="w-full flex items-center justify-between pb-2 mb-2 border-b border-slate-100 dark:border-slate-800">
@@ -987,9 +1121,9 @@ export default function PricingPage() {
                 <div className="relative w-52 h-52 bg-white p-2 rounded-2xl border border-slate-100 shadow-inner flex items-center justify-center overflow-hidden">
                   <img
                     src={
-                      payosData?.qrCode?.startsWith('http')
+                      !appliedVoucher && payosData?.qrCode?.startsWith('http')
                         ? payosData.qrCode
-                        : `https://img.vietqr.io/image/${payosData?.bin || '970422'}-${payosData?.accountNumber || '0903888899'}-compact2.png?amount=${payosData?.amount || (selectedStudentPkg ? (isYearly ? selectedStudentPkg.priceYearly * 12 : selectedStudentPkg.priceMonthly) : 0)}&addInfo=${encodeURIComponent(payosData?.description || `SCH ${payosData?.orderCode || 'PRO'}`)}&accountName=${encodeURIComponent(payosData?.accountName || 'CONG TY CO PHAN SCHOOLIFY')}`
+                        : `https://img.vietqr.io/image/${payosData?.bin || '970422'}-${payosData?.accountNumber || '0903888899'}-compact2.png?amount=${finalAmount}&addInfo=${encodeURIComponent(payosData?.description || `SCH ${payosData?.orderCode || 'PRO'}`)}&accountName=${encodeURIComponent(payosData?.accountName || 'CONG TY CO PHAN SCHOOLIFY')}`
                     }
                     alt="VietQR PayOS"
                     className="w-full h-full object-contain"
@@ -1004,6 +1138,7 @@ export default function PricingPage() {
                   <span>Tự động kích hoạt khi nhận tiền...</span>
                 </div>
               </div>
+              )}
 
               {/* Thông tin chuyển khoản chi tiết */}
               <div className="w-full rounded-2xl bg-slate-50 dark:bg-slate-800/70 p-4 text-xs space-y-2.5 text-left border border-slate-200/80 dark:border-slate-700">
@@ -1016,16 +1151,16 @@ export default function PricingPage() {
 
                 <div className="flex justify-between items-center">
                   <span className="text-slate-500">Số tiền thanh toán:</span>
-                  <span className="font-black text-indigo-600 dark:text-indigo-400 text-base font-mono">
-                    {formatMoney(
-                      payosData?.amount ||
-                        (selectedStudentPkg
-                          ? isYearly
-                            ? selectedStudentPkg.priceYearly * 12
-                            : selectedStudentPkg.priceMonthly
-                          : 0)
+                  <div className="flex items-center gap-2">
+                    {appliedVoucher && (
+                      <span className="text-xs line-through text-slate-400 font-mono">
+                        {formatMoney(baseAmount)}
+                      </span>
                     )}
-                  </span>
+                    <span className="font-black text-indigo-600 dark:text-indigo-400 text-base font-mono">
+                      {formatMoney(finalAmount)}
+                    </span>
+                  </div>
                 </div>
 
                 {selectedStudentPkg && (
@@ -1162,6 +1297,8 @@ export default function PricingPage() {
                 </p>
               </div>
             </>
+              );
+            })()
           ) : (
             <div className="py-6 flex flex-col items-center space-y-3">
               <div className="h-16 w-16 rounded-full bg-emerald-100 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400 flex items-center justify-center animate-bounce">
