@@ -1265,9 +1265,9 @@ function StandardExamRoomContent() {
     const finalScore = Math.min(10, Math.round((totalScore / exam.totalPoints) * 10 * 10) / 10);
 
     // Tham chiếu nhãn quy tắc theo cấp độ đề (số liệu biến động thật sẽ ưu tiên lấy từ BE POST /exams/points/settle-submission):
-    // - Cơ bản (-3 ⚡) & Trung bình (-4 ⚡): 8.5–9.9đ thưởng +1 Tia Sáng ⚡, 10đ thưởng +2 Tia Sáng ⚡
-    // - Cấp Khó / Nâng cao (-9 ⚡): 8.5–9.9đ thưởng +1 Ngọc Tri Thức 💎, 10đ thưởng +2 Ngọc Tri Thức 💎
-    // - Dưới 5.0đ: -1 Tia Sáng ⚡
+    // - Cơ bản (-3 ✨) & Trung bình (-4 ✨): 8.5–9.9đ thưởng +1 Tia Sáng ✨, 10đ thưởng +2 Tia Sáng ✨
+    // - Cấp Khó / Nâng cao (-9 ✨): 8.5–9.9đ thưởng +1 Ngọc Tri Thức 💎, 10đ thưởng +2 Ngọc Tri Thức 💎
+    // - Dưới 5.0đ: -1 Tia Sáng ✨
     const normalizedLevelCode = isAssessment ? 'ASSESSMENT' : normalizeExamPointsLevel(effectiveCostKey);
     const isAdvancedReward = normalizedLevelCode === 'ADVANCED';
     const rewardUnit = isAdvancedReward ? 'Ngọc Tri Thức' : 'Tia Sáng';
@@ -3474,19 +3474,42 @@ function StandardExamRoomContent() {
                         const beTiaDelta = settledPointsResult?.scorePointDelta;
                         const isAdv = !isAssessment && normalizeExamPointsLevel(effectiveCostKey) === 'ADVANCED';
 
+                        const renderPointText = (text: string) =>
+                          text.split(/(✨|⚡|💎)/g).map((part, idx) => {
+                            if (part === '✨' || part === '⚡') {
+                              return (
+                                <TiaSangIcon
+                                  key={idx}
+                                  className="inline w-3.5 h-3.5 align-[-0.18em] mx-0.5"
+                                />
+                              );
+                            }
+                            if (part === '💎') {
+                              return (
+                                <NgocIcon
+                                  key={idx}
+                                  className="inline w-3.5 h-3.5 align-[-0.18em] mx-0.5"
+                                />
+                              );
+                            }
+                            return <React.Fragment key={idx}>{part}</React.Fragment>;
+                          });
+
                         if (settledPointsResult) {
                           if (beDiamondsDelta > 0) {
                             return (
                               <>
-                                <div className="text-3xl font-semibold text-slate-900 dark:text-white tabular-nums flex items-baseline gap-1.5">
+                                <div className="text-3xl font-semibold text-slate-900 dark:text-white tabular-nums flex items-center gap-2">
                                   <span>+{beDiamondsDelta}</span>
-                                  <span className="text-sm font-semibold text-[#007D99] dark:text-[#5CE1FF] inline-flex items-center gap-1">
-                                    <NgocIcon className="w-3.5 h-3.5" flat />
+                                  <span className="text-sm font-semibold text-[#007D99] dark:text-[#5CE1FF] inline-flex items-center gap-1.5">
+                                    <NgocIcon className="w-4 h-4" />
                                     Ngọc Tri Thức
                                   </span>
                                 </div>
                                 <p className="text-xs text-slate-500 mt-1 line-clamp-2">
-                                  {settledPointsResult.message || 'Thưởng Ngọc Tri Thức đề Cấp Khó (≥ 8.5đ)'}
+                                  {renderPointText(
+                                    settledPointsResult.message || 'Thưởng Ngọc Tri Thức đề Cấp Khó (≥ 8.5đ)'
+                                  )}
                                 </p>
                               </>
                             );
@@ -3494,15 +3517,15 @@ function StandardExamRoomContent() {
                           const delta = Number(beTiaDelta ?? 0);
                           return (
                             <>
-                              <div className="text-3xl font-semibold text-slate-900 dark:text-white tabular-nums flex items-baseline gap-1.5">
+                              <div className="text-3xl font-semibold text-slate-900 dark:text-white tabular-nums flex items-center gap-2">
                                 <span>{delta > 0 ? `+${delta}` : delta}</span>
-                                <span className="text-sm font-semibold text-amber-500 inline-flex items-center gap-1">
-                                  <TiaSangIcon className="w-3.5 h-3.5" flat />
+                                <span className="text-sm font-semibold text-amber-600 dark:text-amber-400 inline-flex items-center gap-1.5">
+                                  <TiaSangIcon className="w-4 h-4" />
                                   Tia Sáng
                                 </span>
                               </div>
                               <p className="text-xs text-slate-500 mt-1 line-clamp-2">
-                                {settledPointsResult.message || examResult.rewardNote}
+                                {renderPointText(settledPointsResult.message || examResult.rewardNote)}
                               </p>
                             </>
                           );
@@ -3511,32 +3534,32 @@ function StandardExamRoomContent() {
                         const showDiamondPreview = isAdv && examResult.rewardPoints > 0;
                         return (
                           <>
-                            <div className="text-3xl font-semibold text-slate-900 dark:text-white tabular-nums flex items-baseline gap-1.5">
+                            <div className="text-3xl font-semibold text-slate-900 dark:text-white tabular-nums flex items-center gap-2">
                               <span>
                                 {examResult.rewardPoints > 0 ? `+${examResult.rewardPoints}` : examResult.rewardPoints}
                               </span>
                               <span
                                 className={
                                   showDiamondPreview
-                                    ? 'text-sm font-semibold text-[#007D99] dark:text-[#5CE1FF] inline-flex items-center gap-1'
-                                    : 'text-sm font-semibold text-amber-500 inline-flex items-center gap-1'
+                                    ? 'text-sm font-semibold text-[#007D99] dark:text-[#5CE1FF] inline-flex items-center gap-1.5'
+                                    : 'text-sm font-semibold text-amber-600 dark:text-amber-400 inline-flex items-center gap-1.5'
                                 }
                               >
                                 {showDiamondPreview ? (
                                   <>
-                                    <NgocIcon className="w-3.5 h-3.5" flat />
+                                    <NgocIcon className="w-4 h-4" />
                                     Ngọc Tri Thức
                                   </>
                                 ) : (
                                   <>
-                                    <TiaSangIcon className="w-3.5 h-3.5" flat />
+                                    <TiaSangIcon className="w-4 h-4" />
                                     Tia Sáng
                                   </>
                                 )}
                               </span>
                             </div>
                             <p className="text-xs text-slate-500 mt-1 line-clamp-2">
-                              {examResult.rewardNote}
+                              {renderPointText(examResult.rewardNote)}
                             </p>
                           </>
                         );
@@ -3544,28 +3567,6 @@ function StandardExamRoomContent() {
                     </div>
                   </Card>
                 </div>
-
-                {!isAssessment && (
-                  <div className="mt-3 px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-slate-600 dark:text-slate-300">
-                    <span>
-                      <strong className="text-amber-700 dark:text-amber-300">
-                        Cơ bản (-3 <TiaSangIcon className="inline w-3.5 h-3.5 align-[-0.18em]" flat />) &amp; TB (-4 <TiaSangIcon className="inline w-3.5 h-3.5 align-[-0.18em]" flat />):
-                      </strong>{' '}
-                      8.5–9.9đ thưởng +1 <TiaSangIcon className="inline w-3.5 h-3.5 align-[-0.18em]" flat />, 10đ thưởng +2 <TiaSangIcon className="inline w-3.5 h-3.5 align-[-0.18em]" flat />
-                    </span>
-                    <span className="hidden sm:inline text-slate-300 dark:text-slate-700">•</span>
-                    <span>
-                      <strong className="text-[#007D99] dark:text-[#5CE1FF]">
-                        Cấp Khó (-9 <TiaSangIcon className="inline w-3.5 h-3.5 align-[-0.18em]" flat />):
-                      </strong>{' '}
-                      8.5–9.9đ thưởng +1 <NgocIcon className="inline w-3.5 h-3.5 align-[-0.18em]" flat />, 10đ thưởng +2 <NgocIcon className="inline w-3.5 h-3.5 align-[-0.18em]" flat />
-                    </span>
-                    <span className="hidden sm:inline text-slate-300 dark:text-slate-700">•</span>
-                    <span>
-                      <strong className="text-rose-600 dark:text-rose-400">Dưới 5.0đ:</strong> -1 <TiaSangIcon className="inline w-3.5 h-3.5 align-[-0.18em]" flat /> (không trừ bài luyện khắc phục)
-                    </span>
-                  </div>
-                )}
               </div>
 
               {/* 3. AI COMPETENCY ASSESSMENT DIAGNOSIS (Nếu là bài đánh giá năng lực đầu vào) */}

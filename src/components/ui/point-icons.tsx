@@ -3,8 +3,8 @@ import { cn } from '@/lib/utils';
 
 /**
  * Tên chuẩn của 2 loại điểm trên Schoolify.
- * - Tia Sáng: cấp mỗi ngày (reset 00:00), dùng để tạo & làm đề.
- * - Ngọc Tri Thức: tích lũy vĩnh viễn, dùng hỏi Gia sư AI & đổi quà.
+ * - Tia Sáng: tích lũy từ điểm danh (+9/ngày) và thưởng đề Cơ bản/Trung bình, dùng để tạo & làm đề.
+ * - Ngọc Tri Thức: tích lũy vĩnh viễn từ đề Khó (≥8.5đ), BXH & thành tựu; dùng hỏi Gia sư AI, mở đề (1:1) & đổi quà.
  */
 export const POINT_NAMES = {
   spark: 'Tia Sáng',

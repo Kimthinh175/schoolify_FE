@@ -24,6 +24,8 @@ import {
   CreditCard,
   ChevronDown,
   Receipt,
+  CalendarCheck,
+  Check,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Avatar } from '@/components/ui/avatar';
@@ -81,7 +83,8 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
 
   const [pointsMenuOpen, setPointsMenuOpen] = React.useState(false);
   const pointsMenuTimeoutRef = React.useRef<NodeJS.Timeout | null>(null);
-  const autoCheckinGuardRef = React.useRef<Set<string>>(new Set());
+  const [checkedInToday, setCheckedInToday] = React.useState(false);
+  const [isCheckingIn, setIsCheckingIn] = React.useState(false);
 
   const headerRef = React.useRef<HTMLElement | null>(null);
   const headerRowRef = React.useRef<HTMLDivElement | null>(null);
@@ -262,33 +265,76 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
       if (balanceData) {
         if (typeof balanceData.currentPoints === 'number') {
           setTokenBalance(balanceData.currentPoints);
+          try {
+            window.localStorage.setItem('schoolify_user_tokens', String(balanceData.currentPoints));
+          } catch {}
         }
         if (typeof balanceData.diamonds === 'number') {
           setDiamondsBalance(balanceData.diamonds);
+          try {
+            window.localStorage.setItem('schoolify_user_diamonds', String(balanceData.diamonds));
+          } catch {}
         }
         if (balanceData.activePackage) {
           setActivePackage(balanceData.activePackage);
         }
-        // Tự động điểm danh mỗi ngày khi học sinh vào web (BE idempotent theo ngày VN)
-        if (!balanceData.alreadyClaimedToday && normalizedRole !== 'SUPER_ADMIN' && normalizedRole !== 'ADMIN') {
-          const vnDay = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
-          const guardKey = `${user.id}_${vnDay}`;
-          if (!autoCheckinGuardRef.current.has(guardKey)) {
-            autoCheckinGuardRef.current.add(guardKey);
-            const res = await examPointsService
-              .claimDailyPoints({ userId: user.id, forceReset: false })
-              .catch(() => null);
-            if (res?.success && res?.data?.claimed) {
-              if (typeof res.data.diamonds === 'number') setDiamondsBalance(res.data.diamonds);
-              toast.success('Đã tự động điểm danh hôm nay', { description: '+1 Ngọc Tri Thức' });
-            }
-          }
-        }
+        const vnDay = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+        const claimedKey = `schoolify_checkin_${user.id}_${vnDay}`;
+        const claimedLocally =
+          typeof window !== 'undefined' && window.localStorage.getItem(claimedKey) === '1';
+        setCheckedInToday(Boolean(balanceData.alreadyClaimedToday) || claimedLocally);
       }
     } finally {
       setIsPointsLoading(false);
     }
   }, [isAuthenticated, user?.id, user?.role]);
+
+  const handleDailyCheckin = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!user?.id || checkedInToday || isCheckingIn) return;
+    setIsCheckingIn(true);
+    try {
+      const vnDay = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+      const claimedKey = `schoolify_checkin_${user.id}_${vnDay}`;
+      const res = await examPointsService.claimDailyPoints({
+        userId: user.id,
+        forceReset: false,
+      });
+      if (res?.data?.alreadyClaimedToday && res?.data?.claimed === false) {
+        setCheckedInToday(true);
+        try {
+          window.localStorage.setItem(claimedKey, '1');
+        } catch {}
+        toast.info('Hôm nay bạn đã điểm danh rồi!', {
+          description: res.message || 'Mỗi ngày chỉ điểm danh 1 lần. Hẹn gặp bạn vào ngày mai nhé!',
+        });
+        return;
+      }
+      if (res?.success && res?.data) {
+        setCheckedInToday(true);
+        try {
+          window.localStorage.setItem(claimedKey, '1');
+        } catch {}
+        if (typeof res.data.currentPoints === 'number') {
+          setTokenBalance(res.data.currentPoints);
+        }
+        if (typeof res.data.diamonds === 'number') {
+          setDiamondsBalance(res.data.diamonds);
+        }
+        toast.success('Điểm danh hàng ngày thành công!', {
+          description: res.message || 'Đã cộng phần thưởng điểm danh hôm nay vào ví của bạn.',
+        });
+        await loadPointsFromBackend();
+      } else {
+        toast.error(res?.message || 'Không thể điểm danh lúc này. Vui lòng thử lại.');
+      }
+    } catch {
+      toast.error('Lỗi kết nối máy chủ khi điểm danh. Vui lòng thử lại.');
+    } finally {
+      setIsCheckingIn(false);
+    }
+  };
 
   React.useEffect(() => {
     if (!isAuthenticated || !user?.id) {
@@ -326,9 +372,17 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
       }
     };
 
+    const handleVisibilityRefresh = () => {
+      if (document.visibilityState === 'visible') {
+        loadPointsFromBackend();
+      }
+    };
+
     window.addEventListener('tokens-updated', handleTokensUpdated);
+    document.addEventListener('visibilitychange', handleVisibilityRefresh);
     return () => {
       window.removeEventListener('tokens-updated', handleTokensUpdated);
+      document.removeEventListener('visibilitychange', handleVisibilityRefresh);
     };
   }, [isAuthenticated, user?.id, loadPointsFromBackend]);
 
@@ -984,7 +1038,7 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
                               <div className="mt-1 flex items-baseline gap-0.5 tabular-nums">
                                 <span className="text-2xl font-black text-amber-900 dark:text-amber-200">{tokenBalance}</span>
                               </div>
-                              <p className="text-[10px] text-amber-700/70 dark:text-amber-400/70">Làm mới 00:00</p>
+                              <p className="text-[10px] text-amber-700/70 dark:text-amber-400/70">Tích lũy • Điểm danh +9/ngày</p>
                             </div>
 
                             <div
@@ -1013,53 +1067,56 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
                             </div>
                           </div>
 
-                          {/* Tóm tắt quy tắc thưởng/phạt theo cấp độ đề */}
-                          <div className="mt-2.5 p-2.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800 text-[10.5px] text-slate-600 dark:text-slate-300 space-y-1.5 leading-relaxed">
-                            <p>
-                              <strong className="text-amber-700 dark:text-amber-300">
-                                Cơ bản (
-                                <span className="whitespace-nowrap inline-flex items-center gap-0.5 align-baseline">
-                                  -3<TiaSangIcon className="w-3 h-3" flat />
-                                </span>
-                                ) &amp; TB (
-                                <span className="whitespace-nowrap inline-flex items-center gap-0.5 align-baseline">
-                                  -4<TiaSangIcon className="w-3 h-3" flat />
-                                </span>
-                                ):
-                              </strong>{' '}
-                              8.5–9.9đ thưởng{' '}
-                              <strong className="text-amber-700 dark:text-amber-300 whitespace-nowrap inline-flex items-center gap-0.5 align-baseline">
-                                +1<TiaSangIcon className="w-3 h-3" flat />
-                              </strong>
-                              , 10đ thưởng{' '}
-                              <strong className="text-amber-700 dark:text-amber-300 whitespace-nowrap inline-flex items-center gap-0.5 align-baseline">
-                                +2<TiaSangIcon className="w-3 h-3" flat />
-                              </strong>
-                            </p>
-                            <p>
-                              <strong className="text-[#007D99] dark:text-[#5CE1FF]">
-                                Cấp Khó (
-                                <span className="whitespace-nowrap inline-flex items-center gap-0.5 align-baseline">
-                                  -9<TiaSangIcon className="w-3 h-3" flat />
-                                </span>
-                                ):
-                              </strong>{' '}
-                              8.5–9.9đ thưởng{' '}
-                              <strong className="text-[#007D99] dark:text-[#5CE1FF] whitespace-nowrap inline-flex items-center gap-0.5 align-baseline">
-                                +1<NgocIcon className="w-3 h-3" flat />
-                              </strong>
-                              , 10đ thưởng{' '}
-                              <strong className="text-[#007D99] dark:text-[#5CE1FF] whitespace-nowrap inline-flex items-center gap-0.5 align-baseline">
-                                +2<NgocIcon className="w-3 h-3" flat />
-                              </strong>
-                            </p>
-                            <p className="text-slate-500 dark:text-slate-400">
-                              <strong className="text-rose-600 dark:text-rose-400">Dưới 5.0đ:</strong>{' '}
-                              <strong className="text-rose-600 dark:text-rose-400 whitespace-nowrap inline-flex items-center gap-0.5 align-baseline">
-                                -1<TiaSangIcon className="w-3 h-3" flat />
-                              </strong>{' '}
-                              (không trừ bài luyện khắc phục)
-                            </p>
+                          {/* Điểm danh hàng ngày (1 ngày 1 lần) */}
+                          <div className="mt-2.5 flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <span
+                                className={cn(
+                                  'w-8 h-8 rounded-lg inline-flex items-center justify-center shrink-0',
+                                  checkedInToday
+                                    ? 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
+                                    : 'bg-[#00B8DD]/12 text-[#009BBD] dark:text-[#5CE1FF]'
+                                )}
+                              >
+                                {checkedInToday ? (
+                                  <Check className="w-4 h-4" />
+                                ) : (
+                                  <CalendarCheck className="w-4 h-4" />
+                                )}
+                              </span>
+                              <div className="min-w-0">
+                                <p className="text-xs font-bold text-slate-800 dark:text-slate-100 leading-tight truncate">
+                                  Điểm danh hàng ngày
+                                </p>
+                                <p className="text-[10.5px] text-slate-500 dark:text-slate-400 leading-tight mt-0.5">
+                                  {checkedInToday
+                                    ? 'Đã nhận +9 Tia Sáng hôm nay'
+                                    : 'Nhận +9 Tia Sáng • 1 lần/ngày'}
+                                </p>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={handleDailyCheckin}
+                              disabled={checkedInToday || isCheckingIn}
+                              className={cn(
+                                'inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold shrink-0 transition-all',
+                                checkedInToday
+                                  ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 cursor-default'
+                                  : 'bg-[#00B8DD] hover:bg-[#009bbd] text-white shadow-xs shadow-[#00B8DD]/25 cursor-pointer active:scale-95 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00B8DD] focus-visible:ring-offset-2'
+                              )}
+                            >
+                              {checkedInToday ? (
+                                <>
+                                  <Check className="w-3.5 h-3.5" />
+                                  <span>Đã nhận</span>
+                                </>
+                              ) : isCheckingIn ? (
+                                <span>Đang xử lý...</span>
+                              ) : (
+                                <span>Điểm danh</span>
+                              )}
+                            </button>
                           </div>
 
                           {/* Footer: gói hiện tại & liên kết */}

@@ -37,6 +37,7 @@ import { useAuthStore } from '@/store/auth.store';
 import { Dialog } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { TiaSangIcon, NgocIcon } from '@/components/ui/point-icons';
 import { cn } from '@/lib/utils';
 
 const REPORT_ISSUE_PRESETS = [
@@ -108,6 +109,8 @@ function isTransientValidationToast(title: string): boolean {
     lower.startsWith('đã tạo xong đề mới') ||
     lower.includes('đang chuyển bạn sang phòng thi') ||
     lower.startsWith('đã cập nhật điểm thành công') ||
+    lower.startsWith('đã cập nhật điểm thưởng sau bài thi') ||
+    lower.startsWith('điểm danh hàng ngày thành công') ||
     lower.startsWith('đã mở khóa tài khoản') ||
     lower.startsWith('đã khóa tài khoản') ||
     lower.startsWith('hôm nay bạn đã điểm danh') ||
@@ -160,10 +163,18 @@ export function SonnerNotificationSync() {
 function NotificationTypeBadge({
   type,
   category,
+  title,
+  message,
 }: {
   type: AppNotificationItem['type'];
   category?: NotificationCategory;
+  title?: string;
+  message?: string;
 }) {
+  const combined = `${title || ''} ${message || ''}`.toLowerCase();
+  const mentionsTiaSang = combined.includes('tia sáng') || combined.includes('điểm danh');
+  const mentionsNgoc = combined.includes('ngọc') || combined.includes('đổi quà');
+
   if (type === 'error') {
     return (
       <span className="w-8 h-8 rounded-xl bg-rose-500/12 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
@@ -178,17 +189,39 @@ function NotificationTypeBadge({
       </span>
     );
   }
+  if (category === 'REWARD' || mentionsTiaSang || mentionsNgoc) {
+    if (mentionsNgoc && !mentionsTiaSang) {
+      return (
+        <span className="w-8 h-8 rounded-xl bg-cyan-500/12 border border-cyan-500/20 flex items-center justify-center shrink-0">
+          <NgocIcon className="w-4 h-4" flat />
+        </span>
+      );
+    }
+    if (mentionsTiaSang && !mentionsNgoc) {
+      return (
+        <span className="w-8 h-8 rounded-xl bg-amber-500/12 border border-amber-500/20 flex items-center justify-center shrink-0">
+          <TiaSangIcon className="w-4 h-4" flat />
+        </span>
+      );
+    }
+    if (mentionsTiaSang && mentionsNgoc) {
+      return (
+        <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-500/15 to-cyan-500/15 border border-cyan-500/20 flex items-center justify-center shrink-0">
+          <TiaSangIcon className="w-3.5 h-3.5 -mr-0.5" flat />
+          <NgocIcon className="w-3.5 h-3.5" flat />
+        </span>
+      );
+    }
+    return (
+      <span className="w-8 h-8 rounded-xl bg-amber-500/12 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+        <Sparkles className="w-4 h-4" />
+      </span>
+    );
+  }
   if (category === 'LEARNING') {
     return (
       <span className="w-8 h-8 rounded-xl bg-[#00B8DD]/12 text-[#009BBD] dark:text-[#5CE1FF] flex items-center justify-center shrink-0">
         <BookOpen className="w-4 h-4" />
-      </span>
-    );
-  }
-  if (category === 'REWARD') {
-    return (
-      <span className="w-8 h-8 rounded-xl bg-amber-500/12 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-        <Sparkles className="w-4 h-4" />
       </span>
     );
   }
@@ -606,6 +639,9 @@ export function NotificationBellMenu() {
   React.useEffect(() => {
     if (!isOpen || !isAuthenticated) return;
     syncFromBackend();
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('tokens-updated', { detail: { refreshFromBackend: true } }));
+    }
     const handleOutside = (e: MouseEvent) => {
       const target = e.target as HTMLElement | null;
       if (target?.closest?.('[data-notif-action-menu]')) return;
@@ -848,7 +884,12 @@ export function NotificationBellMenu() {
                       onClick={() => handleItemClick(item)}
                       className="flex items-start gap-3 flex-1 min-w-0 text-left cursor-pointer"
                     >
-                      <NotificationTypeBadge type={item.type} category={catMeta.category} />
+                      <NotificationTypeBadge
+                        type={item.type}
+                        category={catMeta.category}
+                        title={item.title}
+                        message={bodyText}
+                      />
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex items-start justify-between gap-2">
                           <p
@@ -1160,7 +1201,12 @@ export function NotificationBellMenu() {
                           onClick={() => handleItemClick(item)}
                           className="flex items-start gap-3 min-w-0 flex-1 text-left cursor-pointer"
                         >
-                          <NotificationTypeBadge type={item.type} category={catMeta.category} />
+                          <NotificationTypeBadge
+                        type={item.type}
+                        category={catMeta.category}
+                        title={item.title}
+                        message={bodyText}
+                      />
                           <div className="min-w-0 flex-1 space-y-1">
                             <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                               <span
