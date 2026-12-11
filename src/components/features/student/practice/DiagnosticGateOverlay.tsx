@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { X } from 'lucide-react';
 import { SchoolifyRobot } from '@/components/features/agent/SchoolifyRobot';
@@ -794,9 +795,9 @@ export function DiagnosticGateOverlay({
       ? `Đang đối chiếu đáp án và lưu kết quả môn ${subjectName}...`
       : mode === 'GENERATE_LOADING'
         ? `Đang tổng hợp đề thi môn ${subjectName} Lớp ${grade}...`
-        : `Đang tổng hợp 12 câu đánh giá môn ${subjectName} Lớp ${grade}...`);
+        : `Đang tổng hợp 20 câu đánh giá môn ${subjectName} Lớp ${grade}...`);
 
-  return (
+  const overlayNode = (
     <div
       ref={rootRef}
       className={styles.gateRoot}
@@ -1016,6 +1017,11 @@ export function DiagnosticGateOverlay({
       </div>
     </div>
   );
+
+  if (typeof document !== 'undefined') {
+    return createPortal(overlayNode, document.body);
+  }
+  return overlayNode;
 }
 
 export const ExamTransitionOverlay = DiagnosticGateOverlay;

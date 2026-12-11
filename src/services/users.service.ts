@@ -87,7 +87,7 @@ export const usersService = {
     role?: string;
     page?: number;
     limit?: number;
-  }): Promise<{ items: AdminUserItem[]; total: number }> {
+  }): Promise<{ items: AdminUserItem[]; total: number; ok?: boolean; error?: string }> {
     try {
       const qs = new URLSearchParams();
       if (params?.search) qs.set('search', params.search);
@@ -101,10 +101,16 @@ export const usersService = {
         credentials: 'include',
         cache: 'no-store',
       });
-      if (!res.ok) return { items: [], total: 0 };
-      const json = await res.json();
+      const json = await res.json().catch(() => null);
+      if (!res.ok) {
+        const msg = Array.isArray(json?.message)
+          ? json.message.join(', ')
+          : json?.message || `Không thể tải danh sách tài khoản (HTTP ${res.status})`;
+        return { items: [], total: 0, ok: false, error: msg };
+      }
       const rawItems = Array.isArray(json?.items) ? json.items : [];
       return {
+        ok: true,
         items: rawItems.map((u: any) => {
           const sp = u.student_profile || {};
           const rawGrade = u.gradeLevel ?? u.grade_level ?? sp.grade_level;
@@ -144,9 +150,9 @@ export const usersService = {
         }),
         total: Number(json?.pagination?.total || rawItems.length),
       };
-    } catch (err) {
+    } catch (err: any) {
       console.warn('[usersService.getUsers] Failed:', err);
-      return { items: [], total: 0 };
+      return { items: [], total: 0, ok: false, error: err?.message || 'Lỗi kết nối máy chủ.' };
     }
   },
 
@@ -160,20 +166,20 @@ export const usersService = {
     grade_level?: string;
     date_of_birth?: string;
   }): Promise<AdminUserItem | null> {
-    try {
-      const res = await fetch('/api/v1/users', {
-        method: 'POST',
-        headers: getAuthHeaders(true),
-        credentials: 'include',
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) return null;
-      const json = await res.json();
-      return json?.user || null;
-    } catch (err) {
-      console.warn('[usersService.createUser] Failed:', err);
-      return null;
+    const res = await fetch('/api/v1/users', {
+      method: 'POST',
+      headers: getAuthHeaders(true),
+      credentials: 'include',
+      body: JSON.stringify(payload),
+    });
+    const json = await res.json().catch(() => null);
+    if (!res.ok) {
+      const msg = Array.isArray(json?.message)
+        ? json.message.join(', ')
+        : json?.message || `Không thể tạo tài khoản (HTTP ${res.status})`;
+      throw new Error(msg);
     }
+    return json?.user || null;
   },
 
   /** Cập nhật người dùng (`PATCH /api/v1/users/:id`) */
@@ -226,6 +232,31 @@ export const usersService = {
     });
 
     return json?.user || null;
+  },
+
+  /** Chuyển đổi gói đang sử dụng sang 1 trong các gói đang bảo lưu (`PATCH /api/v1/users/me/switch-package`) */
+  async switchMyPackage(
+    targetTier: string
+  ): Promise<{ ok: boolean; switched?: boolean; message?: string; user?: AdminUserItem | null }> {
+    const res = await fetch('/api/v1/users/me/switch-package', {
+      method: 'PATCH',
+      headers: getAuthHeaders(true),
+      credentials: 'include',
+      body: JSON.stringify({ targetTier }),
+    });
+    const json = await res.json().catch(() => null);
+    if (!res.ok) {
+      const msg = Array.isArray(json?.message)
+        ? json.message.join(', ')
+        : json?.message || `Không thể chuyển đổi gói sử dụng (HTTP ${res.status})`;
+      throw new Error(msg);
+    }
+    return {
+      ok: true,
+      switched: Boolean(json?.switched),
+      message: json?.message,
+      user: json?.user || null,
+    };
   },
 
   /** Xóa người dùng (`DELETE /api/v1/users/:id`) */

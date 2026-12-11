@@ -7,6 +7,7 @@ import {
 } from '@/types';
 import { DifficultyLevel, QuestionType } from '@/types/exam';
 import { MOCK_QUESTION_BANKS } from './mock/data';
+import { getAuthHeaders } from './exam-snapshot.service';
 import mammoth from 'mammoth';
 import {
   extractDocxWithMtefAndOmml,
@@ -201,6 +202,10 @@ export const questionBankService = {
 
       const res = await fetch(`/api/v1/exams/questions?${qs.toString()}`, {
         method: 'GET',
+        headers: {
+          ...getAuthHeaders(),
+        },
+        credentials: 'include',
         cache: 'no-store',
       });
       if (!res.ok) return { items: [], total: 0 };
@@ -221,7 +226,11 @@ export const questionBankService = {
     try {
       const res = await fetch('/api/v1/exams/questions', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeaders(),
+        },
+        credentials: 'include',
         body: JSON.stringify({
           subject: question.subject || 'Toán Học',
           grade: Number(question.grade_level || 12),
@@ -257,7 +266,11 @@ export const questionBankService = {
     try {
       const res = await fetch(`/api/v1/exams/questions/${encodeURIComponent(id)}`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeaders(),
+        },
+        credentials: 'include',
         body: JSON.stringify({
           question: question.content,
           explanation: question.explain,
@@ -289,6 +302,10 @@ export const questionBankService = {
     try {
       const res = await fetch(`/api/v1/exams/questions/${encodeURIComponent(id)}`, {
         method: 'DELETE',
+        headers: {
+          ...getAuthHeaders(),
+        },
+        credentials: 'include',
       });
       return res.ok;
     } catch (err) {

@@ -35,6 +35,11 @@ function mergeUserWithProfile(current: User | null, incoming: Partial<User>): Us
     if (v === undefined) continue;
     incSp[k] = v;
   }
+  const incAny = incoming as Record<string, unknown>;
+  if (incAny.active_package !== undefined) incSp.active_package = incAny.active_package;
+  if (incAny.package_expires_at !== undefined) incSp.package_expires_at = incAny.package_expires_at;
+  if (incAny.queued_packages !== undefined) incSp.queued_packages = incAny.queued_packages;
+
   const mergedSp =
     Object.keys(curSp).length > 0 || Object.keys(incSp).length > 0
       ? { ...curSp, ...incSp }
@@ -114,6 +119,7 @@ export const useAuthStore = create<AuthStoreState>()(
             window.localStorage.removeItem('schoolify_notifications_v1');
             window.localStorage.removeItem('schoolify-notifications-storage');
             window.localStorage.removeItem('schoolify_guest_onboarding');
+            window.dispatchEvent(new CustomEvent('tokens-updated', { detail: { points: 0, diamonds: 0 } }));
             window.dispatchEvent(new CustomEvent('exam-points-updated', { detail: { points: 0, diamonds: 0 } }));
             window.dispatchEvent(new Event('knowledge-profile-updated'));
           } catch {}
@@ -133,6 +139,7 @@ export const useAuthStore = create<AuthStoreState>()(
             method: 'GET',
             headers: token ? { Authorization: `Bearer ${token}` } : {},
             credentials: 'include',
+            cache: 'no-store',
           });
           if (res.status === 401) {
             set({

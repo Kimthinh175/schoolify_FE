@@ -1002,7 +1002,7 @@ export default function StudentOrdersPage() {
                               rebuyingId === order.id && 'animate-spin'
                             )}
                           />
-                          {rebuyingId === order.id ? 'Đang tạo QR...' : 'Mua lại'}
+                          {rebuyingId === order.id ? 'Đang tạo QR...' : 'Gia hạn'}
                         </Button>
                       )}
                       <Button
