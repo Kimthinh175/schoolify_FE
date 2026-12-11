@@ -921,6 +921,7 @@ export interface BehaviorAnalyticsData {
     aiAndAdaptiveLearning: {
       totalAiChatSessions: number;
       totalAiChatMessages: number;
+      totalAiTokens?: number;
       totalDrill3Sessions: number;
       usedAiExampleCount: number;
       topicMasteriesCount: number;
@@ -941,6 +942,7 @@ export interface BehaviorAnalyticsData {
         totalTurns: number;
         correctTurns: number;
         usedAiExample: boolean;
+        totalTokens?: number;
         spiritTag: string;
         spiritLabel: string;
         intelligenceLabel: string;
