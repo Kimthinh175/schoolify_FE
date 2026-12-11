@@ -143,7 +143,6 @@ const COMPARISON_ROWS = [
       { title: 'Thưởng cấp Khó đạt 8.5đ – 9.9đ', free: '+1 Ngọc Tri Thức', pro: '+1 Ngọc Tri Thức', vip: '+1 Ngọc Tri Thức' },
       { title: 'Thưởng cấp Khó đạt 10đ', free: '+2 Ngọc Tri Thức', pro: '+2 Ngọc Tri Thức', vip: '+2 Ngọc Tri Thức' },
       { title: 'Ngọc Tri Thức cộng tự động mỗi ngày', free: '—', pro: '+5 Ngọc / ngày (trần 50 Ngọc)', vip: '+10 Ngọc / ngày (trần 100 Ngọc)' },
-      { title: 'Ngọc từ đề thi, điểm danh, thành tựu & BXH', free: '✓ Không giới hạn trần gói', pro: '✓ Không giới hạn trần gói', vip: '✓ Không giới hạn trần gói' },
       { title: 'Đổi quà trong Cửa Hàng Ngọc Tri Thức', free: '✓ Tự do đổi quà', pro: '✓ Tự do đổi quà', vip: '✓ Tự do đổi quà' },
       { title: 'Ưu đãi khi thanh toán theo Năm', free: '—', pro: 'Tiết kiệm 20% (480k/năm)', vip: 'Tiết kiệm 20% (960k/năm)' },
     ],
@@ -286,22 +285,22 @@ export default function PricingPage() {
         const fallbackTemplate = isFree
           ? STUDENT_PACKAGES[0]
           : isVip
-          ? STUDENT_PACKAGES[2]
-          : STUDENT_PACKAGES[1];
+            ? STUDENT_PACKAGES[2]
+            : STUDENT_PACKAGES[1];
 
         const featuresUnknown: unknown = p.features;
         const rawFeatures: string[] = Array.isArray(featuresUnknown)
           ? featuresUnknown.map((f) => String(f)).filter(Boolean)
           : typeof featuresUnknown === 'string' && featuresUnknown.trim()
-          ? featuresUnknown.split('\n').map((f: string) => f.trim()).filter(Boolean)
-          : [];
+            ? featuresUnknown.split('\n').map((f: string) => f.trim()).filter(Boolean)
+            : [];
 
         const mappedFeatures =
           rawFeatures.length > 0
             ? rawFeatures.map((text) => ({
-                text,
-                highlight: text.toLowerCase().includes('bao gồm toàn bộ'),
-              }))
+              text,
+              highlight: text.toLowerCase().includes('bao gồm toàn bộ'),
+            }))
             : fallbackTemplate.features;
 
         return {
@@ -320,8 +319,8 @@ export default function PricingPage() {
           ctaText: isFree
             ? 'Bắt Đầu Miễn Phí'
             : isVip
-            ? `Trở Thành ${p.name || 'Thủ Khoa VIP'}`
-            : `Nâng Cấp ${p.name || 'Gói Bứt Phá'}`,
+              ? `Trở Thành ${p.name || 'Thủ Khoa VIP'}`
+              : `Nâng Cấp ${p.name || 'Gói Bứt Phá'}`,
         };
       });
 
@@ -735,8 +734,8 @@ export default function PricingPage() {
           const queuedEntryForCard = isPopular
             ? userPlan.queuedPackages.find((q) => q.tier === 'STUDENT_50K')
             : isVip
-            ? userPlan.queuedPackages.find((q) => q.tier === 'STUDENT_100K')
-            : undefined;
+              ? userPlan.queuedPackages.find((q) => q.tier === 'STUDENT_100K')
+              : undefined;
           const queuedDaysForCard = queuedEntryForCard
             ? queuedEntryForCard.remaining_ms === null
               ? null
@@ -752,12 +751,12 @@ export default function PricingPage() {
               ? 'Đã bao gồm trong gói VIP'
               : 'Đã bao gồm trong gói Bứt Phá'
             : isCurrentPlan
-            ? `Gia hạn ${pkg.name}`
-            : isQueueUnderVip
-            ? queuedEntryForCard
-              ? 'Mua thêm bảo lưu'
-              : 'Mua dự phòng (Bảo lưu)'
-            : pkg.ctaText;
+              ? `Gia hạn ${pkg.name}`
+              : isQueueUnderVip
+                ? queuedEntryForCard
+                  ? 'Mua thêm bảo lưu'
+                  : 'Mua dự phòng (Bảo lưu)'
+                : pkg.ctaText;
 
           return (
             <motion.div
@@ -772,8 +771,8 @@ export default function PricingPage() {
                   isVip
                     ? 'bg-[linear-gradient(155deg,#00B8DD_0%,#0095B6_56%,#007999_100%)] text-white border border-[#009BBD]/50 shadow-xl shadow-[#009BBD]/25'
                     : isPopular
-                    ? 'bg-white dark:bg-slate-900 border-2 border-[#00B8DD] shadow-lg shadow-[#00B8DD]/10'
-                    : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs'
+                      ? 'bg-white dark:bg-slate-900 border-2 border-[#00B8DD] shadow-lg shadow-[#00B8DD]/10'
+                      : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs'
                 )}
               >
                 <div>
@@ -786,8 +785,8 @@ export default function PricingPage() {
                           isVip
                             ? 'bg-white/20 text-white border border-white/25'
                             : isPopular
-                            ? 'bg-[#00B8DD]/12 text-[#007D99] dark:text-[#00B8DD]'
-                            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                              ? 'bg-[#00B8DD]/12 text-[#007D99] dark:text-[#00B8DD]'
+                              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
                         )}
                       >
                         {pkg.badge}
@@ -846,21 +845,21 @@ export default function PricingPage() {
                           isVip ? 'text-white' : 'text-slate-900 dark:text-white'
                         )}
                       >
-                         {price === 0 ? 'Miễn Phí' : formatMoney(appliedVoucher ? appliedVoucher.finalPrice : price)}
-                       </span>
+                        {price === 0 ? 'Miễn Phí' : formatMoney(appliedVoucher ? appliedVoucher.finalPrice : price)}
+                      </span>
                       {price > 0 && (
                         <span className={cn('text-xs font-medium', isVip ? 'text-white/85' : 'text-slate-500')}>
                           / tháng
                         </span>
                       )}
                     </div>
-                     {appliedVoucher && (
-                       <p className={cn('text-[11px] font-semibold mt-1.5', isVip ? 'text-white/95' : 'text-[#007D99] dark:text-[#00B8DD]')}>
-                         <span className="line-through opacity-70 mr-1.5">{formatMoney(price)}</span>
-                         Voucher giảm {appliedVoucher.discountPct}%
-                       </p>
-                     )}
-                     {price > 0 && isYearly && (
+                    {appliedVoucher && (
+                      <p className={cn('text-[11px] font-semibold mt-1.5', isVip ? 'text-white/95' : 'text-[#007D99] dark:text-[#00B8DD]')}>
+                        <span className="line-through opacity-70 mr-1.5">{formatMoney(price)}</span>
+                        Voucher giảm {appliedVoucher.discountPct}%
+                      </p>
+                    )}
+                    {price > 0 && isYearly && (
                       <p className={cn('text-[11px] font-semibold mt-1.5', isVip ? 'text-white/95' : 'text-[#007D99] dark:text-[#00B8DD]')}>
                         Thanh toán {formatMoney(price * 12)}/năm • Tiết kiệm 20%
                       </p>
@@ -877,8 +876,8 @@ export default function PricingPage() {
                             isVip
                               ? 'bg-white/20 text-white'
                               : feat.highlight
-                              ? 'bg-[#00B8DD]/15 text-[#007D99] dark:text-[#00B8DD]'
-                              : 'bg-slate-100 dark:bg-slate-800 text-[#00B8DD]'
+                                ? 'bg-[#00B8DD]/15 text-[#007D99] dark:text-[#00B8DD]'
+                                : 'bg-slate-100 dark:bg-slate-800 text-[#00B8DD]'
                           )}
                         >
                           <Check className="w-2.5 h-2.5 stroke-[3]" />
@@ -890,8 +889,8 @@ export default function PricingPage() {
                                 ? 'font-bold text-white'
                                 : 'font-bold text-slate-900 dark:text-white'
                               : isVip
-                              ? 'text-white/95'
-                              : 'text-slate-700 dark:text-slate-300'
+                                ? 'text-white/95'
+                                : 'text-slate-700 dark:text-slate-300'
                           )}
                         >
                           {feat.text}
@@ -901,121 +900,121 @@ export default function PricingPage() {
                   </ul>
                 </div>
 
-                 {/* Ghi chú trạng thái gói đang sử dụng / nâng cấp / bảo lưu */}
-                 {isCurrentPlan && (
-                   <p className={cn('text-[11px] font-semibold mb-3', isVip ? 'text-white/95' : 'text-[#007D99] dark:text-[#00B8DD]')}>
-                     Đang sử dụng (hạn: {formatExpiryShort(userPlan.expiresAt)}) • Gia hạn sẽ cộng dồn thêm ngày
-                   </p>
-                 )}
-                 {isUpgradeFromProToVip && (
-                   <p className="text-[11px] font-medium mb-3 text-white/90">
-                     Chuyển lên VIP ngay • Thời gian còn lại của Gói Bứt Phá sẽ được bảo lưu và chạy tiếp khi VIP hết hạn
-                   </p>
-                 )}
-                 {isQueueUnderVip && (
-                   <p className="text-[11px] font-medium mb-3 text-amber-700 dark:text-amber-300">
-                     Đang dùng VIP: mua thêm gói này sẽ được bảo lưu và tự động kích hoạt ngay khi gói VIP hết hạn
-                   </p>
-                 )}
+                {/* Ghi chú trạng thái gói đang sử dụng / nâng cấp / bảo lưu */}
+                {isCurrentPlan && (
+                  <p className={cn('text-[11px] font-semibold mb-3', isVip ? 'text-white/95' : 'text-[#007D99] dark:text-[#00B8DD]')}>
+                    Đang sử dụng (hạn: {formatExpiryShort(userPlan.expiresAt)}) • Gia hạn sẽ cộng dồn thêm ngày
+                  </p>
+                )}
+                {isUpgradeFromProToVip && (
+                  <p className="text-[11px] font-medium mb-3 text-white/90">
+                    Chuyển lên VIP ngay • Thời gian còn lại của Gói Bứt Phá sẽ được bảo lưu và chạy tiếp khi VIP hết hạn
+                  </p>
+                )}
+                {isQueueUnderVip && (
+                  <p className="text-[11px] font-medium mb-3 text-amber-700 dark:text-amber-300">
+                    Đang dùng VIP: mua thêm gói này sẽ được bảo lưu và tự động kích hoạt ngay khi gói VIP hết hạn
+                  </p>
+                )}
 
-                 {/* Ô nhập voucher (chỉ gói trả phí và không bị khóa bởi gói cao hơn) */}
-                 {pkg.priceMonthly > 0 && !isIncludedInHigherPlan && (
-                   <div className="mb-3">
-                     {isYearly ? (
-                       <p className={cn('text-[11px]', isVip ? 'text-white/80' : 'text-slate-500 dark:text-slate-400')}>
-                         Voucher chỉ áp dụng khi chọn gói theo tháng.
-                       </p>
-                     ) : appliedVoucher ? (
-                       <div
-                         className={cn(
-                           'flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-semibold',
-                           isVip ? 'bg-white/15 text-white' : 'bg-[#00B8DD]/10 text-[#007D99] dark:text-[#00B8DD]'
-                         )}
-                       >
-                         <span className="flex items-center gap-1.5 min-w-0">
-                           <Check className="w-3.5 h-3.5 shrink-0" />
-                           <span className="truncate font-mono">{appliedVoucher.code}</span>
-                         </span>
-                         <button
-                           type="button"
-                           onClick={() => removeVoucher(pkg.id)}
-                           className="shrink-0 underline underline-offset-2 opacity-80 hover:opacity-100 cursor-pointer"
-                         >
-                           Gỡ
-                         </button>
-                       </div>
-                     ) : (
-                       <form
-                         className="flex items-center gap-2"
-                         onSubmit={(e) => {
-                           e.preventDefault();
-                           handleApplyVoucher(pkg);
-                         }}
-                       >
-                         <input
-                           type="text"
-                           value={voucherInputs[pkg.id] || ''}
-                           onChange={(e) => setVoucherInputs((prev) => ({ ...prev, [pkg.id]: e.target.value }))}
-                           placeholder="Nhập mã voucher"
-                           aria-label={`Mã voucher cho ${pkg.name}`}
-                           autoComplete="off"
-                           className={cn(
-                             'flex-1 min-w-0 h-9 rounded-xl px-3 text-xs font-mono uppercase tracking-wide outline-none border transition-colors',
-                             isVip
-                               ? 'bg-white/15 border-white/30 text-white placeholder:text-white/70 placeholder:normal-case placeholder:font-sans focus:border-white'
-                               : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 placeholder:normal-case placeholder:font-sans focus:border-[#00B8DD]'
-                           )}
-                         />
-                         <button
-                           type="submit"
-                           disabled={checkingVoucherId === pkg.id}
-                           className={cn(
-                             'h-9 px-3.5 rounded-xl text-xs font-bold shrink-0 transition-colors cursor-pointer disabled:opacity-60',
-                             isVip
-                               ? 'bg-white/20 hover:bg-white/30 text-white'
-                               : 'bg-slate-100 dark:bg-slate-800 hover:bg-[#00B8DD]/10 hover:text-[#007D99] text-slate-700 dark:text-slate-200'
-                           )}
-                         >
-                           {checkingVoucherId === pkg.id ? '...' : 'Áp dụng'}
-                         </button>
-                       </form>
-                     )}
-                   </div>
-                 )}
+                {/* Ô nhập voucher (chỉ gói trả phí và không bị khóa bởi gói cao hơn) */}
+                {pkg.priceMonthly > 0 && !isIncludedInHigherPlan && (
+                  <div className="mb-3">
+                    {isYearly ? (
+                      <p className={cn('text-[11px]', isVip ? 'text-white/80' : 'text-slate-500 dark:text-slate-400')}>
+                        Voucher chỉ áp dụng khi chọn gói theo tháng.
+                      </p>
+                    ) : appliedVoucher ? (
+                      <div
+                        className={cn(
+                          'flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-semibold',
+                          isVip ? 'bg-white/15 text-white' : 'bg-[#00B8DD]/10 text-[#007D99] dark:text-[#00B8DD]'
+                        )}
+                      >
+                        <span className="flex items-center gap-1.5 min-w-0">
+                          <Check className="w-3.5 h-3.5 shrink-0" />
+                          <span className="truncate font-mono">{appliedVoucher.code}</span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => removeVoucher(pkg.id)}
+                          className="shrink-0 underline underline-offset-2 opacity-80 hover:opacity-100 cursor-pointer"
+                        >
+                          Gỡ
+                        </button>
+                      </div>
+                    ) : (
+                      <form
+                        className="flex items-center gap-2"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          handleApplyVoucher(pkg);
+                        }}
+                      >
+                        <input
+                          type="text"
+                          value={voucherInputs[pkg.id] || ''}
+                          onChange={(e) => setVoucherInputs((prev) => ({ ...prev, [pkg.id]: e.target.value }))}
+                          placeholder="Nhập mã voucher"
+                          aria-label={`Mã voucher cho ${pkg.name}`}
+                          autoComplete="off"
+                          className={cn(
+                            'flex-1 min-w-0 h-9 rounded-xl px-3 text-xs font-mono uppercase tracking-wide outline-none border transition-colors',
+                            isVip
+                              ? 'bg-white/15 border-white/30 text-white placeholder:text-white/70 placeholder:normal-case placeholder:font-sans focus:border-white'
+                              : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 placeholder:normal-case placeholder:font-sans focus:border-[#00B8DD]'
+                          )}
+                        />
+                        <button
+                          type="submit"
+                          disabled={checkingVoucherId === pkg.id}
+                          className={cn(
+                            'h-9 px-3.5 rounded-xl text-xs font-bold shrink-0 transition-colors cursor-pointer disabled:opacity-60',
+                            isVip
+                              ? 'bg-white/20 hover:bg-white/30 text-white'
+                              : 'bg-slate-100 dark:bg-slate-800 hover:bg-[#00B8DD]/10 hover:text-[#007D99] text-slate-700 dark:text-slate-200'
+                          )}
+                        >
+                          {checkingVoucherId === pkg.id ? '...' : 'Áp dụng'}
+                        </button>
+                      </form>
+                    )}
+                  </div>
+                )}
 
-                 {/* CTA Button */}
-                 <Button
-                   onClick={() => {
-                     if (isIncludedInHigherPlan) {
-                       const activeLabel = isCurrentVip ? 'Gói Thủ Khoa VIP' : 'Gói Bứt Phá';
-                       toast.info(
-                         `Bạn đang dùng ${activeLabel} (hạn đến ${formatExpiryShort(userPlan.expiresAt)}) — đã bao gồm toàn bộ quyền lợi của ${pkg.name}. Hệ thống không hỗ trợ hạ gói khi gói cao hơn còn hiệu lực.`,
-                         { duration: 5000 }
-                       );
-                       return;
-                     }
-                     handleSelectStudentPlan(pkg);
-                   }}
-                   variant={isPopular && !isIncludedInHigherPlan ? 'primary' : 'outline'}
-                   className={cn(
-                     'w-full justify-center h-11 text-sm font-bold rounded-xl transition-all cursor-pointer',
-                     isIncludedInHigherPlan &&
-                       'bg-slate-100 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:bg-slate-200/70 dark:hover:bg-slate-800',
-                     !isIncludedInHigherPlan &&
-                       isPopular &&
-                       'bg-[#00B8DD] hover:bg-[#009FC0] text-white border-transparent shadow-sm',
-                     !isIncludedInHigherPlan &&
-                       isVip &&
-                       'bg-white hover:bg-cyan-50 text-[#007999] font-extrabold border-transparent shadow-sm',
-                     !isIncludedInHigherPlan &&
-                       !isPopular &&
-                       !isVip &&
-                       'border-slate-300 dark:border-slate-700 hover:border-[#00B8DD] hover:text-[#007D99] text-slate-800 dark:text-slate-200 bg-transparent'
-                   )}
-                 >
-                   <span>{resolvedCtaText}</span>
-                   {!isIncludedInHigherPlan && <ArrowRight className="w-4 h-4 ml-1.5" />}
-                 </Button>
+                {/* CTA Button */}
+                <Button
+                  onClick={() => {
+                    if (isIncludedInHigherPlan) {
+                      const activeLabel = isCurrentVip ? 'Gói Thủ Khoa VIP' : 'Gói Bứt Phá';
+                      toast.info(
+                        `Bạn đang dùng ${activeLabel} (hạn đến ${formatExpiryShort(userPlan.expiresAt)}) — đã bao gồm toàn bộ quyền lợi của ${pkg.name}. Hệ thống không hỗ trợ hạ gói khi gói cao hơn còn hiệu lực.`,
+                        { duration: 5000 }
+                      );
+                      return;
+                    }
+                    handleSelectStudentPlan(pkg);
+                  }}
+                  variant={isPopular && !isIncludedInHigherPlan ? 'primary' : 'outline'}
+                  className={cn(
+                    'w-full justify-center h-11 text-sm font-bold rounded-xl transition-all cursor-pointer',
+                    isIncludedInHigherPlan &&
+                    'bg-slate-100 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:bg-slate-200/70 dark:hover:bg-slate-800',
+                    !isIncludedInHigherPlan &&
+                    isPopular &&
+                    'bg-[#00B8DD] hover:bg-[#009FC0] text-white border-transparent shadow-sm',
+                    !isIncludedInHigherPlan &&
+                    isVip &&
+                    'bg-white hover:bg-cyan-50 text-[#007999] font-extrabold border-transparent shadow-sm',
+                    !isIncludedInHigherPlan &&
+                    !isPopular &&
+                    !isVip &&
+                    'border-slate-300 dark:border-slate-700 hover:border-[#00B8DD] hover:text-[#007D99] text-slate-800 dark:text-slate-200 bg-transparent'
+                  )}
+                >
+                  <span>{resolvedCtaText}</span>
+                  {!isIncludedInHigherPlan && <ArrowRight className="w-4 h-4 ml-1.5" />}
+                </Button>
               </div>
             </motion.div>
           );
@@ -1380,11 +1379,11 @@ export default function PricingPage() {
                   <span className="font-black text-[#007D99] dark:text-[#00B8DD] text-base font-mono">
                     {formatMoney(
                       payosData?.amount ||
-                        (selectedStudentPkg
-                          ? isYearly
-                            ? selectedStudentPkg.priceYearly * 12
-                            : selectedStudentPkg.priceMonthly
-                          : 0)
+                      (selectedStudentPkg
+                        ? isYearly
+                          ? selectedStudentPkg.priceYearly * 12
+                          : selectedStudentPkg.priceMonthly
+                        : 0)
                     )}
                   </span>
                 </div>

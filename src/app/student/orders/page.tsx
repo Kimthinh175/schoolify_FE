@@ -532,15 +532,15 @@ export default function StudentOrdersPage() {
               {userPlan.activePackage === 'STUDENT_100K'
                 ? 'Gói Thủ Khoa VIP'
                 : userPlan.activePackage === 'STUDENT_50K'
-                ? 'Gói Bứt Phá'
-                : 'Tân Binh (Miễn Phí)'}
+                  ? 'Gói Bứt Phá'
+                  : 'Tân Binh (Miễn Phí)'}
             </p>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
               {userPlan.activePackage === 'FREE'
                 ? 'Cấp 9 Tia Sáng miễn phí mỗi ngày'
                 : userPlan.expiresAt
-                ? `Còn ${activeDaysLeft} ngày • Hạn ${new Date(userPlan.expiresAt).toLocaleDateString('vi-VN')}`
-                : 'Hiệu lực vĩnh viễn'}
+                  ? `Còn ${activeDaysLeft} ngày • Hạn ${new Date(userPlan.expiresAt).toLocaleDateString('vi-VN')}`
+                  : 'Hiệu lực vĩnh viễn'}
             </p>
           </div>
           {userPlan.queuedPackages.length > 0 && (
@@ -862,160 +862,160 @@ export default function StudentOrdersPage() {
           <>
             <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
               {orders.map((order) => {
-              const isPaid = order.status === 'PAID';
-              const isPending = order.status === 'PENDING';
-              const isCancelled = order.status === 'CANCELLED';
-              const isExpired = isAutoExpiredOrder(order);
-              const minsLeft = isPending ? getPendingMinutesLeft(order.created_at) : null;
-              const canResume = isPending && Boolean(order.pending_payos?.qrCode) && (minsLeft ?? 0) > 0;
+                const isPaid = order.status === 'PAID';
+                const isPending = order.status === 'PENDING';
+                const isCancelled = order.status === 'CANCELLED';
+                const isExpired = isAutoExpiredOrder(order);
+                const minsLeft = isPending ? getPendingMinutesLeft(order.created_at) : null;
+                const canResume = isPending && Boolean(order.pending_payos?.qrCode) && (minsLeft ?? 0) > 0;
 
-              return (
-                <div
-                  key={order.id}
-                  className="p-4 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 sm:gap-5 hover:bg-slate-50/70 dark:hover:bg-slate-800/35 transition-colors"
-                >
-                  {/* Trái: Icon trạng thái + Thông tin gói & đối soát */}
-                  <div className="flex items-start gap-3.5 min-w-0 flex-1">
-                    <div
-                      className={cn(
-                        'w-10 h-10 sm:w-11 sm:h-11 rounded-2xl flex items-center justify-center shrink-0 border mt-0.5',
-                        isPaid
-                          ? 'bg-emerald-50 text-emerald-600 border-emerald-200/80 dark:bg-emerald-950/50 dark:text-emerald-400 dark:border-emerald-800/70'
-                          : isCancelled
-                          ? 'bg-rose-50 text-rose-500 border-rose-200/80 dark:bg-rose-950/50 dark:text-rose-400 dark:border-rose-800/70'
-                          : 'bg-amber-50 text-amber-600 border-amber-200/80 dark:bg-amber-950/50 dark:text-amber-400 dark:border-amber-800/70'
-                      )}
-                    >
-                      {isPaid ? (
-                        <CheckCircle2 className="w-5 h-5" />
-                      ) : isCancelled ? (
-                        <XCircle className="w-5 h-5" />
-                      ) : (
-                        <Clock className="w-5 h-5" />
-                      )}
-                    </div>
-
-                    <div className="min-w-0 flex-1 space-y-1.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-sm sm:text-[15px] font-bold text-slate-900 dark:text-white leading-snug">
-                          {order.item_name_snapshot}
-                        </p>
-                        <span
-                          className={cn(
-                            'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wide',
-                            isPaid
-                              ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-800'
-                              : isCancelled
-                              ? 'bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400 border border-rose-200/80 dark:border-rose-800'
-                              : 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-400 border border-amber-200/80 dark:border-amber-800'
-                          )}
-                        >
-                          {isPaid
-                            ? 'Đã thanh toán'
-                            : isExpired
-                            ? 'Hết hạn QR'
+                return (
+                  <div
+                    key={order.id}
+                    className="p-4 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 sm:gap-5 hover:bg-slate-50/70 dark:hover:bg-slate-800/35 transition-colors"
+                  >
+                    {/* Trái: Icon trạng thái + Thông tin gói & đối soát */}
+                    <div className="flex items-start gap-3.5 min-w-0 flex-1">
+                      <div
+                        className={cn(
+                          'w-10 h-10 sm:w-11 sm:h-11 rounded-2xl flex items-center justify-center shrink-0 border mt-0.5',
+                          isPaid
+                            ? 'bg-emerald-50 text-emerald-600 border-emerald-200/80 dark:bg-emerald-950/50 dark:text-emerald-400 dark:border-emerald-800/70'
                             : isCancelled
-                            ? 'Đã hủy'
-                            : minsLeft !== null
-                            ? `Chờ thanh toán (${minsLeft}p)`
-                            : 'Chờ thanh toán'}
-                        </span>
-                        {order.voucher_code && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#00B8DD]/10 text-[#007D99] dark:text-[#00B8DD] border border-[#00B8DD]/25">
-                            <Tag className="w-2.5 h-2.5" />
-                            <span>
-                              {order.voucher_code}
-                              {order.discount_pct ? ` (-${order.discount_pct}%)` : ''}
-                            </span>
-                          </span>
+                              ? 'bg-rose-50 text-rose-500 border-rose-200/80 dark:bg-rose-950/50 dark:text-rose-400 dark:border-rose-800/70'
+                              : 'bg-amber-50 text-amber-600 border-amber-200/80 dark:bg-amber-950/50 dark:text-amber-400 dark:border-amber-800/70'
+                        )}
+                      >
+                        {isPaid ? (
+                          <CheckCircle2 className="w-5 h-5" />
+                        ) : isCancelled ? (
+                          <XCircle className="w-5 h-5" />
+                        ) : (
+                          <Clock className="w-5 h-5" />
                         )}
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
-                        <span className="font-mono font-semibold text-[11px] px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                          #{order.code}
-                        </span>
-                        <span className="text-slate-300 dark:text-slate-700">•</span>
-                        <span>{formatBillingCycle(order.billing_cycle, order.duration_days)}</span>
-                        <span className="text-slate-300 dark:text-slate-700">•</span>
-                        <span>{formatDate(order.created_at)}</span>
-                        <span className="hidden md:inline text-slate-300 dark:text-slate-700">•</span>
-                        <span className="hidden md:inline-flex items-center gap-1">
-                          <CreditCard className="w-3 h-3 text-slate-400" />
-                          VietQR / PayOS
-                        </span>
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="text-sm sm:text-[15px] font-bold text-slate-900 dark:text-white leading-snug">
+                            {order.item_name_snapshot}
+                          </p>
+                          <span
+                            className={cn(
+                              'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wide',
+                              isPaid
+                                ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-800'
+                                : isCancelled
+                                  ? 'bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400 border border-rose-200/80 dark:border-rose-800'
+                                  : 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-400 border border-amber-200/80 dark:border-amber-800'
+                            )}
+                          >
+                            {isPaid
+                              ? 'Đã thanh toán'
+                              : isExpired
+                                ? 'Hết hạn QR'
+                                : isCancelled
+                                  ? 'Đã hủy'
+                                  : minsLeft !== null
+                                    ? `Chờ thanh toán (${minsLeft}p)`
+                                    : 'Chờ thanh toán'}
+                          </span>
+                          {order.voucher_code && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#00B8DD]/10 text-[#007D99] dark:text-[#00B8DD] border border-[#00B8DD]/25">
+                              <Tag className="w-2.5 h-2.5" />
+                              <span>
+                                {order.voucher_code}
+                                {order.discount_pct ? ` (-${order.discount_pct}%)` : ''}
+                              </span>
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+                          <span className="font-mono font-semibold text-[11px] px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                            #{order.code}
+                          </span>
+                          <span className="text-slate-300 dark:text-slate-700">•</span>
+                          <span>{formatBillingCycle(order.billing_cycle, order.duration_days)}</span>
+                          <span className="text-slate-300 dark:text-slate-700">•</span>
+                          <span>{formatDate(order.created_at)}</span>
+                          <span className="hidden md:inline text-slate-300 dark:text-slate-700">•</span>
+                          <span className="hidden md:inline-flex items-center gap-1">
+                            <CreditCard className="w-3 h-3 text-slate-400" />
+                            VietQR / PayOS
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Phải: Số tiền theo màu trạng thái + Nút thao tác */}
+                    <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2.5 pt-2.5 sm:pt-0 border-t sm:border-t-0 border-slate-100 dark:border-slate-800/70 shrink-0">
+                      <span
+                        className={cn(
+                          'text-base sm:text-lg font-extrabold tabular-nums tracking-tight',
+                          isPaid
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : isCancelled
+                              ? 'text-rose-600 dark:text-rose-400'
+                              : 'text-amber-600 dark:text-amber-400'
+                        )}
+                      >
+                        {formatVND(Number(order.item_price_snapshot || 0))}
+                      </span>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {canResume && (
+                          <Button
+                            size="sm"
+                            onClick={() => {
+                              setIsPaidSuccess(false);
+                              setResumingOrder(order);
+                            }}
+                            className="h-8 px-3 text-xs font-bold bg-[#00B8DD] hover:bg-[#009FC0] text-white cursor-pointer"
+                          >
+                            <QrCode className="w-3.5 h-3.5 mr-1.5" />
+                            Tiếp tục thanh toán
+                          </Button>
+                        )}
+                        {isPending && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={cancellingId === order.id}
+                            onClick={() => handleCancelOrder(order)}
+                            className="h-8 px-2.5 text-xs font-semibold border-slate-200 dark:border-slate-700 text-slate-600 hover:text-rose-600 hover:border-rose-200 cursor-pointer"
+                          >
+                            Hủy
+                          </Button>
+                        )}
+                        {!isPending && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={rebuyingId === order.id}
+                            onClick={() => handleRebuyOrder(order)}
+                            className="h-8 px-2.5 text-xs font-semibold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-[#00B8DD] hover:text-[#007D99] dark:hover:text-[#00B8DD] cursor-pointer"
+                          >
+                            <RotateCcw
+                              className={cn(
+                                'w-3 h-3 mr-1',
+                                rebuyingId === order.id && 'animate-spin'
+                              )}
+                            />
+                            {rebuyingId === order.id ? 'Đang tạo QR...' : 'Gia hạn'}
+                          </Button>
+                        )}
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setDetailOrder(order)}
+                          className="h-8 px-2.5 text-xs font-semibold border-transparent bg-slate-100/90 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-[#00B8DD]/12 hover:text-[#007D99] dark:hover:text-[#00B8DD] cursor-pointer"
+                        >
+                          Chi tiết
+                        </Button>
                       </div>
                     </div>
                   </div>
-
-                  {/* Phải: Số tiền theo màu trạng thái + Nút thao tác */}
-                  <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2.5 pt-2.5 sm:pt-0 border-t sm:border-t-0 border-slate-100 dark:border-slate-800/70 shrink-0">
-                    <span
-                      className={cn(
-                        'text-base sm:text-lg font-extrabold tabular-nums tracking-tight',
-                        isPaid
-                          ? 'text-emerald-600 dark:text-emerald-400'
-                          : isCancelled
-                          ? 'text-rose-600 dark:text-rose-400'
-                          : 'text-amber-600 dark:text-amber-400'
-                      )}
-                    >
-                      {formatVND(Number(order.item_price_snapshot || 0))}
-                    </span>
-
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {canResume && (
-                        <Button
-                          size="sm"
-                          onClick={() => {
-                            setIsPaidSuccess(false);
-                            setResumingOrder(order);
-                          }}
-                          className="h-8 px-3 text-xs font-bold bg-[#00B8DD] hover:bg-[#009FC0] text-white cursor-pointer"
-                        >
-                          <QrCode className="w-3.5 h-3.5 mr-1.5" />
-                          Tiếp tục thanh toán
-                        </Button>
-                      )}
-                      {isPending && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={cancellingId === order.id}
-                          onClick={() => handleCancelOrder(order)}
-                          className="h-8 px-2.5 text-xs font-semibold border-slate-200 dark:border-slate-700 text-slate-600 hover:text-rose-600 hover:border-rose-200 cursor-pointer"
-                        >
-                          Hủy
-                        </Button>
-                      )}
-                      {!isPending && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={rebuyingId === order.id}
-                          onClick={() => handleRebuyOrder(order)}
-                          className="h-8 px-2.5 text-xs font-semibold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-[#00B8DD] hover:text-[#007D99] dark:hover:text-[#00B8DD] cursor-pointer"
-                        >
-                          <RotateCcw
-                            className={cn(
-                              'w-3 h-3 mr-1',
-                              rebuyingId === order.id && 'animate-spin'
-                            )}
-                          />
-                          {rebuyingId === order.id ? 'Đang tạo QR...' : 'Mua lại'}
-                        </Button>
-                      )}
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setDetailOrder(order)}
-                        className="h-8 px-2.5 text-xs font-semibold border-transparent bg-slate-100/90 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-[#00B8DD]/12 hover:text-[#007D99] dark:hover:text-[#00B8DD] cursor-pointer"
-                      >
-                        Chi tiết
-                      </Button>
-                    </div>
-                  </div>
-                </div>
                 );
               })}
             </div>
@@ -1103,18 +1103,18 @@ export default function StudentOrdersPage() {
                   detailOrder.status === 'PAID'
                     ? 'success'
                     : detailOrder.status === 'CANCELLED'
-                    ? 'secondary'
-                    : 'warning'
+                      ? 'secondary'
+                      : 'warning'
                 }
                 className="text-[11px] font-semibold uppercase"
               >
                 {detailOrder.status === 'PAID'
                   ? 'Đã Thanh Toán'
                   : isAutoExpiredOrder(detailOrder)
-                  ? 'Hết Hạn QR'
-                  : detailOrder.status === 'CANCELLED'
-                  ? 'Đã Hủy'
-                  : 'Chờ Thanh Toán'}
+                    ? 'Hết Hạn QR'
+                    : detailOrder.status === 'CANCELLED'
+                      ? 'Đã Hủy'
+                      : 'Chờ Thanh Toán'}
               </Badge>
             </div>
           ) : undefined
@@ -1171,8 +1171,8 @@ export default function StudentOrdersPage() {
                     detailOrder.status === 'PAID'
                       ? 'text-emerald-600 dark:text-emerald-400'
                       : detailOrder.status === 'CANCELLED'
-                      ? 'text-rose-600 dark:text-rose-400'
-                      : 'text-amber-600 dark:text-amber-400'
+                        ? 'text-rose-600 dark:text-rose-400'
+                        : 'text-amber-600 dark:text-amber-400'
                   )}
                 >
                   {formatVND(Number(detailOrder.item_price_snapshot || 0))}
@@ -1232,18 +1232,18 @@ export default function StudentOrdersPage() {
         const modalTitle = !resumingOrder
           ? 'Thanh Toán Gói Luyện Thi'
           : isRenew
-          ? `Gia Hạn Gói: ${resumingOrder.item_name_snapshot}`
-          : isQueue
-          ? `Mua Bảo Lưu: ${resumingOrder.item_name_snapshot}`
-          : `Nâng Cấp Gói: ${resumingOrder.item_name_snapshot}`;
+            ? `Gia Hạn Gói: ${resumingOrder.item_name_snapshot}`
+            : isQueue
+              ? `Mua Bảo Lưu: ${resumingOrder.item_name_snapshot}`
+              : `Nâng Cấp Gói: ${resumingOrder.item_name_snapshot}`;
 
         const modalDesc = isRenew
           ? 'Quét mã VietQR để cộng dồn thêm thời gian sử dụng cho gói hiện tại của bạn.'
           : isQueue
-          ? 'Quét mã VietQR để bảo lưu gói vào hàng chờ — tự động kích hoạt ngay khi gói VIP hết hạn.'
-          : isUpgradeFromPro
-          ? 'Quét mã VietQR để chuyển lên VIP ngay — toàn bộ số ngày còn lại của Gói Bứt Phá sẽ tự động được bảo lưu.'
-          : 'Quét mã VietQR chuyển khoản để kích hoạt tức thì quyền lợi AI và điểm thưởng.';
+            ? 'Quét mã VietQR để bảo lưu gói vào hàng chờ — tự động kích hoạt ngay khi gói VIP hết hạn.'
+            : isUpgradeFromPro
+              ? 'Quét mã VietQR để chuyển lên VIP ngay — toàn bộ số ngày còn lại của Gói Bứt Phá sẽ tự động được bảo lưu.'
+              : 'Quét mã VietQR chuyển khoản để kích hoạt tức thì quyền lợi AI và điểm thưởng.';
 
         const dailyTiaSang = isOrderVip ? 29 : 18;
         const dailyPoints = isOrderVip ? 10 : 5;
@@ -1252,8 +1252,8 @@ export default function StudentOrdersPage() {
         const qrImgSrc = payos?.qrCode?.startsWith('http')
           ? payos.qrCode
           : payos
-          ? `https://img.vietqr.io/image/${payos.bin || '970422'}-${payos.accountNumber || '0903888899'}-compact2.png?amount=${payos.amount || Number(resumingOrder?.item_price_snapshot || 0)}&addInfo=${encodeURIComponent(payos.description || `SCH ${payos.orderCode}`)}&accountName=${encodeURIComponent(payos.accountName || 'CONG TY CO PHAN SCHOOLIFY')}`
-          : '';
+            ? `https://img.vietqr.io/image/${payos.bin || '970422'}-${payos.accountNumber || '0903888899'}-compact2.png?amount=${payos.amount || Number(resumingOrder?.item_price_snapshot || 0)}&addInfo=${encodeURIComponent(payos.description || `SCH ${payos.orderCode}`)}&accountName=${encodeURIComponent(payos.accountName || 'CONG TY CO PHAN SCHOOLIFY')}`
+            : '';
 
         return (
           <Dialog
