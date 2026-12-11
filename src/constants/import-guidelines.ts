@@ -11,129 +11,68 @@ export const QUESTION_TYPE_GUIDES: QuestionTypeGuide[] = [
   {
     type: 'SINGLE_CHOICE',
     name: 'Trắc nghiệm 1 đáp án',
-    badge: 'Phổ biến',
-    description: 'Chỉ có 1 đáp án đúng trong các phương án A, B, C, D.',
-    excelSyntax: 'LoaiCauHoi: TN_1 | DapAnDung: A (hoặc B, C, D)',
-    wordSyntax: `Câu 1: [TH] [Chương 1] Đạo hàm của hàm số y = x^2 là:
-A. 2
-<u>B.</u> 2x  (hoặc *B. 2x hoặc bôi đỏ)
-C. x
-D. x^2
-Lời giải: Ta có (x^2)' = 2x.`,
-  },
-  {
-    type: 'MULTIPLE_CHOICE',
-    name: 'Trắc nghiệm nhiều đáp án',
-    badge: 'Nhiều lựa chọn',
-    description: 'Có thể chọn từ 1 hoặc nhiều phương án đúng cùng lúc.',
-    excelSyntax: 'LoaiCauHoi: TN_NHIEU | DapAnDung: A, C (ngăn cách bởi dấu phẩy)',
-    wordSyntax: `Câu 2: [VD] Các số nào sau đây là số nguyên tố?
-*A. 2
-B. 4
-*C. 5
-D. 9`,
+    badge: 'Mã Excel: TN_1',
+    description:
+      'Gồm 4 phương án A, B, C, D và chỉ có duy nhất 1 đáp án đúng (0.25 điểm/câu).',
+    excelSyntax: 'LoaiCauHoi: TN_1 | DapAnA..D: 4 phương án | DapAnDung: A (hoặc B, C, D)',
+    wordSyntax: `Câu 1: [NB] [Chương 1: Ứng dụng đạo hàm] Đạo hàm của hàm số $y = x^3 - 3x$ là:
+A. $3x^2 + 3$
+*B. $3x^2 - 3$   (hoặc gạch chân / tô đỏ chữ B. trong Word)
+C. $x^2 - 3$
+D. $3x - 3$
+Lời giải: Ta có $y' = (x^3)' - (3x)' = 3x^2 - 3$. Chọn B.`,
   },
   {
     type: 'TRUE_FALSE',
-    name: 'Đúng / Sai đa mệnh đề (2025)',
-    badge: 'Chuẩn 2025',
-    description: 'Gồm 4 mệnh đề a, b, c, d. Mỗi ý chọn Đúng hoặc Sai. Điểm chia đều 0.25đ/ý.',
-    excelSyntax: 'LoaiCauHoi: DUNG_SAI | DapAnDung: Đ, S, Đ, S (hoặc T, F, T, F)',
-    wordSyntax: `Câu 3: [TH] Cho hàm số f(x) = x^3 - 3x. Xét tính đúng sai của các mệnh đề sau:
-a) Hàm số có tập xác định là R. [Đ]
-b) Đạo hàm f'(x) = 3x^2 - 3. [Đ]
-c) Hàm số nghịch biến trên khoảng (1; +∞). [S]
-d) Giá trị cực đại của hàm số là 2. [Đ]`,
+    name: 'Đúng / Sai 4 mệnh đề',
+    badge: 'Mã Excel: DUNG_SAI',
+    description:
+      'Gồm 4 ý a, b, c, d. Học sinh xác định Đúng/Sai từng ý theo thang điểm bậc thang Bộ GD&ĐT 2025.',
+    excelSyntax:
+      'LoaiCauHoi: DUNG_SAI | DapAnA..D: 4 ý a, b, c, d | DapAnDung: Đ, Đ, S, Đ (hoặc T, T, F, T)',
+    wordSyntax: `Câu 2: [TH] [Chương 2: Cơ sở dữ liệu] Xét tính Đúng/Sai của các phát biểu về SQL sau:
+a) Khóa chính (PRIMARY KEY) không được chứa giá trị NULL. [Đ]
+b) Lệnh SELECT dùng để xóa dữ liệu trong bảng. [S]
+c) Khóa ngoại (FOREIGN KEY) dùng để liên kết giữa các bảng. [Đ]
+d) Mỗi bảng bắt buộc phải có ít nhất 2 khóa chính. [S]
+Lời giải: Ý a, c đúng; ý b sai (DELETE mới xóa dữ liệu); ý d sai (mỗi bảng chỉ có 1 khóa chính).`,
   },
   {
     type: 'FILL_BLANK',
-    name: 'Điền số / kết quả ngắn',
-    badge: 'Trả lời ngắn',
-    description: 'Học sinh tự nhập kết quả là số hoặc từ ngắn vào ô trống.',
-    excelSyntax: 'LoaiCauHoi: DIEN_SO | DapAnDung: 3.5 (hoặc chuỗi kết quả)',
-    wordSyntax: `Câu 4: [VD] Tính diện tích hình vuông có cạnh bằng 5cm.
-Đáp án: 25
-Lời giải: Diện tích S = 5 * 5 = 25 cm2.`,
-  },
-  {
-    type: 'GROUP_QUESTIONS',
-    name: 'Chùm câu hỏi / Ngữ liệu chung',
-    badge: 'ĐGNL & Tiếng Anh',
-    description: '1 bài đọc / đồ thị / audio chung đi kèm từ 3 đến 5 câu hỏi con bên dưới.',
-    excelSyntax: 'LoaiCauHoi: CHUM_CAU | NoiDung: Đoạn văn ngữ liệu mẹ | Sau đó là các câu con',
-    wordSyntax: `[BẮT ĐẦU NGỮ LIỆU]
-Đọc đoạn trích sau và trả lời các câu hỏi từ 6 đến 8:
-"Tràng An là một khu du lịch sinh thái nổi tiếng tại Ninh Bình..."
-[KẾT THÚC NGỮ LIỆU]
-
-Câu 6: Tràng An thuộc tỉnh nào?
-<u>A.</u> Ninh Bình
-B. Nam Định
-
-Câu 7: Tràng An được UNESCO công nhận là di sản gì?
-A. Di sản thiên nhiên
-<u>B.</u> Di sản kép`,
-  },
-  {
-    type: 'MATCHING',
-    name: 'Nối cặp tương ứng A - B',
-    badge: 'Ghép cặp',
-    description: 'Ghép nối các mục ở Cột 1 với các mục tương ứng ở Cột 2.',
-    excelSyntax: 'LoaiCauHoi: NOI_CAP | DapAnA: Vế trái 1 | DapAnB: Vế phải 1 | DapAnDung: A-1, B-2',
-    wordSyntax: `Câu 9: Hãy nối các mốc thời gian sau với sự kiện tương ứng:
-[Vế trái]
-1. 1945
-2. 1954
-3. 1975
-[Vế phải]
-A. Chiến thắng Điện Biên Phủ
-B. Cách mạng Tháng Tám
-C. Giải phóng miền Nam
-Đáp án đúng: 1-B, 2-A, 3-C`,
-  },
-  {
-    type: 'ORDERING',
-    name: 'Sắp xếp theo thứ tự đúng',
-    badge: 'Kéo thả',
-    description: 'Kéo thả các sự kiện, câu văn theo đúng thứ tự logic hoặc thời gian.',
-    excelSyntax: 'LoaiCauHoi: SAP_XEP | DapAnA..D: Các ý xáo trộn | DapAnDung: 3-1-4-2',
-    wordSyntax: `Câu 10: Sắp xếp các bước thực hiện thí nghiệm sau:
-1. Chuẩn bị dụng cụ thí nghiệm
-2. Nhỏ dung dịch kiềm vào ống nghiệm
-3. Quan sát hiện tượng đổi màu
-4. Ghi nhận kết quả
-Đáp án đúng: 1-2-3-4`,
-  },
-  {
-    type: 'CLOZE_DROPDOWN',
-    name: 'Đục lỗ chọn từ (Inline)',
-    badge: 'Điền từ inline',
-    description: 'Chọn từ phù hợp từ danh sách dropdown nằm ngay trong dòng văn bản.',
-    excelSyntax: 'LoaiCauHoi: DUC_LO | NoiDung: Cú pháp [Từ đúng*|Từ sai 1|Từ sai 2]',
-    wordSyntax: `Câu 11: Chọn từ thích hợp điền vào chỗ trống:
-Nước sôi ở nhiệt độ [100*|90|80] độ C ở áp suất tiêu chuẩn và đóng băng ở [0*|-5|5] độ C.`,
+    name: 'Điền số / Trả lời ngắn',
+    badge: 'Mã Excel: DIEN_SO',
+    description:
+      'Không có phương án gợi ý A/B/C/D. Học sinh tự điền con số hoặc kết quả ngắn chính xác.',
+    excelSyntax:
+      'LoaiCauHoi: DIEN_SO | DapAnA..D: để trống | DapAnDung: 4 (hỗ trợ số nguyên, thập phân, phân số)',
+    wordSyntax: `Câu 3: [VD] [Python] Đoạn chương trình sau in ra giá trị bao nhiêu?
+s = 0
+for i in range(1, 5): s += i
+print(s)
+Đáp án: 10
+Lời giải: Vòng lặp cộng lần lượt 1 + 2 + 3 + 4 = 10.`,
   },
 ];
 
 export const VALIDATION_RULES_SUMMARY = [
   {
-    title: 'Quy ước đáp án đúng trong Word (.docx)',
+    title: '3 cách đánh dấu đáp án đúng trong Word (.docx)',
     content:
-      'Hệ thống tự động nhận diện cả 3 cách: Gạch chân (<u>A.</u>), Bôi màu đỏ, hoặc Ký tự hoa thị (*A.). Bạn có thể sử dụng bất kỳ cách nào thuận tiện nhất.',
+      'Với câu Trắc nghiệm 1 đáp án, hệ thống tự nhận diện cả 3 cách: Gạch chân (Ctrl+U vào chữ cái A./B.), Tô màu đỏ chữ cái đáp án, hoặc đặt dấu sao trước phương án (*B.). Không cần gõ thẻ HTML.',
   },
   {
-    title: 'Phân loại mức độ Bloom',
+    title: 'Gắn nhãn mức độ nhận thức (Bloom)',
     content:
-      'Có thể gắn nhãn [NB] (Nhận biết), [TH] (Thông hiểu), [VD] (Vận dụng), [VDC] (Vận dụng cao) ngay cạnh số câu. Nếu bỏ trống, hệ thống sẽ gán mặc định là [TH].',
+      'Đặt [NB] (Nhận biết), [TH] (Thông hiểu), [VD] (Vận dụng) hoặc [VDC] (Vận dụng cao) ngay sau "Câu X:" trong Word, hoặc điền vào cột MucDo trong Excel. Nếu để trống sẽ mặc định là Thông hiểu (TH).',
   },
   {
-    title: 'Công thức Toán học & Khoa học',
+    title: 'Công thức Toán học (KaTeX) & Code Tin học',
     content:
-      'Hỗ trợ công thức KaTeX đặt giữa hai dấu đô la, ví dụ: $E = mc^2$ hoặc $\\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}$.',
+      'Công thức toán bọc trong cặp dấu đô la $...$, ví dụ: $y = \\frac{2x+1}{x-1}$ hoặc $\\int_0^1 x^2 dx$. File Word dùng MathType hoặc Equation gốc của Word cũng được hệ thống tự động giải mã.',
   },
   {
-    title: 'Quy tắc chấm điểm câu Đúng/Sai (2025)',
+    title: 'Thang điểm câu Đúng / Sai 4 mệnh đề (Chuẩn Bộ GD&ĐT 2025)',
     content:
-      'Điểm được chia đều 0.25đ cho mỗi mệnh đề đúng (tổng 1.0đ cho 4 mệnh đề).',
+      'Tổng 1.0 điểm/câu theo bậc thang chính thức: Đúng 1 ý = 0.1đ • Đúng 2 ý = 0.25đ • Đúng 3 ý = 0.5đ • Đúng cả 4 ý = 1.0đ.',
   },
 ];

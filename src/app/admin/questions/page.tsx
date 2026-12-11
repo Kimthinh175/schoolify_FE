@@ -11,7 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Dialog } from '@/components/ui/dialog';
 import { Pagination } from '@/components/ui/pagination';
-import { MathFormulaToolbar } from '@/components/features/admin/questions/MathFormulaToolbar';
+import { QuestionRichTextEditor } from '@/components/features/admin/questions/QuestionRichTextEditor';
 import { MathRenderer } from '@/components/ui/math-renderer';
 import {
   Plus,
@@ -71,7 +71,7 @@ export function normalizeSubjectName(raw?: string | null): string {
   return s;
 }
 
-// Danh sách 12 môn học chuẩn K-12 GDPT 2018 — đồng nhất tông nhận diện thương hiệu (#00B8DD & Slate)
+// Danh sách 2 môn học trọng tâm THPT (Toán học & Tin học) — đồng nhất tông nhận diện thương hiệu (#00B8DD & Slate)
 const CORE_SUBJECT_CONFIG: Record<
   string,
   { icon: React.ElementType; color: string; bg: string; border: string; category: 'NATURAL' | 'SOCIAL' | 'LANGUAGE' }
@@ -83,62 +83,6 @@ const CORE_SUBJECT_CONFIG: Record<
     border: 'border-[#00B8DD]/25 dark:border-[#00B8DD]/30',
     category: 'NATURAL',
   },
-  'Vật Lý': {
-    icon: Atom,
-    color: 'text-[#007D99] dark:text-[#00B8DD]',
-    bg: 'bg-[#00B8DD]/10 dark:bg-[#00B8DD]/15',
-    border: 'border-[#00B8DD]/25 dark:border-[#00B8DD]/30',
-    category: 'NATURAL',
-  },
-  'Hóa Học': {
-    icon: FlaskConical,
-    color: 'text-[#007D99] dark:text-[#00B8DD]',
-    bg: 'bg-[#00B8DD]/10 dark:bg-[#00B8DD]/15',
-    border: 'border-[#00B8DD]/25 dark:border-[#00B8DD]/30',
-    category: 'NATURAL',
-  },
-  'Sinh Học': {
-    icon: Dna,
-    color: 'text-[#007D99] dark:text-[#00B8DD]',
-    bg: 'bg-[#00B8DD]/10 dark:bg-[#00B8DD]/15',
-    border: 'border-[#00B8DD]/25 dark:border-[#00B8DD]/30',
-    category: 'NATURAL',
-  },
-  'Tiếng Anh': {
-    icon: Globe2,
-    color: 'text-[#007D99] dark:text-[#00B8DD]',
-    bg: 'bg-[#00B8DD]/10 dark:bg-[#00B8DD]/15',
-    border: 'border-[#00B8DD]/25 dark:border-[#00B8DD]/30',
-    category: 'LANGUAGE',
-  },
-  'Lịch Sử': {
-    icon: Landmark,
-    color: 'text-[#007D99] dark:text-[#00B8DD]',
-    bg: 'bg-[#00B8DD]/10 dark:bg-[#00B8DD]/15',
-    border: 'border-[#00B8DD]/25 dark:border-[#00B8DD]/30',
-    category: 'SOCIAL',
-  },
-  'Địa Lý': {
-    icon: Compass,
-    color: 'text-[#007D99] dark:text-[#00B8DD]',
-    bg: 'bg-[#00B8DD]/10 dark:bg-[#00B8DD]/15',
-    border: 'border-[#00B8DD]/25 dark:border-[#00B8DD]/30',
-    category: 'SOCIAL',
-  },
-  'Ngữ Văn': {
-    icon: BookOpen,
-    color: 'text-[#007D99] dark:text-[#00B8DD]',
-    bg: 'bg-[#00B8DD]/10 dark:bg-[#00B8DD]/15',
-    border: 'border-[#00B8DD]/25 dark:border-[#00B8DD]/30',
-    category: 'SOCIAL',
-  },
-  'GDKT & Pháp Luật': {
-    icon: Scale,
-    color: 'text-[#007D99] dark:text-[#00B8DD]',
-    bg: 'bg-[#00B8DD]/10 dark:bg-[#00B8DD]/15',
-    border: 'border-[#00B8DD]/25 dark:border-[#00B8DD]/30',
-    category: 'SOCIAL',
-  },
   'Tin Học': {
     icon: Laptop,
     color: 'text-[#007D99] dark:text-[#00B8DD]',
@@ -146,23 +90,9 @@ const CORE_SUBJECT_CONFIG: Record<
     border: 'border-[#00B8DD]/25 dark:border-[#00B8DD]/30',
     category: 'NATURAL',
   },
-  'Công Nghệ': {
-    icon: Wrench,
-    color: 'text-[#007D99] dark:text-[#00B8DD]',
-    bg: 'bg-[#00B8DD]/10 dark:bg-[#00B8DD]/15',
-    border: 'border-[#00B8DD]/25 dark:border-[#00B8DD]/30',
-    category: 'NATURAL',
-  },
-  'Khoa Học Tự Nhiên': {
-    icon: Microscope,
-    color: 'text-[#007D99] dark:text-[#00B8DD]',
-    bg: 'bg-[#00B8DD]/10 dark:bg-[#00B8DD]/15',
-    border: 'border-[#00B8DD]/25 dark:border-[#00B8DD]/30',
-    category: 'NATURAL',
-  },
 };
 
-// Thang màu chuẩn Brand (#00B8DD) + 1 màu điểm nhấn (Amber cho Vận dụng cao)
+// Thang màu đơn sắc 1 tông Brand Cyan (#00B8DD) đậm dần theo độ khó (Monochrome Cyan)
 export const BLOOM_DIFFICULTY_META: Record<
   string,
   {
@@ -178,10 +108,10 @@ export const BLOOM_DIFFICULTY_META: Record<
   RECOGNITION: {
     label: 'Nhận biết',
     shortDesc: 'Mức độ cơ bản',
-    dotClass: 'bg-sky-300',
-    barClass: 'bg-sky-300',
+    dotClass: 'bg-cyan-200',
+    barClass: 'bg-cyan-200',
     badgeClass:
-      'bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border-sky-200/80 dark:border-sky-800',
+      'bg-cyan-50 dark:bg-cyan-950/40 text-cyan-700 dark:text-cyan-300 border-cyan-200/80 dark:border-cyan-800',
     cardBorderClass:
       'border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-[#00B8DD]/50',
     textClass: 'text-slate-700 dark:text-slate-200',
@@ -189,48 +119,43 @@ export const BLOOM_DIFFICULTY_META: Record<
   UNDERSTANDING: {
     label: 'Thông hiểu',
     shortDesc: 'Hiểu bản chất',
-    dotClass: 'bg-[#00B8DD]',
-    barClass: 'bg-[#00B8DD]',
+    dotClass: 'bg-cyan-400',
+    barClass: 'bg-cyan-400',
     badgeClass:
-      'bg-[#00B8DD]/10 dark:bg-[#00B8DD]/20 text-[#007D99] dark:text-[#00D4FF] border-[#00B8DD]/30',
+      'bg-cyan-50 dark:bg-cyan-950/50 text-[#007D99] dark:text-cyan-300 border-cyan-300/70 dark:border-cyan-800',
     cardBorderClass:
-      'border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-[#00B8DD]/50',
+      'border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-[#00B8DD]/60',
     textClass: 'text-slate-700 dark:text-slate-200',
   },
   APPLICATION: {
     label: 'Vận dụng',
     shortDesc: 'Bài toán tổng hợp',
-    dotClass: 'bg-[#007D99]',
-    barClass: 'bg-[#007D99]',
+    dotClass: 'bg-[#00B8DD]',
+    barClass: 'bg-[#00B8DD]',
     badgeClass:
-      'bg-cyan-950/5 dark:bg-cyan-900/30 text-[#005F75] dark:text-cyan-300 border-cyan-800/20 dark:border-cyan-700/50',
+      'bg-[#00B8DD]/12 dark:bg-[#00B8DD]/20 text-[#007D99] dark:text-[#00D4FF] border-[#00B8DD]/35',
     cardBorderClass:
-      'border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-[#00B8DD]/50',
+      'border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-[#00B8DD]/60',
     textClass: 'text-slate-700 dark:text-slate-200',
   },
   ADVANCED_APPLICATION: {
     label: 'Vận dụng cao',
     shortDesc: 'Phân loại 9+',
-    dotClass: 'bg-amber-500',
-    barClass: 'bg-amber-500',
+    dotClass: 'bg-cyan-800',
+    barClass: 'bg-cyan-800',
     badgeClass:
-      'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border-amber-200/80 dark:border-amber-800',
+      'bg-cyan-900/10 dark:bg-cyan-900/40 text-cyan-900 dark:text-cyan-200 border-cyan-800/30 dark:border-cyan-700',
     cardBorderClass:
-      'border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-amber-400/60',
+      'border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-cyan-700/60',
     textClass: 'text-slate-700 dark:text-slate-200',
   },
 };
 
 export const QUESTION_TYPE_LABELS: Record<string, string> = {
-  SINGLE_CHOICE: 'Trắc nghiệm 4 lựa chọn',
-  MULTIPLE_CHOICE: 'Trắc nghiệm nhiều đáp án',
-  TRUE_FALSE: 'Đúng / Sai (THPT 2025)',
-  SHORT_ANSWER: 'Trả lời ngắn (Điền số)',
-  FILL_BLANK: 'Điền khuyết / Điền số',
-  GROUP_QUESTIONS: 'Chùm câu hỏi',
-  MATCHING: 'Nối cặp',
-  ORDERING: 'Sắp xếp thứ tự',
-  CLOZE_DROPDOWN: 'Đục lỗ inline',
+  SINGLE_CHOICE: 'Trắc nghiệm 1 đáp án',
+  TRUE_FALSE: 'Đúng / Sai 4 mệnh đề',
+  SHORT_ANSWER: 'Điền số / Trả lời ngắn',
+  FILL_BLANK: 'Điền số / Trả lời ngắn',
 };
 
 export default function AdminQuestionsPage() {
@@ -522,7 +447,10 @@ export default function AdminQuestionsPage() {
       selectedChapter === 'ALL' || (q.chapter || 'Chương chung').trim() === selectedChapter;
     const matchDiff =
       selectedDifficulty === 'ALL' || q.difficulty === selectedDifficulty;
-    const matchType = selectedType === 'ALL' || q.type === selectedType;
+    const matchType =
+      selectedType === 'ALL' ||
+      q.type === selectedType ||
+      (selectedType === 'FILL_BLANK' && q.type === 'SHORT_ANSWER');
 
     return (
       matchSearch &&
@@ -698,25 +626,25 @@ export default function AdminQuestionsPage() {
             Master Question Bank
           </Badge>
           <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight">
-            Ngân Hàng Câu Hỏi Gốc (Toàn Sàn)
+            Ngân Hàng Câu Hỏi Gốc
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
             Kho dữ liệu trung tâm chuẩn hóa các câu hỏi theo môn học, mức độ nhận thức Bloom và chuyên đề kiến thức.
           </p>
         </div>
 
-        {/* Nút thao tác nhanh — phân cấp rõ ràng theo Brand (#00B8DD + Slate) */}
+        {/* Nút thao tác nhanh */}
         <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
             variant="outline"
             onClick={() => setIsBugReportsOpen(true)}
-            className="border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-[#00B8DD]/60 hover:text-[#007D99] dark:hover:text-[#00B8DD] text-slate-700 dark:text-slate-200 text-xs gap-1.5 font-semibold shadow-2xs relative cursor-pointer"
+            className="rounded-xl border-amber-300 dark:border-amber-700/80 bg-amber-50/90 dark:bg-amber-950/40 hover:bg-amber-100/80 dark:hover:bg-amber-900/50 text-amber-800 dark:text-amber-300 text-xs gap-1.5 font-semibold shadow-2xs relative cursor-pointer"
           >
-            <AlertTriangle className="w-4 h-4 text-slate-500 dark:text-slate-400" />
+            <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400" />
             Báo cáo từ HS
             {pendingBugReportsCount > 0 && (
-              <span className="ml-0.5 px-1.5 py-0.2 rounded-full text-[10px] font-black bg-rose-500 text-white">
+              <span className="ml-0.5 min-w-5 h-5 px-1.5 inline-flex items-center justify-center rounded-full text-[10px] font-black bg-rose-400 text-white">
                 {pendingBugReportsCount}
               </span>
             )}
@@ -724,28 +652,22 @@ export default function AdminQuestionsPage() {
 
           <ImportGuidelineModal triggerText="Hướng dẫn & File mẫu" />
 
-          <Link href="/admin/questions/import?mode=raw">
-            <Button
-              variant="outline"
-              className="border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-[#00B8DD]/60 hover:text-[#007D99] dark:hover:text-[#00B8DD] text-slate-700 dark:text-slate-200 text-xs gap-1.5 font-semibold shadow-2xs cursor-pointer"
-            >
-              <FileSpreadsheet className="w-4 h-4 text-[#00B8DD]" />
-              Import Excel / Word
-            </Button>
-          </Link>
-
           <Link href="/admin/questions/import?mode=ai-docx">
-            <Button
-              variant="outline"
-              className="border-[#00B8DD]/35 bg-[#00B8DD]/10 hover:bg-[#00B8DD]/15 text-[#007D99] dark:text-[#00B8DD] text-xs gap-1.5 font-bold shadow-2xs cursor-pointer"
-            >
+            <Button className="rounded-xl bg-[#00B8DD] hover:bg-[#009FC0] text-white text-xs gap-1.5 font-bold shadow-xs cursor-pointer">
               <Sparkles className="w-4 h-4" />
               AI Quét Đề (.DOCX) & Sinh Câu Hỏi
             </Button>
           </Link>
 
+          <Link href="/admin/questions/import?mode=raw">
+            <Button className="rounded-xl bg-[#008C5A] hover:bg-[#00734A] text-white text-xs gap-1.5 font-bold shadow-xs cursor-pointer">
+              <FileSpreadsheet className="w-4 h-4" />
+              Import Excel / Word
+            </Button>
+          </Link>
+
           <Link href="/admin/questions/create">
-            <Button className="bg-[#00B8DD] hover:bg-[#009FC0] text-white text-xs gap-1.5 font-bold shadow-xs cursor-pointer">
+            <Button className="rounded-xl bg-[#00B8DD] hover:bg-[#009FC0] text-white text-xs gap-1.5 font-bold shadow-xs cursor-pointer">
               <Plus className="w-4 h-4" />
               Soạn câu hỏi mới
             </Button>
@@ -789,22 +711,22 @@ export default function AdminQuestionsPage() {
             <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 flex overflow-hidden gap-0.5">
               <div
                 style={{ width: `${globalBloomCounts.recPct}%` }}
-                className="bg-sky-300 rounded-l-full transition-all"
+                className="bg-cyan-200 rounded-l-full transition-all"
                 title={`Nhận biết: ${globalBloomCounts.rec} câu (${globalBloomCounts.recPct}%)`}
               />
               <div
                 style={{ width: `${globalBloomCounts.undPct}%` }}
-                className="bg-[#00B8DD] transition-all"
+                className="bg-cyan-400 transition-all"
                 title={`Thông hiểu: ${globalBloomCounts.und} câu (${globalBloomCounts.undPct}%)`}
               />
               <div
                 style={{ width: `${globalBloomCounts.appPct}%` }}
-                className="bg-[#007D99] transition-all"
+                className="bg-[#00B8DD] transition-all"
                 title={`Vận dụng: ${globalBloomCounts.app} câu (${globalBloomCounts.appPct}%)`}
               />
               <div
                 style={{ width: `${globalBloomCounts.advPct}%` }}
-                className="bg-amber-500 rounded-r-full transition-all"
+                className="bg-cyan-800 rounded-r-full transition-all"
                 title={`Vận dụng cao: ${globalBloomCounts.adv} câu (${globalBloomCounts.advPct}%)`}
               />
             </div>
@@ -1056,28 +978,28 @@ export default function AdminQuestionsPage() {
                               <div
                                 style={{ width: `${recPct}%` }}
                                 title={`Nhận biết: ${sub.recognition} câu (${recPct}%)`}
-                                className="bg-sky-300 rounded-l-full transition-all"
+                                className="bg-cyan-200 rounded-l-full transition-all"
                               />
                             )}
                             {sub.understanding > 0 && (
                               <div
                                 style={{ width: `${undPct}%` }}
                                 title={`Thông hiểu: ${sub.understanding} câu (${undPct}%)`}
-                                className="bg-[#00B8DD] transition-all"
+                                className="bg-cyan-400 transition-all"
                               />
                             )}
                             {sub.application > 0 && (
                               <div
                                 style={{ width: `${appPct}%` }}
                                 title={`Vận dụng: ${sub.application} câu (${appPct}%)`}
-                                className="bg-[#007D99] transition-all"
+                                className="bg-[#00B8DD] transition-all"
                               />
                             )}
                             {sub.advanced > 0 && (
                               <div
                                 style={{ width: `${advPct}%` }}
                                 title={`Vận dụng cao: ${sub.advanced} câu (${advPct}%)`}
-                                className="bg-amber-500 rounded-r-full transition-all"
+                                className="bg-cyan-800 rounded-r-full transition-all"
                               />
                             )}
                           </>
@@ -1094,28 +1016,28 @@ export default function AdminQuestionsPage() {
                               className="inline-flex items-center gap-1.5"
                               title={`Nhận biết: ${sub.recognition} câu (${recPct}%)`}
                             >
-                              <span className="w-2 h-2 rounded-full bg-sky-300" />
+                              <span className="w-2 h-2 rounded-full bg-cyan-200" />
                               {sub.recognition}
                             </span>
                             <span
                               className="inline-flex items-center gap-1.5"
                               title={`Thông hiểu: ${sub.understanding} câu (${undPct}%)`}
                             >
-                              <span className="w-2 h-2 rounded-full bg-[#00B8DD]" />
+                              <span className="w-2 h-2 rounded-full bg-cyan-400" />
                               {sub.understanding}
                             </span>
                             <span
                               className="inline-flex items-center gap-1.5"
                               title={`Vận dụng: ${sub.application} câu (${appPct}%)`}
                             >
-                              <span className="w-2 h-2 rounded-full bg-[#007D99]" />
+                              <span className="w-2 h-2 rounded-full bg-[#00B8DD]" />
                               {sub.application}
                             </span>
                             <span
                               className="inline-flex items-center gap-1.5"
                               title={`Vận dụng cao: ${sub.advanced} câu (${advPct}%)`}
                             >
-                              <span className="w-2 h-2 rounded-full bg-amber-500" />
+                              <span className="w-2 h-2 rounded-full bg-cyan-800" />
                               {sub.advanced}
                             </span>
                           </div>
@@ -1294,19 +1216,19 @@ export default function AdminQuestionsPage() {
 
                       <div className="flex items-center gap-2.5 text-[10px] font-mono font-semibold text-slate-600 dark:text-slate-400">
                         <span className="inline-flex items-center gap-1">
-                          <span className="w-1.5 h-1.5 rounded-full bg-sky-300" />
+                          <span className="w-1.5 h-1.5 rounded-full bg-cyan-200" />
                           {item.rec}
                         </span>
                         <span className="inline-flex items-center gap-1">
-                          <span className="w-1.5 h-1.5 rounded-full bg-[#00B8DD]" />
+                          <span className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
                           {item.und}
                         </span>
                         <span className="inline-flex items-center gap-1">
-                          <span className="w-1.5 h-1.5 rounded-full bg-[#007D99]" />
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#00B8DD]" />
                           {item.app}
                         </span>
                         <span className="inline-flex items-center gap-1">
-                          <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                          <span className="w-1.5 h-1.5 rounded-full bg-cyan-800" />
                           {item.adv}
                         </span>
                       </div>
@@ -1319,129 +1241,42 @@ export default function AdminQuestionsPage() {
             {/* CỘT PHẢI (9/12): BỘ LỌC + BULK ACTIONS + DANH SÁCH CÂU HỎI */}
             <div className="xl:col-span-9 space-y-4">
               {/* BỘ LỌC ĐA TIÊU CHÍ */}
-              <Card className="p-3.5 sm:p-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-3">
-                <div className="flex flex-col lg:flex-row lg:items-center gap-2.5">
-                  {/* Ô tìm kiếm */}
-                  <div className="relative flex-1 min-w-[200px]">
-                    <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Card className="p-3.5 sm:p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-2xs space-y-3">
+                {/* Hàng 1: Ô tìm kiếm rộng thoáng + Nút chế độ hiển thị & Đặt lại */}
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+                  <div className="relative flex-1 min-w-0">
+                    <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                     <Input
-                      placeholder="Tìm kiếm theo nội dung, môn học, chương..."
+                      placeholder="Tìm kiếm theo nội dung câu hỏi, môn học, chương..."
                       value={search}
                       onChange={(e) => {
                         setSearch(e.target.value);
                         setCurrentPage(1);
                       }}
-                      className="pl-9 h-9 bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:bg-white dark:focus:bg-slate-900"
+                      className="pl-10 h-10 rounded-xl bg-slate-50/80 dark:bg-slate-950 border-slate-200/90 dark:border-slate-800 text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:bg-white dark:focus:bg-slate-900 focus:border-[#00B8DD]"
                     />
                   </div>
 
-                  {/* Nhóm select lọc */}
-                  <div className="flex flex-wrap items-center gap-2 min-w-0">
-                    {/* Lọc môn học */}
-                    <select
-                      value={selectedSubject}
-                      onChange={(e) => {
-                        setSelectedSubject(e.target.value);
-                        setSelectedChapter('ALL');
-                        setCurrentPage(1);
-                      }}
-                      className="h-9 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs rounded-xl px-2.5 py-1.5 text-slate-700 dark:text-slate-200 focus:outline-none focus:border-primary focus:bg-white dark:focus:bg-slate-900 font-medium"
-                    >
-                      <option value="ALL">Tất cả môn học</option>
-                      {Object.keys(CORE_SUBJECT_CONFIG).map((sub) => (
-                        <option key={sub} value={sub}>
-                          {sub}
-                        </option>
-                      ))}
-                    </select>
-
-                    {/* Lọc Khối lớp (1 - 12) */}
-                    <select
-                      value={selectedGrade}
-                      onChange={(e) => {
-                        setSelectedGrade(e.target.value);
-                        setSelectedChapter('ALL');
-                        setCurrentPage(1);
-                      }}
-                      className="h-9 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs rounded-xl px-2.5 py-1.5 text-slate-700 dark:text-slate-200 focus:outline-none focus:border-primary focus:bg-white dark:focus:bg-slate-900 font-medium"
-                    >
-                      <option value="ALL">Mọi khối lớp</option>
-                      <optgroup label="THPT">
-                        <option value="12">Lớp 12</option>
-                        <option value="11">Lớp 11</option>
-                        <option value="10">Lớp 10</option>
-                      </optgroup>
-                      <optgroup label="THCS">
-                        <option value="9">Lớp 9</option>
-                        <option value="8">Lớp 8</option>
-                        <option value="7">Lớp 7</option>
-                        <option value="6">Lớp 6</option>
-                      </optgroup>
-                      <optgroup label="Tiểu học">
-                        <option value="5">Lớp 5</option>
-                        <option value="4">Lớp 4</option>
-                        <option value="3">Lớp 3</option>
-                        <option value="2">Lớp 2</option>
-                        <option value="1">Lớp 1</option>
-                      </optgroup>
-                    </select>
-
-                    {/* Lọc theo Độ khó */}
-                    <select
-                      value={selectedDifficulty}
-                      onChange={(e) => {
-                        setSelectedDifficulty(e.target.value);
-                        setCurrentPage(1);
-                      }}
-                      className="h-9 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs rounded-xl px-2.5 py-1.5 text-slate-700 dark:text-slate-200 focus:outline-none focus:border-primary focus:bg-white dark:focus:bg-slate-900 font-medium"
-                    >
-                      <option value="ALL">Mọi độ khó</option>
-                      <option value="RECOGNITION">Nhận biết</option>
-                      <option value="UNDERSTANDING">Thông hiểu</option>
-                      <option value="APPLICATION">Vận dụng</option>
-                      <option value="ADVANCED_APPLICATION">Vận dụng cao</option>
-                    </select>
-
-                    {/* Lọc theo Loại câu hỏi */}
-                    <select
-                      value={selectedType}
-                      onChange={(e) => {
-                        setSelectedType(e.target.value);
-                        setCurrentPage(1);
-                      }}
-                      className="h-9 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs rounded-xl px-2.5 py-1.5 text-slate-700 dark:text-slate-200 focus:outline-none focus:border-primary focus:bg-white dark:focus:bg-slate-900 font-medium"
-                    >
-                      <option value="ALL">Mọi định dạng</option>
-                      <option value="SINGLE_CHOICE">Trắc nghiệm 4 lựa chọn</option>
-                      <option value="MULTIPLE_CHOICE">Trắc nghiệm nhiều đáp án</option>
-                      <option value="TRUE_FALSE">Đúng / Sai 2025</option>
-                      <option value="FILL_BLANK">Điền khuyết / Điền số</option>
-                      <option value="GROUP_QUESTIONS">Chùm câu hỏi</option>
-                      <option value="MATCHING">Nối cặp</option>
-                      <option value="ORDERING">Sắp xếp</option>
-                      <option value="CLOZE_DROPDOWN">Đục lỗ inline</option>
-                    </select>
-
-                    {/* Công tắc Thu gọn / Đầy đủ */}
+                  <div className="flex items-center gap-2 shrink-0">
                     <button
                       type="button"
                       onClick={() => setCompactQuestionView((v) => !v)}
-                      className={`h-9 px-3 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                      className={`h-10 px-3.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition-all whitespace-nowrap cursor-pointer ${
                         compactQuestionView
                           ? 'bg-[#00B8DD]/10 border-[#00B8DD]/40 text-[#007D99] dark:text-[#00B8DD]'
-                          : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
+                          : 'bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:border-[#00B8DD]/50 hover:text-[#007D99] dark:hover:text-[#00B8DD]'
                       }`}
                     >
-                      {compactQuestionView ? '👁️ Đang thu gọn đáp án' : '📋 Hiện đầy đủ đáp án'}
+                      <ListFilter className="w-3.5 h-3.5" />
+                      <span>{compactQuestionView ? 'Đang thu gọn đáp án' : 'Hiện đầy đủ đáp án'}</span>
                     </button>
 
-                    {/* Nút đặt lại */}
                     {isFiltered && (
                       <Button
                         size="sm"
-                        variant="ghost"
+                        variant="outline"
                         onClick={handleResetFilters}
-                        className="text-xs text-slate-500 hover:text-slate-900 dark:hover:text-white gap-1 h-9 px-2.5 shrink-0"
+                        className="h-10 px-3 rounded-xl text-xs font-semibold border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-rose-600 hover:border-rose-200 dark:hover:border-rose-900/60 gap-1.5 shrink-0 cursor-pointer"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
                         <span>Đặt lại</span>
@@ -1450,9 +1285,77 @@ export default function AdminQuestionsPage() {
                   </div>
                 </div>
 
-                {/* Thanh chọn nhanh câu hỏi trên trang để thao tác hàng loạt */}
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
-                  <label className="inline-flex items-center gap-2 font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
+                {/* Hàng 2: 4 bộ lọc chia lưới đều tăm tắp (2 cột Mobile, 4 cột Desktop) */}
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+                  {/* Lọc môn học */}
+                  <select
+                    value={selectedSubject}
+                    onChange={(e) => {
+                      setSelectedSubject(e.target.value);
+                      setSelectedChapter('ALL');
+                      setCurrentPage(1);
+                    }}
+                    className="w-full h-9 bg-slate-50/80 dark:bg-slate-950 border border-slate-200/90 dark:border-slate-800 text-xs rounded-xl px-3 text-slate-700 dark:text-slate-200 focus:outline-none focus:border-[#00B8DD] focus:bg-white dark:focus:bg-slate-900 font-medium cursor-pointer"
+                  >
+                    <option value="ALL">Tất cả môn học</option>
+                    {Object.keys(CORE_SUBJECT_CONFIG).map((sub) => (
+                      <option key={sub} value={sub}>
+                        {sub}
+                      </option>
+                    ))}
+                  </select>
+
+                  {/* Lọc Khối lớp THPT */}
+                  <select
+                    value={selectedGrade}
+                    onChange={(e) => {
+                      setSelectedGrade(e.target.value);
+                      setSelectedChapter('ALL');
+                      setCurrentPage(1);
+                    }}
+                    className="w-full h-9 bg-slate-50/80 dark:bg-slate-950 border border-slate-200/90 dark:border-slate-800 text-xs rounded-xl px-3 text-slate-700 dark:text-slate-200 focus:outline-none focus:border-[#00B8DD] focus:bg-white dark:focus:bg-slate-900 font-medium cursor-pointer"
+                  >
+                    <option value="ALL">Mọi khối lớp</option>
+                    <option value="12">Lớp 12</option>
+                    <option value="11">Lớp 11</option>
+                    <option value="10">Lớp 10</option>
+                  </select>
+
+                  {/* Lọc theo Độ khó */}
+                  <select
+                    value={selectedDifficulty}
+                    onChange={(e) => {
+                      setSelectedDifficulty(e.target.value);
+                      setCurrentPage(1);
+                    }}
+                    className="w-full h-9 bg-slate-50/80 dark:bg-slate-950 border border-slate-200/90 dark:border-slate-800 text-xs rounded-xl px-3 text-slate-700 dark:text-slate-200 focus:outline-none focus:border-[#00B8DD] focus:bg-white dark:focus:bg-slate-900 font-medium cursor-pointer"
+                  >
+                    <option value="ALL">Mọi độ khó</option>
+                    <option value="RECOGNITION">Nhận biết</option>
+                    <option value="UNDERSTANDING">Thông hiểu</option>
+                    <option value="APPLICATION">Vận dụng</option>
+                    <option value="ADVANCED_APPLICATION">Vận dụng cao</option>
+                  </select>
+
+                  {/* Lọc theo Loại câu hỏi */}
+                  <select
+                    value={selectedType}
+                    onChange={(e) => {
+                      setSelectedType(e.target.value);
+                      setCurrentPage(1);
+                    }}
+                    className="w-full h-9 bg-slate-50/80 dark:bg-slate-950 border border-slate-200/90 dark:border-slate-800 text-xs rounded-xl px-3 text-slate-700 dark:text-slate-200 focus:outline-none focus:border-[#00B8DD] focus:bg-white dark:focus:bg-slate-900 font-medium cursor-pointer"
+                  >
+                    <option value="ALL">Mọi định dạng</option>
+                    <option value="SINGLE_CHOICE">Trắc nghiệm 1 đáp án</option>
+                    <option value="TRUE_FALSE">Đúng / Sai 4 mệnh đề</option>
+                    <option value="FILL_BLANK">Điền số / Trả lời ngắn</option>
+                  </select>
+                </div>
+
+                {/* Hàng 3: Thanh chọn nhanh & tổng số kết quả */}
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-slate-100 dark:border-slate-800 text-xs">
+                  <label className="inline-flex items-center gap-2 font-semibold text-slate-700 dark:text-slate-300 cursor-pointer select-none">
                     <input
                       type="checkbox"
                       checked={isAllCurrentPageSelected}
@@ -1463,9 +1366,9 @@ export default function AdminQuestionsPage() {
                       Chọn tất cả trang này ({paginatedQuestions.length} câu)
                     </span>
                   </label>
-                  <span className="text-[11px] text-slate-500">
-                    Đang hiển thị <strong>{paginatedQuestions.length}</strong> /{' '}
-                    <strong>{filteredQuestions.length}</strong> câu hỏi phù hợp
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Đang hiển thị <strong className="text-slate-800 dark:text-slate-200">{paginatedQuestions.length}</strong> /{' '}
+                    <strong className="text-slate-800 dark:text-slate-200">{filteredQuestions.length}</strong> câu hỏi phù hợp
                   </span>
                 </div>
               </Card>
@@ -1729,7 +1632,7 @@ export default function AdminQuestionsPage() {
               Chỉnh Sửa Câu Hỏi - {editingQuestion.title || editingQuestion.id}
             </div>
           }
-          description="Chỉnh sửa nội dung, công thức KaTeX, ảnh minh họa, các đáp án và lời giải chi tiết."
+          description="Chỉnh sửa nội dung, công thức KaTeX, các đáp án và lời giải chi tiết."
           maxWidth="4xl"
           footer={
             <div className="flex items-center justify-end gap-2 w-full">
@@ -1781,24 +1684,9 @@ export default function AdminQuestionsPage() {
                   }
                   className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg p-2 font-medium text-slate-800 dark:text-slate-100"
                 >
-                  <optgroup label="THPT">
-                    <option value="12">Lớp 12</option>
-                    <option value="11">Lớp 11</option>
-                    <option value="10">Lớp 10</option>
-                  </optgroup>
-                  <optgroup label="THCS">
-                    <option value="9">Lớp 9</option>
-                    <option value="8">Lớp 8</option>
-                    <option value="7">Lớp 7</option>
-                    <option value="6">Lớp 6</option>
-                  </optgroup>
-                  <optgroup label="Tiểu học">
-                    <option value="5">Lớp 5</option>
-                    <option value="4">Lớp 4</option>
-                    <option value="3">Lớp 3</option>
-                    <option value="2">Lớp 2</option>
-                    <option value="1">Lớp 1</option>
-                  </optgroup>
+                  <option value="12">Lớp 12</option>
+                  <option value="11">Lớp 11</option>
+                  <option value="10">Lớp 10</option>
                 </select>
               </div>
 
@@ -1850,7 +1738,7 @@ export default function AdminQuestionsPage() {
               </div>
             </div>
 
-            {/* Nội dung câu hỏi + Thanh ký tự Toán */}
+            {/* Nội dung câu hỏi + Trình soạn thảo văn bản & KaTeX */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <label className="text-xs font-bold text-slate-900 dark:text-white">Nội dung câu hỏi:</label>
@@ -1859,107 +1747,15 @@ export default function AdminQuestionsPage() {
                 </span>
               </div>
 
-              <MathFormulaToolbar
-                label="Ký tự Toán:"
-                onInsert={(snippet) => {
-                  setEditingQuestion((prev) =>
-                    prev
-                      ? {
-                        ...prev,
-                        content: prev.content ? `${prev.content} ${snippet}` : snippet,
-                      }
-                      : null
-                  );
-                }}
-                previewContent={editingQuestion.content}
-              />
-
-              <textarea
-                rows={4}
+              <QuestionRichTextEditor
                 value={editingQuestion.content}
-                onChange={(e) =>
-                  setEditingQuestion({ ...editingQuestion, content: e.target.value })
+                onChange={(val) =>
+                  setEditingQuestion({ ...editingQuestion, content: val })
                 }
-                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-3 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:border-primary focus:bg-white dark:focus:bg-slate-900 font-sans"
+                rows={4}
+                defaultMode="write"
+                mathToolbarLabel="Ký tự Toán:"
               />
-            </div>
-
-            {/* Hình ảnh minh họa */}
-            <div className="p-3 bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-xl space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                  <ImageIcon className="w-3.5 h-3.5 text-primary" />
-                  Ảnh minh họa cho câu hỏi:
-                </span>
-                {editingQuestion.image_url && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() =>
-                      setEditingQuestion({ ...editingQuestion, image_url: undefined })
-                    }
-                    className="h-6 text-xs text-rose-600 dark:text-rose-400 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 px-2 gap-1"
-                  >
-                    <Trash2 className="w-3 h-3" />
-                    Xóa ảnh
-                  </Button>
-                )}
-              </div>
-
-              {editingQuestion.image_url ? (
-                <div className="p-2 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 w-fit">
-                  <img
-                    src={editingQuestion.image_url}
-                    alt="Minh họa"
-                    className="max-h-40 rounded object-contain"
-                  />
-                </div>
-              ) : (
-                <div className="flex items-center gap-2">
-                  <label className="cursor-pointer shrink-0">
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (file) {
-                          const reader = new FileReader();
-                          reader.onload = () => {
-                            if (typeof reader.result === 'string') {
-                              setEditingQuestion({
-                                ...editingQuestion,
-                                image_url: reader.result,
-                              });
-                              toast.success('Đã tải ảnh lên!');
-                            }
-                          };
-                          reader.readAsDataURL(file);
-                        }
-                      }}
-                    />
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 shadow-2xs whitespace-nowrap shrink-0">
-                      <UploadCloud className="w-3.5 h-3.5 text-primary" />
-                      Tải ảnh lên từ thiết bị
-                    </span>
-                  </label>
-
-                  <Input
-                    placeholder="Hoặc dán URL ảnh tại đây..."
-                    className="h-8.5 text-xs bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white flex-1 min-w-0"
-                    onBlur={(e) => {
-                      const val = e.target.value.trim();
-                      if (val) {
-                        setEditingQuestion({
-                          ...editingQuestion,
-                          image_url: val,
-                        });
-                        toast.success('Đã gắn link ảnh!');
-                      }
-                    }}
-                  />
-                </div>
-              )}
             </div>
 
             {/* Các phương án trả lời */}
@@ -2013,41 +1809,26 @@ export default function AdminQuestionsPage() {
               </div>
             )}
 
-            {/* Lời giải chi tiết (Nâng cấp toàn diện với Toolbar Toán & Live Preview) */}
+            {/* Lời giải chi tiết */}
             <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
               <div className="flex items-center justify-between">
                 <label className="text-xs font-bold text-slate-900 dark:text-white block">
                   Lời giải chi tiết:
                 </label>
                 <span className="text-[11px] text-slate-400">
-                  Hỗ trợ công thức Toán học <code className="text-primary font-bold">$...$</code>
+                  Hỗ trợ định dạng văn bản, code &amp; công thức <code className="text-primary font-bold">$...$</code>
                 </span>
               </div>
 
-              {/* Thanh ký tự Toán cho Lời giải */}
-              <MathFormulaToolbar
-                label="Ký tự giải:"
-                onInsert={(snippet) => {
-                  setEditingQuestion((prev) =>
-                    prev
-                      ? {
-                        ...prev,
-                        explain: prev.explain ? `${prev.explain} ${snippet}` : snippet,
-                      }
-                      : null
-                  );
-                }}
-                previewContent={editingQuestion.explain || ''}
-              />
-
-              <textarea
-                rows={3}
+              <QuestionRichTextEditor
                 value={editingQuestion.explain || ''}
-                onChange={(e) =>
-                  setEditingQuestion({ ...editingQuestion, explain: e.target.value })
+                onChange={(val) =>
+                  setEditingQuestion({ ...editingQuestion, explain: val })
                 }
+                rows={3}
+                defaultMode="write"
+                mathToolbarLabel="Ký tự giải:"
                 placeholder="Nhập hướng dẫn giải, các bước giải hoặc phương pháp chi tiết..."
-                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-primary focus:bg-white dark:focus:bg-slate-900 font-sans"
               />
             </div>
           </div>
