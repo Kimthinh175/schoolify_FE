@@ -9,22 +9,18 @@ import {
   Building,
   GraduationCap,
   MapPin,
-  Lock,
   Camera,
   CheckCircle2,
   Save,
   Loader2,
   Upload,
-  ShieldCheck,
-  Sparkles,
   Calendar,
   Crown,
   Clock,
   ArrowUpRight,
-  FileText,
   ChevronDown,
   PauseCircle,
-  Check,
+  History,
 } from 'lucide-react';
 import {
   usersService,
@@ -107,6 +103,7 @@ const GRADE_LEVELS = [
 ];
 
 import { StudentAccountSkeleton } from '@/components/skeletons/page-skeletons';
+import { ExamPointHistoryPanel } from '@/components/features/student/ExamPointHistoryPanel';
 
 export function StudentAccountHub() {
   const { user, updateUser, fetchMe } = useAuthStore();
@@ -172,7 +169,7 @@ export function StudentAccountHub() {
     return Array.isArray(raw) ? raw : [];
   });
   const [isPackageListboxOpen, setIsPackageListboxOpen] = React.useState(false);
-  const [isSwitchingPackage, setIsSwitchingPackage] = React.useState(false);
+  const [isPointHistoryOpen, setIsPointHistoryOpen] = React.useState(false);
   const packageListboxRef = React.useRef<HTMLDivElement>(null);
   const [nowTs, setNowTs] = React.useState<number>(() => Date.now());
   const [lastDailyGrantDate, setLastDailyGrantDate] = React.useState<string | null>(null);
@@ -181,13 +178,6 @@ export function StudentAccountHub() {
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const [isSaving, setIsSaving] = React.useState(false);
   const [savedSuccess, setSavedSuccess] = React.useState(false);
-
-  // Password state
-  const [currentPassword, setCurrentPassword] = React.useState('');
-  const [newPassword, setNewPassword] = React.useState('');
-  const [confirmPassword, setConfirmPassword] = React.useState('');
-  const [passwordSuccess, setPasswordSuccess] = React.useState(false);
-  const [isSavingPassword, setIsSavingPassword] = React.useState(false);
 
   React.useEffect(() => {
     if (user) {
@@ -264,7 +254,7 @@ export function StudentAccountHub() {
     [user?.id]
   );
 
-  // Đóng Listbox chọn gói khi bấm ra ngoài hoặc nhấn Esc
+  // Đóng hộp danh sách gói khi bấm ra ngoài hoặc nhấn Esc
   React.useEffect(() => {
     if (!isPackageListboxOpen) return;
     const handleOutside = (e: MouseEvent) => {
@@ -282,50 +272,6 @@ export function StudentAccountHub() {
       window.removeEventListener('keydown', handleEsc);
     };
   }, [isPackageListboxOpen]);
-
-  // Chuyển đổi gói đang kích hoạt sang một gói đang bảo lưu (dữ liệu thật lưu xuống PostgreSQL)
-  const handleSwitchActivePackage = React.useCallback(
-    async (targetTier: string) => {
-      if (!user?.id || isSwitchingPackage) return;
-      const normTarget = String(targetTier || '').toUpperCase();
-      if (normTarget === String(activePackageName || 'FREE').toUpperCase()) {
-        setIsPackageListboxOpen(false);
-        return;
-      }
-      setIsSwitchingPackage(true);
-      try {
-        const res = await usersService.switchMyPackage(normTarget);
-        const u = res.user as any;
-        if (u) {
-          const nextPkg = u.active_package || u.activePackage || u.student_profile?.active_package || normTarget;
-          const nextExp =
-            u.package_expires_at ?? u.packageExpiresAt ?? u.student_profile?.package_expires_at ?? null;
-          const nextQueued =
-            u.queued_packages || u.queuedPackages || u.student_profile?.queued_packages || [];
-          setActivePackageName(nextPkg);
-          setPackageExpiresAt(nextExp);
-          setQueuedPackages(Array.isArray(nextQueued) ? nextQueued : []);
-          setNowTs(Date.now());
-          useAuthStore.getState().updateUser(u);
-          notifyProfileUpdated(u);
-          if (typeof window !== 'undefined') {
-            window.dispatchEvent(
-              new CustomEvent('tokens-updated', { detail: { refreshFromBackend: true } })
-            );
-          }
-        } else {
-          await syncSubscriptionFromBackend(false);
-        }
-        setIsPackageListboxOpen(false);
-        toast.success(res.message || `Đã chuyển sang ${getPackageDisplayTitle(normTarget)}!`);
-      } catch (err: any) {
-        toast.error(err?.message || 'Không thể chuyển đổi gói sử dụng lúc này.');
-      } finally {
-        setIsSwitchingPackage(false);
-      }
-    },
-    [user?.id, isSwitchingPackage, activePackageName, syncSubscriptionFromBackend]
-  );
 
   // Đồng bộ số dư Tia Sáng, Ngọc Tri Thức & gói đăng ký thực tế từ Backend
   React.useEffect(() => {
@@ -564,58 +510,6 @@ export function StudentAccountHub() {
     }
   };
 
-  const handleSavePassword = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!currentPassword) {
-      toast.error('Vui lòng nhập mật khẩu hiện tại.');
-      return;
-    }
-    if (newPassword.length < 6) {
-      toast.error('Mật khẩu mới phải có ít nhất 6 ký tự.');
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      toast.error('Mật khẩu xác nhận không khớp.');
-      return;
-    }
-
-    try {
-      setIsSavingPassword(true);
-      const token = useAuthStore.getState().token;
-      const res = await fetch('/api/v1/auth/change-password', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        credentials: 'include',
-        body: JSON.stringify({
-          currentPassword,
-          newPassword,
-        }),
-      });
-      const json = await res.json().catch(() => null);
-      if (!res.ok) {
-        const msg = Array.isArray(json?.message)
-          ? json.message.join(', ')
-          : json?.message || 'Đổi mật khẩu thất bại. Vui lòng kiểm tra mật khẩu hiện tại.';
-        toast.error(msg);
-        return;
-      }
-
-      setPasswordSuccess(true);
-      setCurrentPassword('');
-      setNewPassword('');
-      setConfirmPassword('');
-      toast.success('Đổi mật khẩu tài khoản thành công!');
-      setTimeout(() => setPasswordSuccess(false), 3000);
-    } catch (err: any) {
-      toast.error(err?.message || 'Lỗi kết nối khi đổi mật khẩu.');
-    } finally {
-      setIsSavingPassword(false);
-    }
-  };
-
   if (!isMounted || (!authHydrated && !user)) {
     return <StudentAccountSkeleton />;
   }
@@ -644,7 +538,7 @@ export function StudentAccountHub() {
   return (
     <div className="space-y-6 pb-12 max-w-5xl mx-auto">
       {/* ── 1. Page Header (Thuần túy Thông Tin Cá Nhân) ── */}
-      <div className="pb-4 border-b border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="pb-4 border-b border-slate-200/80 dark:border-slate-800">
         <div>
           <Badge variant="outline" className="mb-2 bg-slate-100/80 text-slate-600 dark:bg-slate-800/80 dark:text-slate-300 border-slate-200/90 dark:border-slate-700 font-semibold">
             <User className="w-3.5 h-3.5 mr-1 text-slate-400 dark:text-slate-500" />
@@ -654,30 +548,8 @@ export function StudentAccountHub() {
             Thông Tin Cá Nhân
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Quản lý thông tin hồ sơ học sinh, ảnh đại diện, khối lớp học tập và bảo mật tài khoản.
+            Quản lý thông tin hồ sơ học sinh, gói học tập, ảnh đại diện và khung danh hiệu.
           </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <Link href="/student/exams">
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-9 px-3.5 text-xs font-semibold border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 hover:border-slate-300 rounded-xl cursor-pointer gap-1.5"
-            >
-              <FileText className="w-3.5 h-3.5 text-slate-400" />
-              <span>Lịch Sử Luyện Thi &amp; Điểm Số</span>
-            </Button>
-          </Link>
-          <Link href="/student/practice">
-            <Button
-              size="sm"
-              className="h-9 px-3.5 text-xs font-bold bg-[#00B8DD] hover:bg-[#009bbd] text-white rounded-xl cursor-pointer gap-1.5 shadow-2xs"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Hồ Sơ Năng Lực &amp; Lộ Trình AI</span>
-            </Button>
-          </Link>
         </div>
       </div>
 
@@ -707,74 +579,73 @@ export function StudentAccountHub() {
               {/* Card 1: Gói cước & Hạn dùng (active_package, package_expires_at, queued_packages) */}
               <Card
                 className={cn(
-                  'relative overflow-visible p-4 rounded-2xl border shadow-2xs flex flex-col justify-between gap-2',
+                  'relative overflow-visible p-4 rounded-2xl border shadow-xs flex flex-col justify-between gap-2.5 transition-colors',
                   isPackageListboxOpen && 'z-30',
                   isVipActive
-                    ? 'border-amber-200/90 dark:border-amber-800/60 bg-gradient-to-br from-amber-50/55 to-white dark:from-amber-950/25 dark:to-slate-900'
+                    ? 'border-indigo-200 dark:border-indigo-800/70 bg-gradient-to-br from-indigo-50/75 via-white to-white dark:from-indigo-950/35 dark:via-slate-900 dark:to-slate-900'
                     : isPaidActive
-                      ? 'border-[#00B8DD]/35 dark:border-[#00B8DD]/40 bg-gradient-to-br from-[#00B8DD]/[0.06] to-white dark:from-[#00B8DD]/10 dark:to-slate-900'
-                      : 'border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900'
+                      ? 'border-blue-200 dark:border-blue-800/70 bg-gradient-to-br from-blue-50/75 via-white to-white dark:from-blue-950/35 dark:via-slate-900 dark:to-slate-900'
+                      : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'
                 )}
               >
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                     Gói học tập hiện tại
                   </span>
-                  <Crown className="w-4 h-4 text-amber-500 drop-shadow-[0_0_3px_rgba(245,158,11,0.4)]" />
+                  <span className="w-7 h-7 rounded-lg bg-amber-50 dark:bg-amber-950/40 flex items-center justify-center shrink-0">
+                    <Crown className="w-4 h-4 text-amber-500 drop-shadow-[0_0_3px_rgba(245,158,11,0.4)]" />
+                  </span>
                 </div>
 
-                {/* Hàng giữa: Tên gói hiển thị đầy đủ (dạng Listbox nếu có > 1 gói) */}
+                {/* Hàng giữa: Tên gói cao nhất đang sử dụng (mở box nhỏ xem các gói bảo lưu còn bao nhiêu ngày — không bấm chọn chuyển gói) */}
                 <div className="flex items-center">
                   {queuedPackages.length > 0 ? (
                     <div ref={packageListboxRef} className="relative w-full">
                       <button
                         type="button"
-                        role="combobox"
-                        aria-haspopup="listbox"
+                        aria-haspopup="dialog"
                         aria-expanded={isPackageListboxOpen}
-                        disabled={isSwitchingPackage}
                         onClick={() => setIsPackageListboxOpen((prev) => !prev)}
                         className={cn(
                           'inline-flex items-center justify-between gap-1.5 w-full rounded-lg px-2 py-1 -mx-2 text-left transition-colors cursor-pointer',
                           'hover:bg-slate-100/90 dark:hover:bg-slate-800/80',
                           isPackageListboxOpen && 'bg-slate-100 dark:bg-slate-800 ring-1 ring-[#00B8DD]/40'
                         )}
-                        title="Bấm để chọn và chuyển đổi gói muốn sử dụng"
+                        title="Bấm để xem chi tiết các gói đang sở hữu và số ngày bảo lưu"
                       >
                         <span className="text-base xl:text-[17px] font-bold text-slate-900 dark:text-white tracking-tight leading-snug whitespace-nowrap">
                           {activePkgShortTitle}
                         </span>
-                        {isSwitchingPackage ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin text-[#00B8DD] shrink-0" />
-                        ) : (
-                          <ChevronDown
-                            className={cn(
-                              'w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0 transition-transform duration-150',
-                              isPackageListboxOpen && 'rotate-180 text-[#00B8DD]'
-                            )}
-                          />
-                        )}
+                        <ChevronDown
+                          className={cn(
+                            'w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0 transition-transform duration-150',
+                            isPackageListboxOpen && 'rotate-180 text-[#00B8DD]'
+                          )}
+                        />
                       </button>
 
                       {isPackageListboxOpen && (
                         <div
-                          role="listbox"
-                          aria-label="Chọn gói học tập muốn sử dụng"
-                          className="absolute left-0 top-full mt-2 w-72 sm:w-80 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl shadow-slate-900/15 dark:shadow-black/50 p-1.5 z-50 space-y-1"
+                          role="region"
+                          aria-label="Danh sách các gói đăng ký đang sở hữu"
+                          className="absolute left-0 top-full mt-2 w-72 sm:w-80 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl shadow-slate-900/15 dark:shadow-black/50 p-2.5 z-50 space-y-2"
                         >
-                          <div className="px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 flex items-center justify-between">
-                            <span>Chọn gói muốn sử dụng</span>
-                            <span>{totalOwnedPackages} gói</span>
+                          <div className="px-1 pt-0.5 flex items-center justify-between gap-2">
+                            <div>
+                              <p className="text-[10.5px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                                Gói học tập đang sở hữu
+                              </p>
+                              <p className="text-[10.5px] text-slate-500 dark:text-slate-400">
+                                Tự động ưu tiên sử dụng gói cao nhất
+                              </p>
+                            </div>
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-50 dark:bg-cyan-950/60 text-[#007D99] dark:text-[#5CE1FF] border border-cyan-200/80 dark:border-cyan-800/60 shrink-0">
+                              {totalOwnedPackages} gói
+                            </span>
                           </div>
 
-                          {/* Gói đang kích hoạt hiện tại */}
-                          <button
-                            type="button"
-                            role="option"
-                            aria-selected="true"
-                            onClick={() => setIsPackageListboxOpen(false)}
-                            className="w-full p-2.5 rounded-xl bg-[#00B8DD]/10 border border-[#00B8DD]/30 text-left flex items-center justify-between gap-2 cursor-pointer"
-                          >
+                          {/* Gói cao nhất đang ưu tiên kích hoạt */}
+                          <div className="p-2.5 rounded-xl bg-amber-50/75 dark:bg-amber-950/25 border border-amber-200/80 dark:border-amber-800/60 flex items-start justify-between gap-2">
                             <div className="min-w-0">
                               <div className="flex items-center gap-1.5">
                                 <Crown className="w-3.5 h-3.5 text-amber-500 shrink-0" />
@@ -782,54 +653,52 @@ export function StudentAccountHub() {
                                   {activePkgTitle}
                                 </span>
                               </div>
-                              <p className="text-[10.5px] text-[#007D99] dark:text-[#5CE1FF] mt-0.5 tabular-nums">
+                              <p className="text-[11px] text-amber-700 dark:text-amber-300 font-medium mt-1 tabular-nums">
+                                {activeRemainingMs !== null
+                                  ? `Còn ${formatRemainingTimeVN(activeRemainingMs)}`
+                                  : 'Hiệu lực vĩnh viễn'}
                                 {packageExpiresAt
-                                  ? `Đang dùng • Hết hạn ${new Date(packageExpiresAt).toLocaleDateString('vi-VN')}`
-                                  : 'Đang dùng • Vĩnh viễn'}
+                                  ? ` • Hết hạn ${new Date(packageExpiresAt).toLocaleDateString('vi-VN')}`
+                                  : ''}
                               </p>
                             </div>
-                            <span className="w-5 h-5 rounded-full bg-[#00B8DD] text-white flex items-center justify-center shrink-0">
-                              <Check className="w-3 h-3" />
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 shrink-0">
+                              Đang dùng
                             </span>
-                          </button>
+                          </div>
 
-                          {/* Danh sách các gói bảo lưu có thể bấm để chuyển sang dùng */}
-                          {queuedPackages.map((q, idx) => {
-                            const qName = q.package_name || getPackageDisplayTitle(q.tier);
-                            const qEstExpiry =
-                              q.remaining_ms === null
-                                ? null
-                                : new Date(nowTs + Math.max(0, q.remaining_ms));
-                            return (
-                              <button
-                                key={`${q.tier}-${idx}`}
-                                type="button"
-                                role="option"
-                                aria-selected="false"
-                                disabled={isSwitchingPackage}
-                                onClick={() => void handleSwitchActivePackage(q.tier)}
-                                className="w-full p-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/80 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 text-left flex items-center justify-between gap-2 transition-colors cursor-pointer disabled:opacity-50"
-                              >
-                                <div className="min-w-0">
-                                  <div className="flex items-center gap-1.5">
-                                    <PauseCircle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                                    <span className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
-                                      {qName}
+                          {/* Box nhỏ bên dưới: Các gói kế tiếp đang bảo lưu (chỉ xem số ngày còn lại) */}
+                          <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/90 dark:border-slate-700/80 p-2 space-y-1.5">
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-0.5">
+                              Gói bảo lưu kế tiếp ({queuedPackages.length})
+                            </p>
+                            {queuedPackages.map((q, idx) => {
+                              const qName = q.package_name || getPackageDisplayTitle(q.tier);
+                              return (
+                                <div
+                                  key={`${q.tier}-${idx}`}
+                                  className="p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 flex items-center justify-between gap-2"
+                                >
+                                  <div className="min-w-0">
+                                    <div className="flex items-center gap-1.5">
+                                      <PauseCircle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                                      <span className="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">
+                                        {qName}
+                                      </span>
+                                    </div>
+                                    <p className="text-[10.5px] text-slate-500 dark:text-slate-400 mt-0.5">
+                                      Tự kích hoạt sau khi gói hiện tại hết hạn
+                                    </p>
+                                  </div>
+                                  <div className="text-right shrink-0 tabular-nums">
+                                    <span className="inline-block px-2 py-0.5 rounded-md text-[10.5px] font-bold bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200/90 dark:border-amber-800/60">
+                                      Còn {formatRemainingTimeVN(q.remaining_ms)}
                                     </span>
                                   </div>
-                                  <p className="text-[10.5px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
-                                    Bảo lưu: {formatRemainingTimeVN(q.remaining_ms)}
-                                    {qEstExpiry
-                                      ? ` • Hạn mới ${qEstExpiry.toLocaleDateString('vi-VN')}`
-                                      : ''}
-                                  </p>
                                 </div>
-                                <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 shrink-0">
-                                  Dùng gói này
-                                </span>
-                              </button>
-                            );
-                          })}
+                              );
+                            })}
+                          </div>
                         </div>
                       )}
                     </div>
@@ -846,7 +715,7 @@ export function StudentAccountHub() {
                 {/* Hàng dưới: Ngày hết hạn thật + nút Nâng cấp / Gia hạn tháng tiếp */}
                 <div className="flex items-center justify-between gap-2">
                   <p
-                    className="text-[11px] text-slate-500 dark:text-slate-400 truncate tabular-nums"
+                    className="text-[11px] text-slate-600 dark:text-slate-400 truncate tabular-nums"
                     title={
                       packageExpiresAt
                         ? `Hết hạn lúc ${new Date(packageExpiresAt).toLocaleString('vi-VN')} (Còn ${formatRemainingTimeVN(activeRemainingMs)})`
@@ -856,7 +725,7 @@ export function StudentAccountHub() {
                     {packageExpiresAt ? (
                       <>
                         Hết hạn:{' '}
-                        <strong className="text-slate-700 dark:text-slate-200">
+                        <strong className="text-slate-800 dark:text-slate-100">
                           {new Date(packageExpiresAt).toLocaleDateString('vi-VN')}
                         </strong>
                       </>
@@ -879,78 +748,118 @@ export function StudentAccountHub() {
                 </div>
               </Card>
 
-              {/* Card 2: Năng lượng Tia Sáng (exam_points & last_daily_grant_date) */}
-              <Card className="p-4 rounded-2xl border border-amber-200/80 dark:border-amber-800/50 bg-gradient-to-br from-amber-50/50 to-white dark:from-amber-950/20 dark:to-slate-900 shadow-2xs flex flex-col justify-between gap-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-400">
+              {/* Card 2: Năng lượng Tia Sáng (exam_points & last_daily_grant_date) + nút mở Lịch sử Tia Sáng & Ngọc */}
+              <Card
+                className={cn(
+                  'p-4 rounded-2xl border bg-gradient-to-br from-amber-50/75 via-white to-white dark:from-amber-950/30 dark:via-slate-900 dark:to-slate-900 shadow-xs flex flex-col justify-between gap-2.5 transition-all',
+                  isPointHistoryOpen
+                    ? 'border-amber-400 dark:border-amber-600 ring-1 ring-amber-300/60 dark:ring-amber-700/50'
+                    : 'border-amber-200 dark:border-amber-800/60'
+                )}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-amber-800 dark:text-amber-300">
                     Tia Sáng luyện đề
                   </span>
-                  <TiaSangIcon className="w-4 h-4" />
-                </div>
-                <div className="flex items-baseline gap-1.5">
-                  <span className="text-2xl font-bold text-slate-900 dark:text-white tabular-nums">
-                    {examPointsBalance}
-                  </span>
-                  <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                    tia khả dụng
+                  <span className="w-7 h-7 rounded-lg bg-amber-100/90 dark:bg-amber-900/45 flex items-center justify-center shrink-0">
+                    <TiaSangIcon className="w-4 h-4" />
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-400 dark:text-slate-500 truncate">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="text-2xl font-bold text-slate-900 dark:text-white tabular-nums">
+                      {examPointsBalance}
+                    </span>
+                    <span className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                      tia khả dụng
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    aria-expanded={isPointHistoryOpen}
+                    onClick={() => setIsPointHistoryOpen((prev) => !prev)}
+                    className={cn(
+                      'inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-semibold border transition-colors shrink-0 cursor-pointer',
+                      isPointHistoryOpen
+                        ? 'bg-amber-500 text-white border-amber-500 shadow-2xs'
+                        : 'bg-white/90 dark:bg-slate-900/80 text-amber-800 dark:text-amber-300 border-amber-200/90 dark:border-amber-800/70 hover:bg-amber-100/80 dark:hover:bg-amber-950/60'
+                    )}
+                    title={
+                      isPointHistoryOpen
+                        ? 'Thu gọn lịch sử biến động Tia Sáng & Ngọc'
+                        : 'Xem lịch sử biến động Tia Sáng & Ngọc ngay bên dưới'
+                    }
+                  >
+                    <History className="w-3 h-3 shrink-0" />
+                    <span>{isPointHistoryOpen ? 'Thu gọn' : 'Lịch sử'}</span>
+                    <ChevronDown
+                      className={cn(
+                        'w-3 h-3 shrink-0 transition-transform duration-150',
+                        isPointHistoryOpen && 'rotate-180'
+                      )}
+                    />
+                  </button>
+                </div>
+                <p className="text-[11px] text-slate-600 dark:text-slate-400 truncate">
                   {lastDailyGrantDate
-                    ? `Cấp tự động gần nhất: ${lastDailyGrantDate}`
-                    : 'Cấp tự động mỗi ngày theo gói'}
+                    ? `Điểm danh tự động gần nhất: ${lastDailyGrantDate}`
+                    : 'Tự động cộng dồn +9 Tia Sáng mỗi ngày truy cập'}
                 </p>
               </Card>
 
               {/* Card 3: Ngọc Tri Thức tích lũy (points) */}
-              <Card className="p-4 rounded-2xl border border-cyan-200/80 dark:border-cyan-800/50 bg-gradient-to-br from-cyan-50/50 to-white dark:from-cyan-950/20 dark:to-slate-900 shadow-2xs flex flex-col justify-between gap-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-semibold text-[#007D99] dark:text-[#5CE1FF]">
+              <Card className="p-4 rounded-2xl border border-cyan-200 dark:border-cyan-800/60 bg-gradient-to-br from-cyan-50/75 via-white to-white dark:from-cyan-950/30 dark:via-slate-900 dark:to-slate-900 shadow-xs flex flex-col justify-between gap-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-cyan-800 dark:text-cyan-300">
                     Ngọc Tri Thức đổi quà
                   </span>
-                  <NgocIcon className="w-4 h-4" />
+                  <span className="w-7 h-7 rounded-lg bg-cyan-100/90 dark:bg-cyan-900/45 flex items-center justify-center shrink-0">
+                    <NgocIcon className="w-4 h-4" />
+                  </span>
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-baseline gap-1.5">
                     <span className="text-2xl font-bold text-slate-900 dark:text-white tabular-nums">
                       {new Intl.NumberFormat('vi-VN').format(diamondsBalance)}
                     </span>
-                    <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    <span className="text-xs font-medium text-slate-600 dark:text-slate-400">
                       ngọc
                     </span>
                   </div>
                   <Link
                     href="/student/rewards"
-                    className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-[#007D99] dark:text-[#00B8DD] hover:underline transition-colors shrink-0"
+                    className="inline-flex items-center gap-0.5 text-[11px] font-bold text-cyan-700 dark:text-cyan-300 hover:underline transition-colors shrink-0"
                   >
                     <span>Đổi quà</span>
                     <ArrowUpRight className="w-3 h-3" />
                   </Link>
                 </div>
-                <p className="text-[11px] text-slate-400 dark:text-slate-500 truncate">
-                  Tích lũy từ điểm danh, đề Khó (≥8.5đ), BXH &amp; thành tựu
+                <p className="text-[11px] text-slate-600 dark:text-slate-400 truncate">
+                  Tích lũy từ đề Khó (≥8.5đ), BXH &amp; thành tựu
                 </p>
               </Card>
 
               {/* Card 4: Khối lớp & Định danh tài khoản (grade_level, last_login_at) */}
-              <Card className="p-4 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs flex flex-col justify-between gap-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+              <Card className="p-4 rounded-2xl border border-emerald-200 dark:border-emerald-800/60 bg-gradient-to-br from-emerald-50/60 via-white to-white dark:from-emerald-950/25 dark:via-slate-900 dark:to-slate-900 shadow-xs flex flex-col justify-between gap-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-emerald-800 dark:text-emerald-300">
                     Khối lớp &amp; Trạng thái
                   </span>
-                  <GraduationCap className="w-4 h-4 text-[#00B8DD] drop-shadow-[0_0_3px_rgba(0,184,221,0.4)]" />
+                  <span className="w-7 h-7 rounded-lg bg-emerald-100/90 dark:bg-emerald-900/45 text-emerald-600 dark:text-emerald-300 flex items-center justify-center shrink-0">
+                    <GraduationCap className="w-4 h-4" />
+                  </span>
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="text-lg font-bold text-slate-900 dark:text-white">
                     {grade || 'Lớp 12'}
                   </span>
-                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700">
+                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
                     Đang hoạt động
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-400 dark:text-slate-500 truncate flex items-center gap-1">
-                  <Clock className="w-3 h-3 shrink-0" />
+                <p className="text-[11px] text-slate-600 dark:text-slate-400 truncate flex items-center gap-1">
+                  <Clock className="w-3 h-3 shrink-0 text-emerald-600/80 dark:text-emerald-400" />
                   <span>
                     {user?.last_login_at
                       ? `Đăng nhập: ${new Date(user.last_login_at).toLocaleDateString('vi-VN')}`
@@ -962,56 +871,62 @@ export function StudentAccountHub() {
         );
       })()}
 
-      {/* ── 1.8. Thanh Độ Hoàn Thiện Hồ Sơ & Trạng Thái Liên Kết Định Danh ── */}
-      <Card className="p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      {/* ── 1.6. Bảng Lịch Sử Tia Sáng & Ngọc (Mở rộng ngay bên dưới khi bấm nút Lịch sử ở Card Tia Sáng) ── */}
+      {isPointHistoryOpen && (
+        <div className="animate-in fade-in slide-in-from-top-2 duration-200">
+          <ExamPointHistoryPanel
+            showSummaryCards={false}
+            onClose={() => setIsPointHistoryOpen(false)}
+          />
+        </div>
+      )}
+
+      {/* ── 1.8. Thanh Độ Hoàn Thiện Hồ Sơ & Trạng Thái Xác Thực ── */}
+      <Card className="p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-semibold text-slate-800 dark:text-slate-100">
               Độ hoàn thiện hồ sơ học sinh:
             </span>
-            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold tabular-nums bg-cyan-50 text-[#007D99] dark:bg-cyan-950/50 dark:text-[#5CE1FF] border border-cyan-200/80 dark:border-cyan-800/60">
               {profileCompletion.percent}% ({profileCompletion.doneCount}/{profileCompletion.total} mục)
             </span>
           </div>
 
-          {/* Trạng thái xác thực tài khoản (users.email, users.phone, users.google_id) */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium bg-emerald-50/80 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60">
-              <CheckCircle2 className="w-3 h-3 text-emerald-500" />
+          {/* Trạng thái xác thực tài khoản (Email & SĐT) */}
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60">
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
               <span>Email đã xác thực</span>
             </span>
             {phone.trim() ? (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium bg-emerald-50/80 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60">
-                <CheckCircle2 className="w-3 h-3 text-emerald-500" />
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
                 <span>Đã liên kết SĐT</span>
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium bg-slate-50 text-slate-500 dark:bg-slate-800/70 dark:text-slate-400 border border-dashed border-slate-300 dark:border-slate-700">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-50 text-slate-500 dark:bg-slate-800/70 dark:text-slate-400 border border-dashed border-slate-300 dark:border-slate-700">
                 <span>Chưa có SĐT</span>
               </span>
             )}
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium bg-cyan-50/80 text-[#007D99] dark:bg-cyan-950/40 dark:text-[#5CE1FF] border border-cyan-200/80 dark:border-cyan-800/60">
-              <ShieldCheck className="w-3 h-3 text-[#00B8DD]" />
-              <span>{user?.google_id ? 'Đã liên kết Google' : 'Bảo mật SSO / OTP'}</span>
-            </span>
           </div>
         </div>
 
         <Progress
           value={profileCompletion.percent}
-          className="h-1.5 bg-slate-100 dark:bg-slate-800"
+          className="h-2 bg-slate-100 dark:bg-slate-800"
         />
 
         {profileCompletion.missing.length > 0 ? (
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+          <p className="text-[11px] text-slate-600 dark:text-slate-400">
             Bổ sung thêm{' '}
-            <strong className="font-semibold text-slate-700 dark:text-slate-200">
+            <strong className="font-semibold text-slate-800 dark:text-slate-200">
               {profileCompletion.missing.join(', ')}
             </strong>{' '}
             ở bên dưới để đạt 100% hồ sơ và giúp AI cá nhân hóa lộ trình chính xác hơn.
           </p>
         ) : (
-          <p className="text-[11px] text-slate-600 dark:text-slate-300 font-medium">
+          <p className="text-[11px] text-emerald-700 dark:text-emerald-300 font-medium">
             ✓ Hồ sơ học tập của bạn đã hoàn thiện 100% tất cả các trường dữ liệu.
           </p>
         )}
@@ -1130,14 +1045,14 @@ export function StudentAccountHub() {
           </div>
         </div>
 
-        {/* Khung Avatar Danh Hiệu */}
+        {/* Khung Avatar Danh Hiệu (tự động đồng bộ mở khóa & chọn mặc định theo gói đang sử dụng) */}
         <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+          <div className="flex flex-wrap items-center gap-2">
             <label className="text-xs font-bold text-slate-800 dark:text-slate-200">
               Khung Avatar Danh Hiệu:
             </label>
-            <span className="text-[11px] text-slate-400">
-              Chỉ mở khóa khung theo gói đăng ký hiện tại hoặc cấp thấp hơn
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-cyan-50 dark:bg-cyan-950/50 text-[#007D99] dark:text-[#5CE1FF] border border-cyan-200/70 dark:border-cyan-800/60">
+              Theo {getPackageShortTitle(activePackageName)}
             </span>
           </div>
           <AvatarFrameSelector
@@ -1146,6 +1061,11 @@ export function StudentAccountHub() {
             onSelectTier={(selected) => {
               const applied = setFrameTier(selected);
               if (!applied) return;
+              if (user?.id) {
+                usersService
+                  .updateUser(user.id, { equipped_frame: selected })
+                  .catch(() => {});
+              }
               toast.success('Đã đổi khung avatar hiển thị!', {
                 description:
                   selected === 'STUDENT_100K'
@@ -1165,15 +1085,15 @@ export function StudentAccountHub() {
       </Card>
 
       {/* ── 3. Card 2: Chi Tiết Thông Tin Cá Nhân & Form Cập Nhật ── */}
-      <Card className="p-6 border-slate-200/90 dark:border-slate-800 rounded-3xl bg-white dark:bg-slate-900 shadow-2xs space-y-5">
-        <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+      <Card className="p-5 sm:p-6 border-slate-200 dark:border-slate-800 rounded-3xl bg-white dark:bg-slate-900 shadow-xs space-y-5">
+        <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3.5">
           <div>
             <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <User className="w-4 h-4 text-slate-400" />
+              <User className="w-4 h-4 text-[#00B8DD]" />
               <span>Chi Tiết Hồ Sơ Cá Nhân</span>
             </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Chỉnh sửa thông tin cá nhân và nhấn Lưu để đồng bộ vào cơ sở dữ liệu.
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Chỉnh sửa thông tin cá nhân và nhấn Lưu để đồng bộ trực tiếp vào cơ sở dữ liệu.
             </p>
           </div>
         </div>
@@ -1228,7 +1148,9 @@ export function StudentAccountHub() {
                 leftIcon={<Calendar className="w-4 h-4 text-slate-400" />}
               />
             </div>
+          </div>
 
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                 Khối lớp học tập
@@ -1273,22 +1195,22 @@ export function StudentAccountHub() {
                 leftIcon={<MapPin className="w-4 h-4 text-slate-400" />}
               />
             </div>
-
-            <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                Mục tiêu học tập &amp; Giới thiệu ngắn (Bio)
-              </label>
-              <textarea
-                value={bio}
-                onChange={(e) => setBio(e.target.value)}
-                rows={2}
-                placeholder="Ví dụ: Mục tiêu đạt 9+ Toán kỳ thi THPT Quốc Gia & ĐGNL..."
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00B8DD]"
-              />
-            </div>
           </div>
 
-          <div className="pt-3 flex justify-end">
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+              Mục tiêu học tập &amp; Giới thiệu ngắn (Bio)
+            </label>
+            <textarea
+              value={bio}
+              onChange={(e) => setBio(e.target.value)}
+              rows={3}
+              placeholder="Ví dụ: Mục tiêu đạt 9+ Toán kỳ thi THPT Quốc Gia & ĐGNL..."
+              className="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00B8DD]"
+            />
+          </div>
+
+          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-end">
             <Button
               type="submit"
               disabled={isSaving}
@@ -1303,92 +1225,6 @@ export function StudentAccountHub() {
                 <>
                   <Save className="w-4 h-4" />
                   <span>Lưu Thay Đổi Thông Tin</span>
-                </>
-              )}
-            </Button>
-          </div>
-        </form>
-      </Card>
-
-      {/* ── 4. Card 3: Bảo Mật & Đổi Mật Khẩu ── */}
-      <Card className="p-6 border-slate-200/90 dark:border-slate-800 rounded-3xl bg-white dark:bg-slate-900 shadow-2xs space-y-5">
-        <div className="border-b border-slate-100 dark:border-slate-800 pb-3">
-          <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-slate-400" />
-            <span>Bảo Mật &amp; Đổi Mật Khẩu</span>
-          </h3>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Khuyến nghị đặt mật khẩu có ít nhất 6 ký tự để bảo vệ tài khoản của bạn.
-          </p>
-        </div>
-
-        {passwordSuccess && (
-          <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-2 animate-in fade-in">
-            <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-            <span>Đổi mật khẩu tài khoản thành công!</span>
-          </div>
-        )}
-
-        <form onSubmit={handleSavePassword} className="space-y-4 max-w-xl">
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-              Mật khẩu hiện tại
-            </label>
-            <Input
-              type="password"
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              placeholder="••••••••"
-              leftIcon={<Lock className="w-4 h-4 text-slate-400" />}
-              required
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                Mật khẩu mới
-              </label>
-              <Input
-                type="password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="••••••••"
-                leftIcon={<Lock className="w-4 h-4 text-slate-400" />}
-                required
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                Xác nhận mật khẩu mới
-              </label>
-              <Input
-                type="password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="••••••••"
-                leftIcon={<Lock className="w-4 h-4 text-slate-400" />}
-                required
-              />
-            </div>
-          </div>
-
-          <div className="pt-2">
-            <Button
-              type="submit"
-              disabled={isSavingPassword}
-              className="bg-[#00B8DD] hover:bg-[#009bbd] text-white font-bold text-xs px-5 py-2.5 rounded-xl cursor-pointer shadow-xs gap-2"
-            >
-              {isSavingPassword ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Đang cập nhật...</span>
-                </>
-              ) : (
-                <>
-                  <Lock className="w-3.5 h-3.5" />
-                  <span>Cập Nhật Mật Khẩu</span>
                 </>
               )}
             </Button>

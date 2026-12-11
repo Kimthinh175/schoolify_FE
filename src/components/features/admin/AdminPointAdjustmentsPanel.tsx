@@ -607,9 +607,17 @@ export function AdminPointAdjustmentsPanel({
                             <div className="min-w-0">
                               <button
                                 type="button"
-                                onClick={() => onSelectStudentById?.(item.student.userId)}
+                                onClick={() =>
+                                  onSelectStudentById
+                                    ? onSelectStudentById(item.student.userId)
+                                    : setDetailLog(item)
+                                }
                                 className="font-bold text-slate-900 dark:text-white hover:text-[#00B8DD] transition-colors truncate block max-w-[200px] text-left cursor-pointer"
-                                title="Xem hồ sơ chi tiết học sinh"
+                                title={
+                                  onSelectStudentById
+                                    ? 'Xem hồ sơ chi tiết học sinh'
+                                    : 'Xem biên lai kiểm toán chi tiết'
+                                }
                               >
                                 {item.student.fullname}
                               </button>
@@ -643,18 +651,26 @@ export function AdminPointAdjustmentsPanel({
                             <span
                               className={cn(
                                 'inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-xs font-extrabold tabular-nums',
-                                isCredit
-                                  ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
-                                  : 'bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300'
+                                item.pointsDelta === 0
+                                  ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300'
+                                  : isCredit
+                                    ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
+                                    : 'bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300'
                               )}
                             >
-                              {isCredit ? (
-                                <ArrowUpRight className="w-3.5 h-3.5" />
+                              {item.pointsDelta === 0 ? (
+                                <span>Đối soát</span>
                               ) : (
-                                <ArrowDownRight className="w-3.5 h-3.5" />
+                                <>
+                                  {isCredit ? (
+                                    <ArrowUpRight className="w-3.5 h-3.5" />
+                                  ) : (
+                                    <ArrowDownRight className="w-3.5 h-3.5" />
+                                  )}
+                                  {isCredit ? '+' : ''}
+                                  {formatNum(item.pointsDelta)}
+                                </>
                               )}
-                              {isCredit ? '+' : ''}
-                              {formatNum(item.pointsDelta)}
                             </span>
                           </div>
                         </TableCell>

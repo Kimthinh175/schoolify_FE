@@ -33,6 +33,7 @@ import {
   Newspaper,
   Trophy,
   Receipt,
+  ShieldAlert,
   ScrollText,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -112,6 +113,13 @@ const NAV_ITEMS: NavItem[] = [
     label: 'Hóa Đơn',
     href: '/admin/orders',
     icon: <CreditCard className="w-5 h-5" />,
+    roles: ['SUPER_ADMIN'],
+  },
+  {
+    label: 'Báo Lỗi',
+    href: '/admin/reports',
+    icon: <ShieldAlert className="w-5 h-5 text-rose-500" />,
+    badge: 'CSKH',
     roles: ['SUPER_ADMIN'],
   },
   {
