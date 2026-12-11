@@ -62,14 +62,14 @@ export function getSubscriptionBadgeLabel(activePackage?: string | null): string
   const norm = normalizeTier(activePackage);
   if (norm === 'STUDENT_100K') return 'Gói Thủ Khoa VIP (100K)';
   if (norm === 'STUDENT_50K') return 'Gói Bứt Phá (50K)';
-  return 'Gói Cơ Bản (Miễn phí)';
+  return 'Gói Tân Binh (Miễn phí)';
 }
 
 /**
  * Hook để lấy và cập nhật khung avatar hiện tại của người dùng.
- * Luôn ràng buộc khung hiển thị <= cấp bậc gói đăng ký hiện tại (activePackage):
- * - Mặc định hiển thị khung tương ứng với gói đăng ký đang sở hữu.
- * - Chỉ cho phép chọn khung có cấp bậc bằng hoặc thấp hơn gói đã mua.
+ * Luôn ràng buộc và đồng bộ khung hiển thị theo gói đăng ký đang sử dụng (activePackage):
+ * - Tự động cập nhật mặc định khung tương ứng mỗi khi gói đang sử dụng thay đổi (nâng cấp hoặc hết hạn chuyển về gói thấp hơn).
+ * - Chỉ cho phép chọn khung có cấp bậc bằng hoặc thấp hơn gói đang sử dụng.
  */
 export function useActiveAvatarFrame(activePackage?: string | null) {
   const maxUnlockedTier = normalizeTier(activePackage);
@@ -82,15 +82,14 @@ export function useActiveAvatarFrame(activePackage?: string | null) {
       const prevPkg = localStorage.getItem('schoolify_avatar_pkg_tier');
       const maxRank = getAvatarTierRank(maxUnlockedTier);
 
-      // Nếu người dùng vừa nâng cấp lên gói cao hơn -> tự động trang bị mặc định khung của gói mới
-      if (prevPkg && getAvatarTierRank(maxUnlockedTier) > getAvatarTierRank(prevPkg)) {
+      // Khi gói đang sử dụng thay đổi (nâng cấp lên gói cao hơn hoặc đổi tài khoản / hạ gói khi hết hạn)
+      // -> tự động cập nhật khung avatar tương ứng với gói đang sử dụng
+      if (prevPkg !== maxUnlockedTier) {
         localStorage.setItem('schoolify_avatar_pkg_tier', maxUnlockedTier);
         localStorage.setItem('schoolify_avatar_frame', maxUnlockedTier);
         setFrameTier(maxUnlockedTier);
         return;
       }
-
-      localStorage.setItem('schoolify_avatar_pkg_tier', maxUnlockedTier);
 
       if (stored) {
         const normStored = normalizeTier(stored);
@@ -362,21 +361,21 @@ export function AvatarFrameSelector({
     {
       id: 'DEFAULT' as AvatarFrameTier,
       name: 'Tiêu Chuẩn',
-      badge: 'Miễn phí',
+      badge: 'Gói Tân Binh (Miễn phí)',
       desc: 'Viền hairline tối giản, thanh lịch và sạch sẽ.',
       price: '0đ',
     },
     {
       id: 'STUDENT_50K' as AvatarFrameTier,
       name: 'Bứt Phá',
-      badge: 'Gói 50K',
+      badge: 'Gói Bứt Phá (50K)',
       desc: 'Viền gradient hiện đại, chuyển sắc năng động.',
       price: '50.000đ',
     },
     {
       id: 'STUDENT_100K' as AvatarFrameTier,
       name: 'Thủ Khoa VIP',
-      badge: 'Gói 100K VIP',
+      badge: 'Gói Thủ Khoa VIP (100K)',
       desc: 'Viền hoàng kim ánh kim và hào quang quý phái.',
       price: '100.000đ',
     },
