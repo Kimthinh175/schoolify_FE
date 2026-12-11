@@ -25,6 +25,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { TiaSangIcon, NgocIcon } from '@/components/ui/point-icons';
 import { OutOfPointsModal } from '@/components/features/student/practice/OutOfPointsModal';
 import { RequireLoginModal } from '@/components/features/auth/RequireLoginModal';
 import { K12_SUBJECTS } from '@/services/mock/subject-data';
@@ -415,8 +416,9 @@ export function Grade12TrackHub({ hubType, initialTab = 'practice' }: Grade12Tra
                           {data.badge}
                         </span>
                       </div>
-                      <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">
-                        ⚡ {data.cost} Tia Sáng
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800/60">
+                        <TiaSangIcon className="w-3.5 h-3.5" />
+                        <span>{data.cost} Tia Sáng</span>
                       </span>
                     </div>
 
@@ -429,8 +431,11 @@ export function Grade12TrackHub({ hubType, initialTab = 'practice' }: Grade12Tra
                   </div>
 
                   <div className="flex items-center justify-between pt-2 border-t border-slate-200/70 dark:border-slate-800 text-xs">
-                    <span className="text-slate-500 dark:text-slate-400">
-                      Đạt ≥ 8.5đ: thưởng <strong className="text-amber-600 dark:text-amber-400">+{data.reward} 💎</strong>
+                    <span className="text-slate-500 dark:text-slate-400 inline-flex items-center gap-1">
+                      Đạt 8.5–10đ: thưởng{' '}
+                      <strong className="text-amber-600 dark:text-amber-400 inline-flex items-center gap-1">
+                        +1 / +2 <TiaSangIcon className="w-3.5 h-3.5" />
+                      </strong>
                     </span>
                     <span
                       className={cn(
@@ -776,8 +781,22 @@ export function Grade12TrackHub({ hubType, initialTab = 'practice' }: Grade12Tra
                   <span className="font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                     Tóm tắt bài làm
                   </span>
-                  <span className="font-bold text-[#007D99] dark:text-[#5CE1FF]">
-                    {isLoggedIn ? `⚡ ${currentPoints} · 💎 ${currentDiamonds}` : 'Chế độ Khách'}
+                  <span className="font-bold text-[#007D99] dark:text-[#5CE1FF] inline-flex items-center gap-2">
+                    {isLoggedIn ? (
+                      <>
+                        <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 tabular-nums">
+                          <TiaSangIcon className="w-3.5 h-3.5" />
+                          {currentPoints}
+                        </span>
+                        <span className="text-slate-300 dark:text-slate-700">·</span>
+                        <span className="inline-flex items-center gap-1 text-[#007D99] dark:text-[#5CE1FF] tabular-nums">
+                          <NgocIcon className="w-3.5 h-3.5" />
+                          {currentDiamonds}
+                        </span>
+                      </>
+                    ) : (
+                      'Chế độ Khách'
+                    )}
                   </span>
                 </div>
                 <h3 className="text-lg font-extrabold text-slate-900 dark:text-white">
@@ -829,23 +848,27 @@ export function Grade12TrackHub({ hubType, initialTab = 'practice' }: Grade12Tra
 
                 <div className="flex items-center justify-between">
                   <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                    <Zap className="w-3.5 h-3.5 text-amber-500" />
+                    <TiaSangIcon className="w-3.5 h-3.5" />
                     Chi phí mở đề
                   </span>
-                  <strong className="text-slate-900 dark:text-white">
-                    {isAdmin
-                      ? 'Miễn phí (Admin)'
-                      : `${activeTabInfo.cost} Tia Sáng (⚡)`}
+                  <strong className="text-slate-900 dark:text-white inline-flex items-center gap-1">
+                    {isAdmin ? (
+                      'Miễn phí (Admin)'
+                    ) : (
+                      <>
+                        {activeTabInfo.cost} Tia Sáng <TiaSangIcon className="w-3.5 h-3.5" />
+                      </>
+                    )}
                   </strong>
                 </div>
 
                 <div className="flex items-center justify-between">
                   <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                     <Award className="w-3.5 h-3.5 text-emerald-500" />
-                    Thưởng đạt ≥ 8.5đ
+                    Thưởng đạt 8.5–10đ
                   </span>
-                  <strong className="text-emerald-600 dark:text-emerald-400">
-                    +{activeTabInfo.reward} Ngọc Tri Thức 💎
+                  <strong className="text-amber-600 dark:text-amber-400 inline-flex items-center gap-1">
+                    +1 / +2 Tia Sáng <TiaSangIcon className="w-3.5 h-3.5" />
                   </strong>
                 </div>
               </div>

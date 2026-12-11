@@ -262,9 +262,15 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
       if (balanceData) {
         if (typeof balanceData.currentPoints === 'number') {
           setTokenBalance(balanceData.currentPoints);
+          try {
+            window.localStorage.setItem('schoolify_user_tokens', String(balanceData.currentPoints));
+          } catch {}
         }
         if (typeof balanceData.diamonds === 'number') {
           setDiamondsBalance(balanceData.diamonds);
+          try {
+            window.localStorage.setItem('schoolify_user_diamonds', String(balanceData.diamonds));
+          } catch {}
         }
         if (balanceData.activePackage) {
           setActivePackage(balanceData.activePackage);
@@ -326,9 +332,17 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
       }
     };
 
+    const handleVisibilityRefresh = () => {
+      if (document.visibilityState === 'visible') {
+        loadPointsFromBackend();
+      }
+    };
+
     window.addEventListener('tokens-updated', handleTokensUpdated);
+    document.addEventListener('visibilitychange', handleVisibilityRefresh);
     return () => {
       window.removeEventListener('tokens-updated', handleTokensUpdated);
+      document.removeEventListener('visibilitychange', handleVisibilityRefresh);
     };
   }, [isAuthenticated, user?.id, loadPointsFromBackend]);
 
