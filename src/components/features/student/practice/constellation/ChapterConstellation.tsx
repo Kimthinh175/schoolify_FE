@@ -298,7 +298,17 @@ export function ChapterConstellation({
 
     if (data && data.tracks.length > 0) {
       const resolvedTrack = resolveActiveTrack(data, selectedTrack);
-      const frontier = getFrontier(resolvedTrack, selectedLevel);
+      let effectiveLevel = selectedLevel;
+      if (
+        resolvedTrack &&
+        selectedLevel !== 'BASIC' &&
+        !resolvedTrack.chapters.some((c) => c.levels[selectedLevel]?.unlocked) &&
+        resolvedTrack.chapters.some((c) => c.levels.BASIC?.unlocked)
+      ) {
+        effectiveLevel = 'BASIC';
+        setSelectedLevel('BASIC');
+      }
+      const frontier = getFrontier(resolvedTrack, effectiveLevel);
       if (resolvedTrack && frontier) {
         setActiveChapterId((prev) =>
           resolvedTrack.chapters.some((c) => c.id === prev) ? prev : frontier,
@@ -627,6 +637,15 @@ export function ChapterConstellation({
       return;
     }
 
+    if (
+      typeof window !== 'undefined' &&
+      !window.confirm(
+        `Bạn có chắc muốn mở khóa sớm "${node.shortName}" trên lộ trình ${level.title}? Bạn vẫn có thể quay lại luyện các chương trước bất kỳ lúc nào.`,
+      )
+    ) {
+      return;
+    }
+
     setJumpingId(node.id);
     try {
       if (isLoggedIn) {
@@ -903,7 +922,7 @@ export function ChapterConstellation({
               <ul
                 role="listbox"
                 aria-label="Chọn khối lớp"
-                className="absolute left-0 top-full z-10 mt-1 min-w-[150px] overflow-hidden rounded-2xl border border-white/15 bg-slate-900/95 p-1 backdrop-blur-xl"
+                className="absolute left-0 top-full z-50 mt-1 min-w-[160px] overflow-hidden rounded-2xl border border-white/15 bg-slate-900/95 p-1 shadow-2xl backdrop-blur-xl"
                 onKeyDown={(e) => e.key === 'Escape' && setGradeOpen(false)}
               >
                 {GRADES.map((g) => (

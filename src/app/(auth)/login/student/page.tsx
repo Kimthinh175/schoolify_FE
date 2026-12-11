@@ -29,9 +29,57 @@ import {
   confirmFirebaseSmsOtp,
   clearFirebaseRecaptcha,
   mapFirebasePhoneError,
+  normalizeVietnamPhoneToE164,
 } from '@/lib/firebase-auth';
 
 const RECAPTCHA_CONTAINER_ID = 'firebase-recaptcha-container';
+const OTP_STORAGE_PREFIX = 'schoolify_otp_rl_';
+const OTP_MAX_ATTEMPTS = 2;
+
+interface StoredOtpLimit {
+  attempts: number;
+  blockedUntil: number;
+  locked: boolean;
+}
+
+function formatCountdown(seconds: number): string {
+  const safe = Math.max(0, Math.floor(seconds));
+  if (safe <= 60) return `${safe}s`;
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+function readStoredOtpLimit(phoneInput: string): StoredOtpLimit | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const { e164 } = normalizeVietnamPhoneToE164(phoneInput);
+    const raw = window.localStorage.getItem(`${OTP_STORAGE_PREFIX}${e164}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as StoredOtpLimit;
+    if (!parsed || typeof parsed.blockedUntil !== 'number') return null;
+    if (Date.now() >= parsed.blockedUntil) {
+      if (parsed.locked) {
+        window.localStorage.removeItem(`${OTP_STORAGE_PREFIX}${e164}`);
+        return null;
+      }
+      return { attempts: parsed.attempts || 0, blockedUntil: 0, locked: false };
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredOtpLimit(phoneInput: string, state: StoredOtpLimit) {
+  if (typeof window === 'undefined') return;
+  try {
+    const { e164 } = normalizeVietnamPhoneToE164(phoneInput);
+    window.localStorage.setItem(`${OTP_STORAGE_PREFIX}${e164}`, JSON.stringify(state));
+  } catch {
+    // ignore storage quota errors
+  }
+}
 
 function StudentLoginForm() {
   const router = useRouter();
@@ -51,6 +99,8 @@ function StudentLoginForm() {
   const [otpCode, setOtpCode] = React.useState('');
   const [otpSent, setOtpSent] = React.useState(false);
   const [countdown, setCountdown] = React.useState(0);
+  const [otpAttemptsUsed, setOtpAttemptsUsed] = React.useState(0);
+  const [isOtpLocked, setIsOtpLocked] = React.useState(false);
   const [firebaseReady, setFirebaseReady] = React.useState<boolean | null>(null);
   const [isSendingOtp, setIsSendingOtp] = React.useState(false);
   const confirmationRef = React.useRef<ConfirmationResult | null>(null);
@@ -76,10 +126,19 @@ function StudentLoginForm() {
 
   React.useEffect(() => {
     if (countdown > 0) {
-      const timer = setTimeout(() => setCountdown(countdown - 1), 1000);
+      const timer = setTimeout(() => {
+        setCountdown((prev) => {
+          const next = Math.max(0, prev - 1);
+          if (next === 0 && isOtpLocked) {
+            setIsOtpLocked(false);
+            setOtpAttemptsUsed(0);
+          }
+          return next;
+        });
+      }, 1000);
       return () => clearTimeout(timer);
     }
-  }, [countdown]);
+  }, [countdown, isOtpLocked]);
 
   const handlePhoneChange = (value: string) => {
     setPhone(value);
@@ -89,6 +148,21 @@ function StudentLoginForm() {
       setSentPhoneDisplay(null);
       confirmationRef.current = null;
     }
+    const stored = readStoredOtpLimit(value);
+    if (stored && stored.blockedUntil > Date.now()) {
+      const rem = Math.max(1, Math.ceil((stored.blockedUntil - Date.now()) / 1000));
+      setCountdown(rem);
+      setOtpAttemptsUsed(stored.attempts);
+      setIsOtpLocked(stored.locked);
+    } else if (stored) {
+      setCountdown(0);
+      setOtpAttemptsUsed(stored.attempts);
+      setIsOtpLocked(false);
+    } else {
+      setCountdown(0);
+      setOtpAttemptsUsed(0);
+      setIsOtpLocked(false);
+    }
   };
 
   const handleSendOtp = async () => {
@@ -97,8 +171,81 @@ function StudentLoginForm() {
       return;
     }
     setErrorMsg(null);
+
+    // 1. Validate SĐT trước để lỗi gõ nhầm không tiêu tốn lượt gửi OTP
+    let normalizedLocal = phone.trim();
+    try {
+      const norm = normalizeVietnamPhoneToE164(phone);
+      normalizedLocal = norm.local;
+    } catch (e: any) {
+      const msg = e?.message || 'Số điện thoại không hợp lệ.';
+      setErrorMsg(msg);
+      toast.error('Số điện thoại không hợp lệ', { description: msg });
+      return;
+    }
+
+    // 2. Kiểm tra khóa client (chống bấm liên tục)
+    const stored = readStoredOtpLimit(phone);
+    if (stored && stored.blockedUntil > Date.now()) {
+      const rem = Math.max(1, Math.ceil((stored.blockedUntil - Date.now()) / 1000));
+      setCountdown(rem);
+      setOtpAttemptsUsed(stored.attempts);
+      setIsOtpLocked(stored.locked);
+      const msg = stored.locked
+        ? `Bạn đã gửi OTP quá ${OTP_MAX_ATTEMPTS} lần. Vui lòng đợi ${formatCountdown(rem)} trước khi gửi lại.`
+        : `Vui lòng đợi ${rem} giây trước khi gửi lại mã OTP.`;
+      setErrorMsg(msg);
+      return;
+    }
+
     setIsSendingOtp(true);
     try {
+      // 3. Chốt chặn phía server (30s sau lần 1, khóa 10 phút sau lần 2 — chống F5 / ẩn danh)
+      const rlRes = await fetch('/api/v1/auth/firebase-phone/can-send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: normalizedLocal }),
+      });
+      const rlData = await rlRes.json().catch(() => ({}));
+      if (!rlRes.ok || !rlData?.allowed) {
+        const retrySec = Number(rlData?.retryAfterSeconds || 0);
+        const locked = Boolean(rlData?.locked);
+        const used = Number(rlData?.attemptsUsed || (locked ? OTP_MAX_ATTEMPTS : otpAttemptsUsed));
+        if (retrySec > 0) {
+          setCountdown(retrySec);
+          setIsOtpLocked(locked);
+          setOtpAttemptsUsed(used);
+          writeStoredOtpLimit(phone, {
+            attempts: used,
+            blockedUntil: Date.now() + retrySec * 1000,
+            locked,
+          });
+        }
+        const msg =
+          rlData?.message ||
+          (locked
+            ? 'Bạn đã gửi quá 2 lần. Vui lòng đợi 10 phút trước khi thử lại.'
+            : 'Vui lòng đợi hết thời gian chờ trước khi gửi lại OTP.');
+        setErrorMsg(msg);
+        toast.error('Giới hạn gửi OTP', { description: msg });
+        return;
+      }
+
+      const nextCooldown = Number(rlData.nextCooldownSeconds || 30);
+      const attempt = Number(rlData.attempt || 1);
+      const lockedForTenMinutes = Boolean(rlData.lockedForTenMinutes);
+
+      // Ghi nhận thời gian chờ ngay trước khi gọi Firebase
+      setCountdown(nextCooldown);
+      setOtpAttemptsUsed(attempt);
+      setIsOtpLocked(lockedForTenMinutes);
+      writeStoredOtpLimit(phone, {
+        attempts: attempt,
+        blockedUntil: Date.now() + nextCooldown * 1000,
+        locked: lockedForTenMinutes,
+      });
+
+      // 4. Gửi SMS OTP thật qua Google Firebase
       const { confirmationResult, localPhone } = await sendFirebaseSmsOtp(
         phone,
         RECAPTCHA_CONTAINER_ID,
@@ -107,9 +254,10 @@ function StudentLoginForm() {
       setSentPhoneDisplay(localPhone);
       setOtpSent(true);
       setOtpCode('');
-      setCountdown(60);
       toast.success('Đã gửi mã SMS OTP!', {
-        description: `Mã xác thực 6 chữ số đã được Google Firebase gửi tới số ${localPhone}.`,
+        description: lockedForTenMinutes
+          ? `Đã gửi lần ${attempt}/${OTP_MAX_ATTEMPTS} tới ${localPhone}. Lần gửi lại tiếp theo cần đợi 10 phút.`
+          : `Mã xác thực 6 chữ số đã được gửi tới ${localPhone} (đợi 30s nếu cần gửi lại).`,
         duration: 6000,
       });
     } catch (err: any) {
@@ -218,27 +366,8 @@ function StudentLoginForm() {
               Đăng Nhập Người Luyện Thi
             </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              Đăng nhập an toàn không cần mật khẩu qua Google hoặc SMS OTP
+              Đăng nhập an toàn không cần mật khẩu qua SMS OTP hoặc Google
             </p>
-          </div>
-        </div>
-
-        {/* Primary Action 1: Google Login */}
-        <div className="space-y-3">
-          <GoogleLoginButton
-            role="STUDENT"
-            returnUrl={returnUrl}
-            label="Tiếp tục bằng tài khoản Google (Gmail)"
-          />
-
-          {/* Divider */}
-          <div className="relative flex items-center justify-center my-3">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-slate-200 dark:border-slate-800" />
-            </div>
-            <span className="relative px-3 bg-white dark:bg-slate-900 text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-              Hoặc đăng nhập bằng SMS OTP
-            </span>
           </div>
         </div>
 
@@ -249,7 +378,7 @@ function StudentLoginForm() {
           </div>
         )}
 
-        {/* Primary Action 2: Firebase Real SMS Phone OTP Form */}
+        {/* Primary Action 1: SMS Phone OTP Form */}
         <form onSubmit={handleOtpLogin} className="space-y-4">
           <div>
             <div className="flex items-center justify-between mb-1.5">
@@ -257,11 +386,6 @@ function StudentLoginForm() {
                 <MessageSquare className="w-3.5 h-3.5 text-emerald-500" />
                 <span>Số Điện Thoại Của Bạn</span>
               </label>
-              {firebaseReady && (
-                <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
-                  Firebase SMS Auth
-                </span>
-              )}
             </div>
             <div className="flex gap-2">
               <Input
@@ -273,26 +397,39 @@ function StudentLoginForm() {
                 className="bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white font-mono flex-1"
                 required
               />
-              <button
-                type="button"
-                onClick={handleSendOtp}
-                disabled={countdown > 0 || isSendingOtp || !phone.trim() || firebaseReady === false}
-                className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 active:bg-emerald-700 text-white font-bold text-xs transition-all disabled:opacity-50 shrink-0 cursor-pointer shadow-xs inline-flex items-center gap-1.5"
-              >
-                {isSendingOtp ? (
-                  <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    <span>Đang gửi</span>
-                  </>
-                ) : countdown > 0 ? (
-                  `${countdown}s`
-                ) : otpSent ? (
-                  'Gửi lại'
-                ) : (
-                  'Gửi mã OTP'
-                )}
-              </button>
+              {otpSent && (
+                <button
+                  type="button"
+                  onClick={handleSendOtp}
+                  disabled={countdown > 0 || isSendingOtp || !phone.trim() || firebaseReady === false}
+                  className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs transition-all disabled:opacity-50 shrink-0 cursor-pointer inline-flex items-center gap-1.5 font-mono"
+                >
+                  {isSendingOtp ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span className="font-sans">Đang gửi</span>
+                    </>
+                  ) : countdown > 0 ? (
+                    formatCountdown(countdown)
+                  ) : (
+                    <span className="font-sans">Gửi lại</span>
+                  )}
+                </button>
+              )}
             </div>
+            {countdown > 0 && (
+              <p
+                className={`mt-1.5 text-[11px] font-medium ${
+                  isOtpLocked
+                    ? 'text-amber-600 dark:text-amber-400'
+                    : 'text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                {isOtpLocked
+                  ? `Đã gửi ${otpAttemptsUsed}/${OTP_MAX_ATTEMPTS} lần — tạm khóa gửi lại trong ${formatCountdown(countdown)} (10 phút).`
+                  : `Đã gửi lần ${otpAttemptsUsed}/${OTP_MAX_ATTEMPTS} — vui lòng đợi ${formatCountdown(countdown)} trước khi gửi lại.`}
+              </p>
+            )}
           </div>
 
           {/* Invisible reCAPTCHA anchor required by Google Firebase Phone Auth */}
@@ -325,24 +462,55 @@ function StudentLoginForm() {
             </div>
           ) : firebaseReady === false ? (
             <p className="text-[11px] text-amber-600 dark:text-amber-400">
-              * Tính năng SMS OTP đang chờ cấu hình khóa Google Firebase trên máy chủ. Bạn có thể dùng nút Đăng nhập Google ở trên.
+              * Tính năng SMS OTP đang tạm gián đoạn. Bạn có thể dùng nút Đăng nhập Google ở dưới.
             </p>
-          ) : (
-            <p className="text-[11px] text-slate-400 dark:text-slate-500 italic">
-              * Bấm &quot;Gửi mã OTP&quot; để nhận tin nhắn SMS chứa mã xác thực 6 chữ số từ Google Firebase.
-            </p>
-          )}
+          ) : null}
 
-          <Button
-            type="submit"
-            isLoading={isLoading}
-            disabled={!otpSent || otpCode.length < 6}
-            className="w-full justify-center h-11 bg-emerald-500 hover:bg-emerald-600 active:bg-emerald-700 text-white font-black text-sm shadow-md shadow-emerald-500/20 transition-all cursor-pointer"
-            rightIcon={<ArrowRight className="w-4 h-4" />}
-          >
-            Xác Thực OTP &amp; Đăng Nhập
-          </Button>
+          {otpSent ? (
+            <Button
+              type="submit"
+              isLoading={isLoading}
+              disabled={otpCode.length < 6}
+              className="w-full justify-center h-11 bg-emerald-500 hover:bg-emerald-600 active:bg-emerald-700 text-white font-black text-sm shadow-md shadow-emerald-500/20 transition-all cursor-pointer"
+              rightIcon={<ArrowRight className="w-4 h-4" />}
+            >
+              Xác Thực OTP &amp; Đăng Nhập
+            </Button>
+          ) : (
+            <Button
+              type="submit"
+              isLoading={isSendingOtp}
+              disabled={countdown > 0 || !phone.trim() || firebaseReady === false}
+              className="w-full justify-center h-11 bg-emerald-500 hover:bg-emerald-600 active:bg-emerald-700 text-white font-black text-sm shadow-md shadow-emerald-500/20 transition-all cursor-pointer"
+              rightIcon={countdown === 0 ? <ArrowRight className="w-4 h-4" /> : undefined}
+            >
+              {isSendingOtp
+                ? 'Đang gửi mã OTP...'
+                : countdown > 0
+                  ? `Gửi lại mã sau ${formatCountdown(countdown)}`
+                  : 'Gửi mã OTP'}
+            </Button>
+          )}
         </form>
+
+        {/* Primary Action 2: Google Login */}
+        <div className="space-y-3">
+          {/* Divider */}
+          <div className="relative flex items-center justify-center my-1">
+            <div className="absolute inset-0 flex items-center">
+              <div className="w-full border-t border-slate-200 dark:border-slate-800" />
+            </div>
+            <span className="relative px-3 bg-white dark:bg-slate-900 text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
+              Hoặc đăng nhập bằng Google
+            </span>
+          </div>
+
+          <GoogleLoginButton
+            role="STUDENT"
+            returnUrl={returnUrl}
+            label="Tiếp tục bằng tài khoản Google (Gmail)"
+          />
+        </div>
 
         {/* Footer */}
         <div className="text-center text-xs text-slate-500 pt-2 border-t border-slate-100 dark:border-slate-800/80 space-y-1.5">

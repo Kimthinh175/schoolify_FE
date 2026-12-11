@@ -6,6 +6,7 @@ import {
   Award,
   Check,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Crown,
   Edit,
@@ -54,6 +55,39 @@ const CATEGORY_LABELS: Record<string, { label: string; isPrimary?: boolean }> = 
   SPECIAL: { label: 'Sự Kiện Đặc Biệt' },
 };
 
+const ACHIEVEMENT_ICON_PRESETS: Array<{ icon: string; label: string }> = [
+  { icon: '🏆', label: 'Cúp Vô Địch' },
+  { icon: '🥇', label: 'Huy Chương Vàng' },
+  { icon: '🥈', label: 'Huy Chương Bạc' },
+  { icon: '🥉', label: 'Huy Chương Đồng' },
+  { icon: '🏅', label: 'Huy Chương Danh Dự' },
+  { icon: '🎖️', label: 'Huân Chương Xuất Sắc' },
+  { icon: '👑', label: 'Vương Miện Huyền Thoại' },
+  { icon: '💎', label: 'Kim Cương Bạch Kim' },
+  { icon: '🛡️', label: 'Khiên Bảo Vệ' },
+  { icon: '🎗️', label: 'Dải Ruy Băng' },
+  { icon: '🚀', label: 'Khởi Đầu Bứt Phá' },
+  { icon: '📚', label: 'Kho Tàng Tri Thức' },
+  { icon: '📖', label: 'Chăm Chỉ Đọc Sách' },
+  { icon: '🎓', label: 'Mũ Cử Nhân' },
+  { icon: '✏️', label: 'Ghi Chép Chăm Chỉ' },
+  { icon: '🧠', label: 'Tư Duy Đỉnh Cao' },
+  { icon: '📝', label: 'Chinh Phục Đề Thi' },
+  { icon: '🔬', label: 'Khoa Học Tự Nhiên' },
+  { icon: '🧮', label: 'Thần Đồng Toán Học' },
+  { icon: '🎯', label: 'Chuẩn Xác Tuyệt Đối' },
+  { icon: '🔥', label: 'Chuỗi Ngày Rực Cháy' },
+  { icon: '⚡', label: 'Tốc Độ Tia Chớp' },
+  { icon: '✨', label: 'Ngôi Sao Tỏa Sáng' },
+  { icon: '🌟', label: 'Ngôi Sao Sáng Giá' },
+  { icon: '💬', label: 'Tích Cực Thảo Luận' },
+  { icon: '💡', label: 'Ý Tưởng Sáng Tạo' },
+  { icon: '🙌', label: 'Hỗ Trợ Cộng Đồng' },
+  { icon: '🦾', label: 'Ý Chí Bền Bỉ' },
+  { icon: '🦁', label: 'Bản Lĩnh Dẫn Đầu' },
+  { icon: '🦉', label: 'Cú Đêm Ôn Thi' },
+];
+
 export default function AdminAchievementsPage() {
   const router = useRouter();
   const logout = useAuthStore((s) => s.logout);
@@ -68,6 +102,19 @@ export default function AdminAchievementsPage() {
   const [searchQuery, setSearchQuery] = React.useState('');
   const [selectedCategory, setSelectedCategory] = React.useState<string>('ALL');
   const [selectedStatus, setSelectedStatus] = React.useState<string>('ALL');
+  const [isIconPickerOpen, setIsIconPickerOpen] = React.useState(false);
+  const iconPickerRef = React.useRef<HTMLDivElement | null>(null);
+
+  React.useEffect(() => {
+    if (!isIconPickerOpen) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (iconPickerRef.current && !iconPickerRef.current.contains(e.target as Node)) {
+        setIsIconPickerOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    return () => document.removeEventListener('mousedown', handlePointerDown);
+  }, [isIconPickerOpen]);
 
   // Students list for manual award
   const [students, setStudents] = React.useState<AdminUserItem[]>([]);
@@ -981,15 +1028,10 @@ export default function AdminAchievementsPage() {
               {tierAchievements.map((tier, idx) => (
                 <Card
                   key={tier.id}
-                  className={cn(
-                    'p-5 border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-2xl shadow-xs hover:border-[#00B8DD]/50 transition-all flex flex-col justify-between gap-4',
-                    idx === tierAchievements.length - 1 &&
-                      tierAchievements.length === 5 &&
-                      'md:col-span-2 lg:col-span-2'
-                  )}
+                  className="p-5 border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-2xl shadow-xs hover:border-[#00B8DD]/50 transition-all flex flex-col justify-between gap-4"
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-start gap-3 min-w-0 flex-1">
                       <div className="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shrink-0">
                         <AchievementBadgeIcon
                           code={tier.code}
@@ -997,21 +1039,21 @@ export default function AdminAchievementsPage() {
                           size={30}
                         />
                       </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-[11px] font-bold uppercase tracking-wider text-[#009BBD] dark:text-[#5CE1FF]">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-[#009BBD] dark:text-[#5CE1FF] whitespace-nowrap">
                             Cấp {tier.order || idx + 1}
                           </span>
                           <span className="text-[11px] text-slate-400">•</span>
-                          <span className="text-[11px] text-slate-500 tabular-nums">
+                          <span className="text-[11px] text-slate-500 tabular-nums whitespace-nowrap">
                             {tier.unlocksCount} học sinh đã đạt
                           </span>
                         </div>
-                        <h3 className="font-bold text-base text-slate-900 dark:text-white">
+                        <h3 className="font-bold text-base text-slate-900 dark:text-white leading-snug mt-0.5">
                           {tier.title}
                         </h3>
                         {tier.badgeTitle && (
-                          <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                          <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5 leading-snug">
                             Danh xưng: {tier.badgeTitle}
                           </p>
                         )}
@@ -1021,7 +1063,7 @@ export default function AdminAchievementsPage() {
                     {(() => {
                       const { lightning, gem } = getAchievementRewards(tier);
                       return (
-                        <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
+                        <div className="flex flex-col items-end gap-1.5 shrink-0">
                           {lightning > 0 && (
                             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 whitespace-nowrap">
                               <TiaSangIcon className="w-3.5 h-3.5" flat />
@@ -1047,14 +1089,7 @@ export default function AdminAchievementsPage() {
                       Điều kiện mở khóa (hoàn thành đủ 3/3):
                     </p>
                     {tier.tasks && tier.tasks.length > 0 ? (
-                      <div
-                        className={cn(
-                          'gap-2 text-xs text-slate-700 dark:text-slate-300',
-                          idx === tierAchievements.length - 1 && tierAchievements.length === 5
-                            ? 'grid grid-cols-1 sm:grid-cols-3'
-                            : 'space-y-1.5'
-                        )}
-                      >
+                      <div className="space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
                         {tier.tasks.map((task) => (
                           <div
                             key={task.id}
@@ -1358,18 +1393,88 @@ export default function AdminAchievementsPage() {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="space-y-1">
+              <div ref={iconPickerRef} className="space-y-1 relative">
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                   Icon (Emoji / Ký hiệu):
                 </label>
-                <Input
-                  value={editingItem.icon || ''}
-                  onChange={(e) =>
-                    setEditingItem((prev) => (prev ? { ...prev, icon: e.target.value } : prev))
-                  }
-                  placeholder="VD: 🥉, 🥈, 🥇, 💎, 👑"
-                  className="h-9 text-center text-lg"
-                />
+                <button
+                  type="button"
+                  onClick={() => setIsIconPickerOpen((prev) => !prev)}
+                  title="Bấm để chọn icon thành tựu"
+                  aria-label="Chọn icon thành tựu"
+                  aria-expanded={isIconPickerOpen}
+                  className={cn(
+                    'w-full h-9 px-3 rounded-lg border inline-flex items-center justify-between gap-2 transition-all cursor-pointer',
+                    isIconPickerOpen
+                      ? 'bg-sky-50/70 dark:bg-[#00B8DD]/15 border-[#00B8DD] ring-2 ring-[#00B8DD]/25 text-slate-900 dark:text-slate-100'
+                      : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 hover:border-[#00B8DD] hover:bg-sky-50/40 dark:hover:bg-slate-700'
+                  )}
+                >
+                  <span className="flex-1 text-center text-lg leading-none select-none">
+                    {editingItem.icon || '🏆'}
+                  </span>
+                  <ChevronDown
+                    className={cn(
+                      'w-4 h-4 text-slate-500 shrink-0 transition-transform duration-150',
+                      isIconPickerOpen && 'rotate-180 text-[#00B8DD]'
+                    )}
+                  />
+                </button>
+
+                {isIconPickerOpen && (
+                  <div className="absolute left-0 top-full mt-1.5 z-50 w-[300px] sm:w-[340px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-2.5 shadow-xl ring-1 ring-slate-900/5 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                        Chọn icon ({ACHIEVEMENT_ICON_PRESETS.length} mẫu)
+                      </span>
+                      <span className="text-[10.5px] text-slate-400">
+                        Bấm vào để chọn
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-6 gap-1.5 max-h-[152px] overflow-y-scroll overscroll-contain p-1 pr-1.5 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-slate-100 dark:[&::-webkit-scrollbar-track]:bg-slate-800 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-300 dark:[&::-webkit-scrollbar-thumb]:bg-slate-600 hover:[&::-webkit-scrollbar-thumb]:bg-[#00B8DD]">
+                      {ACHIEVEMENT_ICON_PRESETS.map((preset) => {
+                        const isSelected = (editingItem.icon || '').trim() === preset.icon;
+                        return (
+                          <button
+                            key={preset.icon}
+                            type="button"
+                            title={preset.label}
+                            aria-label={preset.label}
+                            onClick={() => {
+                              setEditingItem((prev) =>
+                                prev ? { ...prev, icon: preset.icon } : prev
+                              );
+                              setIsIconPickerOpen(false);
+                            }}
+                            className={cn(
+                              'h-9 rounded-lg border text-lg flex items-center justify-center transition-all cursor-pointer select-none',
+                              isSelected
+                                ? 'bg-[#00B8DD]/15 border-[#00B8DD] ring-1 ring-[#00B8DD] scale-105 shadow-2xs'
+                                : 'bg-slate-50/70 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 hover:border-[#00B8DD] hover:bg-sky-50 dark:hover:bg-slate-700'
+                            )}
+                          >
+                            {preset.icon}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center gap-2">
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400 shrink-0">
+                        Hoặc nhập:
+                      </span>
+                      <Input
+                        value={editingItem.icon || ''}
+                        onChange={(e) =>
+                          setEditingItem((prev) =>
+                            prev ? { ...prev, icon: e.target.value } : prev
+                          )
+                        }
+                        placeholder="Dán emoji khác..."
+                        className="h-7 text-center text-sm flex-1"
+                      />
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="space-y-1">

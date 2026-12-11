@@ -19,7 +19,10 @@ export function AppHeader({ onOpenMobileSidebar }: { onOpenMobileSidebar: () => 
   const router = useRouter();
   const pathname = usePathname();
   const { user, isAuthenticated, logout, fetchMe, currentRole } = useAuthStore();
-  const { frameTier } = useActiveAvatarFrame();
+  const activePackage =
+    (user as unknown as { student_profile?: { active_package?: string } })?.student_profile
+      ?.active_package || 'FREE';
+  const { frameTier } = useActiveAvatarFrame(activePackage);
   const [isMounted, setIsMounted] = React.useState(false);
 
   React.useEffect(() => {

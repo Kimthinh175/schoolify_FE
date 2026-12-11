@@ -33,6 +33,7 @@ import {
   Newspaper,
   Trophy,
   Receipt,
+  ScrollText,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/auth.store';
@@ -117,6 +118,12 @@ const NAV_ITEMS: NavItem[] = [
     label: 'Người Dùng',
     href: '/admin/users',
     icon: <Users className="w-5 h-5" />,
+    roles: ['SUPER_ADMIN'],
+  },
+  {
+    label: 'Nhật Ký Admin',
+    href: '/admin/logs',
+    icon: <ScrollText className="w-5 h-5" />,
     roles: ['SUPER_ADMIN'],
   },
 

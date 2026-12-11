@@ -146,156 +146,11 @@ export const MOCK_LEVELS = [
   { slug: 'advanced', name: '3. Nâng Cao', isFree: false },
   { slug: 'medium', name: '2. Trung Bình', isFree: true },
   { slug: 'basic', name: '1. Cơ Bản', isFree: true },
-  ...Array.from({ length: 12 }, (_, idx) => {
-    const gradeNum = 12 - idx;
-    return { slug: `lop-${gradeNum}`, name: `Lớp ${gradeNum}`, isFree: true };
-  }),
-];
-
-export const MOCK_TIN_ROADMAP_LESSONS: LessonRoadmapItem[] = [
-  {
-    id: 'tin-lesson-01',
-    number: 'Bài 01',
-    title: 'Biến, Kiểu Dữ Liệu & Nhập Xuất Chuẩn Python',
-    description: 'Nắm vững các kiểu dữ liệu int, float, str, toán tử số học, điều kiện if/else và ép kiểu.',
-    progressPercent: 100,
-    rewardDiamonds: 50,
-    status: 'COMPLETED',
-    badges: {
-      theory: { completed: true, label: 'Đã học' },
-      quiz: { completed: true, score: '3/3', total: 3 },
-      exam: { completed: true, score: '10/10' },
-    },
-  },
-  {
-    id: 'tin-lesson-02',
-    number: 'Bài 02',
-    title: 'Vòng Lặp For/While & Xử Lý Mảng 1 Chiều',
-    description: 'Kỹ thuật duyệt danh sách, tìm giá trị lớn nhất/nhỏ nhất, sắp xếp nổi bọt và cộng dồn mảng.',
-    progressPercent: 70,
-    rewardDiamonds: 50,
-    status: 'IN_PROGRESS',
-    badges: {
-      theory: { completed: true, label: 'Đã học' },
-      quiz: { completed: true, score: '4/5', total: 5 },
-      exam: { completed: false, locked: false },
-    },
-  },
-  {
-    id: 'tin-lesson-03',
-    number: 'Bài 03',
-    title: 'Hàm, Đệ Quy & Thuật Toán Tìm Kiếm Nhị Phân',
-    description: 'Tổ chức chương trình dạng module hàm, bài toán đệ quy kinh điển và tìm kiếm nhị phân O(log N).',
-    progressPercent: 20,
-    rewardDiamonds: 50,
-    status: 'IN_PROGRESS',
-    badges: {
-      theory: { completed: true, label: 'Đã học' },
-      quiz: { completed: false, score: '0/5', total: 5 },
-      exam: { completed: false, locked: false },
-    },
-  },
-  {
-    id: 'tin-lesson-04',
-    number: 'Bài 04',
-    title: 'Quy Hoạch Động & Bài Toán Cái Túi (0/1 Knapsack)',
-    description: 'Công thức truy hồi, bảng phương án và truy vết nghiệm tối ưu trong các bài toán quy hoạch động.',
-    progressPercent: 0,
-    rewardDiamonds: 50,
-    status: 'LOCKED',
-    badges: {
-      theory: { completed: false, label: 'Chưa học' },
-      quiz: { completed: false, score: '0/5', total: 5 },
-      exam: { completed: false, locked: true },
-    },
-  },
-  {
-    id: 'tin-lesson-05',
-    number: 'Bài 05',
-    title: 'Luyện Đề Lập Trình Thi Học Sinh Giỏi (C++ / Python)',
-    description: '3 bài toán lập trình chuẩn Olympic chấm testcase tự động với giới hạn thời gian 1.0 giây.',
-    progressPercent: 0,
-    rewardDiamonds: 100,
-    status: 'LOCKED',
-    badges: {
-      theory: { completed: false, label: 'Chưa học' },
-      quiz: { completed: false, score: '0/10', total: 10 },
-      exam: { completed: false, locked: true },
-    },
-  },
-];
-
-export const MOCK_ROADMAP_LESSONS: LessonRoadmapItem[] = [
-  {
-    id: 'lesson-01',
-    number: 'Bài 01',
-    title: 'Giá Trị Lượng Giác & Công Thức Cốt Lõi',
-    description: 'Nắm vững các công thức nghiệm cơ bản sin, cos, tan, cot và điều kiện xác định.',
-    progressPercent: 100,
-    rewardDiamonds: 50,
-    status: 'COMPLETED',
-    badges: {
-      theory: { completed: true, label: 'Đã học' },
-      quiz: { completed: true, score: '3/3', total: 3 },
-      exam: { completed: true, score: '9/10' },
-    },
-  },
-  {
-    id: 'lesson-02',
-    number: 'Bài 02',
-    title: 'Phương Trình Lượng Giác Bậc Hai & Biến Đổi',
-    description: 'Phương pháp đặt ẩn phụ t = cos(x) hoặc t = sin(x) và điều kiện chọn nghiệm.',
-    progressPercent: 75,
-    rewardDiamonds: 50,
-    status: 'IN_PROGRESS',
-    badges: {
-      theory: { completed: true, label: 'Đã học' },
-      quiz: { completed: true, score: '4/5', total: 5 },
-      exam: { completed: false, locked: false },
-    },
-  },
-  {
-    id: 'lesson-03',
-    number: 'Bài 03',
-    title: 'Phương Trình Dạng a.sin(x) + b.cos(x) = c',
-    description: 'Điều kiện a² + b² ≥ c² và phương pháp chia cả 2 vế cho √(a² + b²).',
-    progressPercent: 25,
-    rewardDiamonds: 50,
-    status: 'IN_PROGRESS',
-    badges: {
-      theory: { completed: true, label: 'Đã học' },
-      quiz: { completed: false, score: '0/5', total: 5 },
-      exam: { completed: false, locked: false },
-    },
-  },
-  {
-    id: 'lesson-04',
-    number: 'Bài 04',
-    title: 'Hàm Số Lượng Giác & Tập Xác Định - Chu Kỳ',
-    description: 'Khảo sát tính tuần hoàn, chu kỳ T = 2π/ω và đồ thị hàm số sin, cos, tan.',
-    progressPercent: 0,
-    rewardDiamonds: 50,
-    status: 'LOCKED',
-    badges: {
-      theory: { completed: false, label: 'Chưa học' },
-      quiz: { completed: false, score: '0/5', total: 5 },
-      exam: { completed: false, locked: true },
-    },
-  },
-  {
-    id: 'lesson-05',
-    number: 'Bài 05',
-    title: 'Ôn Tập Chương Lượng Giác & Đề Thi Mẫu',
-    description: 'Tổng hợp câu hỏi trắc nghiệm phân hóa cao chuẩn cấu trúc đề thi THPT.',
-    progressPercent: 0,
-    rewardDiamonds: 100,
-    status: 'LOCKED',
-    badges: {
-      theory: { completed: false, label: 'Chưa học' },
-      quiz: { completed: false, score: '0/10', total: 10 },
-      exam: { completed: false, locked: true },
-    },
-  },
+  ...[12, 11, 10].map((gradeNum) => ({
+    slug: `lop-${gradeNum}`,
+    name: `Lớp ${gradeNum}`,
+    isFree: true,
+  })),
 ];
 
 interface PracticeRoadmapListProps {
@@ -445,7 +300,8 @@ export function PracticeRoadmapList({
       return;
     }
 
-    const apiSubject = selectedSubject === 'ALL' ? 'toan-hoc' : selectedSubject;
+    const apiSubject = selectedSubject === 'ALL' ? 'ALL' : selectedSubject;
+    const diagSubject = selectedSubject === 'ALL' ? 'toan-hoc' : selectedSubject;
     setAdaptiveLoading(true);
     setAdaptiveError(null);
     try {
@@ -460,7 +316,7 @@ export function PracticeRoadmapList({
           grade: activeGrade,
           userId: user?.id,
         }),
-        chapterRoadmapService.getDiagnosticStatus(apiSubject, activeGrade),
+        chapterRoadmapService.getDiagnosticStatus(diagSubject, activeGrade),
       ]);
 
       if (roadmapRes.status === 'fulfilled') {
@@ -562,18 +418,6 @@ export function PracticeRoadmapList({
     }
     setSelectedDifficulty(slug);
   };
-
-  const currentLessons =
-    selectedSubject === 'tin-hoc' ? MOCK_TIN_ROADMAP_LESSONS : MOCK_ROADMAP_LESSONS;
-  const totalLessons = currentLessons.length;
-  const completedLessonsCount = currentLessons.filter(
-    (l) => l.status === 'COMPLETED'
-  ).length;
-  const overallProgress = Math.round(
-    (currentLessons.reduce((acc, curr) => acc + curr.progressPercent, 0) /
-      (totalLessons * 100)) *
-      100
-  );
 
   const summary = adaptiveData?.knowledgeSummary;
   const bloomStats = adaptiveData?.bloomStats;
@@ -839,7 +683,7 @@ export function PracticeRoadmapList({
               {roadmapSearch.trim() ? ` • Từ khóa "${roadmapSearch.trim()}"` : ''}
             </span>
             <div className="flex items-center gap-3">
-              <span>{MOCK_SUBJECTS.length} môn học • Khối 12 → 1</span>
+              <span>2 môn hoạt động (Toán, Tin) • Khối 12 → 10</span>
               {isLoggedIn && (
                 <button
                   type="button"
@@ -945,7 +789,9 @@ export function PracticeRoadmapList({
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    {summary.totalExamsSubmitted} đề • TB {summary.avgSecondsPerQuestion || 30}s/câu
+                    {summary.totalQuestionsAttempted > 0
+                      ? `${summary.totalExamsSubmitted} đề • TB ${summary.avgSecondsPerQuestion}s/câu`
+                      : 'Chưa có bài làm nào'}
                   </p>
                 </Card>
 
@@ -1075,7 +921,7 @@ export function PracticeRoadmapList({
                       size="sm"
                       onClick={() =>
                         void handleStartPracticeExam(
-                          `/student/practice/exam-room?subject=${selectedSubject === 'ALL' ? 'toan-hoc' : selectedSubject}&level=basic&grade=${activeGrade}&format=quiz&duration=15&quizCount=15&count=15&practiceMode=DIAGNOSTIC`,
+                          `/student/practice/exam-room?subject=${selectedSubject === 'ALL' ? 'toan-hoc' : selectedSubject}&level=basic&grade=${activeGrade}&format=quiz&duration=25&quizCount=20&count=20&practiceMode=DIAGNOSTIC`,
                           `Đánh giá năng lực ${subjectInfo.name} Lớp ${activeGrade}`
                         )
                       }
@@ -1106,11 +952,15 @@ export function PracticeRoadmapList({
                         <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 font-medium">
                           <span>Tinh thần học tập</span>
                           <span className="tabular-nums font-bold text-[#007D99] dark:text-[#00B8DD]">
-                            {adaptiveData.behaviorSummary?.avgLearningSpiritScore ?? 80}/100
+                            {(adaptiveData.behaviorSummary?.totalSessions ?? 0) > 0
+                              ? `${adaptiveData.behaviorSummary?.avgLearningSpiritScore ?? 0}/100`
+                              : '—/100'}
                           </span>
                         </div>
                         <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">
-                          {adaptiveData.behaviorSummary?.latestLearningSpiritLabel || 'Ổn định & Chủ động'}
+                          {(adaptiveData.behaviorSummary?.totalSessions ?? 0) > 0
+                            ? adaptiveData.behaviorSummary?.latestLearningSpiritLabel || 'Đang cập nhật'
+                            : 'Chưa có dữ liệu luyện tập'}
                         </p>
                       </div>
 
@@ -1118,11 +968,15 @@ export function PracticeRoadmapList({
                         <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 font-medium">
                           <span>Tư duy &amp; Nhạy bén</span>
                           <span className="tabular-nums font-bold text-[#007D99] dark:text-[#00B8DD]">
-                            {adaptiveData.behaviorSummary?.avgIntelligenceScore ?? 75}/100
+                            {(adaptiveData.behaviorSummary?.totalSessions ?? 0) > 0
+                              ? `${adaptiveData.behaviorSummary?.avgIntelligenceScore ?? 0}/100`
+                              : '—/100'}
                           </span>
                         </div>
                         <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">
-                          {adaptiveData.behaviorSummary?.latestIntelligenceLabel || 'Phân tích logic tốt'}
+                          {(adaptiveData.behaviorSummary?.totalSessions ?? 0) > 0
+                            ? adaptiveData.behaviorSummary?.latestIntelligenceLabel || 'Đang cập nhật'
+                            : 'Cần ít nhất 1 lượt luyện nhanh'}
                         </p>
                       </div>
                     </div>
@@ -1237,158 +1091,202 @@ export function PracticeRoadmapList({
               </div>
 
               {/* KHỐI 3: LỘ TRÌNH 3 CHẶNG GỌN GÀNG */}
-              <div className="space-y-4">
-                {adaptiveData.phases.map((phaseGroup) => {
-                  const q = roadmapSearch.trim().toLowerCase();
-                  const targetRecLevel =
-                    selectedDifficulty === 'basic'
-                      ? 'BASIC'
-                      : selectedDifficulty === 'medium'
-                      ? 'MEDIUM'
-                      : selectedDifficulty === 'ALL'
-                      ? null
-                      : 'ADVANCED';
-                  const visibleSteps = phaseGroup.steps.filter((s) => {
-                    const matchQuery =
-                      !q ||
-                      s.title.toLowerCase().includes(q) ||
-                      s.topicTag.toLowerCase().includes(q) ||
-                      s.chapterName.toLowerCase().includes(q) ||
-                      (s.topTrapTag || '').toLowerCase().includes(q);
-                    const matchLevel = !targetRecLevel || s.recommendedLevel === targetRecLevel;
-                    return matchQuery && matchLevel;
-                  });
-                  if ((q || targetRecLevel) && visibleSteps.length === 0) return null;
-                  const isPhase1 = phaseGroup.phase === 1;
-                  return (
-                    <section
-                      key={phaseGroup.phase}
-                      className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3.5"
-                    >
-                      <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span
-                            className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${
-                              isPhase1
-                                ? 'bg-[#00B8DD]/10 text-[#007D99] dark:text-[#00B8DD]'
-                                : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
-                            }`}
-                          >
-                            {phaseGroup.badge}
-                          </span>
-                          <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
-                            {phaseGroup.title}
-                          </h3>
-                        </div>
-                        <span className="text-xs font-medium text-slate-400 shrink-0">
-                          {visibleSteps.length} chuyên đề
-                        </span>
-                      </div>
-
-                      <div className="space-y-3">
-                        {visibleSteps.map((step) => {
-                          const isRecommended = step.status === 'RECOMMENDED';
-                          const isCompleted = step.status === 'COMPLETED';
-                          const isLocked = step.status === 'LOCKED';
-
-                          return (
-                            <div
-                              key={step.id}
-                              className={`p-4 rounded-xl border transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 ${
-                                isRecommended
-                                  ? 'border-[#00B8DD]/60 bg-[#00B8DD]/[0.03] dark:bg-[#00B8DD]/[0.06]'
-                                  : 'border-slate-200/80 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-950/40'
-                              }`}
-                            >
-                              <div className="space-y-1.5 flex-1 min-w-0">
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                                    Bước {step.stepOrder}
-                                  </span>
-                                  <span className="text-xs text-slate-500 dark:text-slate-400">
-                                    {step.chapterName}
-                                  </span>
-                                  {isRecommended && (
-                                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#00B8DD] text-white">
-                                      Ưu tiên
-                                    </span>
-                                  )}
-                                  {isCompleted && (
-                                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#00B8DD]/15 text-[#007D99] dark:text-[#00B8DD]">
-                                      Đã vững
-                                    </span>
-                                  )}
-                                  <span className="text-xs text-slate-400">
-                                    • {step.questionCount} câu ({step.durationMinutes}p)
-                                  </span>
-                                </div>
-
-                                <h4 className="text-sm font-bold text-slate-900 dark:text-white break-words">
-                                  {step.title}
-                                </h4>
-
-                                <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2">
-                                  {step.diagnosticReason}
-                                </p>
-
-                                {step.topTrapTag && (
-                                  <p className="text-[11px] text-slate-600 dark:text-slate-300 bg-slate-100/90 dark:bg-slate-800/80 rounded-lg px-2.5 py-1 w-fit max-w-full truncate">
-                                    <span className="font-semibold text-[#007D99] dark:text-[#00B8DD]">Lưu ý:</span>{' '}
-                                    {step.topTrapTag}
-                                  </p>
-                                )}
-
-                                {/* Thanh thành thạo hiện tại -> mục tiêu */}
-                                <div className="max-w-md pt-1 space-y-1">
-                                  <div className="flex items-center justify-between text-[11px] text-slate-500">
-                                    <span>
-                                      Đúng {step.correctCount}/{step.attemptedCount} câu
-                                    </span>
-                                    <span className="font-semibold text-slate-700 dark:text-slate-200 tabular-nums">
-                                      {step.currentMastery}% / {step.targetMastery}%
-                                    </span>
-                                  </div>
-                                  <Progress
-                                    value={Math.max(4, step.currentMastery)}
-                                    className="h-1.5 bg-slate-200 dark:bg-slate-800"
-                                  />
-                                </div>
-                              </div>
-
-                              <div className="flex items-center shrink-0">
-                                <Button
-                                  type="button"
-                                  onClick={() =>
-                                    void handleStartPracticeExam(
-                                      step.practiceUrl ||
-                                        `/student/practice/exam-room?subject=${step.subject || (selectedSubject === 'ALL' ? 'toan-hoc' : selectedSubject)}&level=${String(step.recommendedLevel || 'BASIC').toLowerCase()}&grade=${step.grade || activeGrade}&chapter=${step.chapterId || 1}&format=quiz&duration=${step.durationMinutes || 15}&quizCount=${step.questionCount || 10}&count=${step.questionCount || 10}&practiceMode=TOPIC`,
-                                      step.title
-                                    )
-                                  }
-                                  className="bg-[#00B8DD] hover:bg-[#009bbd] active:scale-[0.98] text-white font-semibold rounded-xl h-9 px-4 text-xs shadow-xs shadow-[#00B8DD]/25 hover:shadow-md hover:shadow-[#00B8DD]/30 transition-all duration-150 cursor-pointer group"
-                                  rightIcon={
-                                    isLocked ? (
-                                      <Lock className="w-3.5 h-3.5" />
-                                    ) : (
-                                      <ArrowRight className="w-3.5 h-3.5 transition-transform duration-150 group-hover:translate-x-0.5" />
-                                    )
-                                  }
-                                >
-                                  {step.attemptedCount === 0
-                                    ? 'Khảo sát'
-                                    : isCompleted
-                                    ? 'Nâng cao'
-                                    : 'Luyện ngay'}
-                                </Button>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </section>
+              {(() => {
+                const q = roadmapSearch.trim().toLowerCase();
+                const targetRecLevel =
+                  selectedDifficulty === 'basic'
+                    ? 'BASIC'
+                    : selectedDifficulty === 'medium'
+                    ? 'MEDIUM'
+                    : selectedDifficulty === 'ALL'
+                    ? null
+                    : 'ADVANCED';
+                const filteredPhases = adaptiveData.phases
+                  .map((phaseGroup) => ({
+                    phaseGroup,
+                    visibleSteps: phaseGroup.steps.filter((s) => {
+                      const matchQuery =
+                        !q ||
+                        s.title.toLowerCase().includes(q) ||
+                        s.topicTag.toLowerCase().includes(q) ||
+                        s.chapterName.toLowerCase().includes(q) ||
+                        (s.topTrapTag || '').toLowerCase().includes(q);
+                      const matchLevel =
+                        !targetRecLevel || s.recommendedLevel === targetRecLevel;
+                      return matchQuery && matchLevel;
+                    }),
+                  }))
+                  .filter(({ visibleSteps }) =>
+                    q || targetRecLevel ? visibleSteps.length > 0 : true
                   );
-                })}
-              </div>
+
+                if ((q || targetRecLevel) && filteredPhases.length === 0) {
+                  return (
+                    <Card className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center space-y-2.5">
+                      <p className="text-sm font-bold text-slate-800 dark:text-slate-100">
+                        Không tìm thấy bước lộ trình nào khớp với bộ lọc hiện tại
+                      </p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        {q ? `Từ khóa "${roadmapSearch.trim()}"` : 'Mức độ đang chọn'} hiện chưa có chuyên đề phù hợp ở Khối {activeGrade}.
+                      </p>
+                      <div className="pt-1">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setRoadmapSearch('');
+                            setSelectedDifficulty('ALL');
+                          }}
+                          className="rounded-xl text-xs font-semibold cursor-pointer"
+                        >
+                          Xóa bộ lọc
+                        </Button>
+                      </div>
+                    </Card>
+                  );
+                }
+
+                return (
+                  <div className="space-y-4">
+                    {filteredPhases.map(({ phaseGroup, visibleSteps }) => {
+                      const isPhase1 = phaseGroup.phase === 1;
+                      return (
+                        <section
+                          key={phaseGroup.phase}
+                          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3.5"
+                        >
+                          <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span
+                                className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${
+                                  isPhase1
+                                    ? 'bg-[#00B8DD]/10 text-[#007D99] dark:text-[#00B8DD]'
+                                    : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                                }`}
+                              >
+                                {phaseGroup.badge}
+                              </span>
+                              <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+                                {phaseGroup.title}
+                              </h3>
+                            </div>
+                            <span className="text-xs font-medium text-slate-400 shrink-0">
+                              {visibleSteps.length} chuyên đề
+                            </span>
+                          </div>
+
+                          <div className="space-y-3">
+                            {visibleSteps.map((step) => {
+                              const isRecommended = step.status === 'RECOMMENDED';
+                              const isCompleted = step.status === 'COMPLETED';
+                              const isLocked = step.status === 'LOCKED';
+
+                              return (
+                                <div
+                                  key={step.id}
+                                  className={`p-4 rounded-xl border transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 ${
+                                    isRecommended
+                                      ? 'border-[#00B8DD]/60 bg-[#00B8DD]/[0.03] dark:bg-[#00B8DD]/[0.06]'
+                                      : 'border-slate-200/80 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-950/40'
+                                  }`}
+                                >
+                                  <div className="space-y-1.5 flex-1 min-w-0">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                                        Bước {step.stepOrder}
+                                      </span>
+                                      {selectedSubject === 'ALL' && step.subject && (
+                                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-cyan-50 dark:bg-cyan-950/50 text-[#007D99] dark:text-[#00B8DD]">
+                                          {step.subject === 'tin-hoc' ? 'Tin Học' : 'Toán Học'}
+                                        </span>
+                                      )}
+                                      <span className="text-xs text-slate-500 dark:text-slate-400">
+                                        {step.chapterName}
+                                      </span>
+                                      {isRecommended && (
+                                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#00B8DD] text-white">
+                                          Ưu tiên
+                                        </span>
+                                      )}
+                                      {isCompleted && (
+                                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#00B8DD]/15 text-[#007D99] dark:text-[#00B8DD]">
+                                          Đã vững
+                                        </span>
+                                      )}
+                                      <span className="text-xs text-slate-400">
+                                        • {step.questionCount} câu ({step.durationMinutes}p)
+                                      </span>
+                                    </div>
+
+                                    <h4 className="text-sm font-bold text-slate-900 dark:text-white break-words">
+                                      {step.title}
+                                    </h4>
+
+                                    <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2">
+                                      {step.diagnosticReason}
+                                    </p>
+
+                                    {step.topTrapTag && (
+                                      <p className="text-[11px] text-slate-600 dark:text-slate-300 bg-slate-100/90 dark:bg-slate-800/80 rounded-lg px-2.5 py-1 w-fit max-w-full truncate">
+                                        <span className="font-semibold text-[#007D99] dark:text-[#00B8DD]">Lưu ý:</span>{' '}
+                                        {step.topTrapTag}
+                                      </p>
+                                    )}
+
+                                    {/* Thanh thành thạo hiện tại -> mục tiêu */}
+                                    <div className="max-w-md pt-1 space-y-1">
+                                      <div className="flex items-center justify-between text-[11px] text-slate-500">
+                                        <span>
+                                          Đúng {step.correctCount}/{step.attemptedCount} câu
+                                        </span>
+                                        <span className="font-semibold text-slate-700 dark:text-slate-200 tabular-nums">
+                                          {step.currentMastery}% / {step.targetMastery}%
+                                        </span>
+                                      </div>
+                                      <Progress
+                                        value={Math.max(4, step.currentMastery)}
+                                        className="h-1.5 bg-slate-200 dark:bg-slate-800"
+                                      />
+                                    </div>
+                                  </div>
+
+                                  <div className="flex items-center shrink-0">
+                                    <Button
+                                      type="button"
+                                      onClick={() =>
+                                        void handleStartPracticeExam(
+                                          step.practiceUrl ||
+                                            `/student/practice/exam-room?subject=${step.subject || (selectedSubject === 'ALL' ? 'toan-hoc' : selectedSubject)}&level=${String(step.recommendedLevel || 'BASIC').toLowerCase()}&grade=${step.grade || activeGrade}&chapter=${step.chapterId || 1}&format=quiz&duration=${step.durationMinutes || 15}&quizCount=${step.questionCount || 10}&count=${step.questionCount || 10}&practiceMode=TOPIC`,
+                                          step.title
+                                        )
+                                      }
+                                      className="bg-[#00B8DD] hover:bg-[#009bbd] active:scale-[0.98] text-white font-semibold rounded-xl h-9 px-4 text-xs shadow-xs shadow-[#00B8DD]/25 hover:shadow-md hover:shadow-[#00B8DD]/30 transition-all duration-150 cursor-pointer group"
+                                      rightIcon={
+                                        isLocked ? (
+                                          <Lock className="w-3.5 h-3.5" />
+                                        ) : (
+                                          <ArrowRight className="w-3.5 h-3.5 transition-transform duration-150 group-hover:translate-x-0.5" />
+                                        )
+                                      }
+                                    >
+                                      {step.attemptedCount === 0
+                                        ? 'Khảo sát'
+                                        : isCompleted
+                                        ? 'Nâng cao'
+                                        : 'Luyện ngay'}
+                                    </Button>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </section>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
 
               {/* KHỐI 4: MA TRẬN CHUYÊN ĐỀ (TỐI GIẢN & TẬP TRUNG) */}
               {knowledgeProfile && knowledgeProfile.topics.length > 0 && (
@@ -1427,82 +1325,120 @@ export function PracticeRoadmapList({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    {(topicFilter === 'ALL'
-                      ? knowledgeProfile.topics
-                      : knowledgeProfile.topics.filter((t) => t.masteryStatus === topicFilter)
-                    )
-                      .filter((t) => {
-                        const q = roadmapSearch.trim().toLowerCase();
-                        if (!q) return true;
-                        return (
-                          t.topicTag.toLowerCase().includes(q) ||
-                          t.chapterName.toLowerCase().includes(q) ||
-                          t.topTraps.some((tr) => tr.trapTag.toLowerCase().includes(q))
-                        );
-                      })
-                      .map((topic: TopicMasteryItem) => {
-                        const statusMeta =
-                          topic.masteryStatus === 'WEAK'
-                            ? { label: 'Lỗ hổng', dotClass: 'bg-rose-500' }
-                            : topic.masteryStatus === 'REVIEW'
-                            ? { label: 'Cần ôn', dotClass: 'bg-amber-500' }
-                            : topic.masteryStatus === 'MASTERED'
-                            ? { label: 'Đã vững', dotClass: 'bg-[#00B8DD]' }
-                            : { label: 'Chưa làm', dotClass: 'bg-slate-400' };
+                  {(() => {
+                    const filteredTopics = (
+                      topicFilter === 'ALL'
+                        ? knowledgeProfile.topics
+                        : knowledgeProfile.topics.filter((t) => t.masteryStatus === topicFilter)
+                    ).filter((t) => {
+                      const q = roadmapSearch.trim().toLowerCase();
+                      if (!q) return true;
+                      return (
+                        t.topicTag.toLowerCase().includes(q) ||
+                        t.chapterName.toLowerCase().includes(q) ||
+                        t.topTraps.some((tr) => tr.trapTag.toLowerCase().includes(q))
+                      );
+                    });
 
-                        return (
-                          <div
-                            key={topic.id}
-                            className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 space-y-2"
-                          >
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="min-w-0">
-                                <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                                  {topic.chapterName}
-                                </p>
-                                <h4 className="text-sm font-bold text-slate-900 dark:text-white truncate">
-                                  {topic.topicTag}
-                                </h4>
+                    if (filteredTopics.length === 0) {
+                      return (
+                        <div className="py-8 px-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 text-center space-y-1.5">
+                          <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                            Chưa có chuyên đề nào trong nhóm này
+                          </p>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                            Hãy chọn tab &ldquo;Tất cả&rdquo; hoặc làm thêm bài luyện tập để hệ thống cập nhật ma trận kiến thức.
+                          </p>
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        {filteredTopics.map((topic: TopicMasteryItem) => {
+                          const statusMeta =
+                            topic.masteryStatus === 'WEAK'
+                              ? { label: 'Lỗ hổng', dotClass: 'bg-rose-500' }
+                              : topic.masteryStatus === 'REVIEW'
+                              ? { label: 'Cần ôn', dotClass: 'bg-amber-500' }
+                              : topic.masteryStatus === 'MASTERED'
+                              ? { label: 'Đã vững', dotClass: 'bg-[#00B8DD]' }
+                              : { label: 'Chưa làm', dotClass: 'bg-slate-400' };
+
+                          const topicSubject =
+                            topic.subject ||
+                            (selectedSubject === 'ALL' ? 'toan-hoc' : selectedSubject);
+                          const topicPracticeUrl = `/student/practice/exam-room?subject=${topicSubject}&level=${topic.masteryStatus === 'MASTERED' ? 'advanced' : topic.masteryStatus === 'REVIEW' ? 'medium' : 'basic'}&grade=${topic.grade || activeGrade}&chapter=${topic.chapterId || 1}&format=quiz&duration=15&quizCount=10&count=10&practiceMode=TOPIC`;
+
+                          return (
+                            <div
+                              key={topic.id}
+                              className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 space-y-2"
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                  <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                                    {selectedSubject === 'ALL' && topic.subject
+                                      ? `${topic.subject === 'tin-hoc' ? 'Tin Học' : 'Toán Học'} • `
+                                      : ''}
+                                    {topic.chapterName}
+                                  </p>
+                                  <h4 className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                                    {topic.topicTag}
+                                  </h4>
+                                </div>
+                                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 shrink-0">
+                                  <span className={`w-1.5 h-1.5 rounded-full ${statusMeta.dotClass}`} />
+                                  {statusMeta.label}
+                                </span>
                               </div>
-                              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 shrink-0">
-                                <span className={`w-1.5 h-1.5 rounded-full ${statusMeta.dotClass}`} />
-                                {statusMeta.label}
-                              </span>
-                            </div>
 
-                            <div className="space-y-1">
-                              <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
-                                <span>
-                                  Đúng {topic.totalCorrect}/{topic.totalAttempted} ({topic.accuracyPercent}%)
-                                </span>
-                                <span className="font-bold text-[#007D99] dark:text-[#00B8DD] tabular-nums">
-                                  {topic.masteryScore}%
-                                </span>
+                              <div className="space-y-1">
+                                <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                                  <span>
+                                    Đúng {topic.totalCorrect}/{topic.totalAttempted} ({topic.accuracyPercent}%)
+                                  </span>
+                                  <span className="font-bold text-[#007D99] dark:text-[#00B8DD] tabular-nums">
+                                    {topic.masteryScore}%
+                                  </span>
+                                </div>
+                                <Progress
+                                  value={Math.max(3, topic.masteryScore)}
+                                  className="h-1.5 bg-slate-200 dark:bg-slate-800"
+                                />
                               </div>
-                              <Progress
-                                value={Math.max(3, topic.masteryScore)}
-                                className="h-1.5 bg-slate-200 dark:bg-slate-800"
-                              />
-                            </div>
 
-                            <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-                              <span className="inline-flex items-center gap-1 shrink-0">
-                                <Gauge className="w-3 h-3 text-[#00B8DD]" />
-                                {topic.avgSecondsPerQuestion > 0
-                                  ? `${topic.avgSecondsPerQuestion}s/câu`
-                                  : 'Chưa có'}
-                              </span>
-                              {topic.topTraps[0] && (
-                                <span className="text-slate-500 dark:text-slate-400 truncate">
-                                  Lỗi: {topic.topTraps[0].trapTag}
+                              <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400 pt-0.5">
+                                <span className="inline-flex items-center gap-1 shrink-0">
+                                  <Gauge className="w-3 h-3 text-[#00B8DD]" />
+                                  {topic.avgSecondsPerQuestion > 0
+                                    ? `${topic.avgSecondsPerQuestion}s/câu`
+                                    : 'Chưa có'}
                                 </span>
-                              )}
+                                {topic.topTraps[0] ? (
+                                  <span className="text-slate-500 dark:text-slate-400 truncate flex-1">
+                                    Lỗi: {topic.topTraps[0].trapTag}
+                                  </span>
+                                ) : (
+                                  <span className="flex-1" />
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void handleStartPracticeExam(topicPracticeUrl, topic.topicTag)
+                                  }
+                                  className="inline-flex items-center gap-1 font-semibold text-[#007D99] dark:text-[#00B8DD] hover:underline shrink-0 cursor-pointer"
+                                >
+                                  <span>Luyện ngay</span>
+                                  <ArrowRight className="w-3 h-3" />
+                                </button>
+                              </div>
                             </div>
-                          </div>
-                        );
-                      })}
-                  </div>
+                          );
+                        })}
+                      </div>
+                    );
+                  })()}
                 </section>
               )}
             </>
@@ -1516,6 +1452,7 @@ export function PracticeRoadmapList({
       {activeMode === 'CURRICULUM' && (
         <section className="w-full min-[900px]:h-[min(720px,calc(100dvh-10rem))] min-[900px]:min-h-[560px]">
           <ChapterConstellation
+            key={`${selectedSubject}-${activeGrade}`}
             variant="embedded"
             subjectSlug={selectedSubject === 'ALL' ? 'toan-hoc' : selectedSubject}
             subjectName={selectedSubject === 'ALL' ? 'Toán Học' : subjectInfo.name}
