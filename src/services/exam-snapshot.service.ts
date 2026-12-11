@@ -1,4 +1,6 @@
+import { toast } from 'sonner';
 import { ExamQuestion } from '@/services/mock/practice-flow-data';
+import { useNotificationsStore } from '@/store/notifications.store';
 
 export interface ExamSnapshot {
   id: string; // e.g. "SNAP-1791839281923"
@@ -25,6 +27,7 @@ export interface ExamSnapshot {
     questions: ExamQuestion[];
     studentAnswers: {
       multipleChoices: Record<string, string>;
+      multipleChoiceIds?: Record<string, string>;
       trueFalseAnswers: Record<string, Record<string, boolean>>;
       shortAnswers: Record<string, string>;
     };
@@ -40,6 +43,7 @@ export interface ExamSnapshot {
     questions: ExamQuestion[]; // Các câu hỏi biến thể đã sinh
     studentAnswers: {
       multipleChoices: Record<string, string>;
+      multipleChoiceIds?: Record<string, string>;
       trueFalseAnswers: Record<string, Record<string, boolean>>;
       shortAnswers: Record<string, string>;
     };
@@ -81,7 +85,7 @@ export function generateAttemptToken(): string {
   return `att_${randomHex}`;
 }
 
-function getAuthHeaders(): Record<string, string> {
+export function getAuthHeaders(): Record<string, string> {
   if (typeof window === 'undefined') return {};
   try {
     const raw = window.localStorage.getItem('schoolify-auth-storage');
@@ -186,6 +190,7 @@ export const examSnapshotService = {
           'Content-Type': 'application/json',
           ...headers,
         },
+        credentials: 'include',
         body: JSON.stringify({
           attemptToken: snapshot.attemptToken,
           examId: snapshot.examId,
@@ -198,6 +203,7 @@ export const examSnapshotService = {
           examTrack: snapshot.examTrack,
           timeSpentSeconds: snapshot.timeSpentSeconds,
           scoreOverride: snapshot.originalExam.finalScore,
+          questionIds: snapshot.originalExam.questions.map((q) => q.id).filter(Boolean),
           answers: snapshot.originalExam.studentAnswers,
           snapshotData: snapshot,
           userId: realUserId,
@@ -221,6 +227,30 @@ export const examSnapshotService = {
         const du = body?.diagnosticUpdate || body?.data?.diagnosticUpdate;
         if (du) {
           snapshot.diagnosticUpdate = du;
+        }
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(
+            new CustomEvent('tokens-updated', { detail: { refreshFromBackend: true } })
+          );
+          useNotificationsStore.getState().syncFromBackend().catch(() => {});
+          const unlocked = Array.isArray(body?.data?.unlockedAchievements)
+            ? (body.data.unlockedAchievements as Array<{
+                title?: string;
+                rewardLightning?: number;
+                rewardGem?: number;
+              }>)
+            : [];
+          for (const ach of unlocked) {
+            const parts: string[] = [];
+            if ((ach.rewardLightning || 0) > 0) parts.push(`+${ach.rewardLightning} Tia Sáng ✨`);
+            if ((ach.rewardGem || 0) > 0) parts.push(`+${ach.rewardGem} Ngọc 💎`);
+            toast.success(`🏆 Mở khóa thành tựu: ${ach.title || 'Thành tựu mới'}!`, {
+              description:
+                parts.length > 0
+                  ? `Bạn đã nhận thưởng ${parts.join(' & ')} và gắn huy hiệu lên Diễn đàn!`
+                  : 'Chúc mừng bạn đã hoàn thành đủ 3/3 điều kiện!',
+            });
+          }
         }
       }
     } catch (err) {
