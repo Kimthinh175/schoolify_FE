@@ -33,7 +33,7 @@ import { NotificationBellMenu } from '@/components/layout/NotificationBellMenu';
 import { ChatHeaderButton } from '@/components/layout/ChatHeaderButton';
 import { TiaSangIcon, NgocIcon } from '@/components/ui/point-icons';
 import { cn } from '@/lib/utils';
-import { useAuthStore } from '@/store/auth.store';
+import { useAuthStore, PROFILE_UPDATED_EVENT } from '@/store/auth.store';
 import { examPointsService } from '@/services/exam-points.service';
 import {
   achievementsService,
@@ -226,17 +226,38 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
     } catch {}
     return 0;
   });
-  const [activePackage, setActivePackage] = React.useState<string>('FREE');
+  const [activePackage, setActivePackage] = React.useState<string>(() => {
+    const u = user as any;
+    return u?.active_package || u?.activePackage || u?.student_profile?.active_package || 'FREE';
+  });
   const { frameTier } = useActiveAvatarFrame(activePackage);
 
   React.useEffect(() => {
     setIsMounted(true);
   }, []);
 
+  // Đồng bộ trực tiếp gói đang sử dụng từ hồ sơ user (ưu tiên gói cao nhất giống Thông tin cá nhân)
   React.useEffect(() => {
-    if (isAuthenticated) {
-      fetchMe().catch(() => { });
+    if (!user) {
+      setActivePackage('FREE');
+      return;
     }
+    const u = user as any;
+    const sp = u.student_profile || {};
+    const syncedPkg = u.active_package || u.activePackage || sp.active_package || 'FREE';
+    setActivePackage(syncedPkg);
+  }, [user]);
+
+  React.useEffect(() => {
+    if (!isAuthenticated) return;
+    fetchMe().catch(() => { });
+    const handleProfileUpdated = () => {
+      fetchMe().catch(() => { });
+    };
+    window.addEventListener(PROFILE_UPDATED_EVENT, handleProfileUpdated);
+    return () => {
+      window.removeEventListener(PROFILE_UPDATED_EVENT, handleProfileUpdated);
+    };
   }, [isAuthenticated, fetchMe]);
 
   const loadPointsFromBackend = React.useCallback(async () => {
@@ -275,7 +296,7 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
         if (balanceData.activePackage) {
           setActivePackage(balanceData.activePackage);
         }
-        // Tự động điểm danh mỗi ngày khi học sinh vào web (BE idempotent theo ngày VN)
+        // Tự động điểm danh mỗi ngày khi học sinh truy cập vào web (cộng dồn +9 Tia Sáng, BE idempotent 1 lần/ngày VN)
         if (!balanceData.alreadyClaimedToday && normalizedRole !== 'SUPER_ADMIN' && normalizedRole !== 'ADMIN') {
           const vnDay = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
           const guardKey = `${user.id}_${vnDay}`;
@@ -285,8 +306,37 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
               .claimDailyPoints({ userId: user.id, forceReset: false })
               .catch(() => null);
             if (res?.success && res?.data?.claimed) {
-              if (typeof res.data.diamonds === 'number') setDiamondsBalance(res.data.diamonds);
-              toast.success('Đã tự động điểm danh hôm nay', { description: '+1 Ngọc Tri Thức' });
+              const nextTia =
+                typeof res.data.currentPoints === 'number'
+                  ? res.data.currentPoints
+                  : undefined;
+              const nextNgoc =
+                typeof res.data.diamonds === 'number' ? res.data.diamonds : undefined;
+              if (nextTia !== undefined) {
+                setTokenBalance(nextTia);
+                try {
+                  window.localStorage.setItem('schoolify_user_tokens', String(nextTia));
+                } catch {}
+              }
+              if (nextNgoc !== undefined) {
+                setDiamondsBalance(nextNgoc);
+                try {
+                  window.localStorage.setItem('schoolify_user_diamonds', String(nextNgoc));
+                } catch {}
+              }
+              const added = typeof res.data.pointsDelta === 'number' ? res.data.pointsDelta : 9;
+              window.dispatchEvent(
+                new CustomEvent('tokens-updated', {
+                  detail: {
+                    points: nextTia,
+                    diamonds: nextNgoc,
+                  },
+                })
+              );
+              useNotificationsStore.getState().syncFromBackend().catch(() => {});
+              toast.success('Đã tự động điểm danh hôm nay', {
+                description: `Cộng dồn +${added} Tia Sáng vào tài khoản của bạn!`,
+              });
             }
           }
         }
@@ -966,141 +1016,193 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
 
                     {/* Submenu: Điểm thưởng & Lịch sử */}
                     <AnimatePresence>
-                      {pointsMenuOpen && (
-                        <motion.div
-                          initial={{ opacity: 0, y: 8, scale: 0.96 }}
-                          animate={{ opacity: 1, y: 0, scale: 1 }}
-                          exit={{ opacity: 0, y: 6, scale: 0.96 }}
-                          transition={{ duration: 0.15, ease: 'easeOut' }}
-                          className="absolute right-0 top-full mt-2 w-[340px] max-w-[calc(100vw-24px)] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xl shadow-slate-900/15 dark:shadow-black/60 p-4 z-50 text-slate-800 dark:text-slate-100"
-                        >
-                          {/* Số dư 2 loại điểm */}
-                          <div className="grid grid-cols-2 gap-2">
-                            <div
-                              onDoubleClick={(e) => {
-                                if (isAdmin) {
-                                  e.preventDefault();
-                                  e.stopPropagation();
-                                  setPointsMenuOpen(false);
-                                  setAdminPointsModalOpen(true);
-                                }
-                              }}
-                              className={cn(
-                                "p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 select-none",
-                                isAdmin && "cursor-pointer hover:border-amber-400 hover:ring-1 hover:ring-amber-400/40"
-                              )}
-                              title={isAdmin ? "⚡ Nhấn đúp 2 lần để chỉnh điểm Tia Sáng" : undefined}
-                            >
-                              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-700 dark:text-amber-400">
-                                <TiaSangIcon className="w-4 h-4" flat />
-                                <span>Tia Sáng</span>
+                      {pointsMenuOpen && (() => {
+                        const normalizedActivePkg = String(activePackage || 'FREE').toUpperCase();
+                        const isVipActive = normalizedActivePkg === 'STUDENT_100K';
+
+                        return (
+                          <motion.div
+                            initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                            animate={{ opacity: 1, y: 0, scale: 1 }}
+                            exit={{ opacity: 0, y: 6, scale: 0.96 }}
+                            transition={{ duration: 0.15, ease: 'easeOut' }}
+                            className="absolute right-0 top-full mt-2 w-[364px] max-w-[calc(100vw-24px)] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xl shadow-slate-900/15 dark:shadow-black/60 p-4 z-50 text-slate-800 dark:text-slate-100"
+                          >
+                            {/* Số dư 2 loại điểm */}
+                            <div className="grid grid-cols-2 gap-2.5">
+                              <div
+                                onDoubleClick={(e) => {
+                                  if (isAdmin) {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    setPointsMenuOpen(false);
+                                    setAdminPointsModalOpen(true);
+                                  }
+                                }}
+                                className={cn(
+                                  "p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 select-none",
+                                  isAdmin && "cursor-pointer hover:border-amber-400 hover:ring-1 hover:ring-amber-400/40"
+                                )}
+                                title={isAdmin ? "Nhấn đúp 2 lần để chỉnh điểm Tia Sáng" : undefined}
+                              >
+                                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-700 dark:text-amber-400">
+                                  <TiaSangIcon className="w-4 h-4" flat />
+                                  <span>Tia Sáng</span>
+                                </div>
+                                <div className="mt-1 flex items-baseline gap-0.5 tabular-nums">
+                                  <span className="text-2xl font-black text-amber-900 dark:text-amber-200">{tokenBalance}</span>
+                                </div>
+                                <p className="text-[10px] text-amber-700/80 dark:text-amber-400/80">Tự động +9 mỗi ngày</p>
                               </div>
-                              <div className="mt-1 flex items-baseline gap-0.5 tabular-nums">
-                                <span className="text-2xl font-black text-amber-900 dark:text-amber-200">{tokenBalance}</span>
+
+                              <div
+                                onDoubleClick={(e) => {
+                                  if (isAdmin) {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    setPointsMenuOpen(false);
+                                    setAdminPointsModalOpen(true);
+                                  }
+                                }}
+                                className={cn(
+                                  "p-3 rounded-xl bg-cyan-500/10 border border-cyan-500/20 select-none",
+                                  isAdmin && "cursor-pointer hover:border-cyan-400 hover:ring-1 hover:ring-cyan-400/40"
+                                )}
+                                title={isAdmin ? "Nhấn đúp 2 lần để chỉnh điểm Ngọc Tri Thức" : undefined}
+                              >
+                                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-cyan-700 dark:text-cyan-400">
+                                  <NgocIcon className="w-4 h-4" flat />
+                                  <span>Ngọc Tri Thức</span>
+                                </div>
+                                <div className="mt-1 tabular-nums">
+                                  <span className="text-2xl font-black text-cyan-900 dark:text-cyan-200">{diamondsBalance}</span>
+                                </div>
+                                <p className="text-[10px] text-cyan-700/80 dark:text-cyan-400/80">Tích lũy vĩnh viễn</p>
                               </div>
-                              <p className="text-[10px] text-amber-700/70 dark:text-amber-400/70">Làm mới 00:00</p>
                             </div>
 
-                            <div
-                              onDoubleClick={(e) => {
-                                if (isAdmin) {
-                                  e.preventDefault();
-                                  e.stopPropagation();
-                                  setPointsMenuOpen(false);
-                                  setAdminPointsModalOpen(true);
-                                }
-                              }}
-                              className={cn(
-                                "p-3 rounded-xl bg-cyan-500/10 border border-cyan-500/20 select-none",
-                                isAdmin && "cursor-pointer hover:border-cyan-400 hover:ring-1 hover:ring-cyan-400/40"
-                              )}
-                              title={isAdmin ? "⚡ Nhấn đúp 2 lần để chỉnh điểm Ngọc Tri Thức" : undefined}
-                            >
-                              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-cyan-700 dark:text-cyan-400">
-                                <NgocIcon className="w-4 h-4" flat />
-                                <span>Ngọc Tri Thức</span>
+                            {/* Quy tắc tính điểm Tia Sáng & Ngọc Tri Thức (bố cục bảng gọn gàng, dễ tra cứu) */}
+                            <div className="mt-3 rounded-xl bg-slate-50/95 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/70 overflow-hidden">
+                              <div className="px-3 py-1.5 border-b border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between gap-2 bg-slate-100/70 dark:bg-slate-800/80">
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                  Quy tắc luyện đề
+                                </span>
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100/80 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300">
+                                  <span>Điểm danh</span>
+                                  <span className="inline-flex items-center gap-0.5 font-bold tabular-nums">
+                                    +9<TiaSangIcon className="w-2.5 h-2.5" flat />
+                                  </span>
+                                </span>
                               </div>
-                              <div className="mt-1 tabular-nums">
-                                <span className="text-2xl font-black text-cyan-900 dark:text-cyan-200">{diamondsBalance}</span>
+
+                              <div className="divide-y divide-slate-200/70 dark:divide-slate-700/60 text-[11px]">
+                                {/* Hàng 1: Đề Cơ bản & Trung bình */}
+                                <div className="px-3 py-2 flex items-center justify-between gap-2">
+                                  <div className="min-w-0">
+                                    <p className="font-semibold text-slate-800 dark:text-slate-100 leading-tight">
+                                      Cơ bản &amp; Trung bình
+                                    </p>
+                                    <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1">
+                                      <span>Phí:</span>
+                                      <span className="inline-flex items-center gap-0.5 font-semibold text-amber-700 dark:text-amber-300 tabular-nums">
+                                        -3 / -4<TiaSangIcon className="w-2.5 h-2.5" flat />
+                                      </span>
+                                    </p>
+                                  </div>
+                                  <div className="text-right shrink-0 space-y-0.5 tabular-nums">
+                                    <div className="flex items-center justify-end gap-1.5 text-[10.5px]">
+                                      <span className="text-slate-500 dark:text-slate-400">8.5–9.9đ</span>
+                                      <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-amber-100/80 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-bold">
+                                        +1<TiaSangIcon className="w-2.5 h-2.5" flat />
+                                      </span>
+                                    </div>
+                                    <div className="flex items-center justify-end gap-1.5 text-[10.5px]">
+                                      <span className="text-slate-500 dark:text-slate-400">Đạt 10đ</span>
+                                      <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-amber-100/80 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-bold">
+                                        +2<TiaSangIcon className="w-2.5 h-2.5" flat />
+                                      </span>
+                                    </div>
+                                  </div>
+                                </div>
+
+                                {/* Hàng 2: Đề Cấp Khó / Nâng cao */}
+                                <div className="px-3 py-2 flex items-center justify-between gap-2">
+                                  <div className="min-w-0">
+                                    <p className="font-semibold text-[#007D99] dark:text-[#5CE1FF] leading-tight">
+                                      Cấp Khó / Nâng cao
+                                    </p>
+                                    <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1">
+                                      <span>Phí:</span>
+                                      <span className="inline-flex items-center gap-0.5 font-semibold text-amber-700 dark:text-amber-300 tabular-nums">
+                                        -9<TiaSangIcon className="w-2.5 h-2.5" flat />
+                                      </span>
+                                    </p>
+                                  </div>
+                                  <div className="text-right shrink-0 space-y-0.5 tabular-nums">
+                                    <div className="flex items-center justify-end gap-1.5 text-[10.5px]">
+                                      <span className="text-slate-500 dark:text-slate-400">8.5–9.9đ</span>
+                                      <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-cyan-100/80 dark:bg-cyan-950/60 text-[#007D99] dark:text-[#5CE1FF] font-bold">
+                                        +1<NgocIcon className="w-2.5 h-2.5" flat />
+                                      </span>
+                                    </div>
+                                    <div className="flex items-center justify-end gap-1.5 text-[10.5px]">
+                                      <span className="text-slate-500 dark:text-slate-400">Đạt 10đ</span>
+                                      <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-cyan-100/80 dark:bg-cyan-950/60 text-[#007D99] dark:text-[#5CE1FF] font-bold">
+                                        +2<NgocIcon className="w-2.5 h-2.5" flat />
+                                      </span>
+                                    </div>
+                                  </div>
+                                </div>
+
+                                {/* Hàng 3: Dưới 5.0 điểm */}
+                                <div className="px-3 py-2 flex items-center justify-between gap-2 bg-rose-50/40 dark:bg-rose-950/15">
+                                  <div className="min-w-0">
+                                    <p className="font-semibold text-rose-600 dark:text-rose-400 leading-tight">
+                                      Điểm dưới 5.0đ
+                                    </p>
+                                    <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
+                                      Miễn trừ bài luyện khắc phục
+                                    </p>
+                                  </div>
+                                  <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md bg-rose-100/80 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 font-bold text-[10.5px] shrink-0 tabular-nums">
+                                    -1<TiaSangIcon className="w-2.5 h-2.5" flat />
+                                  </span>
+                                </div>
                               </div>
-                              <p className="text-[10px] text-cyan-700/70 dark:text-cyan-400/70">Tích lũy vĩnh viễn</p>
                             </div>
-                          </div>
 
-                          {/* Tóm tắt quy tắc thưởng/phạt theo cấp độ đề */}
-                          <div className="mt-2.5 p-2.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800 text-[10.5px] text-slate-600 dark:text-slate-300 space-y-1.5 leading-relaxed">
-                            <p>
-                              <strong className="text-amber-700 dark:text-amber-300">
-                                Cơ bản (
-                                <span className="whitespace-nowrap inline-flex items-center gap-0.5 align-baseline">
-                                  -3<TiaSangIcon className="w-3 h-3" flat />
+                            {/* Footer: gói đang sử dụng & liên kết (gói cao nhất -> Gia hạn gói, các gói còn lại -> Nâng cấp gói) */}
+                            <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-2 text-xs">
+                              <Link
+                                href="/pricing"
+                                onClick={() => setPointsMenuOpen(false)}
+                                className="text-slate-600 dark:text-slate-300 hover:text-[#00B8DD] transition-colors truncate"
+                                title={
+                                  isVipActive
+                                    ? 'Bạn đang dùng gói cao nhất — bấm để gia hạn cho tháng tiếp theo'
+                                    : 'Xem & nâng cấp gói'
+                                }
+                              >
+                                {isVipActive
+                                  ? '👑 Thủ Khoa VIP'
+                                  : normalizedActivePkg === 'STUDENT_50K'
+                                    ? '🔥 Bứt Phá'
+                                    : '🌱 Tân Binh'}
+                                <span className="text-[#00B8DD] font-semibold">
+                                  {isVipActive ? ' · Gia hạn gói' : ' · Nâng cấp gói'}
                                 </span>
-                                ) &amp; TB (
-                                <span className="whitespace-nowrap inline-flex items-center gap-0.5 align-baseline">
-                                  -4<TiaSangIcon className="w-3 h-3" flat />
-                                </span>
-                                ):
-                              </strong>{' '}
-                              8.5–9.9đ thưởng{' '}
-                              <strong className="text-amber-700 dark:text-amber-300 whitespace-nowrap inline-flex items-center gap-0.5 align-baseline">
-                                +1<TiaSangIcon className="w-3 h-3" flat />
-                              </strong>
-                              , 10đ thưởng{' '}
-                              <strong className="text-amber-700 dark:text-amber-300 whitespace-nowrap inline-flex items-center gap-0.5 align-baseline">
-                                +2<TiaSangIcon className="w-3 h-3" flat />
-                              </strong>
-                            </p>
-                            <p>
-                              <strong className="text-[#007D99] dark:text-[#5CE1FF]">
-                                Cấp Khó (
-                                <span className="whitespace-nowrap inline-flex items-center gap-0.5 align-baseline">
-                                  -9<TiaSangIcon className="w-3 h-3" flat />
-                                </span>
-                                ):
-                              </strong>{' '}
-                              8.5–9.9đ thưởng{' '}
-                              <strong className="text-[#007D99] dark:text-[#5CE1FF] whitespace-nowrap inline-flex items-center gap-0.5 align-baseline">
-                                +1<NgocIcon className="w-3 h-3" flat />
-                              </strong>
-                              , 10đ thưởng{' '}
-                              <strong className="text-[#007D99] dark:text-[#5CE1FF] whitespace-nowrap inline-flex items-center gap-0.5 align-baseline">
-                                +2<NgocIcon className="w-3 h-3" flat />
-                              </strong>
-                            </p>
-                            <p className="text-slate-500 dark:text-slate-400">
-                              <strong className="text-rose-600 dark:text-rose-400">Dưới 5.0đ:</strong>{' '}
-                              <strong className="text-rose-600 dark:text-rose-400 whitespace-nowrap inline-flex items-center gap-0.5 align-baseline">
-                                -1<TiaSangIcon className="w-3 h-3" flat />
-                              </strong>{' '}
-                              (không trừ bài luyện khắc phục)
-                            </p>
-                          </div>
-
-                          {/* Footer: gói hiện tại & liên kết */}
-                          <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-2 text-xs">
-                            <Link
-                              href="/pricing"
-                              onClick={() => setPointsMenuOpen(false)}
-                              className="text-slate-500 dark:text-slate-400 hover:text-[#00B8DD] transition-colors truncate"
-                              title="Xem & nâng cấp gói"
-                            >
-                              {activePackage === 'STUDENT_100K'
-                                ? '👑 Thủ Khoa VIP'
-                                : activePackage === 'STUDENT_50K'
-                                  ? '🔥 Bứt Phá'
-                                  : '🌱 Tân Binh'}
-                              <span className="text-[#00B8DD] font-semibold"> · Nâng cấp</span>
-                            </Link>
-                            <Link
-                              href="/student/rewards"
-                              onClick={() => setPointsMenuOpen(false)}
-                              className="text-[#00B8DD] hover:underline font-bold flex items-center gap-1 shrink-0"
-                            >
-                              Lịch sử & Đổi quà <ArrowRight className="w-3.5 h-3.5" />
-                            </Link>
-                          </div>
-                        </motion.div>
-                      )}
+                              </Link>
+                              <Link
+                                href="/student/rewards"
+                                onClick={() => setPointsMenuOpen(false)}
+                                className="text-[#00B8DD] hover:underline font-bold flex items-center gap-1 shrink-0"
+                              >
+                                Lịch sử &amp; Đổi quà <ArrowRight className="w-3.5 h-3.5" />
+                              </Link>
+                            </div>
+                          </motion.div>
+                        );
+                      })()}
                     </AnimatePresence>
                   </div>
                 )}

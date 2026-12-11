@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { createPortal } from 'react-dom';
 import {
   RefreshCw,
   ArrowUpRight,
@@ -52,8 +53,8 @@ const ACTION_META: Record<
   string,
   { label: string; currency: 'TIA_SANG' | 'NGOC'; isCskh?: boolean }
 > = {
-  DAILY_CHECKIN: { label: 'Điểm danh hàng ngày (+1 Ngọc)', currency: 'NGOC' },
-  DAILY_GRANT_FREE: { label: 'Cấp Tia Sáng đầu ngày (Reset)', currency: 'TIA_SANG' },
+  DAILY_CHECKIN: { label: 'Điểm danh tự động hàng ngày', currency: 'TIA_SANG' },
+  DAILY_GRANT_FREE: { label: 'Cấp Tia Sáng khởi tạo', currency: 'TIA_SANG' },
   DAILY_GRANT_XIN: { label: 'Cấp Ngọc theo gói', currency: 'NGOC' },
   START_EXAM: { label: 'Phí bắt đầu bài thi', currency: 'TIA_SANG' },
   START_EXAM_FREE: { label: 'Phí bắt đầu bài thi', currency: 'TIA_SANG' },
@@ -372,7 +373,7 @@ export function ExamPointHistoryPanel({
               <span className="text-xs text-slate-600 dark:text-slate-400">Ngọc Tri Thức</span>
             </div>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Tích lũy vĩnh viễn từ điểm danh, đề Khó (≥8.5đ), BXH &amp; thành tựu
+              Tích lũy vĩnh viễn từ đề Khó (≥8.5đ), BXH &amp; thành tựu
             </p>
           </Card>
 
@@ -614,14 +615,22 @@ export function ExamPointHistoryPanel({
                     <span
                       className={cn(
                         'inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-sm font-extrabold tabular-nums border my-auto',
-                        isPositive
-                          ? meta.isNgoc
-                            ? 'bg-cyan-50 dark:bg-cyan-950/50 text-cyan-700 dark:text-cyan-300 border-cyan-200/90 dark:border-cyan-800/60'
-                            : 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200/90 dark:border-emerald-800/60'
-                          : 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200/90 dark:border-rose-800/60'
+                        log.pointsDelta === 0
+                          ? 'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border-indigo-200/90 dark:border-indigo-800/60'
+                          : isPositive
+                            ? meta.isNgoc
+                              ? 'bg-cyan-50 dark:bg-cyan-950/50 text-cyan-700 dark:text-cyan-300 border-cyan-200/90 dark:border-cyan-800/60'
+                              : 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200/90 dark:border-emerald-800/60'
+                            : 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200/90 dark:border-rose-800/60'
                       )}
                     >
-                      <span>{isPositive ? `+${log.pointsDelta}` : log.pointsDelta}</span>
+                      <span>
+                        {log.pointsDelta === 0
+                          ? 'Đối soát'
+                          : isPositive
+                            ? `+${log.pointsDelta}`
+                            : log.pointsDelta}
+                      </span>
                       {meta.isNgoc ? (
                         <NgocIcon className="w-4 h-4" />
                       ) : (
@@ -669,18 +678,20 @@ export function ExamPointHistoryPanel({
         )}
       </Card>
 
-      {/* Modal Gửi Báo Cáo CSKH (lưu trực tiếp bảng notification_issue_reports & thông báo Admin) */}
-      {isReportModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-xs animate-in fade-in duration-150"
-          onClick={() => {
-            if (!isSubmittingReport) setIsReportModalOpen(false);
-          }}
-        >
+      {/* Modal Gửi Báo Cáo CSKH (Portal lên document.body để không bị Navbar che) */}
+      {isReportModalOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
           <div
-            className="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-150"
-            onClick={(e) => e.stopPropagation()}
+            className="fixed inset-0 z-[999] flex items-center justify-center p-4 sm:p-6 bg-slate-950/55 backdrop-blur-xs animate-in fade-in duration-150"
+            onClick={() => {
+              if (!isSubmittingReport) setIsReportModalOpen(false);
+            }}
           >
+            <div
+              className="w-full max-w-lg max-h-[calc(100vh-2.5rem)] overflow-y-auto rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl animate-in zoom-in-95 duration-150"
+              onClick={(e) => e.stopPropagation()}
+            >
             {/* Header Modal */}
             <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 bg-gradient-to-r from-rose-50/70 via-white to-amber-50/50 dark:from-rose-950/30 dark:via-slate-900 dark:to-amber-950/20">
               <div className="flex items-center gap-2.5">
@@ -840,8 +851,9 @@ export function ExamPointHistoryPanel({
               </div>
             </form>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
     </div>
   );
 }

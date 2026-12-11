@@ -14,12 +14,10 @@ import {
   Save,
   Loader2,
   Upload,
-  Sparkles,
   Calendar,
   Crown,
   Clock,
   ArrowUpRight,
-  FileText,
   ChevronDown,
   PauseCircle,
   History,
@@ -540,7 +538,7 @@ export function StudentAccountHub() {
   return (
     <div className="space-y-6 pb-12 max-w-5xl mx-auto">
       {/* ── 1. Page Header (Thuần túy Thông Tin Cá Nhân) ── */}
-      <div className="pb-4 border-b border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="pb-4 border-b border-slate-200/80 dark:border-slate-800">
         <div>
           <Badge variant="outline" className="mb-2 bg-slate-100/80 text-slate-600 dark:bg-slate-800/80 dark:text-slate-300 border-slate-200/90 dark:border-slate-700 font-semibold">
             <User className="w-3.5 h-3.5 mr-1 text-slate-400 dark:text-slate-500" />
@@ -552,28 +550,6 @@ export function StudentAccountHub() {
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
             Quản lý thông tin hồ sơ học sinh, gói học tập, ảnh đại diện và khung danh hiệu.
           </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <Link href="/student/exams">
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-9 px-3.5 text-xs font-semibold border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 hover:border-slate-300 rounded-xl cursor-pointer gap-1.5"
-            >
-              <FileText className="w-3.5 h-3.5 text-slate-400" />
-              <span>Lịch Sử Luyện Thi &amp; Điểm Số</span>
-            </Button>
-          </Link>
-          <Link href="/student/practice">
-            <Button
-              size="sm"
-              className="h-9 px-3.5 text-xs font-bold bg-[#00B8DD] hover:bg-[#009bbd] text-white rounded-xl cursor-pointer gap-1.5 shadow-2xs"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Hồ Sơ Năng Lực &amp; Lộ Trình AI</span>
-            </Button>
-          </Link>
         </div>
       </div>
 
@@ -826,8 +802,8 @@ export function StudentAccountHub() {
                 </div>
                 <p className="text-[11px] text-slate-600 dark:text-slate-400 truncate">
                   {lastDailyGrantDate
-                    ? `Cấp tự động gần nhất: ${lastDailyGrantDate}`
-                    : 'Cấp tự động mỗi ngày theo gói'}
+                    ? `Điểm danh tự động gần nhất: ${lastDailyGrantDate}`
+                    : 'Tự động cộng dồn +9 Tia Sáng mỗi ngày truy cập'}
                 </p>
               </Card>
 
@@ -859,7 +835,7 @@ export function StudentAccountHub() {
                   </Link>
                 </div>
                 <p className="text-[11px] text-slate-600 dark:text-slate-400 truncate">
-                  Tích lũy từ điểm danh, đề Khó (≥8.5đ), BXH &amp; thành tựu
+                  Tích lũy từ đề Khó (≥8.5đ), BXH &amp; thành tựu
                 </p>
               </Card>
 
@@ -1071,17 +1047,12 @@ export function StudentAccountHub() {
 
         {/* Khung Avatar Danh Hiệu (tự động đồng bộ mở khóa & chọn mặc định theo gói đang sử dụng) */}
         <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <label className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                Khung Avatar Danh Hiệu:
-              </label>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-cyan-50 dark:bg-cyan-950/50 text-[#007D99] dark:text-[#5CE1FF] border border-cyan-200/70 dark:border-cyan-800/60">
-                Theo {getPackageShortTitle(activePackageName)}
-              </span>
-            </div>
-            <span className="text-[11px] text-slate-400">
-              Tự động cập nhật theo gói đang sử dụng (mở khóa cấp hiện tại hoặc thấp hơn)
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="text-xs font-bold text-slate-800 dark:text-slate-200">
+              Khung Avatar Danh Hiệu:
+            </label>
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-cyan-50 dark:bg-cyan-950/50 text-[#007D99] dark:text-[#5CE1FF] border border-cyan-200/70 dark:border-cyan-800/60">
+              Theo {getPackageShortTitle(activePackageName)}
             </span>
           </div>
           <AvatarFrameSelector
