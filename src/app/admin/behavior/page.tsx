@@ -1341,6 +1341,12 @@ export default function AdminBehaviorAnalyticsPage() {
                 </b>
               </div>
               <div className="flex justify-between items-center">
+                <span>• Tổng token AI tiêu thụ:</span>
+                <b className="text-[#0088A9] dark:text-[#00B8DD]">
+                  {formatNumber(everything?.aiAndAdaptiveLearning?.totalAiTokens || 0)} token
+                </b>
+              </div>
+              <div className="flex justify-between items-center">
                 <span>• Dùng giải mẫu AI trong bài:</span>
                 <b className="text-slate-900 dark:text-white">
                   {everything?.aiAndAdaptiveLearning?.usedAiExampleCount || 0} lượt
