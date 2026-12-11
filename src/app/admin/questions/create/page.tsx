@@ -53,7 +53,7 @@ export default function AdminQuestionCreatePage() {
           Soạn Thảo Câu Hỏi Chuẩn Hóa
         </h1>
         <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-          Chuẩn hóa 3 định dạng đề thi (1 đáp án, nhiều đáp án, đúng/sai) cho Toán học & Tin học THPT (Lớp 10 - 12).
+          Chuẩn hóa 3 dạng thức đề thi 2025 (Trắc nghiệm 1 đáp án, Đúng/Sai 4 ý, Điền số / Trả lời ngắn) cho Toán học & Tin học THPT (Lớp 10 - 12).
         </p>
       </div>
 

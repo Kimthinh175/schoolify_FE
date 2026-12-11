@@ -1,10 +1,10 @@
 import * as XLSX from 'xlsx';
+import JSZip from 'jszip';
 
-/** Dữ liệu 11 câu hỏi mẫu chuẩn GDPT đại diện trọn vẹn 9 dạng câu hỏi trong Schoolify */
+/** 6 câu hỏi mẫu chuẩn THPT 2025 (Toán học & Tin học) phủ đủ 3 dạng thức: TN_1, DUNG_SAI, DIEN_SO */
 export const SAMPLE_EXCEL_ROWS = [
   {
     STT: 1,
-    MaNhom: '',
     LoaiCauHoi: 'TN_1',
     Chuong: 'Chương 1: Ứng dụng đạo hàm',
     MucDo: 'NB',
@@ -15,44 +15,52 @@ export const SAMPLE_EXCEL_ROWS = [
     DapAnD: '(2; 4)',
     DapAnDung: 'A',
     Diem: 0.25,
-    LoiGiai: "Ta có y' = 3x^2 - 3 = 0 <=> x = -1 hoặc x = 1. Với x = -1 thì y = 4 (điểm cực đại).",
-    GoiY: "Tính đạo hàm y' và lập bảng xét dấu đạo hàm.",
+    LoiGiai: "Ta có $y' = 3x^2 - 3 = 0 \\Leftrightarrow x = -1$ hoặc $x = 1$. Với $x = -1$ thì $y = 4$ (điểm cực đại).",
   },
   {
     STT: 2,
-    MaNhom: '',
-    LoaiCauHoi: 'TN_NHIEU',
-    Chuong: 'Chương 1: Khảo sát hàm số',
-    MucDo: 'VD',
-    NoiDung: 'Những mệnh đề nào sau đây là ĐÚNG về đường tiệm cận của đồ thị hàm số $y = \\frac{2x+1}{x-1}$?',
-    DapAnA: 'Tiệm cận đứng là đường thẳng x = 1',
-    DapAnB: 'Tiệm cận đứng là đường thẳng y = 2',
-    DapAnC: 'Tiệm cận ngang là đường thẳng y = 2',
-    DapAnD: 'Đồ thị hàm số không có tiệm cận ngang',
-    DapAnDung: 'A, C',
-    Diem: 0.5,
-    LoiGiai: 'TXĐ: D = R \\ {1}. Giới hạn x->1 là vô cực => TC đứng x = 1. Giới hạn x->vô cực là 2 => TC ngang y = 2.',
-    GoiY: 'Xem lại định nghĩa đường tiệm cận đứng và tiệm cận ngang.',
+    LoaiCauHoi: 'TN_1',
+    Chuong: 'Chương 2: Cơ sở dữ liệu quan hệ',
+    MucDo: 'TH',
+    NoiDung: 'Trong SQL, câu lệnh nào dùng để lọc các bản ghi thỏa mãn điều kiện cụ thể?',
+    DapAnA: 'ORDER BY',
+    DapAnB: 'WHERE',
+    DapAnC: 'GROUP BY',
+    DapAnD: 'INSERT INTO',
+    DapAnDung: 'B',
+    Diem: 0.25,
+    LoiGiai: 'Mệnh đề WHERE dùng để lọc bản ghi theo điều kiện; ORDER BY dùng để sắp xếp; GROUP BY dùng để gom nhóm.',
   },
   {
     STT: 3,
-    MaNhom: '',
     LoaiCauHoi: 'DUNG_SAI',
     Chuong: 'Chương 2: Mũ và Logarit',
     MucDo: 'TH',
-    NoiDung: 'Cho phương trình $2^{x+1} = 16$. Xét tính đúng/sai của các mệnh đề sau:',
-    DapAnA: 'Phương trình tương đương với 2^(x+1) = 2^4',
-    DapAnB: 'Nghiệm của phương trình là x = 3',
-    DapAnC: 'Phương trình vô nghiệm trên tập số thực R',
-    DapAnD: 'Giá trị biểu thức x^2 - 1 = 8',
+    NoiDung: 'Cho phương trình $2^{x+1} = 16$. Xét tính Đúng/Sai của các mệnh đề sau:',
+    DapAnA: 'Phương trình tương đương với $2^{x+1} = 2^4$',
+    DapAnB: 'Nghiệm của phương trình là $x = 3$',
+    DapAnC: 'Phương trình vô nghiệm trên tập số thực $\\mathbb{R}$',
+    DapAnD: 'Giá trị biểu thức $x^2 - 1 = 8$',
     DapAnDung: 'Đ, Đ, S, Đ',
     Diem: 1.0,
-    LoiGiai: '2^(x+1) = 16 <=> x+1 = 4 <=> x = 3. Do đó mệnh đề a, b, d là Đúng; mệnh đề c là Sai.',
-    GoiY: 'Đưa hai vế về cùng cơ số 2.',
+    LoiGiai: '$2^{x+1} = 16 \\Leftrightarrow x + 1 = 4 \\Leftrightarrow x = 3$. Do đó a, b, d Đúng; c Sai.',
   },
   {
     STT: 4,
-    MaNhom: '',
+    LoaiCauHoi: 'DUNG_SAI',
+    Chuong: 'Chương 3: Mạng máy tính & Internet',
+    MucDo: 'TH',
+    NoiDung: 'Xét tính Đúng/Sai của các phát biểu về giao thức mạng và khóa cơ sở dữ liệu:',
+    DapAnA: 'Giao thức HTTPS mã hóa dữ liệu truyền tải giữa trình duyệt và máy chủ',
+    DapAnB: 'Khóa chính (PRIMARY KEY) được phép nhận giá trị NULL',
+    DapAnC: 'Khóa ngoại (FOREIGN KEY) tạo liên kết toàn vẹn tham chiếu giữa hai bảng',
+    DapAnD: 'Địa chỉ IPv4 gồm 4 nhóm số phân tách bằng dấu chấm',
+    DapAnDung: 'Đ, S, Đ, Đ',
+    Diem: 1.0,
+    LoiGiai: 'Ý a, c, d đúng. Ý b sai vì khóa chính bắt buộc NOT NULL và UNIQUE.',
+  },
+  {
+    STT: 5,
     LoaiCauHoi: 'DIEN_SO',
     Chuong: 'Chương 1: Giá trị lớn nhất & nhỏ nhất',
     MucDo: 'VD',
@@ -63,188 +71,52 @@ export const SAMPLE_EXCEL_ROWS = [
     DapAnD: '',
     DapAnDung: '4',
     Diem: 0.5,
-    LoiGiai: 'Áp dụng BĐT AM-GM (Cauchy): x + 4/x >= 2*sqrt(x * 4/x) = 4. Dấu bằng xảy ra khi x = 2 thuộc [1; 3].',
-    GoiY: "Sử dụng đạo hàm f'(x) = 1 - 4/x^2 hoặc bất đẳng thức Cauchy.",
-  },
-  {
-    STT: 5,
-    MaNhom: '',
-    LoaiCauHoi: 'NOI_CAP',
-    Chuong: 'Lịch sử Việt Nam & Thế giới',
-    MucDo: 'NB',
-    NoiDung: 'Hãy nối các mốc năm lịch sử với sự kiện trọng đại tương ứng:',
-    DapAnA: '1. Năm 1945 | A. Thành lập Liên Hợp Quốc & CMT8 thành công',
-    DapAnB: '2. Năm 1954 | B. Hiệp định Giơ-ne-vơ về Đông Dương',
-    DapAnC: '3. Năm 1975 | C. Giải phóng hoàn toàn miền Nam, thống nhất đất nước',
-    DapAnD: '',
-    DapAnDung: '1-A, 2-B, 3-C',
-    Diem: 0.75,
-    LoiGiai: '1945: CMT8 thành công và thành lập LHQ; 1954: Hiệp định Giơ-ne-vơ; 1975: Đại thắng mùa Xuân.',
-    GoiY: 'Xem lại các mốc thời gian thế kỷ 20 trong SGK Lịch sử.',
+    LoiGiai: 'Áp dụng BĐT AM-GM: $x + \\frac{4}{x} \\ge 2\\sqrt{4} = 4$. Dấu bằng xảy ra khi $x = 2 \\in [1; 3]$.',
   },
   {
     STT: 6,
-    MaNhom: '',
-    LoaiCauHoi: 'SAP_XEP',
-    Chuong: 'Phương pháp khoa học',
-    MucDo: 'TH',
-    NoiDung: 'Sắp xếp quy trình giải quyết vấn đề theo đúng thứ tự logic chuẩn:',
-    DapAnA: '1. Đánh giá kết quả và cải tiến giải pháp',
-    DapAnB: '2. Nhận diện và xác định cốt lõi vấn đề',
-    DapAnC: '3. Lên phương án và lập kế hoạch thực thi',
-    DapAnD: '4. Triển khai thực hiện phương án đã chọn',
-    DapAnDung: '2-3-4-1',
-    Diem: 0.5,
-    LoiGiai: 'Quy trình logic chuẩn: 1) Nhận diện vấn đề -> 2) Lên phương án -> 3) Thực thi -> 4) Đánh giá kết quả.',
-    GoiY: 'Bước đầu tiên luôn phải là tìm ra nguyên nhân và xác định vấn đề.',
-  },
-  {
-    STT: 7,
-    MaNhom: '',
-    LoaiCauHoi: 'DUC_LO',
-    Chuong: 'Ngữ pháp Tiếng Anh',
-    MucDo: 'TH',
-    NoiDung: 'She [lives*|live|living] in Hanoi and [works*|work|working] as a software engineer at a tech firm.',
+    LoaiCauHoi: 'DIEN_SO',
+    Chuong: 'Chương 4: Lập trình Python',
+    MucDo: 'VD',
+    NoiDung: 'Đoạn chương trình Python sau in ra kết quả bao nhiêu? s = 0; for i in range(1, 5): s += i; print(s)',
     DapAnA: '',
     DapAnB: '',
     DapAnC: '',
     DapAnD: '',
-    DapAnDung: 'lives, works',
+    DapAnDung: '10',
     Diem: 0.5,
-    LoiGiai: 'Chủ ngữ "She" là ngôi thứ 3 số ít, động từ ở thì hiện tại đơn (Present Simple) phải chia thêm "s/es".',
-    GoiY: 'Xem quy tắc chia động từ thì hiện tại đơn.',
-  },
-  {
-    STT: 8,
-    MaNhom: 'N1',
-    LoaiCauHoi: 'CHUM_CAU',
-    Chuong: 'Đọc hiểu Tiếng Anh',
-    MucDo: 'TH',
-    NoiDung: 'Read the following passage and answer the questions that follow: "Renewable energy comes from natural sources that are constantly replenished, such as sunlight, wind, and water. Unlike fossil fuels, renewable sources produce little to no greenhouse gases during operation, making them essential for curbing climate change and protecting biodiversity."',
-    DapAnA: '',
-    DapAnB: '',
-    DapAnC: '',
-    DapAnD: '',
-    DapAnDung: '',
-    Diem: 0.0,
-    LoiGiai: 'Đoạn trích bài đọc ngữ liệu chung cho nhóm câu hỏi N1.',
-    GoiY: 'Đọc kỹ ngữ liệu để tìm dẫn chứng cho các câu hỏi con.',
-  },
-  {
-    STT: 9,
-    MaNhom: 'N1',
-    LoaiCauHoi: 'TN_1',
-    Chuong: 'Đọc hiểu Tiếng Anh',
-    MucDo: 'NB',
-    NoiDung: 'According to the passage, what is a primary characteristic of renewable energy?',
-    DapAnA: 'It comes from natural sources that are constantly replenished',
-    DapAnB: 'It creates large amounts of greenhouse gases',
-    DapAnC: 'It is derived completely from coal and crude oil',
-    DapAnD: 'It cannot be used for electricity generation',
-    DapAnDung: 'A',
-    Diem: 0.25,
-    LoiGiai: 'Dẫn chứng câu 1: "Renewable energy comes from natural sources that are constantly replenished".',
-    GoiY: 'Tìm cụm từ "constantly replenished" trong đoạn văn.',
-  },
-  {
-    STT: 10,
-    MaNhom: 'N1',
-    LoaiCauHoi: 'TN_1',
-    Chuong: 'Đọc hiểu Tiếng Anh',
-    MucDo: 'TH',
-    NoiDung: 'Why is renewable energy considered crucial for curbing climate change?',
-    DapAnA: 'Because it produces little to no greenhouse gases during operation',
-    DapAnB: 'Because it consumes more fossil fuels than traditional power plants',
-    DapAnC: 'Because it heats up surrounding urban areas',
-    DapAnD: 'Because it depletes freshwater reserves rapidly',
-    DapAnDung: 'A',
-    Diem: 0.25,
-    LoiGiai: 'Dẫn chứng câu 2: "produce little to no greenhouse gases during operation, making them essential for curbing climate change".',
-    GoiY: 'Xem câu thứ 2 của đoạn văn.',
+    LoiGiai: 'range(1, 5) duyệt qua các số 1, 2, 3, 4 nên tổng s = 1 + 2 + 3 + 4 = 10.',
   },
 ];
 
-/** Bảng hướng dẫn chi tiết quy tắc điền từng dạng câu hỏi cho Admin */
+/** Bảng hướng dẫn chi tiết 3 dạng thức chuẩn THPT 2025 */
 export const EXCEL_GUIDE_ROWS = [
   {
     STT: 1,
-    TenDang: 'Trắc nghiệm 1 đáp án đúng',
+    TenDang: 'Trắc nghiệm 1 đáp án',
     MaLoai: 'TN_1',
-    MucDich: 'Trắc nghiệm 4 phương án truyền thống (A, B, C, D)',
-    CotDapAnA_D: 'Nhập nội dung tương ứng vào cột DapAnA, DapAnB, DapAnC, DapAnD',
-    CotDapAnDung: 'Nhập ký tự phương án đúng: A hoặc B hoặc C hoặc D',
+    CotDapAnA_D: 'Nhập 4 phương án vào DapAnA, DapAnB, DapAnC, DapAnD',
+    CotDapAnDung: 'Nhập 1 chữ cái đúng: A hoặc B hoặc C hoặc D',
     ViDuDapAnDung: 'A',
-    GhiChu: 'Bắt buộc tối thiểu 2 đáp án (A, B).',
+    GhiChu: 'Điểm chuẩn 0.25đ/câu. Tối thiểu 2 phương án.',
   },
   {
     STT: 2,
-    TenDang: 'Trắc nghiệm nhiều đáp án đúng',
-    MaLoai: 'TN_NHIEU',
-    MucDich: 'Học sinh có thể tích chọn từ 2 phương án đúng trở lên',
-    CotDapAnA_D: 'Nhập nội dung phương án vào DapAnA, B, C, D',
-    CotDapAnDung: 'Nhập các đáp án đúng cách nhau dấu phẩy hoặc chấm phẩy',
-    ViDuDapAnDung: 'A, C (hoặc A, B, D)',
-    GhiChu: 'Hệ thống tự động chấm điểm theo từng lựa chọn đúng.',
+    TenDang: 'Đúng / Sai 4 mệnh đề',
+    MaLoai: 'DUNG_SAI',
+    CotDapAnA_D: 'DapAnA = ý a, DapAnB = ý b, DapAnC = ý c, DapAnD = ý d',
+    CotDapAnDung: 'Nhập 4 trạng thái cách nhau dấu phẩy: Đ, S, Đ, S (hoặc T, F, T, F)',
+    ViDuDapAnDung: 'Đ, Đ, S, Đ',
+    GhiChu: 'Chuẩn Bộ GD&ĐT 2025: 1 ý = 0.1đ, 2 ý = 0.25đ, 3 ý = 0.5đ, 4 ý = 1.0đ.',
   },
   {
     STT: 3,
-    TenDang: 'Đúng / Sai đa mệnh đề (THPT 2025)',
-    MaLoai: 'DUNG_SAI',
-    MucDich: 'Dạng trắc nghiệm Đúng/Sai 4 ý a, b, c, d chuẩn Bộ GD&ĐT 2025',
-    CotDapAnA_D: 'DapAnA = Mệnh đề a, DapAnB = Mệnh đề b, DapAnC = Mệnh đề c, DapAnD = Mệnh đề d',
-    CotDapAnDung: 'Nhập tính đúng sai 4 ý: Đ, S, Đ, S (hoặc T, F, T, F hoặc 1, 0, 1, 0)',
-    ViDuDapAnDung: 'Đ, Đ, S, Đ',
-    GhiChu: 'Điểm chuẩn 1.0đ. Bậc thang: đúng 1 ý = 0.1đ, 2 ý = 0.25đ, 3 ý = 0.5đ, 4 ý = 1.0đ.',
-  },
-  {
-    STT: 4,
-    TenDang: 'Điền số / Trả lời ngắn (THPT 2025)',
+    TenDang: 'Điền số / Trả lời ngắn',
     MaLoai: 'DIEN_SO',
-    MucDich: 'Học sinh tự điền kết quả vào ô trống (không có phương án gợi ý)',
     CotDapAnA_D: 'Để trống cả 4 cột DapAnA, B, C, D',
-    CotDapAnDung: 'Nhập kết quả số hoặc chuỗi ký tự ngắn chính xác',
+    CotDapAnDung: 'Nhập kết quả số hoặc chuỗi ngắn chính xác',
     ViDuDapAnDung: '4 (hoặc -2.5 hoặc 3/4)',
-    GhiChu: 'Hỗ trợ số nguyên, số thực, phân số.',
-  },
-  {
-    STT: 5,
-    TenDang: 'Nối cặp tương ứng (Matching)',
-    MaLoai: 'NOI_CAP',
-    MucDich: 'Nối các mục ở vế trái với các mục ở vế phải',
-    CotDapAnA_D: 'Nhập định dạng: Vế trái | Vế phải (dấu gạch đứng | ở giữa)',
-    CotDapAnDung: 'Nhập quy tắc ghép: 1-A, 2-B, 3-C (hoặc theo thứ tự các cặp)',
-    ViDuDapAnDung: '1-A, 2-B, 3-C',
-    GhiChu: 'Tối thiểu 2 cặp nối. Hệ thống tự động trích xuất 2 cột để học sinh kéo nối.',
-  },
-  {
-    STT: 6,
-    TenDang: 'Sắp xếp thứ tự logic (Ordering)',
-    MaLoai: 'SAP_XEP',
-    MucDich: 'Sắp xếp các bước, dòng sự kiện theo trình tự đúng',
-    CotDapAnA_D: 'Nhập các bước/sự kiện vào DapAnA, DapAnB, DapAnC, DapAnD',
-    CotDapAnDung: 'Nhập thứ tự số nối nhau bằng dấu gạch ngang (ví dụ 2-3-4-1)',
-    ViDuDapAnDung: '2-3-4-1 (hoặc B-C-D-A)',
-    GhiChu: 'Giao diện hiển thị các khối thẻ xáo trộn để người học kéo thả.',
-  },
-  {
-    STT: 7,
-    TenDang: 'Đục lỗ chọn từ (Cloze Dropdown)',
-    MaLoai: 'DUC_LO',
-    MucDich: 'Điền từ khuyết chọn từ danh sách menu thả xuống inline',
-    CotDapAnA_D: 'Để trống các cột DapAnA..D',
-    CotDapAnDung: 'Cú pháp trong NoiDung: [từ_đúng*|từ_sai1|từ_sai2]. Từ đúng có dấu sao *',
-    ViDuDapAnDung: 'lives, works (tự động nhận diện từ có dấu *)',
-    GhiChu: 'Rất thích hợp cho môn Tiếng Anh, Ngữ văn và Hoá học.',
-  },
-  {
-    STT: 8,
-    TenDang: 'Chùm câu hỏi ngữ liệu đọc hiểu',
-    MaLoai: 'CHUM_CAU',
-    MucDich: 'Đoạn văn đọc hiểu / Đồ thị dùng chung cho nhiều câu hỏi con',
-    CotDapAnA_D: 'Câu mẹ để trống A..D. Các câu con bên dưới nhập A..D như bình thường',
-    CotDapAnDung: 'Câu mẹ để trống DapAnDung. Các câu con điền DapAnDung tương ứng',
-    ViDuDapAnDung: 'Cột MaNhom điền N1 cho câu mẹ và tất cả câu con',
-    GhiChu: 'Điểm câu mẹ là 0đ. Điểm tính vào từng câu con.',
+    GhiChu: 'Điểm chuẩn 0.5đ/câu. Hỗ trợ số nguyên, thập phân, phân số.',
   },
 ];
 
@@ -272,20 +144,19 @@ export const EXCEL_DIFFICULTY_RULES = [
     MaMucDo: 'VDC',
     TenMucDo: 'Vận dụng cao',
     MoTa: 'Bài toán phân loại học sinh khá giỏi, tích hợp nhiều chuyên đề',
-    DiemKhuyenNghi: '1.00 - 2.00 điểm',
+    DiemKhuyenNghi: '1.00 điểm',
   },
 ];
 
-/** Tải xuống file Excel template thực tế gồm 3 Sheet chuyên nghiệp */
+/** Tải xuống file Excel mẫu chuẩn 3 dạng thức THPT 2025 */
 export function downloadExcelTemplate() {
   const workbook = XLSX.utils.book_new();
 
-  // Sheet 1: Mẫu câu hỏi 9 dạng
+  // Sheet 1: Mẫu 6 câu hỏi 3 dạng (Toán + Tin)
   const ws1 = XLSX.utils.json_to_sheet(SAMPLE_EXCEL_ROWS);
   ws1['!cols'] = [
     { wch: 6 },  // STT
-    { wch: 10 }, // MaNhom
-    { wch: 16 }, // LoaiCauHoi
+    { wch: 14 }, // LoaiCauHoi
     { wch: 32 }, // Chuong
     { wch: 10 }, // MucDo
     { wch: 65 }, // NoiDung
@@ -293,91 +164,188 @@ export function downloadExcelTemplate() {
     { wch: 35 }, // DapAnB
     { wch: 35 }, // DapAnC
     { wch: 35 }, // DapAnD
-    { wch: 18 }, // DapAnDung
+    { wch: 16 }, // DapAnDung
     { wch: 8 },  // Diem
-    { wch: 50 }, // LoiGiai
-    { wch: 40 }, // GoiY
+    { wch: 55 }, // LoiGiai
   ];
-  XLSX.utils.book_append_sheet(workbook, ws1, 'Mau_Cau_Hoi_9_Dang');
+  XLSX.utils.book_append_sheet(workbook, ws1, 'Mau_Cau_Hoi_3_Dang');
 
-  // Sheet 2: Hướng dẫn chi tiết
+  // Sheet 2: Hướng dẫn 3 dạng
   const ws2 = XLSX.utils.json_to_sheet(EXCEL_GUIDE_ROWS);
   ws2['!cols'] = [
     { wch: 6 },
-    { wch: 32 },
-    { wch: 16 },
-    { wch: 45 },
-    { wch: 55 },
-    { wch: 45 },
-    { wch: 25 },
-    { wch: 45 },
+    { wch: 26 },
+    { wch: 14 },
+    { wch: 48 },
+    { wch: 48 },
+    { wch: 26 },
+    { wch: 50 },
   ];
-  XLSX.utils.book_append_sheet(workbook, ws2, 'Huong_Dan_Chi_Tiet');
+  XLSX.utils.book_append_sheet(workbook, ws2, 'Huong_Dan_3_Dang');
 
   // Sheet 3: Quy ước mức độ & điểm
   const ws3 = XLSX.utils.json_to_sheet(EXCEL_DIFFICULTY_RULES);
   ws3['!cols'] = [
     { wch: 12 },
-    { wch: 20 },
+    { wch: 18 },
     { wch: 55 },
-    { wch: 22 },
+    { wch: 20 },
   ];
   XLSX.utils.book_append_sheet(workbook, ws3, 'Quy_Uoc_Muc_Do_Diem');
 
-  XLSX.writeFile(workbook, 'schoolify_question_template.xlsx');
+  XLSX.writeFile(workbook, 'schoolify_mau_cau_hoi_thpt_2025.xlsx');
 }
 
-/** Tải xuống file mẫu Word (.docx hoặc .txt định dạng chuẩn) */
-export function downloadWordTemplate() {
-  const content = `HƯỚNG DẪN SOẠN ĐỀ THI TRÊN FILE WORD CHO SCHOOLIFY ADMIN
-(Lưu ý: Bạn có thể sao chép định dạng này vào file Word .docx của bạn)
-====================================================================
+function escapeXml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
 
-Câu 1: [NB] [Chương 1: Đạo hàm] Đạo hàm của hàm số y = x^2 là gì?
-A. 2
-<u>B.</u> 2x
-C. x
-D. 2x^2
-Lời giải:
-Áp dụng công thức (x^n)' = n * x^(n-1). Suy ra (x^2)' = 2x. Chọn B.
+interface DocxRun {
+  text: string;
+  bold?: boolean;
+  underline?: boolean;
+  color?: string;
+  size?: number;
+}
 
-Câu 2: [TH] [Chương 1: Khảo sát hàm số] Điểm cực trị của hàm số y = -x^2 + 4x là:
-A. (0; 0)
-*B. (2; 4)
-C. (4; 0)
-D. (1; 3)
-Lời giải:
-Ta có y' = -2x + 4 = 0 <=> x = 2 => y = 4. Chọn B.
+function makeParagraph(runs: DocxRun[]): string {
+  const runXml = runs
+    .map((r) => {
+      const rPrParts: string[] = ['<w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/>'];
+      if (r.bold) rPrParts.push('<w:b/>');
+      if (r.underline) rPrParts.push('<w:u w:val="single"/>');
+      if (r.color) rPrParts.push(`<w:color w:val="${r.color}"/>`);
+      if (r.size) rPrParts.push(`<w:sz w:val="${r.size}"/>`);
+      return `<w:r><w:rPr>${rPrParts.join('')}</w:rPr><w:t xml:space="preserve">${escapeXml(r.text)}</w:t></w:r>`;
+    })
+    .join('');
+  return `<w:p>${runXml}</w:p>`;
+}
 
-Câu 3: [TH] [Chương 2: Mũ và Logarit] Xét tính đúng sai của các mệnh đề sau:
-a) 2^3 = 8 [Đ]
-b) log2(4) = 3 [S]
-c) log10(100) = 2 [Đ]
-d) 5^0 = 0 [S]
+/** Tải xuống file Word (.docx) thật chuẩn OOXML có sẵn gạch chân / bôi đỏ để mở bằng Word và import trực tiếp */
+export async function downloadWordTemplate() {
+  const paragraphs: string[] = [
+    makeParagraph([
+      {
+        text: 'MẪU ĐỀ THI CHUẨN THPT 2025 - SCHOOLIFY (TOÁN HỌC & TIN HỌC)',
+        bold: true,
+        color: '007D99',
+        size: 28,
+      },
+    ]),
+    makeParagraph([
+      {
+        text: 'Quy ước nhanh: Đáp án đúng của câu Trắc nghiệm 1 đáp án có thể GẠCH CHÂN chữ cái (B.), TÔ MÀU ĐỎ (A.), hoặc đặt dấu sao (*C.).',
+        color: '475569',
+        size: 20,
+      },
+    ]),
+    makeParagraph([{ text: '' }]),
 
-Câu 4: [VD] [Hình học] Tính diện tích hình vuông có cạnh a = 6cm.
-Đáp án: 36
-Lời giải:
-Diện tích S = a * a = 6 * 6 = 36 cm2.
+    // Câu 1: TN_1 Toán (gạch chân chữ B.)
+    makeParagraph([
+      { text: 'Câu 1: ', bold: true },
+      { text: '[NB] [Chương 1: Ứng dụng đạo hàm] Đạo hàm của hàm số $y = x^3 - 3x$ là:' },
+    ]),
+    makeParagraph([{ text: 'A. $3x^2 + 3$' }]),
+    makeParagraph([{ text: 'B.', bold: true, underline: true }, { text: ' $3x^2 - 3$' }]),
+    makeParagraph([{ text: 'C. $x^2 - 3$' }]),
+    makeParagraph([{ text: 'D. $3x - 3$' }]),
+    makeParagraph([{ text: 'Lời giải: ', bold: true }, { text: "Ta có $y' = 3x^2 - 3$. Chọn B." }]),
+    makeParagraph([{ text: '' }]),
 
-Câu 5: [TH] [Lịch sử] Hãy nối các sự kiện tương ứng:
-[Vế trái]
-1. 1945
-2. 1975
-[Vế phải]
-A. Cách mạng Tháng Tám
-B. Giải phóng miền Nam
-Đáp án đúng: 1-A, 2-B
+    // Câu 2: TN_1 Tin học (tô đỏ chữ B.)
+    makeParagraph([
+      { text: 'Câu 2: ', bold: true },
+      { text: '[TH] [Chương 2: Cơ sở dữ liệu quan hệ] Trong SQL, mệnh đề nào dùng để lọc các bản ghi thỏa mãn điều kiện?' },
+    ]),
+    makeParagraph([{ text: 'A. ORDER BY' }]),
+    makeParagraph([{ text: 'B.', bold: true, color: 'DC2626' }, { text: ' WHERE' }]),
+    makeParagraph([{ text: 'C. GROUP BY' }]),
+    makeParagraph([{ text: 'D. INSERT INTO' }]),
+    makeParagraph([{ text: 'Lời giải: ', bold: true }, { text: 'Mệnh đề WHERE dùng để lọc dữ liệu theo điều kiện. Chọn B.' }]),
+    makeParagraph([{ text: '' }]),
 
-Câu 6: [TH] [Tiếng Anh] Chọn từ đúng điền vào chỗ trống:
-He [is*|are|am] a student and [likes*|like] reading books.
-`;
+    // Câu 3: DUNG_SAI Toán
+    makeParagraph([
+      { text: 'Câu 3: ', bold: true },
+      { text: '[TH] [Chương 2: Mũ và Logarit] Cho phương trình $2^{x+1} = 16$. Xét tính Đúng/Sai của các mệnh đề sau:' },
+    ]),
+    makeParagraph([{ text: 'a) Phương trình tương đương với $2^{x+1} = 2^4$. [Đ]' }]),
+    makeParagraph([{ text: 'b) Nghiệm của phương trình là $x = 3$. [Đ]' }]),
+    makeParagraph([{ text: 'c) Phương trình vô nghiệm trên tập số thực $\\mathbb{R}$. [S]' }]),
+    makeParagraph([{ text: 'd) Giá trị biểu thức $x^2 - 1 = 8$. [Đ]' }]),
+    makeParagraph([{ text: 'Lời giải: ', bold: true }, { text: '$2^{x+1} = 16 \\Leftrightarrow x = 3$. Suy ra a, b, d Đúng; c Sai.' }]),
+    makeParagraph([{ text: '' }]),
 
-  const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    // Câu 4: DUNG_SAI Tin học
+    makeParagraph([
+      { text: 'Câu 4: ', bold: true },
+      { text: '[TH] [Chương 3: Cơ sở dữ liệu] Xét tính Đúng/Sai của các phát biểu sau:' },
+    ]),
+    makeParagraph([{ text: 'a) Khóa chính (PRIMARY KEY) không được nhận giá trị NULL. [Đ]' }]),
+    makeParagraph([{ text: 'b) Lệnh SELECT dùng để xóa toàn bộ dữ liệu trong bảng. [S]' }]),
+    makeParagraph([{ text: 'c) Khóa ngoại (FOREIGN KEY) dùng để liên kết giữa hai bảng. [Đ]' }]),
+    makeParagraph([{ text: 'd) Giao thức HTTPS giúp mã hóa dữ liệu truyền tải trên mạng. [Đ]' }]),
+    makeParagraph([{ text: 'Lời giải: ', bold: true }, { text: 'Ý a, c, d đúng; ý b sai vì lệnh DELETE mới dùng để xóa dữ liệu.' }]),
+    makeParagraph([{ text: '' }]),
+
+    // Câu 5: DIEN_SO Toán
+    makeParagraph([
+      { text: 'Câu 5: ', bold: true },
+      { text: '[VD] [Chương 1: Giá trị lớn nhất & nhỏ nhất] Tìm giá trị nhỏ nhất của hàm số $f(x) = x + \\frac{4}{x}$ trên đoạn $[1; 3]$.' },
+    ]),
+    makeParagraph([{ text: 'Đáp án: ', bold: true }, { text: '4' }]),
+    makeParagraph([{ text: 'Lời giải: ', bold: true }, { text: 'Theo BĐT AM-GM: $x + \\frac{4}{x} \\ge 4$, đạt tại $x = 2 \\in [1; 3]$.' }]),
+    makeParagraph([{ text: '' }]),
+
+    // Câu 6: DIEN_SO Tin học
+    makeParagraph([
+      { text: 'Câu 6: ', bold: true },
+      { text: '[VD] [Chương 4: Lập trình Python] Đoạn chương trình sau in ra giá trị bao nhiêu? s = 0; for i in range(1, 5): s += i; print(s)' },
+    ]),
+    makeParagraph([{ text: 'Đáp án: ', bold: true }, { text: '10' }]),
+    makeParagraph([{ text: 'Lời giải: ', bold: true }, { text: 'Vòng lặp cộng lần lượt 1 + 2 + 3 + 4 = 10.' }]),
+  ];
+
+  const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body>
+    ${paragraphs.join('\n    ')}
+    <w:sectPr/>
+  </w:body>
+</w:document>`;
+
+  const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+</Types>`;
+
+  const relsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
+</Relationships>`;
+
+  const zip = new JSZip();
+  zip.file('[Content_Types].xml', contentTypesXml);
+  zip.file('_rels/.rels', relsXml);
+  zip.file('word/document.xml', documentXml);
+
+  const blob = await zip.generateAsync({
+    type: 'blob',
+    mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'sample_schoolify_exam_format.txt';
+  a.download = 'schoolify_mau_de_thi_thpt_2025.docx';
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
