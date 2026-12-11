@@ -258,10 +258,10 @@ export function resolveNotificationLink(
   ) {
     return '/student/practice';
   }
-  if (text.includes('điểm danh') || text.includes('tia sáng')) {
+  if (text.includes('tia sáng')) {
     return '/student/exams';
   }
-  if (text.includes('ngọc') || text.includes('cửa hàng')) {
+  if (text.includes('điểm danh') || text.includes('ngọc') || text.includes('cửa hàng')) {
     return '/student/rewards';
   }
   if (text.includes('diễn đàn') || text.includes('bình luận') || text.includes('câu hỏi')) {

@@ -232,11 +232,15 @@ export function AvatarFrame({
   }[size];
 
   if (storeFrameDef) {
-    // Khung Cửa hàng: avatar nằm trong lỗ, ảnh khung phóng to quanh avatar (không ảnh hưởng layout)
+    // Khung Cửa hàng: ảnh khung đặt absolute khớp kích thước avatar gốc để không kéo giãn layout,
+    // sau đó scale đúng tỉ lệ lỗ khung quanh tâm avatar.
     const scale = 1 / (storeFrameDef.hole * STORE_FRAME_AVATAR_OVERSCAN);
     return (
-      <div className={cn('relative inline-grid shrink-0 place-items-center', className)} {...props}>
-        <div className="col-start-1 row-start-1 relative rounded-full overflow-hidden flex items-center justify-center">
+      <div
+        className={cn('relative inline-flex items-center justify-center shrink-0', className)}
+        {...props}
+      >
+        <div className="relative rounded-full overflow-hidden flex items-center justify-center">
           {children}
         </div>
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -245,7 +249,7 @@ export function AvatarFrame({
           alt=""
           aria-hidden="true"
           draggable={false}
-          className="col-start-1 row-start-1 z-10 h-full w-full max-w-none select-none pointer-events-none"
+          className="pointer-events-none absolute inset-0 z-10 h-full w-full max-w-none object-contain select-none"
           style={{ transform: `scale(${scale})` }}
         />
       </div>

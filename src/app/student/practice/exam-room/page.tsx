@@ -47,6 +47,8 @@ import {
   ExamQuestion,
   ExamFormat,
   QuestionDifficulty,
+  stripExamPackageAnswers,
+  hydrateQuestionsFromLocalBank,
 } from '@/services/mock/practice-flow-data';
 import { permuteQuestionChoicesGuaranteedShift } from '@/services/mock/question-matrix-engine';
 import { ExamTrackType, PracticeLevel } from '@/types/subject';
@@ -239,7 +241,7 @@ function StandardExamRoomContent() {
     searchParams.get('useDiamonds') === '1' || searchParams.get('useDiamonds') === 'true';
   const isAssessment = levelParam === 'ASSESSMENT' || modeParam === 'diagnostic';
   const isIndependentGrade12Track = examTrackParam !== 'STANDARD';
-  const isPracticeCheckMode =
+  const isSocraticHintTrack =
     examTrackParam === 'DGNL_PRACTICE' || examTrackParam === 'GRADUATION_REVIEW';
   const effectiveCostKey = isAssessment
     ? 'ASSESSMENT'
@@ -337,9 +339,10 @@ function StandardExamRoomContent() {
         if (preloadedRaw) {
           const parsedPreloaded = JSON.parse(preloadedRaw);
           if (parsedPreloaded && Array.isArray(parsedPreloaded.questions) && parsedPreloaded.questions.length > 0) {
+            const safePreloaded = stripExamPackageAnswers(parsedPreloaded);
             preloadedFromGateRef.current = true;
-            localStorage.setItem(`schoolify_pkg_${computedExamId}`, preloadedRaw);
-            return parsedPreloaded;
+            localStorage.setItem(`schoolify_pkg_${computedExamId}`, JSON.stringify(safePreloaded));
+            return safePreloaded;
           }
         }
         const lock = examOfflineStorage.getFastSyncActiveLock();
@@ -349,7 +352,7 @@ function StandardExamRoomContent() {
           if (cachedRaw) {
             const parsed = JSON.parse(cachedRaw);
             if (parsed && Array.isArray(parsed.questions) && parsed.questions.length > 0) {
-              return parsed;
+              return stripExamPackageAnswers(parsed);
             }
           }
         }
@@ -357,14 +360,16 @@ function StandardExamRoomContent() {
         console.error('Lỗi đọc examPackage từ cache:', err);
       }
     }
-    return getPracticeExam(subjectSlug, levelParam, gradeParam, chapterParam, formatParam, {
-      requestedCount: countParam,
-      quizCount: quizCountParam,
-      durationMinutes: durationParam,
-      practiceMode: practiceModeParam,
-      targetDifficulty: difficultyParam,
-      topicTagFilter: topicTagParam,
-    });
+    return stripExamPackageAnswers(
+      getPracticeExam(subjectSlug, levelParam, gradeParam, chapterParam, formatParam, {
+        requestedCount: countParam,
+        quizCount: quizCountParam,
+        durationMinutes: durationParam,
+        practiceMode: practiceModeParam,
+        targetDifficulty: difficultyParam,
+        topicTagFilter: topicTagParam,
+      })
+    );
   });
 
   // Đồng bộ đề thi từ Backend NestJS API (CHỈ thực thi sau khi đã kiểm tra đủ Tia Sáng!)
@@ -382,7 +387,7 @@ function StandardExamRoomContent() {
           if (preloadedRaw) {
             const parsedPreloaded = JSON.parse(preloadedRaw);
             if (parsedPreloaded && Array.isArray(parsedPreloaded.questions) && parsedPreloaded.questions.length > 0) {
-              if (!isCancelled) setExam(parsedPreloaded);
+              if (!isCancelled) setExam(stripExamPackageAnswers(parsedPreloaded));
               sessionStorage.removeItem(`schoolify_preloaded_exam_${computedExamId}`);
               preloadedFromGateRef.current = false;
               return;
@@ -401,7 +406,7 @@ function StandardExamRoomContent() {
             if (cachedRaw) {
               const parsed = JSON.parse(cachedRaw);
               if (parsed && Array.isArray(parsed.questions) && parsed.questions.length > 0) {
-                restored = parsed;
+                restored = stripExamPackageAnswers(parsed);
               }
             }
           }
@@ -445,10 +450,11 @@ function StandardExamRoomContent() {
         });
 
         if (!isCancelled && liveExam && Array.isArray(liveExam.questions) && liveExam.questions.length > 0) {
-          setExam(liveExam);
+          const sanitizedExam = stripExamPackageAnswers(liveExam);
+          setExam(sanitizedExam);
           if (typeof window !== 'undefined') {
             try {
-              localStorage.setItem(`schoolify_pkg_${computedExamId}`, JSON.stringify(liveExam));
+              localStorage.setItem(`schoolify_pkg_${computedExamId}`, JSON.stringify(sanitizedExam));
             } catch {}
           }
         }
@@ -513,9 +519,10 @@ function StandardExamRoomContent() {
     outOfPointsBlocked.isBlocked,
   ]);
 
-  // Đồng bộ các câu hỏi đã được Admin chỉnh sửa trong PostgreSQL (đè lên câu hỏi hiện tại nếu có)
+  // Đồng bộ nội dung câu hỏi đã chỉnh sửa trong PostgreSQL (TUYỆT ĐỐI không nạp đáp án/lời giải trước khi nộp bài)
   const syncedPgExamIdRef = React.useRef<string>('');
   React.useEffect(() => {
+    if (isSubmitted || attemptTokenParam) return;
     const qIds = exam.questions.map((q) => q.id).filter(Boolean);
     const sig = `${exam.id}::${qIds.join(',')}`;
     if (!qIds.length || syncedPgExamIdRef.current === sig) return;
@@ -538,28 +545,38 @@ function StandardExamRoomContent() {
             const ov = pgMap.get(q.id);
             if (!ov) return q;
             changed = true;
+            const syncedChoices =
+              Array.isArray(ov.choices) && ov.choices.length > 0
+                ? q.choices && q.choices.length > 0
+                  ? q.choices.map((oldC) => {
+                      const matched = ov.choices.find(
+                        (nc: any) => (oldC.id && nc.id === oldC.id) || nc.key === oldC.key
+                      );
+                      return matched
+                        ? { id: matched.id || oldC.id, key: oldC.key, content: matched.content }
+                        : oldC;
+                    })
+                  : ov.choices.map((nc: any) => ({ id: nc.id, key: nc.key, content: nc.content }))
+                : q.choices;
+            const syncedStatements =
+              Array.isArray(ov.statements) && ov.statements.length > 0
+                ? ov.statements.map((st: any) => ({
+                    subId: st.subId,
+                    statement: st.statement,
+                  }))
+                : q.statements;
             return {
               ...q,
               title: ov.title || q.title,
               content: ov.content || q.content,
-              explanation: ov.explanation ?? q.explanation,
               topicTag: ov.topicTag || q.topicTag,
               trapTag: ov.trapTag || q.trapTag,
-              correctChoice: (ov.correctChoice || q.correctChoice || 'A') as 'A' | 'B' | 'C' | 'D',
-              choices:
-                Array.isArray(ov.choices) && ov.choices.length > 0 ? ov.choices : q.choices,
-              statements:
-                Array.isArray(ov.statements) && ov.statements.length > 0
-                  ? ov.statements
-                  : q.statements,
-              shortAnswerCorrect:
-                ov.shortAnswerCorrect !== undefined
-                  ? String(ov.shortAnswerCorrect)
-                  : q.shortAnswerCorrect,
+              choices: syncedChoices,
+              statements: syncedStatements,
             };
           });
           if (!changed) return prev;
-          const nextPkg = { ...prev, questions: nextQuestions };
+          const nextPkg = stripExamPackageAnswers({ ...prev, questions: nextQuestions });
           if (typeof window !== 'undefined') {
             try {
               localStorage.setItem(`schoolify_pkg_${computedExamId}`, JSON.stringify(nextPkg));
@@ -573,7 +590,7 @@ function StandardExamRoomContent() {
     return () => {
       cancelled = true;
     };
-  }, [exam.id, exam.questions, computedExamId]);
+  }, [exam.id, exam.questions, computedExamId, isSubmitted, attemptTokenParam]);
 
   // =========================================================================
   // ADMIN INSPECTOR & DIRECT QUESTION / ANSWER EDITOR STATE (POSTGRESQL REAL)
@@ -661,21 +678,25 @@ function StandardExamRoomContent() {
           topicTag: adminEditDraft.topicTag.trim() || q.topicTag,
           topic: adminEditDraft.topicTag.trim() || q.topic,
           content: adminEditDraft.content,
-          explanation: adminEditDraft.explanation,
-          ...(q.type === 'MULTIPLE_CHOICE'
+          ...(isSubmitted
             ? {
-                correctChoice: adminEditDraft.correctChoice,
-                choices: adminEditDraft.choices,
-              }
-            : {}),
-          ...(q.type === 'TRUE_FALSE'
-            ? {
-                statements: adminEditDraft.statements,
-              }
-            : {}),
-          ...(q.type === 'SHORT_ANSWER'
-            ? {
-                shortAnswerCorrect: adminEditDraft.shortAnswerCorrect.trim(),
+                explanation: adminEditDraft.explanation,
+                ...(q.type === 'MULTIPLE_CHOICE'
+                  ? {
+                      correctChoice: adminEditDraft.correctChoice,
+                      choices: adminEditDraft.choices,
+                    }
+                  : {}),
+                ...(q.type === 'TRUE_FALSE'
+                  ? {
+                      statements: adminEditDraft.statements,
+                    }
+                  : {}),
+                ...(q.type === 'SHORT_ANSWER'
+                  ? {
+                      shortAnswerCorrect: adminEditDraft.shortAnswerCorrect.trim(),
+                    }
+                  : {}),
               }
             : {}),
         };
@@ -684,22 +705,28 @@ function StandardExamRoomContent() {
           title: updatedQ.title,
           topicTag: updatedQ.topicTag,
           content: updatedQ.content,
-          explanation: updatedQ.explanation,
           subject: subjectSlug,
           grade: updatedQ.grade || gradeParam,
           chapterId: updatedQ.chapterId || chapterParam,
           type: updatedQ.type,
-          correctChoice: updatedQ.correctChoice,
-          choices: updatedQ.choices,
-          statements: updatedQ.statements,
-          shortAnswerCorrect: updatedQ.shortAnswerCorrect,
+          ...(isSubmitted
+            ? {
+                explanation: updatedQ.explanation,
+                correctChoice: updatedQ.correctChoice,
+                choices: updatedQ.choices,
+                statements: updatedQ.statements,
+                shortAnswerCorrect: updatedQ.shortAnswerCorrect,
+              }
+            : {}),
         });
 
         setExam((prev) => {
           const nextQuestions = prev.questions.map((item) =>
             item.id === q.id ? updatedQ : item
           );
-          const nextPkg = { ...prev, questions: nextQuestions };
+          const nextPkg = isSubmitted
+            ? { ...prev, questions: nextQuestions }
+            : stripExamPackageAnswers({ ...prev, questions: nextQuestions });
           if (typeof window !== 'undefined') {
             try {
               localStorage.setItem(`schoolify_pkg_${computedExamId}`, JSON.stringify(nextPkg));
@@ -709,7 +736,11 @@ function StandardExamRoomContent() {
         });
 
         setAdminEditingQuestionId(null);
-        toast.success('Đã lưu chỉnh sửa câu hỏi & đáp án vào PostgreSQL!');
+        toast.success(
+          isSubmitted
+            ? 'Đã lưu chỉnh sửa câu hỏi & đáp án vào PostgreSQL!'
+            : 'Đã lưu chỉnh sửa nội dung câu hỏi vào PostgreSQL!'
+        );
       } catch (err: any) {
         toast.error(err?.message || 'Lỗi khi lưu chỉnh sửa câu hỏi vào PostgreSQL');
       } finally {
@@ -723,6 +754,7 @@ function StandardExamRoomContent() {
       gradeParam,
       chapterParam,
       computedExamId,
+      isSubmitted,
     ]
   );
 
@@ -738,7 +770,6 @@ function StandardExamRoomContent() {
   const [shortAnswers, setShortAnswers] = React.useState<Record<string, string>>({});
   const [flaggedIds, setFlaggedIds] = React.useState<Record<string, boolean>>({});
   const [reportedIds, setReportedIds] = React.useState<Record<string, boolean>>({});
-  const [checkedQuestionIds, setCheckedQuestionIds] = React.useState<Record<string, boolean>>({});
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = React.useState(false);
   const [lastSaved, setLastSaved] = React.useState<string>('Đã lưu an toàn');
   const saveTimeoutRef = React.useRef<NodeJS.Timeout | null>(null);
@@ -939,12 +970,15 @@ function StandardExamRoomContent() {
       .then((session) => {
         if (!isMounted || !session) return;
 
-        // Khôi phục bộ câu hỏi đã lưu từ phiên thi (chống đổi/đảo câu khi reload)
+        // Khôi phục bộ câu hỏi đã lưu từ phiên thi (chống đổi/đảo câu khi reload, luôn ẩn đáp án trước khi nộp)
         if (session.examPackage && Array.isArray(session.examPackage.questions) && session.examPackage.questions.length > 0) {
-          setExam(session.examPackage);
+          const restoredPkg = isSubmitted
+            ? session.examPackage
+            : stripExamPackageAnswers(session.examPackage);
+          setExam(restoredPkg);
           if (typeof window !== 'undefined') {
             try {
-              localStorage.setItem(`schoolify_pkg_${session.examId}`, JSON.stringify(session.examPackage));
+              localStorage.setItem(`schoolify_pkg_${session.examId}`, JSON.stringify(restoredPkg));
             } catch {}
           }
         }
@@ -1005,7 +1039,7 @@ function StandardExamRoomContent() {
     }
   }, []);
 
-  // Submit Exam Handler với Offline Queue & Auto-Sync
+  // Submit Exam Handler với Server-Side Grading & Offline Queue
   const handleSubmitExam = async (isAutoSubmit = false) => {
     const submitStartedAt = Date.now();
     justSubmittedInSessionRef.current = true;
@@ -1024,18 +1058,20 @@ function StandardExamRoomContent() {
     const timeSpent = Math.max(1, Math.round(Number(elapsed || 1)));
     setSubmittedTimeSpent(timeSpent);
 
-    setIsSubmitted(true);
-    setResultActiveTab('overview');
-    setIsSubmitModalOpen(false);
-    await examOfflineStorage.clearActiveExamSession();
-
-    if (typeof window !== 'undefined') {
-      try {
-        localStorage.removeItem(`schoolify_pkg_${exam.id}`);
-      } catch {}
+    const multipleChoiceIds: Record<string, string> = {};
+    for (const q of exam.questions) {
+      const chosenKey = answersDraftRef.current.multipleChoices[q.id];
+      if (chosenKey && Array.isArray(q.choices)) {
+        const matched = q.choices.find((c) => c.key === chosenKey);
+        if (matched?.id) {
+          multipleChoiceIds[q.id] = matched.id;
+        }
+      }
     }
+
     const answersPayload = {
       multipleChoices: answersDraftRef.current.multipleChoices,
+      multipleChoiceIds,
       trueFalseAnswers: answersDraftRef.current.trueFalseAnswers,
       shortAnswers: answersDraftRef.current.shortAnswers,
       flaggedIds: answersDraftRef.current.flaggedIds,
@@ -1043,6 +1079,98 @@ function StandardExamRoomContent() {
     };
 
     try {
+      // 2. Chỉ giải phóng đáp án & lời giải từ Server SAU KHI bấm Nộp bài
+      let hydratedQuestions = exam.questions;
+      if (typeof window !== 'undefined' && navigator.onLine) {
+        try {
+          const previewRes = await studentExamsService.gradeExamPreview({
+            sessionId: exam.id,
+            examId: exam.id,
+            examTitle: exam.title,
+            subjectSlug: exam.subjectSlug,
+            grade: exam.grade,
+            chapterId: exam.chapterId,
+            level: levelParam,
+            practiceMode: practiceModeParam,
+            examTrack: examTrackParam,
+            timeSpentSeconds: timeSpent,
+            questionIds: exam.questions.map((q) => q.id).filter(Boolean),
+            answers: answersPayload,
+            snapshotData: {
+              originalExam: {
+                questions: exam.questions.map((q) => ({
+                  id: q.id,
+                  choices: q.choices?.map((c) => ({ id: c.id, key: c.key })),
+                })),
+              },
+            },
+            isAutoSubmit,
+          });
+
+          const details: any[] = previewRes?.data?.details || previewRes?.details || [];
+          if (Array.isArray(details) && details.length > 0) {
+            const detailMap = new Map<string, any>();
+            for (const d of details) {
+              if (d?.questionId) detailMap.set(String(d.questionId), d);
+            }
+            hydratedQuestions = hydratedQuestions.map((q) => {
+              const d = detailMap.get(String(q.id));
+              if (!d) return q;
+              const firstCorrectAnsId = d.correctAnswerId
+                ? String(d.correctAnswerId).split(',')[0].trim()
+                : '';
+              const resolvedCorrectChoice =
+                (firstCorrectAnsId && Array.isArray(q.choices)
+                  ? q.choices.find((c) => c.id === firstCorrectAnsId)?.key
+                  : undefined) || d.correctChoice;
+              return {
+                ...q,
+                ...(resolvedCorrectChoice
+                  ? { correctChoice: resolvedCorrectChoice as 'A' | 'B' | 'C' | 'D' }
+                  : {}),
+                ...(d.shortAnswerCorrect !== undefined && d.shortAnswerCorrect !== null
+                  ? { shortAnswerCorrect: String(d.shortAnswerCorrect) }
+                  : {}),
+                ...(Array.isArray(d.statements) && d.statements.length > 0
+                  ? {
+                      statements:
+                        Array.isArray(q.statements) && q.statements.length > 0
+                          ? q.statements.map((st) => {
+                              const matched = d.statements.find((ds: any) => ds.subId === st.subId);
+                              return matched
+                                ? {
+                                    ...st,
+                                    isCorrect: Boolean(matched.isCorrect),
+                                    explanation: matched.explanation ?? st.explanation,
+                                  }
+                                : st;
+                            })
+                          : d.statements,
+                    }
+                  : {}),
+                ...(d.explanation ? { explanation: String(d.explanation) } : {}),
+              };
+            });
+          }
+        } catch (err) {
+          console.warn('[handleSubmitExam] Grade preview fallback to local bank:', err);
+        }
+      }
+
+      hydratedQuestions = hydrateQuestionsFromLocalBank(hydratedQuestions);
+      setExam((prev) => ({ ...prev, questions: hydratedQuestions }));
+
+      setIsSubmitted(true);
+      setResultActiveTab('overview');
+      setIsSubmitModalOpen(false);
+      await examOfflineStorage.clearActiveExamSession();
+
+      if (typeof window !== 'undefined') {
+        try {
+          localStorage.removeItem(`schoolify_pkg_${exam.id}`);
+        } catch {}
+      }
+
       // Lưu bài nộp vào IndexedDB & giải phóng khóa phòng thi
       await examOfflineStorage.completeAndQueueSubmission({
         answers: answersPayload,
@@ -1051,24 +1179,6 @@ function StandardExamRoomContent() {
       });
 
       if (typeof window !== 'undefined' && navigator.onLine) {
-        if (!isAssessment) {
-          await studentExamsService
-            .submitExamResult({
-              sessionId: exam.id,
-              examId: exam.id,
-              examTitle: exam.title,
-              subjectSlug: exam.subjectSlug,
-              grade: exam.grade,
-              chapterId: exam.chapterId,
-              level: levelParam,
-              practiceMode: practiceModeParam,
-              timeSpentSeconds: timeSpent,
-              answers: answersPayload,
-              isAutoSubmit,
-            })
-            .catch((err) => console.warn('[handleSubmitExam] Direct BE submit skipped:', err));
-        }
-
         await examOfflineStorage.syncPendingSubmissions();
       }
     } finally {
@@ -1216,8 +1326,9 @@ function StandardExamRoomContent() {
         else wrongCount++;
         isCorrect = subCorrect >= 3;
       } else if (q.type === 'SHORT_ANSWER') {
-        const studentAns = shortAnswers[q.id]?.trim();
-        if (studentAns === q.shortAnswerCorrect) {
+        const studentAns = (shortAnswers[q.id] || '').trim().replace(',', '.').toLowerCase();
+        const expectedAns = String(q.shortAnswerCorrect || '').trim().replace(',', '.').toLowerCase();
+        if (studentAns && expectedAns && studentAns === expectedAns) {
           isCorrect = true;
           earnedScore = q.score;
           correctCount++;
@@ -1398,6 +1509,7 @@ function StandardExamRoomContent() {
         permuteQuestionChoicesGuaranteedShift(q, retakeSalt)
       );
     }
+    fresh = stripExamPackageAnswers(fresh);
     setExamTransitionOverlay((prev) =>
       prev.mode === 'GENERATE_LOADING' ? { ...prev, isTaskReady: true } : prev
     );
@@ -1477,6 +1589,16 @@ function StandardExamRoomContent() {
         .filter((r) => !r.isCorrect)
         .map((r) => r.question.id);
       const guestInfo = getGuestOnboarding();
+      const multipleChoiceIdsForSnapshot: Record<string, string> = {};
+      for (const q of exam.questions) {
+        const chosenKey = multipleChoices[q.id];
+        if (chosenKey && Array.isArray(q.choices)) {
+          const matched = q.choices.find((c) => c.key === chosenKey);
+          if (matched?.id) {
+            multipleChoiceIdsForSnapshot[q.id] = matched.id;
+          }
+        }
+      }
 
       const snapshot: ExamSnapshot = {
         id: snapId,
@@ -1506,6 +1628,7 @@ function StandardExamRoomContent() {
           questions: exam.questions,
           studentAnswers: {
             multipleChoices: { ...multipleChoices },
+            multipleChoiceIds: multipleChoiceIdsForSnapshot,
             trueFalseAnswers: { ...trueFalseAnswers },
             shortAnswers: { ...shortAnswers },
           },
@@ -1831,11 +1954,9 @@ function StandardExamRoomContent() {
           content: q.content,
           choices: q.choices,
           studentChoice,
-          correctChoice: q.correctChoice,
           topicTag,
           cognitiveTag,
           trapTag,
-          explanation: q.explanation,
           subjectSlug,
           grade: gradeParam,
           isSubmitted,
@@ -2335,7 +2456,7 @@ function StandardExamRoomContent() {
       if (
         guest &&
         guest.trialUsedCount < 1 &&
-        (levelParam === 'BASIC' || isAssessment || isPracticeCheckMode)
+        (levelParam === 'BASIC' || isAssessment || isSocraticHintTrack)
       ) {
         if (typeof window !== 'undefined') {
           sessionStorage.setItem(deductedKey, '1');
@@ -5667,12 +5788,14 @@ function StandardExamRoomContent() {
                       <span>
                         {adminEditingQuestionId === currentQ.id
                           ? 'Đóng chỉnh sửa'
-                          : '✏️ Sửa câu hỏi / đáp án'}
+                          : isSubmitted
+                            ? '✏️ Sửa câu hỏi / đáp án'
+                            : '✏️ Sửa nội dung câu hỏi'}
                       </span>
                     </button>
                   )}
 
-                  {(practiceModeParam === 'TOPIC' || isPracticeCheckMode) && !isAssessment && (
+                  {(practiceModeParam === 'TOPIC' || isSocraticHintTrack) && !isAssessment && (
                     <button
                       type="button"
                       data-testid="ask-socratic-ai-btn"
@@ -5733,150 +5856,16 @@ function StandardExamRoomContent() {
 
               {/* Card Body */}
               <div className="p-3.5 sm:p-6 space-y-4 w-full min-w-0 overflow-hidden">
-                {/* ── KHUNG GỢI Ý CÂU ĐÚNG & CHỈNH SỬA TRỰC TIẾP DÀNH RIÊNG CHO ADMIN ── */}
-                {isAdmin && (
+                {/* ── KHUNG CHỈNH SỬA NỘI DUNG DÀNH RIÊNG CHO ADMIN (KHÔNG HIỂN THỊ ĐÁP ÁN TRƯỚC KHI NỘP BÀI) ── */}
+                {isAdmin && adminEditingQuestionId === currentQ.id && (
                   <div
                     data-testid="admin-answer-key-bar"
                     className="p-3.5 sm:p-4 rounded-xl bg-amber-50/90 dark:bg-amber-950/30 border-2 border-amber-400/80 dark:border-amber-600/70 space-y-3"
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2 min-w-0">
-                        <span className="px-2.5 py-1 rounded-lg bg-amber-500 text-white text-[11px] font-black uppercase tracking-wider shrink-0">
-                          👑 Gợi ý Admin
-                        </span>
-                        <div className="text-xs sm:text-sm font-bold text-amber-950 dark:text-amber-100 break-words">
-                          {currentQ.type === 'MULTIPLE_CHOICE' && (
-                            <span>
-                              Đáp án đúng:{' '}
-                              <strong className="px-2 py-0.5 rounded bg-emerald-600 text-white font-black">
-                                Phương án {currentQ.correctChoice}
-                              </strong>{' '}
-                              {currentQ.choices?.find((c) => c.key === currentQ.correctChoice)
-                                ?.content ? (
-                                <span className="text-slate-700 dark:text-slate-200 ml-1">
-                                  (
-                                  <MathRenderer
-                                    text={
-                                      currentQ.choices.find(
-                                        (c) => c.key === currentQ.correctChoice
-                                      )?.content || ''
-                                    }
-                                    inline
-                                  />
-                                  )
-                                </span>
-                              ) : null}
-                            </span>
-                          )}
-                          {currentQ.type === 'TRUE_FALSE' && (
-                            <span>
-                              Đáp án đúng:{' '}
-                              {(currentQ.statements || []).map((st) => (
-                                <span
-                                  key={st.subId}
-                                  className={cn(
-                                    'inline-flex items-center px-2 py-0.5 rounded text-[11px] font-black mr-1.5',
-                                    st.isCorrect
-                                      ? 'bg-emerald-600 text-white'
-                                      : 'bg-rose-600 text-white'
-                                  )}
-                                >
-                                  {st.subId}) {st.isCorrect ? 'ĐÚNG' : 'SAI'}
-                                </span>
-                              ))}
-                            </span>
-                          )}
-                          {currentQ.type === 'SHORT_ANSWER' && (
-                            <span>
-                              Đáp số đúng:{' '}
-                              <strong className="px-2 py-0.5 rounded bg-emerald-600 text-white font-mono font-black">
-                                {currentQ.shortAnswerCorrect || 'Chưa cấu hình'}
-                              </strong>
-                            </span>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2 shrink-0">
-                        <button
-                          type="button"
-                          data-testid="admin-quick-fill-current-btn"
-                          onClick={() => {
-                            if (currentQ.type === 'MULTIPLE_CHOICE' && currentQ.correctChoice) {
-                              handleSelectChoice(currentQ.id, currentQ.correctChoice);
-                            } else if (currentQ.type === 'TRUE_FALSE' && currentQ.statements) {
-                              for (const st of currentQ.statements) {
-                                handleSelectTrueFalse(currentQ.id, st.subId, Boolean(st.isCorrect));
-                              }
-                            } else if (currentQ.type === 'SHORT_ANSWER') {
-                              handleShortAnswerChange(
-                                currentQ.id,
-                                currentQ.shortAnswerCorrect || ''
-                              );
-                            }
-                            toast.success(`Đã chọn nhanh đáp án đúng cho Câu ${activeQuestionIdx + 1}`);
-                          }}
-                          className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold transition-colors cursor-pointer"
-                        >
-                          ⚡ Chọn nhanh câu đúng
-                        </button>
-
-                        <button
-                          type="button"
-                          data-testid="admin-quick-fill-all-btn"
-                          onClick={() => {
-                            const nextMc: Record<string, 'A' | 'B' | 'C' | 'D'> = {
-                              ...multipleChoices,
-                            };
-                            const nextTf: Record<string, Record<string, boolean>> = {
-                              ...trueFalseAnswers,
-                            };
-                            const nextSa: Record<string, string> = { ...shortAnswers };
-
-                            for (const q of exam.questions) {
-                              if (q.type === 'MULTIPLE_CHOICE' && q.correctChoice) {
-                                nextMc[q.id] = q.correctChoice;
-                              } else if (q.type === 'TRUE_FALSE' && q.statements) {
-                                const map: Record<string, boolean> = {};
-                                for (const st of q.statements) {
-                                  map[st.subId] = Boolean(st.isCorrect);
-                                }
-                                nextTf[q.id] = map;
-                              } else if (q.type === 'SHORT_ANSWER') {
-                                nextSa[q.id] = q.shortAnswerCorrect || '';
-                              }
-                            }
-
-                            setMultipleChoices(nextMc);
-                            setTrueFalseAnswers(nextTf);
-                            setShortAnswers(nextSa);
-                            toast.success(
-                              `Đã điền tự động đáp án đúng cho toàn bộ ${exam.questions.length} câu!`
-                            );
-                          }}
-                          className="px-2.5 py-1 rounded-lg bg-[#00B8DD] hover:bg-[#009bbd] text-white text-[11px] font-bold transition-colors cursor-pointer"
-                        >
-                          ⚡ Điền đúng cả đề
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => handleOpenAdminEditQuestion(currentQ)}
-                          className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-amber-400 dark:border-amber-600 text-amber-900 dark:text-amber-200 text-[11px] font-bold hover:bg-amber-100/60 cursor-pointer"
-                        >
-                          {adminEditingQuestionId === currentQ.id
-                            ? 'Thu gọn khung sửa'
-                            : '✏️ Chỉnh sửa nội dung'}
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* KHUNG CHỈNH SỬA TRỰC TIẾP CÂU HỎI & CÂU TRẢ LỜI (LƯU THẲNG POSTGRESQL) */}
-                    {adminEditingQuestionId === currentQ.id && (
-                      <div
-                        data-testid="admin-inline-question-editor"
-                        className="pt-3 border-t border-amber-300/80 dark:border-amber-700/70 space-y-3.5 animate-in fade-in duration-150"
-                      >
+                    <div
+                      data-testid="admin-inline-question-editor"
+                      className="space-y-3.5 animate-in fade-in duration-150"
+                    >
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <div>
                             <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">
@@ -5926,8 +5915,8 @@ function StandardExamRoomContent() {
                           />
                         </div>
 
-                        {/* Chỉnh sửa phương án Trắc nghiệm 4 lựa chọn */}
-                        {currentQ.type === 'MULTIPLE_CHOICE' && (
+                        {/* Chỉnh sửa phương án Trắc nghiệm 4 lựa chọn (CHỈ sau khi nộp bài) */}
+                        {isSubmitted && currentQ.type === 'MULTIPLE_CHOICE' && (
                           <div className="space-y-2">
                             <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                               Chỉnh sửa 4 phương án trả lời &amp; Chọn đáp án đúng:
@@ -5986,8 +5975,8 @@ function StandardExamRoomContent() {
                           </div>
                         )}
 
-                        {/* Chỉnh sửa mệnh đề Đúng/Sai */}
-                        {currentQ.type === 'TRUE_FALSE' && (
+                        {/* Chỉnh sửa mệnh đề Đúng/Sai (CHỈ sau khi nộp bài) */}
+                        {isSubmitted && currentQ.type === 'TRUE_FALSE' && (
                           <div className="space-y-2">
                             <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                               Chỉnh sửa nội dung 4 mệnh đề &amp; Đáp án Đúng/Sai chuẩn:
@@ -6059,8 +6048,8 @@ function StandardExamRoomContent() {
                           </div>
                         )}
 
-                        {/* Chỉnh sửa đáp số Điền số / Trả lời ngắn */}
-                        {currentQ.type === 'SHORT_ANSWER' && (
+                        {/* Chỉnh sửa đáp số Điền số / Trả lời ngắn (CHỈ sau khi nộp bài) */}
+                        {isSubmitted && currentQ.type === 'SHORT_ANSWER' && (
                           <div>
                             <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">
                               Đáp số đúng (Short Answer)
@@ -6080,24 +6069,26 @@ function StandardExamRoomContent() {
                           </div>
                         )}
 
-                        {/* Chỉnh sửa lời giải chi tiết */}
-                        <div>
-                          <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">
-                            Lời giải chi tiết / Hướng dẫn giải
-                          </label>
-                          <textarea
-                            rows={3}
-                            data-testid="admin-edit-explanation-textarea"
-                            value={adminEditDraft.explanation}
-                            onChange={(e) =>
-                              setAdminEditDraft((prev) => ({
-                                ...prev,
-                                explanation: e.target.value,
-                              }))
-                            }
-                            className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00B8DD]"
-                          />
-                        </div>
+                        {/* Chỉnh sửa lời giải chi tiết (CHỈ sau khi nộp bài) */}
+                        {isSubmitted && (
+                          <div>
+                            <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">
+                              Lời giải chi tiết / Hướng dẫn giải
+                            </label>
+                            <textarea
+                              rows={3}
+                              data-testid="admin-edit-explanation-textarea"
+                              value={adminEditDraft.explanation}
+                              onChange={(e) =>
+                                setAdminEditDraft((prev) => ({
+                                  ...prev,
+                                  explanation: e.target.value,
+                                }))
+                              }
+                              className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00B8DD]"
+                            />
+                          </div>
+                        )}
 
                         <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
                           <Button
@@ -6128,12 +6119,11 @@ function StandardExamRoomContent() {
                           </Button>
                         </div>
                       </div>
-                    )}
                   </div>
                 )}
 
                 {/* Khung Trợ giúp 1 lần/câu trong Chế độ Chuyên đề / Ôn luyện */}
-                {(practiceModeParam === 'TOPIC' || isPracticeCheckMode) &&
+                {(practiceModeParam === 'TOPIC' || isSocraticHintTrack) &&
                   !isAssessment &&
                   activeHintQuestionId === currentQ.id && (
                     <div className="p-3.5 sm:p-4 rounded-xl bg-cyan-50/70 dark:bg-cyan-950/25 border border-[#00B8DD]/35 space-y-3 animate-in fade-in slide-in-from-top-1 duration-150">
@@ -6241,8 +6231,6 @@ function StandardExamRoomContent() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3 w-full">
                       {currentQ.choices.map((choice) => {
                         const isSelected = multipleChoices[currentQ.id] === choice.key;
-                        const isAdminCorrectHint =
-                          isAdmin && currentQ.correctChoice === choice.key;
                         return (
                           <button
                             key={choice.key}
@@ -6252,8 +6240,6 @@ function StandardExamRoomContent() {
                               'p-3 sm:p-3.5 rounded-xl border text-left text-xs sm:text-sm transition-all flex items-center justify-between gap-2.5 sm:gap-3 cursor-pointer group w-full min-w-0 overflow-hidden',
                               isSelected
                                 ? 'bg-[#E6F8FC] dark:bg-[#00B8DD]/20 border-[#00B8DD] text-slate-900 dark:text-white font-bold shadow-md shadow-[#00B8DD]/15'
-                                : isAdminCorrectHint
-                                ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-2 border-emerald-500/80 text-slate-900 dark:text-white font-semibold'
                                 : 'bg-white dark:bg-slate-900/60 border-slate-200 dark:border-slate-700/80 hover:border-[#00B8DD]/60 text-slate-800 dark:text-slate-300'
                             )}
                           >
@@ -6263,8 +6249,6 @@ function StandardExamRoomContent() {
                                   'w-6 h-6 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center font-bold text-xs shrink-0 transition-colors',
                                   isSelected
                                     ? 'bg-[#00B8DD] text-white'
-                                    : isAdminCorrectHint
-                                    ? 'bg-emerald-600 text-white'
                                     : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-400 group-hover:text-[#00B8DD]'
                                 )}
                               >
@@ -6274,12 +6258,6 @@ function StandardExamRoomContent() {
                                 <MathRenderer text={choice.content} inline />
                               </span>
                             </div>
-
-                            {isAdminCorrectHint && (
-                              <span className="px-2 py-0.5 rounded-md bg-emerald-600 text-white text-[10px] font-extrabold shrink-0">
-                                ✓ Đáp án đúng
-                              </span>
-                            )}
                           </button>
                         );
                       })}
@@ -6308,18 +6286,6 @@ function StandardExamRoomContent() {
                               <MathRenderer text={st.statement} inline />
                             </div>
                             <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
-                              {isAdmin && (
-                                <span
-                                  className={cn(
-                                    'px-2 py-1 rounded-md text-[10px] font-black',
-                                    st.isCorrect
-                                      ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/40'
-                                      : 'bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-500/40'
-                                  )}
-                                >
-                                  👑 Chuẩn: {st.isCorrect ? 'ĐÚNG' : 'SAI'}
-                                </span>
-                              )}
                               <button
                                 type="button"
                                 onClick={() => handleSelectTrueFalse(currentQ.id, st.subId, true)}
@@ -6368,63 +6334,7 @@ function StandardExamRoomContent() {
                         placeholder="Nhập câu trả lời của bạn..."
                         className="w-full px-4 py-2.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-sm font-mono font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00B8DD]"
                       />
-                      {isAdmin && currentQ.shortAnswerCorrect && (
-                        <p className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
-                          👑 Gợi ý Admin — Đáp số đúng:{' '}
-                          <span className="font-mono">{currentQ.shortAnswerCorrect}</span>
-                        </p>
-                      )}
                     </div>
-                  </div>
-                )}
-
-                {/* Kiểm tra đáp án & giải thích ngay trong chế độ Ôn luyện ĐGNL 12 / Ôn tập Tốt nghiệp 12 */}
-                {isPracticeCheckMode && (
-                  <div className="pt-3 border-t border-slate-200/80 dark:border-slate-800 space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        data-testid="practice-instant-check-btn"
-                        onClick={() =>
-                          setCheckedQuestionIds((prev) => ({
-                            ...prev,
-                            [currentQ.id]: !prev[currentQ.id],
-                          }))
-                        }
-                        className="rounded-xl text-xs font-bold border-[#00B8DD]/45 text-[#007D99] dark:text-[#5CE1FF] cursor-pointer"
-                        leftIcon={<CheckCircle2 className="w-3.5 h-3.5" />}
-                      >
-                        {checkedQuestionIds[currentQ.id]
-                          ? 'Ẩn đáp án & giải thích'
-                          : 'Kiểm tra đáp án & giải thích ngay'}
-                      </Button>
-                    </div>
-
-                    {checkedQuestionIds[currentQ.id] && (
-                      <div className="p-3.5 sm:p-4 rounded-xl bg-emerald-50/75 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 space-y-2 text-xs sm:text-sm">
-                        <div className="font-bold text-emerald-800 dark:text-emerald-300 flex flex-wrap items-center gap-2">
-                          <CheckCircle2 className="w-4 h-4 shrink-0" />
-                          <span>
-                            {currentQ.type === 'MULTIPLE_CHOICE'
-                              ? `Đáp án chuẩn: ${currentQ.correctChoice || 'A'}`
-                              : currentQ.type === 'SHORT_ANSWER'
-                                ? `Đáp số chuẩn: ${currentQ.shortAnswerCorrect || ''}`
-                                : `Đáp án Đúng/Sai: ${
-                                    currentQ.statements
-                                      ?.map((s) => `${s.subId}: ${s.isCorrect ? 'Đúng' : 'Sai'}`)
-                                      .join(' · ') || ''
-                                  }`}
-                          </span>
-                        </div>
-                        {currentQ.explanation && (
-                          <div className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-line">
-                            <MathRenderer text={currentQ.explanation} />
-                          </div>
-                        )}
-                      </div>
-                    )}
                   </div>
                 )}
               </div>

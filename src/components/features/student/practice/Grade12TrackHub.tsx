@@ -67,7 +67,7 @@ const HUB_CONFIG = {
       title: 'Bài ôn luyện Đánh giá năng lực 12',
       shortTitle: 'Ôn luyện ĐGNL 12',
       badge: 'Luyện kỹ năng & tư duy',
-      desc: 'Ôn sâu từng mảng năng lực Lớp 12, hỗ trợ kiểm tra đáp án + giải thích từng câu ngay lúc làm và hỏi Gia sư AI Socratic.',
+      desc: 'Ôn sâu từng mảng năng lực Lớp 12, có Gia sư AI gợi ý cách giải từng bước (không tiết lộ đáp án) và xem lời giải chi tiết sau khi nộp bài.',
       cost: 3,
       reward: 2,
     },
@@ -95,7 +95,7 @@ const HUB_CONFIG = {
       title: 'Bài ôn tập thi tốt nghiệp 12',
       shortTitle: 'Ôn tập Tốt nghiệp 12',
       badge: 'Ôn chuyên đề & từng dạng 2025',
-      desc: 'Hệ thống lại toàn bộ trọng tâm Lớp 12 hoặc luyện riêng Phần I, Phần II Đúng/Sai, Phần III Trả lời ngắn với giải thích tức thì & Gia sư AI.',
+      desc: 'Hệ thống lại toàn bộ trọng tâm Lớp 12 hoặc luyện riêng Phần I, Phần II Đúng/Sai, Phần III Trả lời ngắn cùng Gia sư AI gợi mở cách giải và xem lời giải chi tiết sau khi nộp bài.',
       cost: 3,
       reward: 2,
     },
@@ -878,11 +878,11 @@ export function Grade12TrackHub({ hubType, initialTab = 'practice' }: Grade12Tra
                   <>
                     <div className="flex items-start gap-1.5">
                       <Sparkles className="w-3.5 h-3.5 text-[#00B8DD] shrink-0 mt-0.5" />
-                      <span>Mở nút <strong>Kiểm tra đáp án &amp; giải thích</strong> ngay từng câu trong phòng thi.</span>
+                      <span>Tập trung tự giải từng dạng bài; mở lời giải chi tiết ngay <strong>sau khi bấm Nộp bài</strong>.</span>
                     </div>
                     <div className="flex items-start gap-1.5">
                       <Compass className="w-3.5 h-3.5 text-[#00B8DD] shrink-0 mt-0.5" />
-                      <span>Có Gia sư AI gợi ý tư duy Socratic không tiết lộ đáp án.</span>
+                      <span>Có Gia sư AI gợi ý phương pháp Socratic (không tiết lộ đáp án).</span>
                     </div>
                   </>
                 ) : (

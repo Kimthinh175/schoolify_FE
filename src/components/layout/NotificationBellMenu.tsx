@@ -172,8 +172,8 @@ function NotificationTypeBadge({
   message?: string;
 }) {
   const combined = `${title || ''} ${message || ''}`.toLowerCase();
-  const mentionsTiaSang = combined.includes('tia sáng') || combined.includes('điểm danh');
-  const mentionsNgoc = combined.includes('ngọc') || combined.includes('đổi quà');
+  const mentionsTiaSang = combined.includes('tia sáng');
+  const mentionsNgoc = combined.includes('ngọc') || combined.includes('đổi quà') || combined.includes('điểm danh');
 
   if (type === 'error') {
     return (

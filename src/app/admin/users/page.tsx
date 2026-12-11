@@ -1250,13 +1250,13 @@ export default function AdminUsersPage() {
 
                   <div className="p-3 rounded-xl border border-amber-200/70 dark:border-amber-900/50 bg-amber-50/40 dark:bg-amber-950/20 space-y-1">
                     <span className="text-[10px] font-semibold text-amber-700 dark:text-amber-400 uppercase">
-                      Số Dư Tia Sáng & Điểm Danh
+                      Số Dư Tia Sáng Hiện Tại
                     </span>
                     <p className="font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
                       <TiaSangIcon className="w-3.5 h-3.5" flat />
                       <span>
-                        {detailUserTarget.examPoints ?? 0} Tia Sáng (Điểm danh gần nhất:{' '}
-                        {detailUserTarget.lastDailyGrantDate || 'Chưa điểm danh'})
+                        {detailUserTarget.examPoints ?? 0} Tia Sáng (Cấp đầu ngày:{' '}
+                        {detailUserTarget.lastDailyGrantDate || 'Chưa ghi nhận'})
                       </span>
                     </p>
                   </div>

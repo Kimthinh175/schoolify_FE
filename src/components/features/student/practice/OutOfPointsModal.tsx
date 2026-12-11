@@ -92,7 +92,7 @@ export function OutOfPointsModal({
           {canUnlockWithDiamonds
             ? 'Mở Đề Bằng Ngọc Tri Thức Ngay!'
             : safeCurrent <= 0
-              ? 'Bạn Đã Hết Tia Sáng!'
+              ? 'Bạn Đã Hết Tia Sáng Hôm Nay!'
               : 'Không Đủ Tia Sáng Tạo Đề Thi!'}
         </h3>
         <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed max-w-sm mx-auto">
@@ -100,8 +100,7 @@ export function OutOfPointsModal({
           <strong className="text-amber-600 dark:text-amber-400">{safeRequired} Tia Sáng</strong> (hoặc{' '}
           <strong className="text-violet-600 dark:text-violet-400">{safeRequired} Ngọc Tri Thức</strong>). Bạn hiện có{' '}
           <strong className="text-rose-600 dark:text-rose-400">{safeCurrent} Tia Sáng</strong> và{' '}
-          <strong className="text-violet-600 dark:text-violet-400">{safeDiamonds} Ngọc Tri Thức</strong>. Điểm danh hàng ngày để nhận cộng dồn{' '}
-          <strong className="text-amber-600 dark:text-amber-400">+9 Tia Sáng</strong>.
+          <strong className="text-violet-600 dark:text-violet-400">{safeDiamonds} Ngọc Tri Thức</strong>.
         </p>
 
         {/* Points Comparison Box */}

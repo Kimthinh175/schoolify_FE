@@ -1262,6 +1262,7 @@ export function getNextChapterInTrack(
 }
 
 export interface QuestionChoice {
+  id?: string;
   key: 'A' | 'B' | 'C' | 'D';
   content: string;
 }
@@ -1269,8 +1270,8 @@ export interface QuestionChoice {
 export interface TrueFalseStatement {
   subId: 'a' | 'b' | 'c' | 'd';
   statement: string;
-  isCorrect: boolean;
-  explanation: string;
+  isCorrect?: boolean;
+  explanation?: string;
 }
 
 export interface ExamQuestion {
@@ -1300,8 +1301,30 @@ export interface ExamQuestion {
   statements?: TrueFalseStatement[];
   // Cho trắc nghiệm trả lời ngắn (điền số)
   shortAnswerCorrect?: string;
-  // Lời giải chi tiết
-  explanation: string;
+  // Lời giải chi tiết (chỉ cấp sau khi nộp bài)
+  explanation?: string;
+}
+
+export function stripExamQuestionAnswers(q: ExamQuestion): ExamQuestion {
+  return {
+    ...q,
+    correctChoice: undefined,
+    shortAnswerCorrect: undefined,
+    explanation: undefined,
+    statements: Array.isArray(q.statements)
+      ? q.statements.map((st) => ({
+          subId: st.subId,
+          statement: st.statement,
+        }))
+      : undefined,
+  };
+}
+
+export function stripExamPackageAnswers(pkg: PracticeExamPackage): PracticeExamPackage {
+  return {
+    ...pkg,
+    questions: Array.isArray(pkg.questions) ? pkg.questions.map(stripExamQuestionAnswers) : [],
+  };
 }
 
 export interface PracticeExamPackage {
@@ -2856,4 +2879,39 @@ export function getPracticeExam(
     totalPoints: Math.round(totalPoints * 10) / 10,
     questions,
   };
+}
+
+/**
+ * Phục hồi đáp án cục bộ TỪ KHO FALLBACK CHỈ SAU KHI NỘP BÀI (khi Backend offline không trả details)
+ */
+export function hydrateQuestionsFromLocalBank(questions: ExamQuestion[]): ExamQuestion[] {
+  const bank = getSystemQuestionBank();
+  const byId = new Map(bank.map((q) => [q.id, q]));
+  const byContent = new Map(bank.map((q) => [q.content.trim(), q]));
+
+  return questions.map((q) => {
+    if (q.correctChoice || q.shortAnswerCorrect || (q.statements && q.statements.some((s) => s.isCorrect !== undefined))) {
+      return q;
+    }
+    const baseId = q.id.replace(/_(?:fb|ff)\d+$/, '');
+    const match = byId.get(q.id) || byId.get(baseId) || byContent.get(q.content.trim());
+    if (!match) return q;
+
+    let resolvedCorrectChoice = match.correctChoice;
+    if (match.type === 'MULTIPLE_CHOICE' && match.choices && q.choices && match.correctChoice) {
+      const rightContent = match.choices.find((c) => c.key === match.correctChoice)?.content;
+      if (rightContent) {
+        const matchedChoice = q.choices.find((c) => c.content === rightContent);
+        if (matchedChoice) resolvedCorrectChoice = matchedChoice.key;
+      }
+    }
+
+    return {
+      ...q,
+      correctChoice: resolvedCorrectChoice,
+      shortAnswerCorrect: match.shortAnswerCorrect,
+      statements: match.statements || q.statements,
+      explanation: match.explanation || q.explanation,
+    };
+  });
 }

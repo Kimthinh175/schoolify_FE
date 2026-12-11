@@ -52,8 +52,8 @@ const ACTION_META: Record<
   string,
   { label: string; currency: 'TIA_SANG' | 'NGOC'; isCskh?: boolean }
 > = {
-  DAILY_CHECKIN: { label: 'Điểm danh hàng ngày', currency: 'TIA_SANG' },
-  DAILY_GRANT_FREE: { label: 'Cấp Tia Sáng đầu ngày', currency: 'TIA_SANG' },
+  DAILY_CHECKIN: { label: 'Điểm danh hàng ngày (+1 Ngọc)', currency: 'NGOC' },
+  DAILY_GRANT_FREE: { label: 'Cấp Tia Sáng đầu ngày (Reset)', currency: 'TIA_SANG' },
   DAILY_GRANT_XIN: { label: 'Cấp Ngọc theo gói', currency: 'NGOC' },
   START_EXAM: { label: 'Phí bắt đầu bài thi', currency: 'TIA_SANG' },
   START_EXAM_FREE: { label: 'Phí bắt đầu bài thi', currency: 'TIA_SANG' },
@@ -372,7 +372,7 @@ export function ExamPointHistoryPanel({
               <span className="text-xs text-slate-600 dark:text-slate-400">Ngọc Tri Thức</span>
             </div>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Tích lũy vĩnh viễn từ đề Khó (≥8.5đ), BXH &amp; thành tựu
+              Tích lũy vĩnh viễn từ điểm danh, đề Khó (≥8.5đ), BXH &amp; thành tựu
             </p>
           </Card>
 
