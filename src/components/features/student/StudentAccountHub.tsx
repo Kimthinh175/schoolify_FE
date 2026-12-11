@@ -49,6 +49,7 @@ import {
   useActiveAvatarFrame,
 } from '@/components/ui/avatar-frame';
 import { useAuthStore, notifyProfileUpdated } from '@/store/auth.store';
+import { getStoreAvatarFrame } from '@/lib/avatar-frames';
 import { cn } from '@/lib/utils';
 
 function getPackageShortTitle(tier?: string | null): string {
@@ -1020,7 +1021,13 @@ export function StudentAccountHub() {
       <Card className="p-5 sm:p-6 rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs space-y-6">
         <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5">
           {/* Avatar với AvatarFrame */}
-          <div className="relative group shrink-0">
+          <div
+            className={cn(
+              'relative group shrink-0',
+              getStoreAvatarFrame(user?.equippedAvatarFrame ?? user?.equipped_avatar_frame) &&
+                'm-4 sm:m-5'
+            )}
+          >
             <AvatarFrame tier={frameTier} size="2xl">
               <Avatar
                 src={avatarUrl || user?.avatar_url}
