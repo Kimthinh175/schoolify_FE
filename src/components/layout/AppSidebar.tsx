@@ -35,6 +35,7 @@ import {
   Receipt,
   ShieldAlert,
   ScrollText,
+  UserCog,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/auth.store';
@@ -132,6 +133,12 @@ const NAV_ITEMS: NavItem[] = [
     label: 'Nhật Ký Admin',
     href: '/admin/logs',
     icon: <ScrollText className="w-5 h-5" />,
+    roles: ['SUPER_ADMIN'],
+  },
+  {
+    label: 'Tài Khoản Admin',
+    href: '/admin/account',
+    icon: <UserCog className="w-5 h-5" />,
     roles: ['SUPER_ADMIN'],
   },
 

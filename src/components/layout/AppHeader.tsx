@@ -102,7 +102,7 @@ export function AppHeader({ onOpenMobileSidebar }: { onOpenMobileSidebar: () => 
                 if (currentRole === 'STUDENT') {
                   router.push('/student');
                 } else {
-                  router.push('/profile');
+                  router.push('/admin/account');
                 }
               }}
             >
