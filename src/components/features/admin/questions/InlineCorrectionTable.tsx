@@ -210,10 +210,12 @@ export function InlineCorrectionTable({
   const handleSkipAllDuplicates = () => {
     setQuestions((prev) =>
       prev.map((q) =>
-        q.duplicateStatus === 'EXACT_DUPLICATE' ? { ...q, duplicateResolution: 'SKIP' } : q,
+        q.duplicateStatus === 'EXACT_DUPLICATE' || q.duplicateStatus === 'NEAR_DUPLICATE'
+          ? { ...q, duplicateResolution: 'SKIP' }
+          : q,
       ),
     );
-    toast.success('Đã đánh dấu bỏ qua toàn bộ câu hỏi trùng lặp!');
+    toast.success('Đã đánh dấu bỏ qua toàn bộ câu hỏi trùng & gần trùng!');
   };
 
   const totalCount = questions.length;
@@ -222,7 +224,9 @@ export function InlineCorrectionTable({
   const unresolvedConflictCount = questions.filter(
     (q) => q.duplicateStatus === 'CONFLICT_ANSWER' && !q.duplicateResolution,
   ).length;
-  const duplicateCount = questions.filter((q) => q.duplicateStatus === 'EXACT_DUPLICATE').length;
+  const duplicateCount = questions.filter(
+    (q) => q.duplicateStatus === 'EXACT_DUPLICATE' || q.duplicateStatus === 'NEAR_DUPLICATE',
+  ).length;
   const validCount = totalCount - errorCount;
   const effectiveSaveCount = questions.filter(
     (q) => !q.hasError && q.duplicateResolution !== 'SKIP',
@@ -238,7 +242,8 @@ export function InlineCorrectionTable({
   const filteredQuestions = questions.filter((q) => {
     if (filterMode === 'ERROR') return q.hasError;
     if (filterMode === 'CONFLICT') return q.duplicateStatus === 'CONFLICT_ANSWER';
-    if (filterMode === 'DUPLICATE') return q.duplicateStatus === 'EXACT_DUPLICATE';
+    if (filterMode === 'DUPLICATE')
+      return q.duplicateStatus === 'EXACT_DUPLICATE' || q.duplicateStatus === 'NEAR_DUPLICATE';
     if (filterMode === 'VALID') return !q.hasError;
     return true;
   });
@@ -397,6 +402,8 @@ export function InlineCorrectionTable({
           const originalIdx = questions.findIndex((item) => item.id === q.id);
           const isConflict = q.duplicateStatus === 'CONFLICT_ANSWER';
           const isExactDup = q.duplicateStatus === 'EXACT_DUPLICATE';
+          const isNearDup = q.duplicateStatus === 'NEAR_DUPLICATE';
+          const simPct = q.similarityScore ?? q.existingMatch?.similarityScore;
           const sourceLabel =
             q.duplicateSource === 'BOTH'
               ? 'DB & trong file'
@@ -410,7 +417,7 @@ export function InlineCorrectionTable({
               className={`p-5 transition-all shadow-xs ${
                 q.hasError || isConflict
                   ? 'bg-rose-50/40 dark:bg-rose-950/30 border-rose-300 dark:border-rose-800 ring-1 ring-rose-200 dark:ring-rose-900'
-                  : isExactDup
+                  : isExactDup || isNearDup
                     ? 'bg-amber-50/30 dark:bg-amber-950/20 border-amber-300 dark:border-amber-800'
                     : 'bg-white dark:bg-slate-900 border-slate-200/90 dark:border-slate-800'
               }`}
@@ -446,6 +453,39 @@ export function InlineCorrectionTable({
                     <Badge className="bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800 text-[11px] gap-1 font-semibold">
                       <Copy className="w-3 h-3" />
                       Trùng lặp ({sourceLabel})
+                    </Badge>
+                  )}
+
+                  {isNearDup && (
+                    <Badge className="bg-orange-100 dark:bg-orange-950/70 text-orange-800 dark:text-orange-300 border-orange-300 dark:border-orange-800 text-[11px] gap-1 font-semibold">
+                      <Copy className="w-3 h-3" />
+                      Gần trùng {simPct ? `${simPct}%` : ''} ({sourceLabel})
+                    </Badge>
+                  )}
+
+                  {q.answerSource === 'AI_SOLVED' && (
+                    <Badge className="bg-sky-100 dark:bg-sky-950/70 text-sky-800 dark:text-sky-300 border-sky-300 dark:border-sky-800 text-[10.5px] font-semibold">
+                      AI tự giải
+                    </Badge>
+                  )}
+
+                  {q.needsImageReview && (
+                    <Badge
+                      title={q.imageNote || 'Câu hỏi có thể tham chiếu hình vẽ hoặc đồ thị trong đề PDF'}
+                      className="bg-orange-50 dark:bg-orange-950/60 text-orange-700 dark:text-orange-300 border-orange-300 dark:border-orange-800 text-[10.5px] gap-1 font-semibold"
+                    >
+                      <ImageIcon className="w-3 h-3" />
+                      Cần kiểm tra ảnh
+                    </Badge>
+                  )}
+
+                  {q.latexWarnings && q.latexWarnings.length > 0 && (
+                    <Badge
+                      title={q.latexWarnings.join(' | ')}
+                      className="bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-800 text-[10.5px] gap-1 font-semibold"
+                    >
+                      <AlertTriangle className="w-3 h-3" />
+                      Kiểm tra LaTeX ({q.latexWarnings.length})
                     </Badge>
                   )}
 
@@ -523,8 +563,8 @@ export function InlineCorrectionTable({
                 </div>
               </div>
 
-              {/* Cảnh báo & Hướng xử lý Trùng lặp / Xung đột đáp án */}
-              {(isConflict || isExactDup) && q.existingMatch && (
+              {/* Cảnh báo & Hướng xử lý Trùng lặp / Gần trùng / Xung đột đáp án */}
+              {(isConflict || isExactDup || isNearDup) && q.existingMatch && (
                 <div
                   className={`p-3 rounded-xl border text-xs mb-3 space-y-2 ${
                     isConflict
@@ -542,7 +582,9 @@ export function InlineCorrectionTable({
                       <span>
                         {isConflict
                           ? 'Phát hiện câu hỏi giống nhau nhưng KHÁC ĐÁP ÁN — vui lòng chọn hướng xử lý:'
-                          : `Câu hỏi trùng khớp nội dung và đáp án (${sourceLabel}):`}
+                          : isNearDup
+                            ? `Phát hiện câu hỏi gần trùng ${simPct ? `(${simPct}%)` : ''} với kho (${sourceLabel}) — vui lòng đối chiếu:`
+                            : `Câu hỏi trùng khớp nội dung và đáp án (${sourceLabel}):`}
                       </span>
                     </div>
                     <span className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -553,6 +595,17 @@ export function InlineCorrectionTable({
                           : ''}
                     </span>
                   </div>
+
+                  {isNearDup && q.existingMatch.existingContent && (
+                    <div className="p-2.5 rounded-lg bg-white/90 dark:bg-slate-900 border border-amber-200 dark:border-amber-900 space-y-1">
+                      <span className="text-[10px] font-bold uppercase text-amber-700 dark:text-amber-400 block">
+                        Nội dung câu gốc đang có trong kho ({q.existingMatch.answerSummary}):
+                      </span>
+                      <div className="text-slate-700 dark:text-slate-200 text-[11.5px] leading-relaxed">
+                        <MathRenderer content={q.existingMatch.existingContent} />
+                      </div>
+                    </div>
+                  )}
 
                   {isConflict && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
