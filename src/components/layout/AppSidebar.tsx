@@ -61,7 +61,6 @@ const NAV_ITEMS: NavItem[] = [
     label: 'Thống Kê Hành Vi',
     href: '/admin/behavior',
     icon: <Activity className="w-5 h-5" />,
-    badge: 'Live',
     roles: ['SUPER_ADMIN'],
   },
   {
@@ -80,28 +79,24 @@ const NAV_ITEMS: NavItem[] = [
     label: 'Tin Tức & Bài Viết',
     href: '/admin/news',
     icon: <Newspaper className="w-5 h-5" />,
-    badge: 'CMS',
     roles: ['SUPER_ADMIN'],
   },
   {
     label: 'Bảng Xếp Hạng',
     href: '/admin/leaderboard',
-    icon: <Trophy className="w-5 h-5 text-amber-500" />,
-    badge: 'Mùa 1',
+    icon: <Trophy className="w-5 h-5" />,
     roles: ['SUPER_ADMIN'],
   },
   {
     label: 'Diễn Đàn & Kiểm Duyệt',
     href: '/admin/forum',
-    icon: <MessageSquare className="w-5 h-5 text-[#00B8DD]" />,
-    badge: 'Mới',
+    icon: <MessageSquare className="w-5 h-5" />,
     roles: ['SUPER_ADMIN'],
   },
   {
     label: 'Thành Tựu & Danh Hiệu',
     href: '/admin/achievements',
-    icon: <Award className="w-5 h-5 text-amber-500" />,
-    badge: '5 Cấp',
+    icon: <Award className="w-5 h-5" />,
     roles: ['SUPER_ADMIN'],
   },
   {
@@ -119,8 +114,7 @@ const NAV_ITEMS: NavItem[] = [
   {
     label: 'Báo Lỗi',
     href: '/admin/reports',
-    icon: <ShieldAlert className="w-5 h-5 text-rose-500" />,
-    badge: 'CSKH',
+    icon: <ShieldAlert className="w-5 h-5" />,
     roles: ['SUPER_ADMIN'],
   },
   {
@@ -337,7 +331,7 @@ export function AppSidebar({
             !isMobile && collapsed && 'justify-center px-0'
           )}
         >
-          <Sparkles className="w-4 h-4 text-amber-500 shrink-0" />
+          <Sparkles className="w-4 h-4 text-slate-400 shrink-0" />
           {(isMobile || !collapsed) && <span className="truncate">Trang Chủ Public</span>}
         </Link>
         {withNavbar && !isMobile && (
