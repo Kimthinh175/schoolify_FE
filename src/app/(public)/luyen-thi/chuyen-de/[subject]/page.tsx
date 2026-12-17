@@ -237,7 +237,8 @@ export default function ChuyenDeSubjectPage() {
         ADVANCED: 'HARD',
       };
       const diamondParam = useDiamonds ? '&useDiamonds=true' : '';
-      return `/student/practice/exam-room?subject=${payload.subjectSlug}&level=${payload.level.toLowerCase()}&grade=${payload.grade}&chapter=${payload.chapterId}&track=${payload.track}&format=quiz&duration=${payload.durationMinutes}&quizCount=${payload.questionCount}&count=${payload.questionCount}&practiceMode=TOPIC&difficulty=${diffMap[payload.level] || 'ALL'}${diamondParam}`;
+      const jumpParam = payload.isChapterJump ? '&jumpChallenge=true' : '';
+      return `/student/practice/exam-room?subject=${payload.subjectSlug}&level=${payload.level.toLowerCase()}&grade=${payload.grade}&chapter=${payload.chapterId}&track=${payload.track}&format=quiz&duration=${payload.durationMinutes}&quizCount=${payload.questionCount}&count=${payload.questionCount}&practiceMode=TOPIC&difficulty=${diffMap[payload.level] || 'ALL'}${diamondParam}${jumpParam}`;
     },
     [],
   );

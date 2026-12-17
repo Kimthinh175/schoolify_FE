@@ -218,6 +218,7 @@ function StandardExamRoomContent() {
   const quizCountParam = searchParams.get('quizCount') ? Number(searchParams.get('quizCount')) : undefined;
   const practiceModeParam: PracticeMode =
     searchParams.get('practiceMode')?.toUpperCase() === 'MOCK_EXAM' ? 'MOCK_EXAM' : 'TOPIC';
+  const isChapterJumpParam = searchParams.get('jumpChallenge') === 'true';
   const rawExamTrackParam = (searchParams.get('examTrack') || '').trim().toUpperCase();
   const examTrackParam: ExamTrackType =
     rawExamTrackParam === 'DGNL_PRACTICE' ||
@@ -1616,6 +1617,7 @@ function StandardExamRoomContent() {
         practiceMode: isAssessment ? 'ASSESSMENT' : practiceModeParam,
         examTrack: examTrackParam,
         track: activeChapterTrack,
+        isChapterJump: isChapterJumpParam,
         createdAt: new Date().toISOString(),
         durationMinutes: exam.durationMinutes,
         timeSpentSeconds: examResult.timeSpentSeconds,
@@ -1712,7 +1714,7 @@ function StandardExamRoomContent() {
             completedAt: new Date().toISOString(),
           });
           chapterRoadmapService.notifyUpdated();
-        } else {
+        } else if (!isChapterJumpParam || examResult.finalScore > 5.0) {
           recordGuestChapterCompletion({
             subjectSlug: exam.subjectSlug,
             grade: exam.grade,
@@ -3098,7 +3100,9 @@ function StandardExamRoomContent() {
               {/* NEXT-STEP CELEBRATION & DUAL BRANCHING CARD (TOPIC MODE)     */}
               {/* ===================================================================== */}
               {practiceModeParam === 'TOPIC' && !isAssessment && (() => {
-                const passedThreshold = examResult.finalScore >= 5.0;
+                const passedThreshold = isChapterJumpParam
+                  ? examResult.finalScore > 5.0
+                  : examResult.finalScore >= 5.0;
                 const earnedStars = passedThreshold
                   ? levelParam === 'ADVANCED'
                     ? 3
@@ -3232,15 +3236,23 @@ function StandardExamRoomContent() {
 
                         <h3 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white leading-snug">
                           {passedThreshold
-                            ? isGuestResult
-                              ? `Tuyệt vời ${guestInfo?.fullname || 'bạn'}! Bạn đã vượt qua ${activeChapterMeta?.shortName || exam.chapterName}`
-                              : `Chúc mừng! Bạn đã mở khóa bước tiếp theo của ${activeChapterMeta?.shortName || exam.chapterName}`
-                            : `Cố lên ${guestInfo?.fullname || ''}! Đạt từ 5.0 điểm để mở khóa Sao & chương kế tiếp`}
+                            ? isChapterJumpParam
+                              ? `Chúc mừng! Bạn đạt ${examResult.finalScore}/10đ (> 5.0đ) và đã mở khóa nhảy tới ${activeChapterMeta?.shortName || exam.chapterName}`
+                              : isGuestResult
+                                ? `Tuyệt vời ${guestInfo?.fullname || 'bạn'}! Bạn đã vượt qua ${activeChapterMeta?.shortName || exam.chapterName}`
+                                : `Chúc mừng! Bạn đã mở khóa bước tiếp theo của ${activeChapterMeta?.shortName || exam.chapterName}`
+                            : isChapterJumpParam
+                              ? `Chưa đạt điều kiện nhảy chương — cần đạt trên 5.0 điểm (> 5.0đ) để mở khóa chương này`
+                              : `Cố lên ${guestInfo?.fullname || ''}! Đạt từ 5.0 điểm để mở khóa Sao & chương kế tiếp`}
                         </h3>
                         <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
                           {passedThreshold
-                            ? `Bạn đã hoàn thành ${currentLevelLabel} của chương này! Tiến thẳng sang chương tiếp theo trên lộ trình ${currentLevelLabel} hoặc quay về bản đồ chuyên đề.`
-                            : `Bạn đạt ${examResult.finalScore}/10 điểm. Hãy xem lời giải câu sai hoặc thử sức lại mức này để mở khóa lộ trình tiếp theo nhé.`}
+                            ? isChapterJumpParam
+                              ? `Bạn đã vượt qua bài kiểm tra nhảy chương ở ${currentLevelLabel}! Chương này đã được mở khóa trên bản đồ lộ trình.`
+                              : `Bạn đã hoàn thành ${currentLevelLabel} của chương này! Tiến thẳng sang chương tiếp theo trên lộ trình ${currentLevelLabel} hoặc quay về bản đồ chuyên đề.`
+                            : isChapterJumpParam
+                              ? `Bạn đạt ${examResult.finalScore}/10 điểm (chưa vượt mốc 5.0đ). Hãy xem lời giải câu sai rồi thi lại chương này đạt > 5.0đ để mở khóa nhảy chương nhé.`
+                              : `Bạn đạt ${examResult.finalScore}/10 điểm. Hãy xem lời giải câu sai hoặc thử sức lại mức này để mở khóa lộ trình tiếp theo nhé.`}
                         </p>
                       </div>
 

@@ -133,7 +133,7 @@ export function ChapterCard({
                   ? `Mức ${level.title} bắt buộc làm lần lượt từng chương (từ 5.0đ ở chương liền trước) — không hỗ trợ nhảy chương.`
                   : !canJump
                     ? `Cần mở khóa mức ${level.title} trước (hoàn thành mức ${level.prevLevelTitle} từ 5.0đ) rồi mới được nhảy chương ở mức này.`
-                    : `Hoàn thành chương liền trước ở mức ${level.title} (từ 5.0đ) để mở chương này.`}
+                    : `Hoàn thành chương liền trước ở mức ${level.title} (từ 5.0đ), hoặc thi kiểm tra chương này đạt trên 5.0đ (> 5.0đ) để nhảy chương.`}
             </span>
           </p>
           <div className="flex flex-wrap items-center gap-2">
@@ -169,7 +169,7 @@ export function ChapterCard({
                 ) : (
                   <>
                     <Unlock className="h-4 w-4 text-[#F59E0B]" aria-hidden="true" />
-                    Nhảy tới chương này
+                    Thi nhảy chương (&gt; 5.0đ)
                   </>
                 )}
               </button>
