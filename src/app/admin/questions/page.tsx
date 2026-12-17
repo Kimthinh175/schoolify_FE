@@ -3,7 +3,6 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { Question, DifficultyLevel } from '@/types/exam';
-import { INITIAL_MASTER_QUESTIONS } from '@/services/mock/master-questions';
 import { questionBankService } from '@/services/question-bank.service';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -159,7 +158,8 @@ export const QUESTION_TYPE_LABELS: Record<string, string> = {
 };
 
 export default function AdminQuestionsPage() {
-  const [questions, setQuestions] = React.useState<Question[]>(INITIAL_MASTER_QUESTIONS);
+  const [questions, setQuestions] = React.useState<Question[]>([]);
+  const [isLoadingQuestions, setIsLoadingQuestions] = React.useState(true);
   const [viewMode, setViewMode] = React.useState<'SUBJECTS' | 'ALL_QUESTIONS'>('SUBJECTS');
 
   // Bộ lọc cho Subject Hub
@@ -204,19 +204,26 @@ export default function AdminQuestionsPage() {
   React.useEffect(() => {
     loadBugReports();
 
-    // Tải toàn bộ câu hỏi từ PostgreSQL (GET /api/v1/exams/questions)
+    // Tải 100% câu hỏi thật từ PostgreSQL (GET /api/v1/exams/questions) — không trộn mock JSON
+    let active = true;
+    setIsLoadingQuestions(true);
     questionBankService
-      .fetchPostgresQuestions({ page: 1, limit: 1000 })
+      .fetchAllPostgresQuestions({ pageSize: 1000 })
       .then((res) => {
-        if (res.items.length > 0) {
-          setQuestions((prev) => {
-            const pgIds = new Set(res.items.map((q) => q.id));
-            const remainingMock = prev.filter((q) => !pgIds.has(q.id));
-            return [...res.items, ...remainingMock];
-          });
-        }
+        if (!active) return;
+        setQuestions(res.items);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!active) return;
+        setQuestions([]);
+      })
+      .finally(() => {
+        if (active) setIsLoadingQuestions(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, [loadBugReports]);
 
   React.useEffect(() => {
@@ -836,7 +843,7 @@ export default function AdminQuestionsPage() {
               }`}
             >
               <ListFilter className="w-3.5 h-3.5" />
-              Toàn Bộ Câu Hỏi ({questions.length})
+              Toàn Bộ Câu Hỏi ({isLoadingQuestions ? '...' : questions.length})
             </button>
           </div>
 
