@@ -24,10 +24,15 @@ import {
   KnowledgeScopeReport,
   ParsedQuestionItem,
 } from '@/components/features/admin/questions/AiDocxScannerPanel';
+import {
+  AiPdfImportPanel,
+  PdfImportSummaryReport,
+} from '@/components/features/admin/questions/AiPdfImportPanel';
 import { InlineCorrectionTable } from '@/components/features/admin/questions/InlineCorrectionTable';
 import { ImportGuidelineModal } from '@/components/features/admin/questions/ImportGuidelineModal';
 import {
   DuplicateAwareQuestion,
+  DuplicateCheckStatus,
   DuplicateMatchInfo,
   DuplicateResolutionAction,
   recomputeDuplicateStates,
@@ -41,16 +46,25 @@ import { toast } from 'sonner';
 function AdminQuestionsImportContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const initialMode = searchParams.get('mode') === 'raw' ? 'RAW_IMPORT' : 'AI_DOCX_GENERATE';
+  const modeParam = searchParams.get('mode');
+  const initialMode: 'AI_PDF_IMPORT' | 'AI_DOCX_GENERATE' | 'RAW_IMPORT' =
+    modeParam === 'raw'
+      ? 'RAW_IMPORT'
+      : modeParam === 'docx'
+        ? 'AI_DOCX_GENERATE'
+        : 'AI_PDF_IMPORT';
 
-  const [activeTab, setActiveTab] = React.useState<'AI_DOCX_GENERATE' | 'RAW_IMPORT'>(initialMode);
+  const [activeTab, setActiveTab] = React.useState<
+    'AI_PDF_IMPORT' | 'AI_DOCX_GENERATE' | 'RAW_IMPORT'
+  >(initialMode);
   const [parsedQuestions, setParsedQuestions] = React.useState<DuplicateAwareQuestion[] | null>(null);
   const [scopeReport, setScopeReport] = React.useState<KnowledgeScopeReport | null>(null);
+  const [pdfReport, setPdfReport] = React.useState<PdfImportSummaryReport | null>(null);
   const [isSavingToDb, setIsSavingToDb] = React.useState(false);
   const [isCheckingDuplicates, setIsCheckingDuplicates] = React.useState(false);
 
-  const runDuplicateCheck = React.useCallback(async (questions: ParsedQuestionItem[]) => {
-    const initialEvaluated = recomputeDuplicateStates(questions as DuplicateAwareQuestion[]);
+  const runDuplicateCheck = React.useCallback(async (questions: DuplicateAwareQuestion[]) => {
+    const initialEvaluated = recomputeDuplicateStates(questions);
     setParsedQuestions(initialEvaluated);
 
     if (questions.length === 0) return;
@@ -68,26 +82,45 @@ function AdminQuestionsImportContent() {
       const results = json?.data?.results;
       if (!Array.isArray(results)) return;
 
-      const dbMatchById = new Map<string, DuplicateMatchInfo>();
+      const dbMatchById = new Map<
+        string,
+        { match: DuplicateMatchInfo; status: DuplicateCheckStatus; similarityScore?: number }
+      >();
       for (const r of results) {
         if ((r.source === 'DB' || r.source === 'BOTH') && r.existingMatch) {
-          dbMatchById.set(String(r.clientId), r.existingMatch);
+          dbMatchById.set(String(r.clientId), {
+            match: r.existingMatch,
+            status: r.status as DuplicateCheckStatus,
+            similarityScore: r.similarityScore,
+          });
         }
       }
 
       setParsedQuestions((prev) => {
         if (!prev) return prev;
         const withDb = prev.map((q) => {
-          const matchedDb = dbMatchById.get(String(q.id));
-          return matchedDb ? { ...q, dbMatch: matchedDb } : q;
+          const matched = dbMatchById.get(String(q.id));
+          return matched
+            ? {
+                ...q,
+                dbMatch: matched.match,
+                dbMatchStatus: matched.status,
+                similarityScore: matched.similarityScore,
+              }
+            : q;
         });
         const evaluated = recomputeDuplicateStates(withDb);
         const conflicts = evaluated.filter((x) => x.duplicateStatus === 'CONFLICT_ANSWER').length;
         const dups = evaluated.filter((x) => x.duplicateStatus === 'EXACT_DUPLICATE').length;
-        if (conflicts > 0 || dups > 0) {
-          toast.warning(
-            `Kiểm tra trùng lặp: ${conflicts} câu xung đột đáp án, ${dups} câu trùng nội dung.`,
-          );
+        const nears = evaluated.filter((x) => x.duplicateStatus === 'NEAR_DUPLICATE').length;
+        if (conflicts > 0 || dups > 0 || nears > 0) {
+          const parts: string[] = [];
+          if (conflicts > 0) parts.push(`${conflicts} xung đột đáp án`);
+          if (dups > 0) parts.push(`${dups} trùng tuyệt đối`);
+          if (nears > 0) parts.push(`${nears} gần trùng`);
+          toast.warning(`Đối chiếu kho câu hỏi: phát hiện ${parts.join(', ')}.`);
+        } else {
+          toast.success('Đối chiếu kho PostgreSQL: 100% câu hỏi mới, không bị trùng!');
         }
         return evaluated;
       });
@@ -100,6 +133,16 @@ function AdminQuestionsImportContent() {
 
   const handleParsedComplete = (questions: ParsedQuestionItem[]) => {
     setScopeReport(null);
+    setPdfReport(null);
+    void runDuplicateCheck(questions as DuplicateAwareQuestion[]);
+  };
+
+  const handlePdfImportComplete = (
+    questions: DuplicateAwareQuestion[],
+    report: PdfImportSummaryReport,
+  ) => {
+    setScopeReport(null);
+    setPdfReport(report);
     void runDuplicateCheck(questions);
   };
 
@@ -107,8 +150,9 @@ function AdminQuestionsImportContent() {
     questions: ParsedQuestionItem[],
     report: KnowledgeScopeReport,
   ) => {
+    setPdfReport(null);
     setScopeReport(report);
-    void runDuplicateCheck(questions);
+    void runDuplicateCheck(questions as DuplicateAwareQuestion[]);
   };
 
   const handleSaveToBank = async (
@@ -125,8 +169,8 @@ function AdminQuestionsImportContent() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           questions: validQuestions,
-          subject: scopeReport?.detectedSubjectSlug || 'toan-hoc',
-          grade: scopeReport?.detectedGrade || 12,
+          subject: pdfReport?.detectedSubjectSlug || scopeReport?.detectedSubjectSlug || 'toan-hoc',
+          grade: pdfReport?.detectedGrade || scopeReport?.detectedGrade || 12,
           duplicateStrategy: 'SKIP_EXACT',
           resolutions,
         }),
@@ -156,6 +200,7 @@ function AdminQuestionsImportContent() {
   const handleReset = () => {
     setParsedQuestions(null);
     setScopeReport(null);
+    setPdfReport(null);
   };
 
   return (
@@ -172,10 +217,10 @@ function AdminQuestionsImportContent() {
           </Link>
           <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white flex flex-wrap items-center gap-2">
             <Sparkles className="w-7 h-7 text-[#00B8DD] shrink-0" />
-            <span>AI Quét Đề Thi (.DOCX) & Nhập Liệu Thông Minh</span>
+            <span>Import Từ Đề Thi</span>
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Đưa một đề thi .docx bất kỳ vào để AI tự động phân tích phạm vi kiến thức và sinh ra số lượng câu hỏi mong muốn, hoặc import nguyên bản từ Word/Excel.
+            Tải đề thi PDF để AI bóc tách câu hỏi &amp; đáp án chuẩn LaTeX, kiểm tra trùng lặp với kho câu hỏi, hoặc quét đề Word / nhập file Excel.
           </p>
         </div>
 
@@ -205,22 +250,38 @@ function AdminQuestionsImportContent() {
         </div>
       </div>
 
-      {/* Thanh chuyển đổi chế độ: AI Quét Đề Sinh Câu Hỏi vs Import Nguyên Bản */}
+      {/* Thanh chuyển đổi chế độ: Import Từ Đề Thi (.pdf) | AI Quét Đề (.docx) | Import Nguyên Bản */}
       <div className="flex flex-wrap items-center gap-2 p-1.5 rounded-2xl bg-slate-100 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700 w-fit">
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab('AI_PDF_IMPORT');
+            handleReset();
+          }}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+            activeTab === 'AI_PDF_IMPORT'
+              ? 'bg-[#00B8DD] text-white shadow-xs'
+              : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+          }`}
+        >
+          <FileText className="w-4 h-4 shrink-0" />
+          <span>Import Từ Đề Thi (.pdf)</span>
+        </button>
+
         <button
           type="button"
           onClick={() => {
             setActiveTab('AI_DOCX_GENERATE');
             handleReset();
           }}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
             activeTab === 'AI_DOCX_GENERATE'
               ? 'bg-[#00B8DD] text-white shadow-xs'
               : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
           }`}
         >
           <Sparkles className="w-4 h-4 shrink-0" />
-          <span>AI Scan Đề (.docx) & Sinh Câu Hỏi Theo Phạm Vi</span>
+          <span>AI Scan Đề (.docx) &amp; Sinh Tương Tự</span>
         </button>
 
         <button
@@ -229,20 +290,22 @@ function AdminQuestionsImportContent() {
             setActiveTab('RAW_IMPORT');
             handleReset();
           }}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
             activeTab === 'RAW_IMPORT'
               ? 'bg-emerald-600 text-white shadow-xs'
               : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
           }`}
         >
           <FileSpreadsheet className="w-4 h-4 shrink-0" />
-          <span>Import Nguyên Bản (Word & Excel)</span>
+          <span>Import Nguyên Bản (Word &amp; Excel)</span>
         </button>
       </div>
 
       {/* Main Content Area */}
       {!parsedQuestions ? (
-        activeTab === 'AI_DOCX_GENERATE' ? (
+        activeTab === 'AI_PDF_IMPORT' ? (
+          <AiPdfImportPanel onImportComplete={handlePdfImportComplete} />
+        ) : activeTab === 'AI_DOCX_GENERATE' ? (
           <AiDocxScannerPanel onGeneratedComplete={handleAiGeneratedComplete} />
         ) : (
           <div className="space-y-6">
@@ -284,6 +347,73 @@ function AdminQuestionsImportContent() {
       ) : (
         /* Khi đã parse hoặc AI đã sinh xong câu hỏi */
         <div className="space-y-6">
+          {/* Nếu có Báo cáo Import Từ Đề Thi PDF */}
+          {pdfReport && (
+            <Card className="p-5 sm:p-6 bg-gradient-to-br from-cyan-50/70 via-white to-sky-50/50 dark:from-slate-900 dark:via-slate-900 dark:to-slate-800/80 border border-[#00B8DD]/30 shadow-xs space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200/70 dark:border-slate-800 pb-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-10 h-10 rounded-xl bg-[#00B8DD] text-white flex items-center justify-center shrink-0">
+                    <FileText className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-bold text-base text-slate-900 dark:text-white">
+                        Kết Quả Import Từ Đề Thi: {pdfReport.fileName}
+                      </h3>
+                      <Badge className="bg-[#00B8DD] text-white text-xs">
+                        {pdfReport.detectedSubjectName} — Khối {pdfReport.detectedGrade}
+                      </Badge>
+                      <Badge variant="outline" className="text-xs border-emerald-500 text-emerald-700 dark:text-emerald-300">
+                        {pdfReport.extractedCount} câu / {pdfReport.totalPages} trang
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+                      {pdfReport.summary}
+                    </p>
+                  </div>
+                </div>
+
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={handleReset}
+                  className="gap-1.5 text-xs shrink-0"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  Import đề PDF khác
+                </Button>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs">
+                <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
+                  <span className="text-[11px] text-slate-500 block">TN 4 lựa chọn</span>
+                  <span className="text-lg font-bold text-slate-900 dark:text-white">{pdfReport.singleChoiceCount}</span>
+                </div>
+                <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
+                  <span className="text-[11px] text-slate-500 block">Đúng / Sai</span>
+                  <span className="text-lg font-bold text-slate-900 dark:text-white">{pdfReport.trueFalseCount}</span>
+                </div>
+                <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
+                  <span className="text-[11px] text-slate-500 block">Trả lời ngắn</span>
+                  <span className="text-lg font-bold text-slate-900 dark:text-white">{pdfReport.shortAnswerCount}</span>
+                </div>
+                <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
+                  <span className="text-[11px] text-sky-600 dark:text-sky-400 block">AI tự giải</span>
+                  <span className="text-lg font-bold text-sky-700 dark:text-sky-300">{pdfReport.aiSolvedCount}</span>
+                </div>
+                <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
+                  <span className="text-[11px] text-amber-600 dark:text-amber-400 block">Cần soát ảnh</span>
+                  <span className="text-lg font-bold text-amber-700 dark:text-amber-300">{pdfReport.needsImageReviewCount}</span>
+                </div>
+                <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
+                  <span className="text-[11px] text-rose-600 dark:text-rose-400 block">Cảnh báo LaTeX</span>
+                  <span className="text-lg font-bold text-rose-700 dark:text-rose-300">{pdfReport.latexWarningCount}</span>
+                </div>
+              </div>
+            </Card>
+          )}
+
           {/* Nếu có Báo cáo AI Quét Phạm Vi Kiến Thức Đề Thi */}
           {scopeReport && (
             <Card className="p-5 sm:p-6 bg-gradient-to-br from-cyan-50/70 via-white to-sky-50/50 dark:from-slate-900 dark:via-slate-900 dark:to-slate-800/80 border border-[#00B8DD]/30 shadow-xs space-y-4">
@@ -363,9 +493,11 @@ function AdminQuestionsImportContent() {
             <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Sparkles className="w-5 h-5 text-[#00B8DD]" />
               <span>
-                {scopeReport
-                  ? `Danh Sách ${parsedQuestions.length} Câu Hỏi AI Đã Sinh Trong Phạm Vi Kiến Thức`
-                  : 'Kết Quả Phân Tích & Kiểm Tra Cú Pháp'}
+                {pdfReport
+                  ? `Danh Sách ${parsedQuestions.length} Câu Hỏi Đã Bóc Tách Từ Đề PDF`
+                  : scopeReport
+                    ? `Danh Sách ${parsedQuestions.length} Câu Hỏi AI Đã Sinh Trong Phạm Vi Kiến Thức`
+                    : 'Kết Quả Phân Tích & Kiểm Tra Cú Pháp'}
               </span>
             </h3>
             <span className="text-xs text-slate-500 dark:text-slate-400">
