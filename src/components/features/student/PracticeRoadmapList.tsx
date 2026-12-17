@@ -1472,7 +1472,8 @@ export function PracticeRoadmapList({
                 MEDIUM: 'Trung bình',
                 ADVANCED: 'Nâng cao',
               };
-              const examRoomUrl = `/student/practice/exam-room?subject=${payload.subjectSlug}&level=${payload.level.toLowerCase()}&grade=${payload.grade}&chapter=${payload.chapterId}&track=${payload.track}&format=quiz&duration=${payload.durationMinutes}&quizCount=${payload.questionCount}&count=${payload.questionCount}&practiceMode=TOPIC&difficulty=${diffMap[payload.level] || 'ALL'}`;
+              const jumpParam = payload.isChapterJump ? '&jumpChallenge=true' : '';
+              const examRoomUrl = `/student/practice/exam-room?subject=${payload.subjectSlug}&level=${payload.level.toLowerCase()}&grade=${payload.grade}&chapter=${payload.chapterId}&track=${payload.track}&format=quiz&duration=${payload.durationMinutes}&quizCount=${payload.questionCount}&count=${payload.questionCount}&practiceMode=TOPIC&difficulty=${diffMap[payload.level] || 'ALL'}${jumpParam}`;
               void handleStartPracticeExam(
                 examRoomUrl,
                 `${payload.chapterName} (${levelLabelMap[payload.level] || payload.level})`

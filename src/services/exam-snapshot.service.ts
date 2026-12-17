@@ -53,6 +53,7 @@ export interface ExamSnapshot {
   practiceMode?: string;
   examTrack?: string;
   track?: string;
+  isChapterJump?: boolean;
   knowledgeUpdate?: KnowledgeUpdatePayload;
   chapterProgressUpdate?: any;
   diagnosticUpdate?: any;
@@ -201,6 +202,7 @@ export const examSnapshotService = {
           level: snapshot.level,
           practiceMode: snapshot.practiceMode,
           examTrack: snapshot.examTrack,
+          isChapterJump: Boolean(snapshot.isChapterJump),
           timeSpentSeconds: snapshot.timeSpentSeconds,
           scoreOverride: snapshot.originalExam.finalScore,
           questionIds: snapshot.originalExam.questions.map((q) => q.id).filter(Boolean),
