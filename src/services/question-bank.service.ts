@@ -221,6 +221,53 @@ export const questionBankService = {
     }
   },
 
+  /** Tải trọn vẹn toàn bộ câu hỏi thật từ PostgreSQL (tự động nối trang, không trộn mock) */
+  async fetchAllPostgresQuestions(params?: {
+    subject?: string;
+    grade?: number;
+    bloomLevel?: string;
+    search?: string;
+    pageSize?: number;
+  }): Promise<{ items: Question[]; total: number }> {
+    const pageSize = Math.min(5000, Math.max(100, params?.pageSize || 1000));
+    const seen = new Set<string>();
+    const collected: Question[] = [];
+    let total = 0;
+
+    for (let page = 1; page <= 20; page++) {
+      const res = await this.fetchPostgresQuestions({
+        page,
+        limit: pageSize,
+        subject: params?.subject,
+        grade: params?.grade,
+        bloomLevel: params?.bloomLevel,
+        search: params?.search,
+      });
+
+      if (page === 1) {
+        total = res.total;
+      }
+
+      if (res.items.length === 0) break;
+
+      for (const item of res.items) {
+        if (!seen.has(item.id)) {
+          seen.add(item.id);
+          collected.push(item);
+        }
+      }
+
+      if (collected.length >= total || res.items.length < pageSize) {
+        break;
+      }
+    }
+
+    return {
+      items: collected,
+      total: Math.max(total, collected.length),
+    };
+  },
+
   /** Tạo câu hỏi mới trong PostgreSQL (`POST /api/v1/exams/questions`) */
   async createPostgresQuestion(question: Partial<Question>): Promise<Question | null> {
     try {

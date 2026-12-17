@@ -57,6 +57,7 @@ const MODULE_LABELS: Record<string, string> = {
   achievements: 'Thành tựu & Danh hiệu',
   leaderboard: 'Bảng xếp hạng',
   notifications: 'Thông báo hệ thống',
+  reports: 'Báo lỗi CSKH',
   store: 'Cửa hàng & Vật phẩm',
   agent: 'Trợ lý AI & Docx',
   reviews: 'Đánh giá học viên',
