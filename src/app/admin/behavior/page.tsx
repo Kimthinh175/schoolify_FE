@@ -16,7 +16,6 @@ import {
   Tablet,
   Award,
   Clock,
-  Search,
   Layers,
   MessageSquare,
   Info,
@@ -33,15 +32,6 @@ import {
   BehaviorAnalyticsData,
 } from '@/services/catalog.service';
 
-type AttemptFilterType =
-  | 'ALL'
-  | 'COMPLETED'
-  | 'ABANDONED'
-  | 'UNDER_5'
-  | 'FROM_5_TO_6_5'
-  | 'FROM_6_5_TO_8_5'
-  | 'FROM_8_5_TO_10';
-
 export default function AdminBehaviorAnalyticsPage() {
   const [data, setData] = React.useState<BehaviorAnalyticsData | null>(null);
   const [loading, setLoading] = React.useState(true);
@@ -49,8 +39,6 @@ export default function AdminBehaviorAnalyticsPage() {
   const [visitHoverOpen, setVisitHoverOpen] = React.useState(false);
   const [questionHoverOpen, setQuestionHoverOpen] = React.useState(false);
   const [geoTab, setGeoTab] = React.useState<'LOCATIONS' | 'RECENT_LOGS'>('LOCATIONS');
-  const [attemptFilter, setAttemptFilter] = React.useState<AttemptFilterType>('ALL');
-  const [searchQuery, setSearchQuery] = React.useState('');
 
   const fetchAnalytics = React.useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
@@ -71,55 +59,10 @@ export default function AdminBehaviorAnalyticsPage() {
   const formatNumber = (n: number) =>
     new Intl.NumberFormat('vi-VN').format(Number(n || 0));
 
-  const formatDuration = (sec: number) => {
-    const s = Math.max(0, Math.round(Number(sec || 0)));
-    if (s < 60) return `${s}s`;
-    const m = Math.floor(s / 60);
-    const rem = s % 60;
-    return rem > 0 ? `${m}p ${rem}s` : `${m} phút`;
-  };
-
   const traffic = data?.webTraffic;
   const exams = data?.studentExams;
   const qBank = data?.questionBank;
   const everything = data?.platformEverything;
-
-  const filteredAttempts = React.useMemo(() => {
-    const list = exams?.recentAttempts || [];
-    return list.filter((item) => {
-      if (attemptFilter === 'COMPLETED' && item.completionStatus !== 'COMPLETED') return false;
-      if (attemptFilter === 'ABANDONED' && item.completionStatus === 'COMPLETED') return false;
-      if (
-        attemptFilter === 'UNDER_5' &&
-        (item.completionStatus !== 'COMPLETED' || item.score >= 5.0)
-      )
-        return false;
-      if (
-        attemptFilter === 'FROM_5_TO_6_5' &&
-        (item.completionStatus !== 'COMPLETED' || item.score < 5.0 || item.score >= 6.5)
-      )
-        return false;
-      if (
-        attemptFilter === 'FROM_6_5_TO_8_5' &&
-        (item.completionStatus !== 'COMPLETED' || item.score < 6.5 || item.score >= 8.5)
-      )
-        return false;
-      if (
-        attemptFilter === 'FROM_8_5_TO_10' &&
-        (item.completionStatus !== 'COMPLETED' || item.score < 8.5)
-      )
-        return false;
-
-      if (searchQuery.trim()) {
-        const q = searchQuery.trim().toLowerCase();
-        const matchName = item.studentName.toLowerCase().includes(q);
-        const matchTitle = item.examTitle.toLowerCase().includes(q);
-        const matchSubj = item.subjectName.toLowerCase().includes(q);
-        return matchName || matchTitle || matchSubj;
-      }
-      return true;
-    });
-  }, [exams?.recentAttempts, attemptFilter, searchQuery]);
 
   if (loading && !data) {
     return (
@@ -668,14 +611,7 @@ export default function AdminBehaviorAnalyticsPage() {
           {/* 4 Mốc điểm chi tiết: Dưới 5đ | 5 - 6.5đ | 6.5 - 8.5đ | 8.5 - 10đ */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
             {/* Mốc 1: Dưới 5đ */}
-            <div
-              onClick={() => setAttemptFilter('UNDER_5')}
-              className={`p-4 rounded-2xl border cursor-pointer transition-all ${
-                attemptFilter === 'UNDER_5'
-                  ? 'bg-[#00B8DD]/[0.05] border-[#00B8DD] ring-1 ring-[#00B8DD]/20'
-                  : 'bg-slate-50/70 dark:bg-slate-800/40 border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
-              }`}
-            >
+            <div className="p-4 rounded-2xl border bg-slate-50/70 dark:bg-slate-800/40 border-slate-200/80 dark:border-slate-800 transition-all">
               <div className="flex items-center justify-between">
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-200">
                   <span className="w-2 h-2 rounded-full bg-rose-400" />
@@ -698,14 +634,7 @@ export default function AdminBehaviorAnalyticsPage() {
             </div>
 
             {/* Mốc 2: 5 - 6.5đ */}
-            <div
-              onClick={() => setAttemptFilter('FROM_5_TO_6_5')}
-              className={`p-4 rounded-2xl border cursor-pointer transition-all ${
-                attemptFilter === 'FROM_5_TO_6_5'
-                  ? 'bg-[#00B8DD]/[0.05] border-[#00B8DD] ring-1 ring-[#00B8DD]/20'
-                  : 'bg-slate-50/70 dark:bg-slate-800/40 border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
-              }`}
-            >
+            <div className="p-4 rounded-2xl border bg-slate-50/70 dark:bg-slate-800/40 border-slate-200/80 dark:border-slate-800 transition-all">
               <div className="flex items-center justify-between">
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-200">
                   <span className="w-2 h-2 rounded-full bg-slate-400" />
@@ -728,14 +657,7 @@ export default function AdminBehaviorAnalyticsPage() {
             </div>
 
             {/* Mốc 3: 6.5 - 8.5đ */}
-            <div
-              onClick={() => setAttemptFilter('FROM_6_5_TO_8_5')}
-              className={`p-4 rounded-2xl border cursor-pointer transition-all ${
-                attemptFilter === 'FROM_6_5_TO_8_5'
-                  ? 'bg-[#00B8DD]/[0.05] border-[#00B8DD] ring-1 ring-[#00B8DD]/20'
-                  : 'bg-slate-50/70 dark:bg-slate-800/40 border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
-              }`}
-            >
+            <div className="p-4 rounded-2xl border bg-slate-50/70 dark:bg-slate-800/40 border-slate-200/80 dark:border-slate-800 transition-all">
               <div className="flex items-center justify-between">
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-200">
                   <span className="w-2 h-2 rounded-full bg-[#00B8DD]/60" />
@@ -758,14 +680,7 @@ export default function AdminBehaviorAnalyticsPage() {
             </div>
 
             {/* Mốc 4: 8.5 - 10đ */}
-            <div
-              onClick={() => setAttemptFilter('FROM_8_5_TO_10')}
-              className={`p-4 rounded-2xl border cursor-pointer transition-all ${
-                attemptFilter === 'FROM_8_5_TO_10'
-                  ? 'bg-[#00B8DD]/[0.05] border-[#00B8DD] ring-1 ring-[#00B8DD]/20'
-                  : 'bg-slate-50/70 dark:bg-slate-800/40 border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
-              }`}
-            >
+            <div className="p-4 rounded-2xl border bg-slate-50/70 dark:bg-slate-800/40 border-slate-200/80 dark:border-slate-800 transition-all">
               <div className="flex items-center justify-between">
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#0088A9] dark:text-[#00B8DD]">
                   <span className="w-2 h-2 rounded-full bg-[#00B8DD]" />
@@ -1356,150 +1271,6 @@ export default function AdminBehaviorAnalyticsPage() {
           </Card>
         </div>
       </div>
-
-      {/* =====================================================================
-          PHẦN 5: BẢNG NHẬT KÝ CHI TIẾT CÁC ĐỀ HỌC SINH ĐÃ TẠO (CÓ LỌC THEO MỐC ĐIỂM & BỎ TRỐNG)
-      ====================================================================== */}
-      <Card className="p-6 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div>
-            <h2 className="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-              <Layers className="w-5 h-5 text-[#00B8DD]" />
-              Nhật Ký Chi Tiết Đề Học Sinh Đã Tạo &amp; Hành Vi Làm Bài
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Kiểm tra từng đề thi học sinh đã tạo, số câu thực tế đã chọn, thời gian làm bài và phân nhóm điểm số.
-            </p>
-          </div>
-
-          <div className="relative w-full lg:w-72">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Tìm tên học sinh, môn, tên đề..."
-              className="w-full h-9 pl-9 pr-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs focus:outline-none focus:ring-2 focus:ring-[#00B8DD]"
-            />
-          </div>
-        </div>
-
-        {/* Bộ lọc nút bấm tự động xuống dòng (flex-wrap, Zero Horizontal Scroll) */}
-        <div className="flex flex-wrap items-center gap-2">
-          {[
-            { id: 'ALL', label: `Tất cả (${exams?.totalCreated || 0})` },
-            { id: 'COMPLETED', label: `Đã hoàn thành ≥ 3 câu (${exams?.completedCount || 0})` },
-            { id: 'ABANDONED', label: `Bị bỏ trống < 3 câu (${exams?.abandonedOrBlankCount || 0})` },
-            { id: 'UNDER_5', label: `Dưới 5đ (${exams?.scoreDistribution?.under5?.count || 0})` },
-            { id: 'FROM_5_TO_6_5', label: `5 - 6.5đ (${exams?.scoreDistribution?.from5to6_5?.count || 0})` },
-            { id: 'FROM_6_5_TO_8_5', label: `6.5 - 8.5đ (${exams?.scoreDistribution?.from6_5to8_5?.count || 0})` },
-            { id: 'FROM_8_5_TO_10', label: `8.5 - 10đ (${exams?.scoreDistribution?.from8_5to10?.count || 0})` },
-          ].map((tab) => {
-            const active = attemptFilter === tab.id;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setAttemptFilter(tab.id as AttemptFilterType)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                  active
-                    ? 'bg-[#00B8DD] text-white shadow-xs'
-                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200/70'
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Danh sách bài làm (Responsive: Card list trên mobile, Bảng đầy đủ trên Desktop) */}
-        <div className="space-y-2.5">
-          {filteredAttempts.length === 0 ? (
-            <div className="p-8 text-center text-xs text-slate-400 border border-dashed border-slate-200 dark:border-slate-800 rounded-2xl">
-              Không có bản ghi đề thi nào khớp với bộ lọc hiện tại.
-            </div>
-          ) : (
-            filteredAttempts.slice(0, 25).map((att) => {
-              const isBlank = att.completionStatus !== 'COMPLETED';
-              return (
-                <div
-                  key={att.id}
-                  className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-slate-300 dark:hover:border-slate-700 transition-all"
-                >
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-extrabold text-sm text-slate-900 dark:text-white">
-                        {att.studentName}
-                      </span>
-                      <Badge variant="outline" className="text-[10px] font-semibold text-slate-600 dark:text-slate-300">
-                        Khối {att.grade} • {att.subjectName}
-                      </Badge>
-                      <Badge
-                        className={`text-[10px] font-semibold inline-flex items-center gap-1.5 ${
-                          isBlank
-                            ? 'bg-rose-50/80 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400 border border-rose-200/70 dark:border-rose-900/50'
-                            : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700'
-                        }`}
-                      >
-                        <span
-                          className={`w-1.5 h-1.5 rounded-full ${
-                            isBlank ? 'bg-rose-500' : 'bg-[#00B8DD]'
-                          }`}
-                        />
-                        {att.completionLabel}
-                      </Badge>
-                    </div>
-                    <div className="text-xs font-semibold text-slate-700 dark:text-slate-300 break-words">
-                      {att.examTitle}
-                    </div>
-                    <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-500 dark:text-slate-400">
-                      <span>
-                        Số câu đã chọn:{' '}
-                        <b className="text-slate-800 dark:text-slate-200">
-                          {att.answeredCount}/{att.totalQuestions} câu
-                        </b>
-                      </span>
-                      <span>•</span>
-                      <span className="inline-flex items-center gap-1">
-                        <Clock className="w-3 h-3" /> Thời gian: <b>{formatDuration(att.timeSpentSeconds)}</b>
-                      </span>
-                      <span>•</span>
-                      <span>
-                        {new Date(att.createdAt).toLocaleString('vi-VN', {
-                          day: '2-digit',
-                          month: '2-digit',
-                          year: 'numeric',
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="flex sm:flex-col items-center sm:items-end justify-between gap-1.5 shrink-0">
-                    <div
-                      className={`text-xl font-black ${
-                        isBlank
-                          ? 'text-slate-400'
-                          : att.score < 5
-                            ? 'text-rose-600 dark:text-rose-400'
-                            : att.score >= 8.5
-                              ? 'text-[#0088A9] dark:text-[#00B8DD]'
-                              : 'text-slate-900 dark:text-white'
-                      }`}
-                    >
-                      {att.score.toFixed(1)}đ
-                    </div>
-                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">
-                      {att.scoreBucket}
-                    </span>
-                  </div>
-                </div>
-              );
-            })
-          )}
-        </div>
-      </Card>
     </div>
   );
 }
