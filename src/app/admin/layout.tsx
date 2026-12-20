@@ -40,6 +40,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     return typeof token === 'string' && token.trim().split('.').length === 3;
   }, [token]);
 
+  const redirectTriggeredRef = React.useRef(false);
+
   React.useEffect(() => {
     if (!authHydrated) return;
 
@@ -48,20 +50,32 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       document.cookie = 'access_token=; path=/; max-age=0; SameSite=Lax';
     }
 
-    // Nếu chưa đăng nhập mà vào trang con /admin/* -> đưa về /admin để đăng nhập bằng JWT thật
-    if (!isAuthenticated || !user) {
-      if (!isRootOrLogin) {
+    const forceReauthToAdminLogin = async (shouldClearStore: boolean) => {
+      if (isRootOrLogin || redirectTriggeredRef.current) return;
+      redirectTriggeredRef.current = true;
+      if (shouldClearStore) {
+        logout();
+      }
+      // Xóa HttpOnly access_token ở Backend trước khi về /admin để proxy.ts không đá ngược lại /admin/dashboard
+      try {
+        await fetch('/api/v1/auth/logout', { method: 'POST', credentials: 'include' });
+      } catch {}
+      if (typeof window !== 'undefined') {
+        window.location.replace('/admin');
+      } else {
         router.replace('/admin');
       }
+    };
+
+    // Nếu chưa đăng nhập hoặc mất JWT trong localStorage mà vào /admin/* -> dọn cookie HttpOnly rồi về /admin
+    if (!isAuthenticated || !user) {
+      void forceReauthToAdminLogin(false);
       return;
     }
 
-    // Nếu đang ở /admin/* nhưng chỉ có token mock cũ -> xóa phiên mock và yêu cầu đăng nhập lại
+    // Nếu đang ở /admin/* nhưng chỉ có token mock cũ hoặc thiếu JWT 3 phần -> dọn phiên và yêu cầu đăng nhập lại
     if (isAdminRole && !hasRealJwt) {
-      if (!isRootOrLogin) {
-        logout();
-        router.replace('/admin');
-      }
+      void forceReauthToAdminLogin(true);
       return;
     }
 

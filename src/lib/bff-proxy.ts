@@ -15,6 +15,8 @@ function buildProxyHeaders(req: NextRequest): Record<string, string> {
     'x-school-id',
     'user-agent',
     'accept-language',
+    'x-forwarded-for',
+    'cf-connecting-ip',
   ];
   for (const key of passthroughKeys) {
     const val = req.headers.get(key);

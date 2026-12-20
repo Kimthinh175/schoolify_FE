@@ -11,7 +11,6 @@ import {
   Eye,
   Clock,
   Search,
-  Flame,
   Award,
   Pin,
   HelpCircle,
@@ -26,8 +25,6 @@ import {
   Edit3,
   StickyNote,
   PenLine,
-  Coffee,
-  ShieldCheck,
   Sigma,
 } from 'lucide-react';
 import {
@@ -41,6 +38,7 @@ import { cn } from '@/lib/utils';
 import { ReportModal } from '@/components/features/forum/ReportModal';
 import { ForumAskQuestionModal } from '@/components/features/forum/ForumAskQuestionModal';
 import { BookmarkNoteModal } from '@/components/features/forum/BookmarkNoteModal';
+import { ForumSidebarWidgets } from '@/components/features/forum/ForumSidebarWidgets';
 import {
   ForumActionMenu,
   ForumActionMenuItem,
@@ -96,12 +94,6 @@ const VALID_SORT_VALUES: ForumSortOption[] = [
 ];
 
 const VALID_TOPICS: ForumTopicFilter[] = ['ALL', 'CHAT', 'STRESS', 'QA', 'SHARE'];
-
-const FALLBACK_CONTRIBUTORS = [
-  { name: 'Minh Anh', sub: 'Lớp 12A1 · Hà Nội', stat: '34 lượt góp vui', gems: '+340 💎' },
-  { name: 'Hoàng Phúc', sub: 'Lớp 10 Tin · Đà Nẵng', stat: '27 lượt gỡ bài', gems: '+270 💎' },
-  { name: 'Thảo Vy', sub: 'Lớp 9B · TP.HCM', stat: '21 lượt chia sẻ', gems: '+210 💎' },
-];
 
 export type { ForumPost };
 
@@ -867,11 +859,11 @@ export default function ForumPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF8F3] dark:bg-[#0E141D] text-[#1D2B3A] dark:text-[#F2EEE6] transition-colors">
+    <div className="min-h-screen bg-white dark:bg-[#0E141D] text-[#1D2B3A] dark:text-[#F2EEE6] transition-colors">
       <div className="max-w-[1200px] mx-auto px-4 sm:px-5 pt-6 sm:pt-7 pb-16 sm:pb-20">
         {/* ── 1. PURE STANDALONE BANNER (IDEA 4 — ZERO TEXT / ZERO BUTTONS / ZERO HOVER ZOOM) ── */}
         <div className="mb-6">
-          <div className="w-full aspect-[2.1/1] sm:aspect-[3.1/1] sm:max-h-[390px] rounded-[18px] sm:rounded-[24px] overflow-hidden border border-[#E7E1D5] dark:border-white/10 bg-[#F3EFE6] dark:bg-[#151E2B] shadow-[0_18px_40px_-24px_rgba(29,43,58,0.28)] dark:shadow-[0_22px_48px_-20px_rgba(0,0,0,0.65)]">
+          <div className="w-full aspect-[2.1/1] sm:aspect-[3.1/1] sm:max-h-[390px] rounded-[18px] sm:rounded-[24px] overflow-hidden border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-[#151E2B] shadow-[0_18px_40px_-24px_rgba(29,43,58,0.22)] dark:shadow-[0_22px_48px_-20px_rgba(0,0,0,0.65)]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/images/forum-banner.webp"
@@ -882,7 +874,7 @@ export default function ForumPage() {
         </div>
 
         {/* ── 2. FORUM IDENTITY & PRIMARY ACTION STRIP ── */}
-        <section className="flex flex-wrap items-end justify-between gap-4 pb-5 mb-5 border-b border-[#E7E1D5] dark:border-white/10">
+        <section className="flex flex-wrap items-end justify-between gap-4 pb-5 mb-5 border-b border-slate-200 dark:border-white/10">
           <div className="max-w-2xl space-y-2">
             <h1 className="text-[28px] sm:text-[38px] font-extrabold tracking-[-0.03em] leading-[1.12] text-[#1D2B3A] dark:text-[#F2EEE6]">
               Góc Tám Chuyện
@@ -899,8 +891,8 @@ export default function ForumPage() {
               className={cn(
                 'h-11 px-3.5 rounded-[13px] border text-[13.5px] font-bold inline-flex items-center gap-2 transition-all cursor-pointer',
                 activeTab === 'SAVED'
-                  ? 'border-[#C07A3A] dark:border-[#E8AE68] bg-[#FBF1E4] dark:bg-[#E8AE68]/15 text-[#C07A3A] dark:text-[#E8AE68]'
-                  : 'border-[#D6CEBE] dark:border-white/15 bg-white dark:bg-[#131B27] text-[#1D2B3A] dark:text-[#F2EEE6] hover:border-[#C07A3A] hover:bg-[#FBF1E4]/70 dark:hover:bg-[#E8AE68]/10 hover:text-[#C07A3A] dark:hover:text-[#E8AE68]'
+                  ? 'border-[#00B8DD] dark:border-[#22C3E6] bg-sky-50 dark:bg-[#00B8DD]/15 text-[#0C7C98] dark:text-[#67E0FA]'
+                  : 'border-slate-200 dark:border-white/15 bg-white dark:bg-[#131B27] text-[#1D2B3A] dark:text-[#F2EEE6] hover:border-[#00B8DD] hover:bg-sky-50/70 dark:hover:bg-[#00B8DD]/10 hover:text-[#0C7C98] dark:hover:text-[#67E0FA]'
               )}
             >
               <Bookmark className={cn('w-4 h-4', activeTab === 'SAVED' && 'fill-current')} />
@@ -909,8 +901,8 @@ export default function ForumPage() {
                 className={cn(
                   'px-1.5 py-0.5 rounded-full text-[11px] font-extrabold tabular-nums',
                   activeTab === 'SAVED'
-                    ? 'bg-[#C07A3A] dark:bg-[#E8AE68] text-white dark:text-[#0E141D]'
-                    : 'bg-[#F3EFE6] dark:bg-[#1B2637] text-[#475569] dark:text-[#C2CBD6]'
+                    ? 'bg-[#00B8DD] dark:bg-[#22C3E6] text-white dark:text-[#0E141D]'
+                    : 'bg-slate-100 dark:bg-[#1B2637] text-[#475569] dark:text-[#C2CBD6]'
                 )}
               >
                 {savedTotalCount}
@@ -951,8 +943,8 @@ export default function ForumPage() {
                   className={cn(
                     'shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border text-[13px] transition-all cursor-pointer select-none',
                     isActive
-                      ? 'bg-[#1D2B3A] dark:bg-[#F2EEE6] border-[#1D2B3A] dark:border-[#F2EEE6] text-[#FAF8F3] dark:text-[#0E141D] font-bold shadow-[0_6px_14px_-6px_rgba(29,43,58,0.35)]'
-                      : 'bg-white dark:bg-[#131B27] border-[#E7E1D5] dark:border-white/12 text-[#475569] dark:text-[#C2CBD6] font-semibold hover:border-[#D6CEBE] dark:hover:border-white/25 hover:bg-[#F7F4EC] dark:hover:bg-[#1B2637] hover:text-[#1D2B3A] dark:hover:text-[#F2EEE6]'
+                      ? 'bg-[#1D2B3A] dark:bg-[#F2EEE6] border-[#1D2B3A] dark:border-[#F2EEE6] text-white dark:text-[#0E141D] font-bold shadow-[0_6px_14px_-6px_rgba(29,43,58,0.35)]'
+                      : 'bg-white dark:bg-[#131B27] border-slate-200 dark:border-white/12 text-[#475569] dark:text-[#C2CBD6] font-semibold hover:border-slate-300 dark:hover:border-white/25 hover:bg-slate-50 dark:hover:bg-[#1B2637] hover:text-[#1D2B3A] dark:hover:text-[#F2EEE6]'
                   )}
                 >
                   <span>{item.label}</span>
@@ -976,7 +968,7 @@ export default function ForumPage() {
                   setCurrentPage(1);
                 }}
                 placeholder="Tìm chuyện đang hot, mẹo ôn thi, hoặc từ khóa bài tập..."
-                className="w-full h-[42px] pl-10 pr-9 rounded-[13px] border border-[#E7E1D5] dark:border-white/12 bg-white dark:bg-[#131B27] text-[13.5px] text-[#1D2B3A] dark:text-[#F2EEE6] placeholder:text-[#727E8C] dark:placeholder:text-slate-500 outline-none focus:border-[#00A8CC] focus:ring-3 focus:ring-[#00A8CC]/15 transition-all"
+                className="w-full h-[42px] pl-10 pr-9 rounded-[13px] border border-slate-200 dark:border-white/12 bg-white dark:bg-[#131B27] text-[13.5px] text-[#1D2B3A] dark:text-[#F2EEE6] placeholder:text-[#727E8C] dark:placeholder:text-slate-500 outline-none focus:border-[#00A8CC] focus:ring-3 focus:ring-[#00A8CC]/15 transition-all"
               />
               {searchQuery && (
                 <button
@@ -986,7 +978,7 @@ export default function ForumPage() {
                     setCurrentPage(1);
                   }}
                   title="Xóa tìm kiếm"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-[#F3EFE6] dark:bg-[#1B2637] text-[#727E8C] hover:text-[#1D2B3A] dark:hover:text-white flex items-center justify-center cursor-pointer"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-slate-100 dark:bg-[#1B2637] text-[#727E8C] hover:text-[#1D2B3A] dark:hover:text-white flex items-center justify-center cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -1005,7 +997,7 @@ export default function ForumPage() {
                   'h-[42px] pl-3.5 pr-8 rounded-[13px] border bg-white dark:bg-[#131B27] text-[13px] font-semibold text-[#1D2B3A] dark:text-[#F2EEE6] outline-none cursor-pointer transition-colors',
                   selectedTag !== 'ALL'
                     ? 'border-[#00A8CC] dark:border-[#22C3E6]'
-                    : 'border-[#E7E1D5] dark:border-white/12 hover:border-[#00A8CC]'
+                    : 'border-slate-200 dark:border-white/12 hover:border-[#00A8CC]'
                 )}
               >
                 <option value="ALL">Tag: Tất cả</option>
@@ -1023,7 +1015,7 @@ export default function ForumPage() {
                   setSortBy(e.target.value as ForumSortOption);
                   setCurrentPage(1);
                 }}
-                className="h-[42px] pl-3.5 pr-8 rounded-[13px] border border-[#E7E1D5] dark:border-white/12 hover:border-[#00A8CC] bg-white dark:bg-[#131B27] text-[13px] font-semibold text-[#1D2B3A] dark:text-[#F2EEE6] outline-none cursor-pointer transition-colors"
+                className="h-[42px] pl-3.5 pr-8 rounded-[13px] border border-slate-200 dark:border-white/12 hover:border-[#00A8CC] bg-white dark:bg-[#131B27] text-[13px] font-semibold text-[#1D2B3A] dark:text-[#F2EEE6] outline-none cursor-pointer transition-colors"
               >
                 {SORT_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -1044,27 +1036,27 @@ export default function ForumPage() {
                 {[1, 2, 3].map((skeletonIdx) => (
                   <div
                     key={skeletonIdx}
-                    className="p-5 sm:p-6 rounded-[20px] border border-[#E7E1D5] dark:border-white/10 bg-white dark:bg-[#131B27] animate-pulse space-y-3"
+                    className="p-5 sm:p-6 rounded-[20px] border border-slate-200 dark:border-white/10 bg-white dark:bg-[#131B27] animate-pulse space-y-3"
                   >
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-full bg-[#EFEAE0] dark:bg-slate-800" />
+                        <div className="w-9 h-9 rounded-full bg-slate-200 dark:bg-slate-800" />
                         <div className="space-y-1.5">
-                          <div className="h-3.5 w-32 bg-[#EFEAE0] dark:bg-slate-800 rounded" />
-                          <div className="h-2.5 w-24 bg-[#F5F1E8] dark:bg-slate-800/70 rounded" />
+                          <div className="h-3.5 w-32 bg-slate-200 dark:bg-slate-800 rounded" />
+                          <div className="h-2.5 w-24 bg-slate-100 dark:bg-slate-800/70 rounded" />
                         </div>
                       </div>
-                      <div className="h-5 w-20 bg-[#EFEAE0] dark:bg-slate-800 rounded-full" />
+                      <div className="h-5 w-20 bg-slate-200 dark:bg-slate-800 rounded-full" />
                     </div>
-                    <div className="h-4 w-3/4 bg-[#EFEAE0] dark:bg-slate-800 rounded" />
-                    <div className="h-3 w-full bg-[#F5F1E8] dark:bg-slate-800/80 rounded" />
-                    <div className="h-3 w-2/3 bg-[#F5F1E8] dark:bg-slate-800/80 rounded" />
+                    <div className="h-4 w-3/4 bg-slate-200 dark:bg-slate-800 rounded" />
+                    <div className="h-3 w-full bg-slate-100 dark:bg-slate-800/80 rounded" />
+                    <div className="h-3 w-2/3 bg-slate-100 dark:bg-slate-800/80 rounded" />
                   </div>
                 ))}
               </div>
             ) : paginatedPosts.length === 0 ? (
-              <div className="p-10 text-center rounded-[20px] border border-dashed border-[#D6CEBE] dark:border-white/15 bg-white dark:bg-[#131B27] space-y-3">
-                <HelpCircle className="w-10 h-10 text-[#C07A3A]/50 mx-auto" />
+              <div className="p-10 text-center rounded-[20px] border border-dashed border-slate-300 dark:border-white/15 bg-white dark:bg-[#131B27] space-y-3">
+                <HelpCircle className="w-10 h-10 text-[#00B8DD]/60 mx-auto" />
                 <div className="space-y-1">
                   <h4 className="text-base font-extrabold text-[#1D2B3A] dark:text-[#F2EEE6]">
                     {activeTab === 'SAVED'
@@ -1083,7 +1075,7 @@ export default function ForumPage() {
                     variant="outline"
                     size="sm"
                     onClick={handleResetFilters}
-                    className="rounded-xl border-[#D6CEBE] dark:border-white/15 text-xs font-bold"
+                    className="rounded-xl border-slate-300 dark:border-white/15 text-xs font-bold"
                   >
                     Xem tất cả
                   </Button>
@@ -1177,8 +1169,8 @@ export default function ForumPage() {
                       'shadow-[0_2px_8px_-2px_rgba(29,43,58,0.05),0_1px_2px_rgba(29,43,58,0.03)] hover:shadow-[0_12px_28px_-12px_rgba(29,43,58,0.12)]',
                       'dark:shadow-[0_2px_10px_-2px_rgba(0,0,0,0.35)] dark:hover:shadow-[0_14px_32px_-12px_rgba(0,0,0,0.55)]',
                       post.isPinned
-                        ? 'bg-gradient-to-b from-[#FCFBF8] to-white dark:from-[#17202E] dark:to-[#131B27] border-[#EBD3B4] dark:border-[#E8AE68]/30'
-                        : 'bg-white dark:bg-[#131B27] border-[#E7E1D5] dark:border-white/10 hover:border-[#D6CEBE] dark:hover:border-white/20',
+                        ? 'bg-gradient-to-b from-sky-50/45 to-white dark:from-[#17202E] dark:to-[#131B27] border-[#00B8DD]/35 dark:border-[#22C3E6]/30'
+                        : 'bg-white dark:bg-[#131B27] border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20',
                       highlightedPostId === post.id &&
                         'ring-4 ring-[#00A8CC] border-[#00A8CC] shadow-xl'
                     )}
@@ -1190,7 +1182,7 @@ export default function ForumPage() {
                     {isGlobalTopPost && (
                       <div
                         className={cn(
-                          'absolute -top-2.5 z-10 w-8 h-8 rounded-2xl bg-gradient-to-br from-[#00B8DD] to-[#0C7C98] text-white flex items-center justify-center font-bold shadow-md shadow-[#00A8CC]/30 ring-2 ring-[#FAF8F3] dark:ring-[#0E141D]',
+                          'absolute -top-2.5 z-10 w-8 h-8 rounded-2xl bg-gradient-to-br from-[#00B8DD] to-[#0C7C98] text-white flex items-center justify-center font-bold shadow-md shadow-[#00A8CC]/30 ring-2 ring-white dark:ring-[#0E141D]',
                           post.author.achievementBadge ? 'left-7' : '-left-2.5'
                         )}
                         title="Bài viết Top 1 dẫn đầu (+5 Ngọc Tri Thức)"
@@ -1247,7 +1239,7 @@ export default function ForumPage() {
 
                       <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
                         {post.isPinned && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FBF1E4] dark:bg-[#E8AE68]/15 text-[#C07A3A] dark:text-[#E8AE68] border border-[#EBD3B4] dark:border-[#E8AE68]/30">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60">
                             <Pin className="w-3 h-3 rotate-45" />
                             Ghim
                           </span>
@@ -1261,9 +1253,9 @@ export default function ForumPage() {
                             topicMeta.pillTone === 'sage' &&
                               'bg-[#EEF5EC] dark:bg-[#7BC474]/15 text-[#467841] dark:text-[#7BC474]',
                             topicMeta.pillTone === 'warm' &&
-                              'bg-[#FBF1E4] dark:bg-[#E8AE68]/15 text-[#C07A3A] dark:text-[#E8AE68]',
+                              'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300',
                             topicMeta.pillTone === 'neutral' &&
-                              'bg-[#F3EFE6] dark:bg-[#1B2637] text-[#475569] dark:text-[#C2CBD6]'
+                              'bg-slate-100 dark:bg-[#1B2637] text-[#475569] dark:text-[#C2CBD6]'
                           )}
                         >
                           {topicMeta.label}
@@ -1284,7 +1276,7 @@ export default function ForumPage() {
 
                       {containsLatex ? (
                         <div
-                          className="rounded-[13px] border border-[#00A8CC]/25 dark:border-[#22C3E6]/25 bg-[#FCFBF8] dark:bg-[#17202E] px-4 py-3 text-[13.5px] text-[#475569] dark:text-[#C2CBD6] line-clamp-3 leading-relaxed"
+                          className="rounded-[13px] border border-[#00A8CC]/25 dark:border-[#22C3E6]/25 bg-slate-50/50 dark:bg-[#17202E] px-4 py-3 text-[13.5px] text-[#475569] dark:text-[#C2CBD6] line-clamp-3 leading-relaxed"
                           style={{
                             backgroundImage:
                               'linear-gradient(to right, rgba(0,168,204,0.05) 1px, transparent 1px), linear-gradient(to bottom, rgba(0,168,204,0.05) 1px, transparent 1px)',
@@ -1310,7 +1302,7 @@ export default function ForumPage() {
                           {post.attachments.slice(0, 3).map((imgUrl, imgIdx) => (
                             <div
                               key={imgIdx}
-                              className="relative h-20 w-32 rounded-xl overflow-hidden border border-[#E7E1D5] dark:border-white/10 bg-[#F3EFE6] dark:bg-slate-900 shrink-0"
+                              className="relative h-20 w-32 rounded-xl overflow-hidden border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-slate-900 shrink-0"
                             >
                               {/* eslint-disable-next-line @next/next/no-img-element */}
                               <img
@@ -1332,9 +1324,9 @@ export default function ForumPage() {
 
                     {/* Ghi chú riêng tư trên bài đã lưu */}
                     {Boolean(loggedInUserId && isSaved && postNote) && (
-                      <div className="mb-3 flex items-start justify-between gap-2.5 rounded-[11px] bg-[#FBF1E4] dark:bg-[#E8AE68]/12 border border-[#EBD3B4] dark:border-[#E8AE68]/30 border-l-[3px] border-l-[#C07A3A] dark:border-l-[#E8AE68] px-3 py-2 text-xs text-[#475569] dark:text-[#C2CBD6]">
+                      <div className="mb-3 flex items-start justify-between gap-2.5 rounded-[11px] bg-sky-50/80 dark:bg-[#00B8DD]/12 border border-[#00B8DD]/25 dark:border-[#22C3E6]/30 border-l-[3px] border-l-[#00B8DD] dark:border-l-[#22C3E6] px-3 py-2 text-xs text-[#475569] dark:text-[#C2CBD6]">
                         <div className="min-w-0">
-                          <strong className="text-[#C07A3A] dark:text-[#E8AE68]">
+                          <strong className="text-[#0C7C98] dark:text-[#67E0FA]">
                             Ghi chú riêng của bạn:{' '}
                           </strong>
                           <span className="break-words">{postNote}</span>
@@ -1342,7 +1334,7 @@ export default function ForumPage() {
                         <button
                           type="button"
                           onClick={() => handleOpenNoteModal(post)}
-                          className="shrink-0 text-[11px] font-bold text-[#C07A3A] dark:text-[#E8AE68] hover:underline cursor-pointer"
+                          className="shrink-0 text-[11px] font-bold text-[#0C7C98] dark:text-[#67E0FA] hover:underline cursor-pointer"
                         >
                           Sửa
                         </button>
@@ -1355,11 +1347,6 @@ export default function ForumPage() {
                         <span className="px-2.5 py-0.5 rounded-lg text-[11.5px] font-bold bg-[#00A8CC]/10 dark:bg-[#22C3E6]/15 text-[#0C7C98] dark:text-[#67E0FA]">
                           {post.subject}
                           {post.grade ? ` · Khối ${post.grade}` : ''}
-                        </span>
-                      )}
-                      {post.isLocked && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-300/70 dark:border-amber-700/50">
-                          <Lock className="w-3 h-3" /> Đã khóa
                         </span>
                       )}
                       {(post.tags || []).map((rawTag, i) => {
@@ -1385,7 +1372,7 @@ export default function ForumPage() {
                               'px-2.5 py-0.5 rounded-lg text-[11.5px] border transition-colors cursor-pointer',
                               isTagSelected
                                 ? 'bg-[#00A8CC] border-[#00A8CC] text-white font-bold'
-                                : 'bg-[#F3EFE6] dark:bg-[#1B2637] border-transparent text-[#727E8C] dark:text-[#94A3B8] font-semibold hover:bg-[#00A8CC]/10 hover:text-[#0C7C98] dark:hover:text-[#67E0FA] hover:border-[#00A8CC]/25'
+                                : 'bg-slate-100 dark:bg-[#1B2637] border-transparent text-[#727E8C] dark:text-[#94A3B8] font-semibold hover:bg-[#00A8CC]/10 hover:text-[#0C7C98] dark:hover:text-[#67E0FA] hover:border-[#00A8CC]/25'
                             )}
                           >
                             #{cleanTag}
@@ -1395,7 +1382,7 @@ export default function ForumPage() {
                     </div>
 
                     {/* Footer Engagement Bar */}
-                    <div className="flex items-center justify-between gap-2 pt-3 border-t border-dashed border-[#E7E1D5] dark:border-white/10">
+                    <div className="flex items-center justify-between gap-2 pt-3 border-t border-dashed border-slate-200 dark:border-white/10">
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
@@ -1404,7 +1391,7 @@ export default function ForumPage() {
                             'inline-flex items-center gap-1.5 h-[33px] px-3 rounded-[10px] border text-[12.5px] font-bold transition-all cursor-pointer',
                             hasLiked
                               ? 'bg-[#FDF0F0] dark:bg-[#F28B8B]/15 text-[#C85A5A] dark:text-[#F28B8B] border-[#C85A5A]/25'
-                              : 'bg-[#F3EFE6] dark:bg-[#1B2637] border-transparent text-[#475569] dark:text-[#C2CBD6] hover:bg-[#00A8CC]/10 hover:text-[#0C7C98] dark:hover:text-[#67E0FA]'
+                              : 'bg-slate-100 dark:bg-[#1B2637] border-transparent text-[#475569] dark:text-[#C2CBD6] hover:bg-[#00A8CC]/10 hover:text-[#0C7C98] dark:hover:text-[#67E0FA]'
                           )}
                         >
                           <Heart className={cn('w-3.5 h-3.5', hasLiked && 'fill-current')} />
@@ -1413,7 +1400,7 @@ export default function ForumPage() {
 
                         <Link
                           href={`/forum/${encodeURIComponent(post.slug || post.id)}#forum-comments-section`}
-                          className="inline-flex items-center gap-1.5 h-[33px] px-3 rounded-[10px] bg-[#F3EFE6] dark:bg-[#1B2637] text-[#475569] dark:text-[#C2CBD6] hover:bg-[#00A8CC]/10 hover:text-[#0C7C98] dark:hover:text-[#67E0FA] text-[12.5px] font-bold transition-colors"
+                          className="inline-flex items-center gap-1.5 h-[33px] px-3 rounded-[10px] bg-slate-100 dark:bg-[#1B2637] text-[#475569] dark:text-[#C2CBD6] hover:bg-[#00A8CC]/10 hover:text-[#0C7C98] dark:hover:text-[#67E0FA] text-[12.5px] font-bold transition-colors"
                         >
                           <MessageSquare className="w-3.5 h-3.5" />
                           <span>{post.repliesCount} bình luận</span>
@@ -1425,19 +1412,28 @@ export default function ForumPage() {
                         </span>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={(e) => toggleSavePost(post.id, e, post.slug)}
-                        className={cn(
-                          'inline-flex items-center gap-1.5 h-[33px] px-3 rounded-[10px] border text-[12.5px] font-bold transition-all cursor-pointer',
-                          isSaved
-                            ? 'bg-[#FBF1E4] dark:bg-[#E8AE68]/15 text-[#C07A3A] dark:text-[#E8AE68] border-[#EBD3B4] dark:border-[#E8AE68]/30'
-                            : 'bg-[#F3EFE6] dark:bg-[#1B2637] border-transparent text-[#475569] dark:text-[#C2CBD6] hover:bg-[#FBF1E4] hover:text-[#C07A3A] dark:hover:bg-[#E8AE68]/15 dark:hover:text-[#E8AE68]'
+                      <div className="flex items-center gap-2 shrink-0">
+                        {post.isLocked && (
+                          <span className="inline-flex items-center gap-1.5 h-[33px] px-3 rounded-[10px] border text-[12.5px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200/80 dark:border-amber-800/60">
+                            <Lock className="w-3.5 h-3.5" />
+                            <span>Đã khóa</span>
+                          </span>
                         )}
-                      >
-                        <Bookmark className={cn('w-3.5 h-3.5', isSaved && 'fill-current')} />
-                        <span>{isSaved ? 'Đã lưu' : 'Lưu'}</span>
-                      </button>
+
+                        <button
+                          type="button"
+                          onClick={(e) => toggleSavePost(post.id, e, post.slug)}
+                          className={cn(
+                            'inline-flex items-center gap-1.5 h-[33px] px-3 rounded-[10px] border text-[12.5px] font-bold transition-all cursor-pointer',
+                            isSaved
+                              ? 'bg-sky-50 dark:bg-[#00B8DD]/15 text-[#0C7C98] dark:text-[#67E0FA] border-[#00B8DD]/30 dark:border-[#22C3E6]/30'
+                              : 'bg-slate-100 dark:bg-[#1B2637] border-transparent text-[#475569] dark:text-[#C2CBD6] hover:bg-sky-50 hover:text-[#0C7C98] dark:hover:bg-[#00B8DD]/15 dark:hover:text-[#67E0FA]'
+                          )}
+                        >
+                          <Bookmark className={cn('w-3.5 h-3.5', isSaved && 'fill-current')} />
+                          <span>{isSaved ? 'Đã lưu' : 'Lưu'}</span>
+                        </button>
+                      </div>
                     </div>
                   </motion.article>
                 );
@@ -1446,7 +1442,7 @@ export default function ForumPage() {
 
             {/* Pagination */}
             {!isLoading && totalPages > 1 && (
-              <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3 bg-white dark:bg-[#131B27] border border-[#E7E1D5] dark:border-white/10 rounded-[18px] px-4 py-3 shadow-2xs">
+              <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3 bg-white dark:bg-[#131B27] border border-slate-200 dark:border-white/10 rounded-[18px] px-4 py-3 shadow-2xs">
                 <span className="text-xs text-[#727E8C] dark:text-[#8492A6]">
                   Trang <strong className="text-[#1D2B3A] dark:text-[#F2EEE6]">{safePage}</strong> /{' '}
                   <strong className="text-[#1D2B3A] dark:text-[#F2EEE6]">{totalPages}</strong>
@@ -1460,7 +1456,7 @@ export default function ForumPage() {
                     disabled={safePage <= 1}
                     onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                     leftIcon={<ChevronLeft className="w-3.5 h-3.5" />}
-                    className="rounded-xl border-[#E7E1D5] dark:border-white/15 text-xs font-bold"
+                    className="rounded-xl border-slate-200 dark:border-white/15 text-xs font-bold"
                   >
                     Trước
                   </Button>
@@ -1474,7 +1470,7 @@ export default function ForumPage() {
                         'w-8 h-8 rounded-xl text-xs font-bold transition-all cursor-pointer',
                         pageNum === safePage
                           ? 'bg-[#00A8CC] text-white shadow-sm shadow-[#00A8CC]/30'
-                          : 'bg-[#F3EFE6] dark:bg-[#1B2637] text-[#475569] dark:text-[#C2CBD6] hover:bg-[#E7E1D5] dark:hover:bg-slate-700'
+                          : 'bg-slate-100 dark:bg-[#1B2637] text-[#475569] dark:text-[#C2CBD6] hover:bg-slate-200 dark:hover:bg-slate-700'
                       )}
                     >
                       {pageNum}
@@ -1488,7 +1484,7 @@ export default function ForumPage() {
                     disabled={safePage >= totalPages}
                     onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                     rightIcon={<ChevronRight className="w-3.5 h-3.5" />}
-                    className="rounded-xl border-[#E7E1D5] dark:border-white/15 text-xs font-bold"
+                    className="rounded-xl border-slate-200 dark:border-white/15 text-xs font-bold"
                   >
                     Tiếp
                   </Button>
@@ -1498,155 +1494,10 @@ export default function ForumPage() {
           </section>
 
           {/* ── COZY RIGHT SIDEBAR ── */}
-          <aside className="space-y-4 lg:sticky lg:top-20">
-            {/* Widget 1: Bàn trà đầu giờ */}
-            <div className="rounded-[20px] border border-[#EBD3B4] dark:border-[#E8AE68]/30 bg-gradient-to-br from-[#FBF1E4] via-white to-white dark:from-[#E8AE68]/12 dark:via-[#131B27] dark:to-[#131B27] p-5 shadow-[0_2px_8px_-2px_rgba(29,43,58,0.05)]">
-              <div className="flex items-center gap-2 text-sm font-extrabold text-[#1D2B3A] dark:text-[#F2EEE6] mb-2.5">
-                <Coffee className="w-4 h-4 text-[#C07A3A] dark:text-[#E8AE68]" />
-                <span>Bàn trà đầu giờ</span>
-              </div>
-              <p className="text-[13px] leading-relaxed text-[#475569] dark:text-[#C2CBD6] mb-3">
-                Hôm nay ở lớp có chuyện gì vui, hay đang đau đầu câu bài tập nào? Chọn nhanh một góc để mở lời:
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => handleOpenNewPostModal('CHAT', 'Chuyện vui ở lớp hôm nay: ')}
-                  className="px-3 py-1.5 rounded-[10px] border border-[#D6CEBE] dark:border-white/15 bg-white dark:bg-[#131B27] text-xs font-bold text-[#1D2B3A] dark:text-[#F2EEE6] hover:border-[#00A8CC] hover:text-[#0C7C98] dark:hover:text-[#67E0FA] hover:-translate-y-0.5 transition-all cursor-pointer"
-                >
-                  Kể chuyện lớp
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleOpenNewPostModal('STRESS', 'Góc xả stress mùa thi: ')}
-                  className="px-3 py-1.5 rounded-[10px] border border-[#D6CEBE] dark:border-white/15 bg-white dark:bg-[#131B27] text-xs font-bold text-[#1D2B3A] dark:text-[#F2EEE6] hover:border-[#00A8CC] hover:text-[#0C7C98] dark:hover:text-[#67E0FA] hover:-translate-y-0.5 transition-all cursor-pointer"
-                >
-                  Xả stress
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleOpenNewPostModal('QA', 'Nhờ mọi người gỡ giúp câu này: ')}
-                  className="px-3 py-1.5 rounded-[10px] border border-[#D6CEBE] dark:border-white/15 bg-white dark:bg-[#131B27] text-xs font-bold text-[#1D2B3A] dark:text-[#F2EEE6] hover:border-[#00A8CC] hover:text-[#0C7C98] dark:hover:text-[#67E0FA] hover:-translate-y-0.5 transition-all cursor-pointer"
-                >
-                  Hỏi bài KaTeX
-                </button>
-              </div>
-            </div>
-
-            {/* Widget 2: Đang rôm rả hôm nay */}
-            {hotPosts.length > 0 && (
-              <div className="rounded-[20px] border border-[#E7E1D5] dark:border-white/10 bg-white dark:bg-[#131B27] p-5 shadow-[0_2px_8px_-2px_rgba(29,43,58,0.05)]">
-                <div className="flex items-center gap-2 text-sm font-extrabold text-[#1D2B3A] dark:text-[#F2EEE6] mb-3.5">
-                  <Flame className="w-4 h-4 text-[#0C7C98] dark:text-[#22C3E6]" />
-                  <span>Đang rôm rả hôm nay</span>
-                </div>
-                <div className="space-y-3">
-                  {hotPosts.map((hp, i) => (
-                    <Link
-                      key={hp.id}
-                      href={`/forum/${encodeURIComponent(hp.slug || hp.id)}`}
-                      className="flex items-start gap-2.5 p-1.5 -mx-1.5 rounded-xl hover:bg-[#F7F4EC] dark:hover:bg-[#1B2637] transition-colors group"
-                    >
-                      <span
-                        className={cn(
-                          'w-[22px] h-[22px] rounded-[7px] text-[11px] font-extrabold flex items-center justify-center shrink-0 mt-0.5',
-                          i === 0
-                            ? 'bg-[#FBF1E4] dark:bg-[#E8AE68]/15 text-[#C07A3A] dark:text-[#E8AE68]'
-                            : 'bg-[#F3EFE6] dark:bg-[#1B2637] text-[#727E8C] dark:text-[#8492A6]'
-                        )}
-                      >
-                        {i + 1}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="text-[13px] font-bold leading-snug text-[#1D2B3A] dark:text-[#F2EEE6] group-hover:text-[#0C7C98] dark:group-hover:text-[#67E0FA] line-clamp-2 transition-colors">
-                          <MathRenderer text={hp.title} inline />
-                        </div>
-                        <div className="text-[11.5px] text-[#727E8C] dark:text-[#8492A6] mt-0.5">
-                          {hp.repliesCount} bình luận · {hp.likesCount} lượt thích
-                        </div>
-                      </div>
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Widget 3: Gương mặt thân quen tuần này */}
-            <div className="rounded-[20px] border border-[#E7E1D5] dark:border-white/10 bg-white dark:bg-[#131B27] p-5 shadow-[0_2px_8px_-2px_rgba(29,43,58,0.05)]">
-              <div className="flex items-center justify-between gap-2 mb-3.5">
-                <div className="flex items-center gap-2 text-sm font-extrabold text-[#1D2B3A] dark:text-[#F2EEE6]">
-                  <Award className="w-4 h-4 text-[#C07A3A] dark:text-[#E8AE68]" />
-                  <span>Gương mặt thân quen</span>
-                </div>
-                <span className="text-[11px] font-semibold text-[#727E8C] dark:text-[#8492A6]">
-                  Tuần này
-                </span>
-              </div>
-              <div className="space-y-3">
-                {FALLBACK_CONTRIBUTORS.map((m, i) => (
-                  <div key={m.name} className="flex items-center justify-between gap-2.5">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span
-                        className={cn(
-                          'w-6 h-6 rounded-full text-[11px] font-extrabold flex items-center justify-center shrink-0',
-                          i === 0 &&
-                            'bg-amber-100 text-amber-800 dark:bg-amber-400/20 dark:text-amber-300',
-                          i === 1 &&
-                            'bg-slate-200 text-slate-700 dark:bg-slate-400/20 dark:text-slate-300',
-                          i === 2 &&
-                            'bg-orange-100 text-orange-800 dark:bg-orange-400/20 dark:text-orange-300'
-                        )}
-                      >
-                        {i + 1}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="text-[13px] font-bold text-[#1D2B3A] dark:text-[#F2EEE6] truncate">
-                          {m.name}
-                        </div>
-                        <div className="text-[11px] text-[#727E8C] dark:text-[#8492A6] truncate">
-                          {m.sub}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="text-right shrink-0">
-                      <span className="block text-[11.5px] font-bold text-[#467841] dark:text-[#7BC474]">
-                        {m.stat}
-                      </span>
-                      <span className="text-[11px] font-bold text-[#C07A3A] dark:text-[#E8AE68]">
-                        {m.gems}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Widget 4: Giữ góc tám dễ thương */}
-            <div className="rounded-[20px] border border-[#E7E1D5] dark:border-white/10 bg-white dark:bg-[#131B27] p-5 shadow-[0_2px_8px_-2px_rgba(29,43,58,0.05)]">
-              <div className="flex items-center gap-2 text-sm font-extrabold text-[#1D2B3A] dark:text-[#F2EEE6] mb-3">
-                <ShieldCheck className="w-4 h-4 text-[#467841] dark:text-[#7BC474]" />
-                <span>Giữ góc tám dễ thương</span>
-              </div>
-              <ul className="space-y-2.5 text-[12.5px] leading-relaxed text-[#475569] dark:text-[#C2CBD6]">
-                <li className="flex items-start gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#00A8CC] mt-2 shrink-0" />
-                  <span>Thoải mái tâm sự và trao đổi, tôn trọng nhau — không công kích hay spam.</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#00A8CC] mt-2 shrink-0" />
-                  <span>
-                    Học sinh từ Lớp 1 đến Lớp 12 đều có chỗ ngồi; gắn đúng chủ đề và #tag để bạn bè dễ tìm thấy.
-                  </span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#00A8CC] mt-2 shrink-0" />
-                  <span>
-                    Khi cần hỏi bài, bấm nút <strong>∑ KaTeX</strong> trong khung soạn bài để chèn công thức đẹp hoặc đính ảnh vở nháp.
-                  </span>
-                </li>
-              </ul>
-            </div>
-          </aside>
+          <ForumSidebarWidgets
+            hotPosts={hotPosts}
+            onQuickCompose={handleOpenNewPostModal}
+          />
         </div>
 
         {/* ── MODAL VIẾT / CHỈNH SỬA BÀI VIẾT ── */}

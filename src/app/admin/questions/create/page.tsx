@@ -6,23 +6,26 @@ import { useRouter } from 'next/navigation';
 import { Question } from '@/types/exam';
 import { ArrowLeft, PlusCircle } from 'lucide-react';
 import { QuestionStudioForm } from '@/components/features/admin/questions/QuestionStudioForm';
-import { INITIAL_MASTER_QUESTIONS } from '@/services/mock/master-questions';
 import { questionBankService } from '@/services/question-bank.service';
 import { toast } from 'sonner';
 
 export default function AdminQuestionCreatePage() {
   const router = useRouter();
-  const [questionPool, setQuestionPool] = React.useState<Question[]>(INITIAL_MASTER_QUESTIONS);
+  const [questionPool, setQuestionPool] = React.useState<Question[]>([]);
 
   React.useEffect(() => {
+    let active = true;
     questionBankService
-      .fetchPostgresQuestions({ page: 1, limit: 500 })
+      .fetchAllPostgresQuestions({ pageSize: 1000 })
       .then((res) => {
-        if (res.items.length > 0) {
-          setQuestionPool((prev) => [...res.items, ...prev]);
+        if (active) {
+          setQuestionPool(res.items);
         }
       })
       .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleSave = async (newQuestion: Question) => {
@@ -53,7 +56,7 @@ export default function AdminQuestionCreatePage() {
           Soạn Thảo Câu Hỏi Chuẩn Hóa
         </h1>
         <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-          Chuẩn hóa 3 định dạng đề thi (1 đáp án, nhiều đáp án, đúng/sai) cho Toán học & Tin học THPT (Lớp 10 - 12).
+          Chuẩn hóa 3 dạng thức đề thi 2025 (Trắc nghiệm 1 đáp án, Đúng/Sai 4 ý, Điền số / Trả lời ngắn) cho Toán học & Tin học THPT (Lớp 10 - 12).
         </p>
       </div>
 

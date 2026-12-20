@@ -226,7 +226,7 @@
   position: absolute;
   z-index: 3;
 }
-.tl { left: 32px; top: 28px; }
+.tl { left: 32px; top: 28px; z-index: 5; }
 .tr {
   right: 28px;
   top: 28px;

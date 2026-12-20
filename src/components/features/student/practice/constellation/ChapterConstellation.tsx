@@ -99,6 +99,7 @@ export interface StartChapterPracticePayload {
   level: RoadmapDifficultyLevel;
   durationMinutes: number;
   questionCount: number;
+  isChapterJump?: boolean;
 }
 
 interface ChapterConstellationProps {
@@ -298,7 +299,17 @@ export function ChapterConstellation({
 
     if (data && data.tracks.length > 0) {
       const resolvedTrack = resolveActiveTrack(data, selectedTrack);
-      const frontier = getFrontier(resolvedTrack, selectedLevel);
+      let effectiveLevel = selectedLevel;
+      if (
+        resolvedTrack &&
+        selectedLevel !== 'BASIC' &&
+        !resolvedTrack.chapters.some((c) => c.levels[selectedLevel]?.unlocked) &&
+        resolvedTrack.chapters.some((c) => c.levels.BASIC?.unlocked)
+      ) {
+        effectiveLevel = 'BASIC';
+        setSelectedLevel('BASIC');
+      }
+      const frontier = getFrontier(resolvedTrack, effectiveLevel);
       if (resolvedTrack && frontier) {
         setActiveChapterId((prev) =>
           resolvedTrack.chapters.some((c) => c.id === prev) ? prev : frontier,
@@ -592,7 +603,7 @@ export function ChapterConstellation({
     setActiveChapterId(getFrontier(target, selectedLevel));
   };
 
-  const startPractice = (node: ChapterRoadmapNode) =>
+  const startPractice = (node: ChapterRoadmapNode, isChapterJump = false) =>
     onStartPractice({
       subjectSlug,
       grade: selectedGrade,
@@ -602,6 +613,7 @@ export function ChapterConstellation({
       level: selectedLevel,
       durationMinutes: 15,
       questionCount: 10,
+      isChapterJump,
     });
 
   const isChapterJumpAllowed = React.useCallback(
@@ -627,27 +639,18 @@ export function ChapterConstellation({
       return;
     }
 
+    if (
+      typeof window !== 'undefined' &&
+      !window.confirm(
+        `Để nhảy tới "${node.shortName}" trên lộ trình ${level.title}, bạn cần làm bài thi kiểm tra của chương này và đạt trên 5.0 điểm (> 5.0đ). Bắt đầu làm bài ngay?`,
+      )
+    ) {
+      return;
+    }
+
     setJumpingId(node.id);
     try {
-      if (isLoggedIn) {
-        const res = await chapterRoadmapService.unlockChapterJump({
-          subject: subjectSlug,
-          grade: selectedGrade,
-          chapterId: node.id,
-          level: selectedLevel,
-        });
-        if (res.ok) {
-          toast.success(`Đã mở khóa "${node.shortName}" trên lộ trình ${level.title}!`);
-          await fetchRoadmap();
-          setActiveChapterId(node.id);
-        } else {
-          toast.error(
-            res.message || 'Không thể mở khóa chương lúc này, vui lòng thử lại.',
-          );
-        }
-      } else {
-        startPractice(node);
-      }
+      startPractice(node, true);
     } finally {
       setJumpingId(null);
     }
@@ -903,7 +906,7 @@ export function ChapterConstellation({
               <ul
                 role="listbox"
                 aria-label="Chọn khối lớp"
-                className="absolute left-0 top-full z-10 mt-1 min-w-[150px] overflow-hidden rounded-2xl border border-white/15 bg-slate-900/95 p-1 backdrop-blur-xl"
+                className="absolute left-0 top-full z-50 mt-1 min-w-[160px] overflow-hidden rounded-2xl border border-white/15 bg-slate-900/95 p-1 shadow-2xl backdrop-blur-xl"
                 onKeyDown={(e) => e.key === 'Escape' && setGradeOpen(false)}
               >
                 {GRADES.map((g) => (

@@ -9,6 +9,7 @@ import {
   getChaptersBySubject,
   MATH_GRADE_12_CHAPTERS,
   ExamFormat,
+  stripExamPackageAnswers,
 } from '@/services/mock/practice-flow-data';
 import { ExamTrackType, PracticeLevel } from '@/types/subject';
 import { permuteQuestionChoicesGuaranteedShift } from '@/services/mock/question-matrix-engine';
@@ -290,6 +291,7 @@ export const studentExamsService = {
             const choices =
               Array.isArray(q.answers) && q.answers.length > 0
                 ? q.answers.map((a: any, aIdx: number) => ({
+                    id: a.id,
                     key: (a.label || String.fromCharCode(65 + aIdx)) as 'A' | 'B' | 'C' | 'D',
                     content: a.content || '',
                   }))
@@ -300,6 +302,7 @@ export const studentExamsService = {
                     { key: 'D', content: 'Phương án D' },
                   ];
 
+            // Tuyệt đối không gắn đáp án / lời giải vào đề đang làm trước khi nộp bài
             const statements =
               type === 'TRUE_FALSE'
                 ? Array.isArray(q.statements) && q.statements.length > 0
@@ -310,7 +313,6 @@ export const studentExamsService = {
                         | 'c'
                         | 'd',
                       statement: st.statement || '',
-                      isCorrect: Boolean(st.isCorrect),
                     }))
                   : Array.isArray(q.answers) && q.answers.length > 0
                   ? q.answers.map((a: any, aIdx: number) => ({
@@ -320,18 +322,8 @@ export const studentExamsService = {
                         | 'c'
                         | 'd'),
                       statement: a.content || '',
-                      isCorrect: Boolean(a.isAnswer),
                     }))
                   : undefined
-                : undefined;
-
-            const shortAnswerCorrect =
-              type === 'SHORT_ANSWER'
-                ? String(
-                    q.shortAnswerCorrect ??
-                      q.answers?.find((a: any) => a.isAnswer)?.content ??
-                      ''
-                  )
                 : undefined;
 
             const subjectLabel = SUBJECT_NAME_MAP[subjectSlug] || 'Môn Học K-12';
@@ -361,11 +353,7 @@ export const studentExamsService = {
               partIndex: q.partIndex,
               partTitle: q.partTitle,
               choices,
-              correctChoice: (q.correctChoice || 'A') as 'A' | 'B' | 'C' | 'D',
               statements,
-              shortAnswerCorrect,
-              explanation:
-                q.explanation || 'Xem lời giải chi tiết và các bước phân tích phương án đúng.',
             };
           });
 
@@ -452,7 +440,7 @@ export const studentExamsService = {
       if (pickedQuestions.length > 0) {
         const subjectLabel = SUBJECT_NAME_MAP[subjectSlug] || 'Môn Học K-12';
         const totalPts = pickedQuestions.reduce((s, q) => s + q.score, 0);
-        return {
+        return stripExamPackageAnswers({
           id: `pkg-fallback-${examTrack.toLowerCase()}-${subjectSlug}-${Date.now().toString(36)}`,
           subjectSlug,
           subjectName: subjectLabel,
@@ -481,7 +469,7 @@ export const studentExamsService = {
                 : 60),
           totalPoints: Math.round(totalPts * 100) / 100,
           questions: pickedQuestions,
-        };
+        });
       }
     }
 
@@ -518,7 +506,29 @@ export const studentExamsService = {
         permuteQuestionChoicesGuaranteedShift(q, salt)
       );
     }
-    return fallbackPkg;
+    return stripExamPackageAnswers(fallbackPkg);
+  },
+
+  /** Chấm điểm & giải phóng lời giải CHỈ SAU KHI NỘP BÀI (dùng cho tất cả chế độ làm bài) */
+  async gradeExamPreview(payload: any): Promise<any> {
+    try {
+      const headers = getAuthHeaders();
+      const res = await fetch('/api/v1/exams/grade-preview', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...headers,
+        },
+        credentials: 'include',
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        return await res.json().catch(() => null);
+      }
+    } catch (err) {
+      console.warn('[studentExamsService.gradeExamPreview] Error:', err);
+    }
+    return null;
   },
 
   /** Nộp bài thi lên Backend API: POST /api/v1/exams/submissions */
@@ -583,7 +593,23 @@ export const studentExamsService = {
       });
       if (res.ok) {
         const json = await res.json().catch(() => null);
-        return Array.isArray(json?.data) ? json.data : [];
+        return Array.isArray(json?.data)
+          ? json.data.map((row: any) => ({
+              id: row.id,
+              title: row.title,
+              content: row.content,
+              topicTag: row.topicTag,
+              trapTag: row.trapTag,
+              questionFormat: row.questionFormat,
+              choices: row.choices,
+              statements: Array.isArray(row.statements)
+                ? row.statements.map((st: any) => ({
+                    subId: st.subId,
+                    statement: st.statement,
+                  }))
+                : undefined,
+            }))
+          : [];
       }
     } catch (err) {
       console.warn('[studentExamsService.getQuestionsByIds] Error:', err);

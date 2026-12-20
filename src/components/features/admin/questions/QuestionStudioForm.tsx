@@ -11,16 +11,15 @@ import {
   Plus,
   Trash2,
   Sparkles,
-  ImageIcon,
-  UploadCloud,
   BookmarkCheck,
   FolderPlus,
   RotateCcw,
 } from 'lucide-react';
-import { MathFormulaToolbar } from '@/components/features/admin/questions/MathFormulaToolbar';
+import { QuestionRichTextEditor } from '@/components/features/admin/questions/QuestionRichTextEditor';
 import { toast } from 'sonner';
 import {
-  AVAILABLE_SUBJECTS,
+  ADMIN_SUBJECTS,
+  ADMIN_GRADE_LEVELS,
   getChaptersForSubject,
 } from '@/constants/curriculum';
 
@@ -37,14 +36,15 @@ export function QuestionStudioForm({
   onSave,
   onCancel,
 }: QuestionStudioFormProps) {
-  const [type, setType] = React.useState<QuestionType>(
-    initialQuestion?.type || 'SINGLE_CHOICE'
-  );
+  const normalizedInitialType: QuestionType =
+    initialQuestion?.type === 'SHORT_ANSWER'
+      ? 'FILL_BLANK'
+      : initialQuestion?.type === 'TRUE_FALSE' || initialQuestion?.type === 'FILL_BLANK'
+        ? initialQuestion.type
+        : 'SINGLE_CHOICE';
+  const [type, setType] = React.useState<QuestionType>(normalizedInitialType);
   const [title, setTitle] = React.useState(initialQuestion?.title || 'Câu hỏi mới');
   const [content, setContent] = React.useState(initialQuestion?.content || '');
-  const [imageUrl, setImageUrl] = React.useState<string | null>(
-    initialQuestion?.image_url || null
-  );
   const [difficulty, setDifficulty] = React.useState<DifficultyLevel>(
     initialQuestion?.difficulty || 'UNDERSTANDING'
   );
@@ -237,7 +237,6 @@ export function QuestionStudioForm({
       points: Number(points) || 0.25,
       answers: finalAnswers,
       explain: explain || undefined,
-      image_url: imageUrl || undefined,
       created_at: new Date().toISOString(),
     };
 
@@ -264,14 +263,9 @@ export function QuestionStudioForm({
               onChange={(e) => setType(e.target.value as QuestionType)}
               className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs rounded-xl px-3 py-2.5 text-slate-800 dark:text-slate-200 focus:outline-none focus:border-primary focus:bg-white dark:focus:bg-slate-900 font-medium"
             >
-              <option value="SINGLE_CHOICE">Trắc nghiệm 1 đáp án (Single Choice)</option>
-              <option value="MULTIPLE_CHOICE">Trắc nghiệm nhiều đáp án (Multi Choice)</option>
-              <option value="TRUE_FALSE">Đúng / Sai 4 mệnh đề (Chuẩn 2025)</option>
+              <option value="SINGLE_CHOICE">Trắc nghiệm 1 đáp án</option>
+              <option value="TRUE_FALSE">Đúng / Sai 4 mệnh đề</option>
               <option value="FILL_BLANK">Điền số / Trả lời ngắn</option>
-              <option value="GROUP_QUESTIONS">Chùm câu hỏi / Ngữ liệu</option>
-              <option value="MATCHING">Nối cặp tương ứng A - B</option>
-              <option value="ORDERING">Sắp xếp theo thứ tự</option>
-              <option value="CLOZE_DROPDOWN">Đục lỗ chọn từ (Inline)</option>
             </select>
           </div>
 
@@ -302,7 +296,7 @@ export function QuestionStudioForm({
               onChange={(e) => setSubject(e.target.value)}
               className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs rounded-xl px-3 py-2.5 text-slate-800 dark:text-slate-200 focus:outline-none focus:border-primary focus:bg-white dark:focus:bg-slate-900 font-semibold"
             >
-              {AVAILABLE_SUBJECTS.map((sub) => (
+              {ADMIN_SUBJECTS.map((sub) => (
                 <option key={sub} value={sub}>
                   {sub}
                 </option>
@@ -327,34 +321,21 @@ export function QuestionStudioForm({
 
         {/* Khối lớp (1 - 12) & Quản lý Chương (Có sẵn / Tạo mới) */}
         <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
-          {/* Khối lớp từ Lớp 1 đến Lớp 12 */}
+          {/* Khối lớp THPT (Lớp 10 - 12) */}
           <div className="sm:col-span-4">
             <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-              Khối lớp (Lớp 1 - 12):
+              Khối lớp:
             </label>
             <select
               value={gradeLevel}
               onChange={(e) => setGradeLevel(e.target.value)}
               className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs rounded-xl px-3 py-2.5 text-slate-800 dark:text-slate-200 focus:outline-none focus:border-primary focus:bg-white dark:focus:bg-slate-900 font-medium"
             >
-              <optgroup label="THPT (Cấp 3)">
-                <option value="12">Lớp 12</option>
-                <option value="11">Lớp 11</option>
-                <option value="10">Lớp 10</option>
-              </optgroup>
-              <optgroup label="THCS (Cấp 2)">
-                <option value="9">Lớp 9</option>
-                <option value="8">Lớp 8</option>
-                <option value="7">Lớp 7</option>
-                <option value="6">Lớp 6</option>
-              </optgroup>
-              <optgroup label="Tiểu học (Cấp 1)">
-                <option value="5">Lớp 5</option>
-                <option value="4">Lớp 4</option>
-                <option value="3">Lớp 3</option>
-                <option value="2">Lớp 2</option>
-                <option value="1">Lớp 1</option>
-              </optgroup>
+              {ADMIN_GRADE_LEVELS.map((g) => (
+                <option key={g} value={g}>
+                  Lớp {g}
+                </option>
+              ))}
             </select>
           </div>
 
@@ -465,113 +446,24 @@ export function QuestionStudioForm({
 
       {/* Nội dung câu hỏi */}
       <Card className="p-5 sm:p-6 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-3">
-        <div className="flex items-center justify-between">
-          <label className="text-xs font-bold text-slate-900 dark:text-white">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
             Nội dung câu hỏi:
           </label>
           <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-            Hỗ trợ công thức KaTeX đặt trong dấu <code className="text-primary font-bold bg-primary/10 px-1 rounded">$...$</code>
+            Phím tắt: <code className="text-primary font-bold bg-primary/10 px-1 rounded">Ctrl+B</code> đậm,{' '}
+            <code className="text-primary font-bold bg-primary/10 px-1 rounded">Ctrl+I</code> nghiêng,{' '}
+            <code className="text-primary font-bold bg-primary/10 px-1 rounded">$...$</code> công thức
           </span>
         </div>
 
-        {/* Thanh công cụ chèn công thức Toán học KaTeX */}
-        <MathFormulaToolbar
-          onInsert={(snippet) => {
-            setContent((prev) => (prev ? `${prev} ${snippet}` : snippet));
-          }}
-          previewContent={content}
-        />
-
-        <textarea
-          rows={4}
+        <QuestionRichTextEditor
           value={content}
-          onChange={(e) => setContent(e.target.value)}
-          placeholder="Nhập nội dung câu hỏi tại đây... Ví dụ: Cho hàm số $y = x^2$..."
-          className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-3 text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-primary focus:bg-white dark:focus:bg-slate-900 font-sans"
+          onChange={setContent}
+          rows={5}
+          defaultMode="split"
+          placeholder="Nhập nội dung câu hỏi tại đây... Ví dụ: Cho hàm số $y = x^3 - 3x + 1$..."
         />
-
-        {/* Khu vực đính kèm ảnh minh họa câu hỏi */}
-        <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-              <ImageIcon className="w-3.5 h-3.5 text-primary" />
-              Hình ảnh minh họa câu hỏi (nếu có):
-            </span>
-            {imageUrl && (
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                onClick={() => setImageUrl(null)}
-                className="h-7 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 gap-1 px-2"
-              >
-                <Trash2 className="w-3 h-3" />
-                Gỡ ảnh
-              </Button>
-            )}
-          </div>
-
-          {imageUrl ? (
-            <div className="relative p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50 w-fit">
-              <img
-                src={imageUrl}
-                alt="Minh họa câu hỏi"
-                className="max-h-48 rounded-lg object-contain border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900"
-              />
-            </div>
-          ) : (
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-              <label className="cursor-pointer shrink-0">
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) {
-                      const reader = new FileReader();
-                      reader.onload = () => {
-                        if (typeof reader.result === 'string') {
-                          setImageUrl(reader.result);
-                          toast.success('Đã tải ảnh lên!');
-                        }
-                      };
-                      reader.readAsDataURL(file);
-                    }
-                  }}
-                />
-                <span className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 transition-colors whitespace-nowrap shrink-0">
-                  <UploadCloud className="w-4 h-4 text-primary" />
-                  Tải ảnh từ máy tính...
-                </span>
-              </label>
-
-              <span className="text-xs text-slate-400 self-center shrink-0">hoặc dán URL:</span>
-
-              <Input
-                placeholder="https://example.com/hinh-anh.png"
-                className="h-9 text-xs bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 flex-1"
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    const val = (e.target as HTMLInputElement).value.trim();
-                    if (val) {
-                      setImageUrl(val);
-                      toast.success('Đã gắn link ảnh!');
-                    }
-                  }
-                }}
-                onBlur={(e) => {
-                  const val = e.target.value.trim();
-                  if (val) {
-                    setImageUrl(val);
-                    toast.success('Đã gắn link ảnh!');
-                  }
-                }}
-              />
-            </div>
-          )}
-        </div>
       </Card>
 
       {/* Soạn thảo đáp án theo QuestionType */}
@@ -709,29 +601,22 @@ export function QuestionStudioForm({
 
       {/* Lời giải chi tiết */}
       <Card className="p-5 sm:p-6 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-3">
-        <div className="flex items-center justify-between">
-          <label className="text-xs font-bold text-slate-900 dark:text-white block">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white block">
             Lời giải chi tiết (Hiển thị sau khi thi):
           </label>
           <span className="text-[11px] text-slate-400">
-            Hỗ trợ công thức KaTeX <code className="text-primary font-bold">$...$</code>
+            Hỗ trợ định dạng văn bản, code &amp; công thức <code className="text-primary font-bold">$...$</code>
           </span>
         </div>
 
-        <MathFormulaToolbar
-          label="Ký tự giải:"
-          onInsert={(snippet) => {
-            setExplain((prev) => (prev ? `${prev} ${snippet}` : snippet));
-          }}
-          previewContent={explain}
-        />
-
-        <textarea
-          rows={3}
+        <QuestionRichTextEditor
           value={explain}
-          onChange={(e) => setExplain(e.target.value)}
-          placeholder="Nhập hướng dẫn giải chi tiết cho học sinh..."
-          className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-3 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-primary focus:bg-white dark:focus:bg-slate-900 font-sans"
+          onChange={setExplain}
+          rows={4}
+          defaultMode="write"
+          mathToolbarLabel="Ký tự giải:"
+          placeholder="Nhập hướng dẫn giải chi tiết từng bước cho học sinh..."
         />
       </Card>
 

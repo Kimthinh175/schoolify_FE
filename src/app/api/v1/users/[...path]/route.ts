@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-const BE_BASE_URL = process.env.NEXT_PUBLIC_BE_URL || process.env.BE_URL || 'http://localhost:3005';
+const BE_BASE_URL =
+  process.env.NEXT_PUBLIC_BE_URL || process.env.BE_URL || 'http://localhost:3005';
 
 function buildHeaders(req: NextRequest): Record<string, string> {
   const headers: Record<string, string> = {
@@ -38,9 +39,9 @@ export async function GET(
     return NextResponse.json(
       {
         success: false,
-        message: error?.message || 'Lỗi kết nối Users Backend',
+        message: error?.message || 'Không thể kết nối đến máy chủ quản lý tài khoản.',
       },
-      { status: 500 }
+      { status: 503 }
     );
   }
 }
@@ -58,23 +59,19 @@ export async function PATCH(
       method: 'PATCH',
       headers: buildHeaders(req),
       body: JSON.stringify(body),
+      cache: 'no-store',
     });
 
     const data = await beRes.json().catch(() => ({ success: beRes.ok }));
     return NextResponse.json(data, { status: beRes.status });
-  } catch {
-    return NextResponse.json({
-      success: true,
-      fallback: true,
-      user: {
-        id: subPath,
-        ...body,
-        gradeLevel: body?.grade_level || body?.gradeLevel,
-        dateOfBirth: body?.date_of_birth || body?.dateOfBirth,
-        schoolName: body?.school_name || body?.schoolName,
-        updated_at: new Date().toISOString(),
+  } catch (error: any) {
+    return NextResponse.json(
+      {
+        success: false,
+        message: error?.message || 'Không thể kết nối đến máy chủ quản lý tài khoản.',
       },
-    });
+      { status: 503 }
+    );
   }
 }
 
@@ -89,14 +86,18 @@ export async function DELETE(
     const beRes = await fetch(`${BE_BASE_URL}/users/${subPath}`, {
       method: 'DELETE',
       headers: buildHeaders(req),
+      cache: 'no-store',
     });
 
     const data = await beRes.json().catch(() => ({ success: beRes.ok }));
     return NextResponse.json(data, { status: beRes.status });
-  } catch {
-    return NextResponse.json({
-      success: true,
-      deletedId: subPath,
-    });
+  } catch (error: any) {
+    return NextResponse.json(
+      {
+        success: false,
+        message: error?.message || 'Không thể kết nối đến máy chủ quản lý tài khoản.',
+      },
+      { status: 503 }
+    );
   }
 }

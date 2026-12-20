@@ -25,6 +25,13 @@ export interface User {
   assessed_subjects?: Record<string, string>;
 }
 
+export interface QueuedPackageItem {
+  tier: string;
+  remaining_ms: number | null;
+  package_name: string;
+  paused_at: string;
+}
+
 export interface StudentProfile {
   id: string;
   user_id: string;
@@ -35,6 +42,7 @@ export interface StudentProfile {
   last_daily_grant_date?: string | null;
   active_package?: string | null;
   package_expires_at?: string | null;
+  queued_packages?: QueuedPackageItem[] | null;
   school_name?: string | null;
   province?: string | null;
   bio?: string | null;

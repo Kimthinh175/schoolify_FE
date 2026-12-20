@@ -2467,7 +2467,7 @@
   // =========================================================================
   function initNewsSection() {
     const newsSection = document.getElementById('tin-tuc');
-    if (!newsSection) return;
+    if (!newsSection || newsSection.dataset.newsManaged === 'react') return;
     const newsGrid = newsSection.querySelector('.news-grid');
     const filterBtns = newsSection.querySelectorAll('.news-filter-btn[data-filter]');
 

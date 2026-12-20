@@ -283,20 +283,20 @@ export default function StudentAchievementsPage() {
           Chưa có thành tựu nào trong nhóm này.
         </Card>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 items-stretch">
           {filtered.map((ach) => (
             <Card
               key={ach.id}
               className={cn(
-                'p-5 flex flex-col justify-between gap-4 transition-all rounded-2xl border bg-white dark:bg-slate-900 shadow-xs',
+                'h-full p-5 flex flex-col justify-between gap-4 transition-all rounded-2xl border bg-white dark:bg-slate-900 shadow-xs',
                 ach.unlocked
                   ? 'border-[#00B8DD]/50 ring-1 ring-[#00B8DD]/15'
                   : 'border-slate-200/80 dark:border-slate-800 hover:border-[#00B8DD]/40'
               )}
             >
-              <div>
-                <div className="flex items-start justify-between gap-3 mb-2.5">
-                  <div className="flex items-center gap-3">
+              <div className="flex-1 flex flex-col">
+                <div className="flex items-start justify-between gap-3 mb-3">
+                  <div className="flex items-start gap-3 min-w-0 flex-1">
                     <div
                       className={cn(
                         'w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shrink-0 border',
@@ -307,32 +307,32 @@ export default function StudentAchievementsPage() {
                     >
                       <AchievementBadgeIcon code={ach.code} icon={ach.icon} size={30} />
                     </div>
-                    <div>
-                      <h3 className="font-extrabold text-base text-slate-900 dark:text-white">
+                    <div className="min-w-0 flex-1 pt-0.5">
+                      <h3 className="font-extrabold text-base leading-snug text-slate-900 dark:text-white">
                         {ach.title}
                       </h3>
                       {ach.badgeTitle && (
-                        <span className="inline-block text-[11px] font-semibold mt-0.5 text-[#0089A7] dark:text-[#5CE1FF]">
+                        <span className="inline-block text-[11px] font-semibold mt-0.5 leading-snug text-[#0089A7] dark:text-[#5CE1FF]">
                           {ach.badgeTitle}
                         </span>
                       )}
                     </div>
                   </div>
 
-                  {/* Reward Pill(s) */}
+                  {/* Reward Pill(s): Tia Sáng ở trên, Ngọc ở dưới */}
                   {(() => {
                     const { lightning, gem } = getAchievementRewards(ach);
                     return (
-                      <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
+                      <div className="flex flex-col items-end gap-1.5 shrink-0">
                         {lightning > 0 && (
-                          <div className="px-2.5 py-1 rounded-full text-xs font-bold border flex items-center gap-1 bg-amber-50 text-amber-700 border-amber-200/80 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/60">
-                            <TiaSangIcon className="w-3.5 h-3.5" flat />
+                          <div className="px-2.5 py-1 rounded-full text-xs font-bold border inline-flex items-center gap-1 whitespace-nowrap bg-amber-50 text-amber-700 border-amber-200/80 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/60">
+                            <TiaSangIcon className="w-3.5 h-3.5 shrink-0" flat />
                             <span>+{lightning} Tia Sáng</span>
                           </div>
                         )}
                         {(gem > 0 || lightning === 0) && (
-                          <div className="px-2.5 py-1 rounded-full text-xs font-bold border flex items-center gap-1 bg-[#00B8DD]/10 text-[#0089A7] border-[#00B8DD]/25 dark:text-[#5CE1FF]">
-                            <NgocIcon className="w-3.5 h-3.5" flat />
+                          <div className="px-2.5 py-1 rounded-full text-xs font-bold border inline-flex items-center gap-1 whitespace-nowrap bg-[#00B8DD]/10 text-[#0089A7] border-[#00B8DD]/25 dark:text-[#5CE1FF]">
+                            <NgocIcon className="w-3.5 h-3.5 shrink-0" flat />
                             <span>+{gem} Ngọc</span>
                           </div>
                         )}
@@ -341,7 +341,7 @@ export default function StudentAchievementsPage() {
                   })()}
                 </div>
 
-                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed mb-3">
+                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed mb-3.5 min-h-[2.75rem]">
                   {ach.description}
                 </p>
 

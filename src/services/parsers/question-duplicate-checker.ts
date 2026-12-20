@@ -1,6 +1,10 @@
 import { Question } from '@/types/exam';
 
-export type DuplicateCheckStatus = 'UNIQUE' | 'EXACT_DUPLICATE' | 'CONFLICT_ANSWER';
+export type DuplicateCheckStatus =
+  | 'UNIQUE'
+  | 'EXACT_DUPLICATE'
+  | 'NEAR_DUPLICATE'
+  | 'CONFLICT_ANSWER';
 export type DuplicateMatchSource = 'DB' | 'BATCH' | 'BOTH' | null;
 export type DuplicateResolutionAction = 'SKIP' | 'OVERWRITE' | 'KEEP_BOTH';
 
@@ -10,6 +14,8 @@ export interface DuplicateMatchInfo {
   subject?: string;
   grade?: number;
   questionFormat?: string;
+  existingContent?: string;
+  similarityScore?: number;
   answerSummary: string;
   answerFingerprint: string;
   explanation?: string | null;
@@ -22,14 +28,39 @@ export interface DuplicateAwareQuestion extends Question {
   originalIndex: number;
   groupCode?: string;
   group_code?: string;
+  topic?: string;
+  chapterId?: number;
+  subjectSlug?: string;
+  answerSource?: 'FROM_PDF' | 'AI_SOLVED' | 'MISSING';
+  needsImageReview?: boolean;
+  imageNote?: string;
+  latexWarnings?: string[];
   duplicateStatus?: DuplicateCheckStatus;
   duplicateSource?: DuplicateMatchSource;
+  similarityScore?: number;
   incomingAnswerSummary?: string;
   incomingAnswerFingerprint?: string;
   existingMatch?: DuplicateMatchInfo;
   /** Thông tin bản trùng lấy từ PostgreSQL (lưu lại để re-evaluate khi Admin chỉnh đáp án tại UI) */
   dbMatch?: DuplicateMatchInfo;
+  /** Trạng thái khớp từ backend ('EXACT_DUPLICATE' | 'NEAR_DUPLICATE' | 'CONFLICT_ANSWER') */
+  dbMatchStatus?: DuplicateCheckStatus;
   duplicateResolution?: DuplicateResolutionAction;
+}
+
+function normalizeMathExpression(raw: string): string {
+  return raw
+    .replace(/\\(?:d|t)?frac\s*\{([^{}]+)\}\s*\{([^{}]+)\}/g, '($1)/($2)')
+    .replace(/\\sqrt\s*\{([^{}]+)\}/g, 'sqrt($1)')
+    .replace(/\\(?:left|right|displaystyle|limits|mathrm|mathbf|text|operatorname)\b/g, ' ')
+    .replace(/\^\s*\{([^{}]+)\}/g, '^$1')
+    .replace(/_\s*\{([^{}]+)\}/g, '_$1')
+    .replace(/\\le(?:q)?\b/g, '<=')
+    .replace(/\\ge(?:q)?\b/g, '>=')
+    .replace(/\\ne(?:q)?\b/g, '!=')
+    .replace(/\\times\b|\\cdot\b/g, '*')
+    .replace(/\\to\b/g, '->')
+    .replace(/\s*([=+\-*/^<>(),])\s*/g, '$1');
 }
 
 export function normalizeQuestionStem(raw?: string | null): string {
@@ -39,25 +70,22 @@ export function normalizeQuestionStem(raw?: string | null): string {
     .replace(/[\u200B-\u200D\uFEFF]/g, '')
     .replace(/^\s*(?:Câu|Bài|Question)\s+\d+\s*[\.:\]\-]*\s*/i, '')
     .replace(/\[(VDC|VẬN DỤNG CAO|VD|VẬN DỤNG|NB|NHẬN BIẾT|TH|THÔNG HIỂU)\]/gi, ' ')
-    .replace(/\$\$?|\\\(|\\\)|\\\[|\\\]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .toLowerCase();
+    .replace(/\$\$?|\\\(|\\\)|\\\[|\\\]/g, ' ');
 
+  text = normalizeMathExpression(text).replace(/\s+/g, ' ').trim().toLowerCase();
   text = text.replace(/[.,:;!?]+$/g, '').trim();
   return text;
 }
 
 export function normalizeAnswerText(raw?: string | null): string {
   if (!raw) return '';
-  return String(raw)
+  const cleaned = String(raw)
     .replace(/<[^>]+>/g, ' ')
     .replace(/[\u200B-\u200D\uFEFF]/g, '')
     .replace(/^[A-Da-d][\.\)]\s*/i, '')
-    .replace(/\$\$?|\\\(|\\\)|\\\[|\\\]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .toLowerCase();
+    .replace(/\$\$?|\\\(|\\\)|\\\[|\\\]/g, ' ');
+
+  return normalizeMathExpression(cleaned).replace(/\s+/g, ' ').trim().toLowerCase();
 }
 
 function resolveCanonicalFormat(rawFormat?: string | null): string {
@@ -142,7 +170,7 @@ export function extractClientAnswerProfile(q: Partial<DuplicateAwareQuestion> & 
 }
 
 /**
- * Đánh giá trùng lặp nội bộ trong danh sách xem trước kết hợp với dbMatch đã lưu từ backend.
+ * Đánh giá trùng lặp nội bộ trong danh sách xem trước kết hợp với dbMatch (tầng 1 exact + tầng 2 near-duplicate) từ backend.
  */
 export function recomputeDuplicateStates<T extends DuplicateAwareQuestion>(items: T[]): T[] {
   const batchStemMap = new Map<string, DuplicateMatchInfo[]>();
@@ -156,26 +184,34 @@ export function recomputeDuplicateStates<T extends DuplicateAwareQuestion>(items
         ...q,
         duplicateStatus: 'UNIQUE' as DuplicateCheckStatus,
         duplicateSource: null,
+        similarityScore: undefined,
         incomingAnswerSummary: incomingProfile.summary,
         incomingAnswerFingerprint: incomingProfile.fingerprint,
         existingMatch: undefined,
       };
     }
 
-    const dbMatches = q.dbMatch ? [q.dbMatch] : [];
+    const isDbNear =
+      q.dbMatch &&
+      (q.dbMatchStatus === 'NEAR_DUPLICATE' ||
+        (typeof q.dbMatch.similarityScore === 'number' && q.dbMatch.similarityScore < 100));
+
+    const exactDbMatches = q.dbMatch && !isDbNear ? [q.dbMatch] : [];
     const batchMatches = batchStemMap.get(stemKey) || [];
-    const allMatches = [...dbMatches, ...batchMatches];
+    const exactMatches = [...exactDbMatches, ...batchMatches];
 
     let duplicateStatus: DuplicateCheckStatus = 'UNIQUE';
     let duplicateSource: DuplicateMatchSource = null;
     let existingMatch: DuplicateMatchInfo | undefined;
+    let similarityScore: number | undefined;
 
-    if (allMatches.length > 0) {
-      const hasDb = dbMatches.length > 0;
+    if (exactMatches.length > 0) {
+      const hasDb = exactDbMatches.length > 0;
       const hasBatch = batchMatches.length > 0;
       duplicateSource = hasDb && hasBatch ? 'BOTH' : hasDb ? 'DB' : 'BATCH';
+      similarityScore = 100;
 
-      const conflict = allMatches.find(
+      const conflict = exactMatches.find(
         (m) =>
           m.answerFingerprint !== incomingProfile.fingerprint ||
           (m.answerFingerprint !== 'NONE' && incomingProfile.fingerprint === 'NONE'),
@@ -186,14 +222,21 @@ export function recomputeDuplicateStates<T extends DuplicateAwareQuestion>(items
         existingMatch = conflict;
       } else {
         duplicateStatus = 'EXACT_DUPLICATE';
-        existingMatch = dbMatches[0] || batchMatches[0];
+        existingMatch = exactDbMatches[0] || batchMatches[0];
       }
+    } else if (isDbNear && q.dbMatch) {
+      duplicateStatus = 'NEAR_DUPLICATE';
+      duplicateSource = 'DB';
+      existingMatch = q.dbMatch;
+      similarityScore = q.dbMatch.similarityScore ?? q.similarityScore ?? 85;
     }
 
     const prevList = batchStemMap.get(stemKey) || [];
     prevList.push({
       title: q.title || `Câu #${q.originalIndex || idx + 1}`,
       batchIndex: q.originalIndex || idx + 1,
+      existingContent: q.content,
+      similarityScore: 100,
       questionFormat: resolveCanonicalFormat(q.type),
       answerSummary: incomingProfile.summary,
       answerFingerprint: incomingProfile.fingerprint,
@@ -207,7 +250,6 @@ export function recomputeDuplicateStates<T extends DuplicateAwareQuestion>(items
     } else if (duplicateStatus === 'EXACT_DUPLICATE' && !duplicateResolution) {
       duplicateResolution = 'SKIP';
     } else if (duplicateStatus === 'CONFLICT_ANSWER' && q.duplicateStatus !== 'CONFLICT_ANSWER') {
-      // Bắt buộc Admin chọn lại nếu vừa chuyển sang trạng thái xung đột đáp án
       duplicateResolution = undefined;
     }
 
@@ -215,6 +257,7 @@ export function recomputeDuplicateStates<T extends DuplicateAwareQuestion>(items
       ...q,
       duplicateStatus,
       duplicateSource,
+      similarityScore,
       incomingAnswerSummary: incomingProfile.summary,
       incomingAnswerFingerprint: incomingProfile.fingerprint,
       existingMatch,

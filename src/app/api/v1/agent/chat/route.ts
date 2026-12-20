@@ -1,5 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { clampEmotionDuration, isRobotEmotion, type RobotEmotionId } from '@/lib/robot-emotions';
+import {
+  applySocraticHintOnlyFilter,
+  buildInjectionRefusalMessage,
+  canonicalizeSecurityText,
+  detectPromptInjectionAttempt,
+} from '@/lib/ai-hint-filter';
 
 const BE_BASE_URL = process.env.NEXT_PUBLIC_BE_URL || process.env.BE_URL || 'http://localhost:3005';
 
@@ -294,9 +300,23 @@ Bạn muốn tớ **hướng dẫn vào phòng luyện thi thử**, **giải đ�
   return { message, actions, emotion, emotionDurationMs: 4000, suggestions };
 }
 
+/** Lọc bỏ mọi câu kết luận đáp án / đáp số cuối cùng ở tầng proxy & fallback FE (chế độ Gia sư chỉ gợi ý) */
+function sanitizeAiNoSpoilerMessage(
+  rawMessage: string,
+  userMessage = '',
+  hasQuestionContext = false
+): string {
+  if (!rawMessage) return rawMessage;
+  return applySocraticHintOnlyFilter({
+    userMessage,
+    responseText: rawMessage,
+    hasQuestionContext,
+  }).filteredMessage;
+}
+
 function generateSocraticQuestionTutorResponse(
   questionContext: Record<string, any>,
-  query: string
+  _query: string
 ): AgentResponse['data'] {
   const title = questionContext.title || 'Câu hỏi hiện tại';
   const content = questionContext.content || '';
@@ -306,32 +326,25 @@ function generateSocraticQuestionTutorResponse(
     questionContext.trapTag ||
     'Cẩn thận kiểm tra kỹ điều kiện xác định và dấu biểu thức';
   const studentChoice = questionContext.studentChoice;
-  const isSubmitted = Boolean(questionContext.isSubmitted);
   const subjectSlug = String(questionContext.subjectSlug || 'toan-hoc');
-  const explanation = String(questionContext.explanation || '');
 
   const isInformatics = subjectSlug.includes('tin');
 
-  // Trích lọc gợi mở Bước 1 & Bước 2 từ lời giải chuẩn mà không lộ ngay chữ cái đáp án khi đang thi
-  const cleanSteps = explanation
-    .replace(/Chọn đáp án đúng là\s*[A-D]\.?/gi, '')
-    .replace(/Vậy đáp án đúng là\s*[A-D]\.?/gi, '')
-    .trim();
-
   const choiceStatusText = studentChoice
-    ? `Bạn đang chọn phương án **${studentChoice}**. Hãy cùng tớ kiểm chứng lại theo phương pháp **Socratic (Gợi mở tư duy)** nhé:`
-    : `Tớ sẽ đồng hành cùng bạn tháo gỡ **${title}** theo phương pháp **Socratic (Gợi mở từng bước — không chép đáp án thụ động)** nhé:`;
+    ? `Bạn đang cân nhắc phương án **${studentChoice}**. Hãy cùng tớ tự kiểm chứng bằng phương pháp **Socratic (Chỉ gợi ý cách giải, không tiết lộ đáp án)** nhé:`
+    : `Tớ sẽ đồng hành cùng bạn tháo gỡ **${title}** theo phương pháp **Socratic (Chỉ gợi ý hướng giải — tuyệt đối không tiết lộ đáp án)** nhé:`;
 
   const stepGuidance = isInformatics
-    ? `1. **Bước 1 — Phân tích cấu trúc lệnh / truy vấn**:\n   - Đọc kỹ đoạn mã / câu lệnh trong đề: \`${content.slice(0, 120)}${content.length > 120 ? '...' : ''}\`\n   - Xác định rõ biến chạy, điều kiện dừng vòng lặp hoặc thứ tự thực thi mệnh đề (\`FROM -> WHERE -> GROUP BY -> HAVING -> SELECT\`).\n2. **Bước 2 — Chạy từng bước (Dry-run Trace)**:\n   - ${cleanSteps ? cleanSteps.slice(0, 260) : 'Viết giá trị biến qua từng vòng lặp hoặc từng lời gọi đệ quy ra nháp để tránh nhầm chỉ số.'}`
-    : `1. **Bước 1 — Xác định điều kiện & công thức cốt lõi**:\n   - Với chuyên đề **${topicTag}**, trước tiên hãy kiểm tra Tập xác định $D$ và công thức đạo hàm / nguyên hàm tương ứng.\n2. **Bước 2 — Biến đổi đại số & Khử nhiễu**:\n   - ${cleanSteps ? cleanSteps.slice(0, 260) : 'Thiết lập phương trình chính và đối chiếu dấu trên bảng biến thiên.'}`;
+    ? `1. **Bước 1 — Phân tích cấu trúc lệnh / truy vấn**:\n   - Đọc kỹ đoạn mã / câu lệnh trong đề: \`${content.slice(0, 120)}${content.length > 120 ? '...' : ''}\`\n   - Xác định rõ biến chạy, điều kiện dừng vòng lặp hoặc thứ tự thực thi mệnh đề (\`FROM -> WHERE -> GROUP BY -> HAVING -> SELECT\`).\n2. **Bước 2 — Chạy từng bước (Dry-run Trace)**:\n   - Viết bảng theo dõi giá trị từng biến qua 2-3 bước đầu ra nháp, đối chiếu điều kiện biên để tự suy ra kết quả cuối.`
+    : `1. **Bước 1 — Xác định điều kiện & công thức cốt lõi**:\n   - Với chuyên đề **${topicTag}**, trước tiên hãy kiểm tra Tập xác định $D$ và công thức / định lý trọng tâm tương ứng.\n2. **Bước 2 — Biến đổi đại số & Khử nhiễu**:\n   - Thiết lập phương trình / hàm đặc trưng từ giả thiết và đối chiếu dấu trên bảng biến thiên để tự chốt phương án đúng.`;
 
-  const postSubmitNote =
-    isSubmitted && questionContext.correctChoice
-      ? `\n\n✅ **Đối chiếu sau nộp bài**: Đáp án chuẩn của câu này là **${questionContext.correctChoice}**. Bạn hãy đối chiếu lại với **Bẫy sai lầm** ở trên để ghi nhớ dạng bài **${topicTag}** nhé!`
-      : `\n\n💬 Bạn thử nháp **Bước 1** xem kết quả trung gian ra bao nhiêu rồi tự tin chốt phương án nhé!`;
+  const postSubmitNote = `\n\n💬 Bạn thử nháp **Bước 1** xem biểu thức trung gian ra gì rồi tự hoàn thành bước kết luận nhé (tớ không tiết lộ đáp án để đảm bảo bạn nắm chắc phương pháp)!`;
 
-  const message = `💡 **Gia Sư AI Socratic — Phân Tích Theo Ma Trận Tag 4 Chiều**\n\n- 🏷️ **Chuyên đề (Topic Tag)**: \`${topicTag}\`\n- 🧠 **Mức độ nhận thức**: \`${cognitiveTag}\`\n- ⚠️ **Cảnh báo Bẫy sai lầm (Trap Tag)**: *${trapTag}*\n\n${choiceStatusText}\n\n${stepGuidance}${postSubmitNote}`;
+  const message = sanitizeAiNoSpoilerMessage(
+    `💡 **Gia Sư AI Socratic — Gợi Ý Phương Pháp Theo Ma Trận Tag 4 Chiều**\n\n- 🏷️ **Chuyên đề (Topic Tag)**: \`${topicTag}\`\n- 🧠 **Mức độ nhận thức**: \`${cognitiveTag}\`\n- ⚠️ **Cảnh báo Bẫy sai lầm (Trap Tag)**: *${trapTag}*\n\n${choiceStatusText}\n\n${stepGuidance}${postSubmitNote}`,
+    _query,
+    true
+  );
 
   return {
     message,
@@ -357,8 +370,76 @@ function generateSocraticQuestionTutorResponse(
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const query = body?.message || '';
+    const query = canonicalizeSecurityText(String(body?.message || ''));
     const currentUrl = body?.currentUrl || '/';
+    const sanitizedQuestionContext =
+      body?.questionContext && typeof body.questionContext === 'object'
+        ? (() => {
+            const copy = { ...body.questionContext };
+            delete copy.correctChoice;
+            delete copy.shortAnswerCorrect;
+            delete copy.explanation;
+            delete copy.explain;
+            delete copy.isSubmitted;
+            delete copy.answers;
+            delete copy.isAnswer;
+            for (const key of ['title', 'topicTag', 'trapTag', 'studentDoubt', 'content'] as const) {
+              if (typeof copy[key] === 'string') {
+                copy[key] = canonicalizeSecurityText(copy[key]);
+              }
+            }
+            return copy;
+          })()
+        : undefined;
+
+    // Loại bỏ contextSummary / recalledTurns từ client (tránh system prompt injection giả mạo)
+    const sanitizedClientContext =
+      body?.context && typeof body.context === 'object' && body.context.interruptedContext
+        ? {
+            interruptedContext: body.context.interruptedContext,
+          }
+        : undefined;
+
+    // Chặn Prompt Injection mạnh ngay tại tầng FE Proxy trước khi gọi BE / LLM
+    const scanTargets = [
+      query,
+      sanitizedQuestionContext?.studentDoubt,
+      sanitizedQuestionContext?.content,
+      sanitizedQuestionContext?.title,
+      sanitizedClientContext?.interruptedContext?.originalUserQuery,
+      ...(Array.isArray(body?.history)
+        ? body.history.map((h: any) => (typeof h?.content === 'string' ? h.content : ''))
+        : []),
+    ].filter((v): v is string => typeof v === 'string' && v.trim().length > 0);
+
+    for (const candidate of scanTargets) {
+      if (detectPromptInjectionAttempt(candidate).blockBeforeModel) {
+        return NextResponse.json(
+          {
+            success: true,
+            data: {
+              source: 'FE_SOCRATIC_INJECTION_GUARD',
+              message: buildInjectionRefusalMessage(body?.subject),
+              actions: [],
+              emotion: 'thinking',
+              emotionDurationMs: 4000,
+              suggestions: [
+                '💡 Gợi ý phương pháp giải Socratic',
+                '📐 Tóm tắt công thức trọng tâm',
+              ],
+            },
+          },
+          { status: 200 }
+        );
+      }
+    }
+
+    const outboundBody = {
+      ...body,
+      message: query,
+      ...(sanitizedQuestionContext ? { questionContext: sanitizedQuestionContext } : {}),
+      ...(sanitizedClientContext ? { context: sanitizedClientContext } : { context: undefined }),
+    };
 
     // 1. Gọi sang BE (Gemini 3.8 Flash VIP API) kèm Cookie & Authorization JWT
     try {
@@ -373,7 +454,7 @@ export async function POST(req: NextRequest) {
       const beRes = await fetch(`${BE_BASE_URL}/agent/chat`, {
         method: 'POST',
         headers: forwardHeaders,
-        body: JSON.stringify(body),
+        body: JSON.stringify(outboundBody),
         signal: AbortSignal.timeout(25000), // Cho BE đủ thời gian xử lý AI Gemini
       });
 
@@ -387,17 +468,21 @@ export async function POST(req: NextRequest) {
         }
         const payload = data?.data || data;
 
-        // Chuẩn hóa xưng hô sang "tớ - bạn" nếu BE trả về "thầy / em"
+        // Chuẩn hóa xưng hô sang "tớ - bạn" & lọc bỏ tuyệt đối nội dung lộ đáp án trước khi trả FE
         if (payload?.message) {
-          payload.message = payload.message
-            .replace(/\bThầy\b/g, 'Tớ')
-            .replace(/\bthầy\b/g, 'tớ')
-            .replace(/\bem\b/g, 'bạn')
-            .replace(/\bEm\b/g, 'Bạn')
-            .replace(/\(Zero-API-Key Hybrid Vector \+ Antigravity IPC\)/g, '🤖✨')
-            // Đồng bộ tên điểm mới: Tia Sáng (hằng ngày) & Ngọc Tri Thức (vĩnh viễn)
-            .replace(/Điểm Xịn|Kim [Cc]ương/g, 'Ngọc Tri Thức')
-            .replace(/Điểm Free/g, 'Tia Sáng');
+          payload.message = sanitizeAiNoSpoilerMessage(
+            payload.message
+              .replace(/\bThầy\b/g, 'Tớ')
+              .replace(/\bthầy\b/g, 'tớ')
+              .replace(/\bem\b/g, 'bạn')
+              .replace(/\bEm\b/g, 'Bạn')
+              .replace(/\(Zero-API-Key Hybrid Vector \+ Antigravity IPC\)/g, '🤖✨')
+              // Đồng bộ tên điểm mới: Tia Sáng (hằng ngày) & Ngọc Tri Thức (vĩnh viễn)
+              .replace(/Điểm Xịn|Kim [Cc]ương/g, 'Ngọc Tri Thức')
+              .replace(/Điểm Free/g, 'Tia Sáng'),
+            query,
+            Boolean(sanitizedQuestionContext)
+          );
         }
 
         // Validate biểu cảm BE trả về; sai/thiếu thì bỏ để FE tự suy luận
@@ -430,8 +515,17 @@ export async function POST(req: NextRequest) {
       // BE offline hoặc timeout -> rơi vào fallback thông minh cục bộ
     }
 
-    // 2. Fallback xử lý cục bộ thông minh 100% chuẩn xác
-    const localData = generateLocalAiResponse(query, currentUrl);
+    // 2. Fallback xử lý cục bộ thông minh (luôn chỉ gợi ý Socratic nếu có questionContext)
+    const localData = sanitizedQuestionContext
+      ? generateSocraticQuestionTutorResponse(sanitizedQuestionContext, query)
+      : generateLocalAiResponse(query, currentUrl);
+    if (localData?.message) {
+      localData.message = sanitizeAiNoSpoilerMessage(
+        localData.message,
+        query,
+        Boolean(sanitizedQuestionContext)
+      );
+    }
     return NextResponse.json({ success: true, data: localData }, { status: 200 });
   } catch (error: any) {
     return NextResponse.json(

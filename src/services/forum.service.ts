@@ -1321,6 +1321,9 @@ export const forumService = {
         credentials: 'include',
       });
     } catch {}
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('schoolify:forum-stats-dirty'));
+    }
     return true;
   },
 
@@ -1714,6 +1717,7 @@ export const forumService = {
             viewsCount: 0,
           };
           if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('schoolify:forum-stats-dirty'));
             window.dispatchEvent(
               new CustomEvent('tokens-updated', { detail: { refreshFromBackend: true } })
             );
@@ -2430,4 +2434,73 @@ export const forumService = {
       return { ok: false, message: 'Lỗi kết nối máy chủ khi dọn lịch sử báo cáo.' };
     }
   },
+
+  async getCommunityStats(): Promise<{
+    ok: boolean;
+    topContributors: ForumContributor[];
+    source?: 'database' | 'offline';
+  }> {
+    try {
+      const res = await fetch('/api/v1/forum/community-stats', {
+        method: 'GET',
+        cache: 'no-store',
+        credentials: 'include',
+      });
+      if (!res.ok) {
+        return { ok: false, topContributors: [] };
+      }
+      const json = await res.json().catch(() => null);
+      const data = json?.data ?? json;
+      const rawList = Array.isArray(data?.top_contributors)
+        ? data.top_contributors
+        : [];
+
+      const topContributors: ForumContributor[] = rawList
+        .slice(0, 3)
+        .map((item: any, index: number) => {
+          const postsCount = Number(item?.posts_count ?? 0);
+          const commentsCount = Number(
+            item?.comments_count ?? item?.answers_count ?? 0,
+          );
+          const totalActivity = Number(
+            item?.total_activity ?? postsCount + commentsCount,
+          );
+          return {
+            rank: Number(item?.rank ?? index + 1),
+            user_id: String(item?.user_id ?? `user-${index}`),
+            name: String(item?.name ?? 'Thành viên Schoolify'),
+            avatar_url: item?.avatar_url ? String(item.avatar_url) : null,
+            role: String(item?.role ?? 'Thành viên Diễn đàn'),
+            posts_count: postsCount,
+            comments_count: commentsCount,
+            total_activity: totalActivity,
+            posts_label: String(item?.posts_label || `${postsCount} bài đăng`),
+            comments_label: String(
+              item?.comments_label || `${commentsCount} bình luận`,
+            ),
+          };
+        });
+
+      return {
+        ok: true,
+        topContributors,
+        source: data?.source,
+      };
+    } catch {
+      return { ok: false, topContributors: [] };
+    }
+  },
 };
+
+export interface ForumContributor {
+  rank: number;
+  user_id: string;
+  name: string;
+  avatar_url?: string | null;
+  role: string;
+  posts_count: number;
+  comments_count: number;
+  total_activity: number;
+  posts_label: string;
+  comments_label: string;
+}

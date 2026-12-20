@@ -7,7 +7,6 @@ import {
   RefreshCw,
   Clock,
   CreditCard,
-  Check,
   AlertCircle,
   QrCode,
   ArrowUpRight,
@@ -16,6 +15,8 @@ import {
   XCircle,
   RotateCcw,
   Calendar,
+  Copy,
+  Phone,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -32,9 +33,23 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { catalogService, OrderItem } from '@/services/catalog.service';
+import { SubscriptionPackage } from '@/types';
 import { toast } from 'sonner';
 
 const ORDERS_PER_PAGE = 10;
+const PENDING_EXPIRE_MINUTES = 15;
+
+const isAutoExpiredOrder = (order: OrderItem) =>
+  order.status === 'CANCELLED' &&
+  String(order.cancel_reason || '').toLowerCase().includes('quá hạn');
+
+const getPendingMinutesLeft = (createdAt?: string | null) => {
+  if (!createdAt) return null;
+  const ts = new Date(createdAt).getTime();
+  if (isNaN(ts)) return null;
+  const diffMin = Math.ceil((ts + PENDING_EXPIRE_MINUTES * 60 * 1000 - Date.now()) / 60000);
+  return Math.max(0, Math.min(PENDING_EXPIRE_MINUTES, diffMin));
+};
 
 const parseLocalDateBoundary = (dateStr: string, boundary: 'start' | 'end') => {
   const [y, m, d] = dateStr.split('-').map(Number);
@@ -46,6 +61,7 @@ const parseLocalDateBoundary = (dateStr: string, boundary: 'start' | 'end') => {
 
 export default function AdminOrdersPage() {
   const [orders, setOrders] = React.useState<OrderItem[]>([]);
+  const [packages, setPackages] = React.useState<SubscriptionPackage[]>([]);
   const [search, setSearch] = React.useState('');
   const [statusFilter, setStatusFilter] = React.useState<'ALL' | 'PENDING' | 'PAID' | 'CANCELLED'>('ALL');
   const [timeRange, setTimeRange] = React.useState<
@@ -65,9 +81,15 @@ export default function AdminOrdersPage() {
   const loadOrders = React.useCallback(async () => {
     setIsLoading(true);
     try {
-      const data = await catalogService.getOrders();
-      if (data.length > 0) {
-        setOrders(data);
+      const [orderData, pkgData] = await Promise.all([
+        catalogService.getOrders(),
+        catalogService.getPackages(),
+      ]);
+      if (orderData.length > 0) {
+        setOrders(orderData);
+      }
+      if (pkgData.length > 0) {
+        setPackages(pkgData);
       }
     } finally {
       setIsLoading(false);
@@ -94,22 +116,23 @@ export default function AdminOrdersPage() {
     });
   };
 
-  const handleConfirmOrder = async (order: OrderItem) => {
-    const res = await catalogService.confirmOrderPayment(order.id);
-    if (res?.order) {
-      setOrders((prev) => prev.map((o) => (o.id === order.id ? res.order : o)));
-      if (selectedOrder?.id === order.id) {
-        setSelectedOrder(res.order);
-      }
-      toast.success(
-        `Đã xác nhận thanh toán đơn #${order.code} và kích hoạt gói + cộng ${res.bonusPointsAwarded ?? 0} Điểm thưởng!`
-      );
-    } else {
-      setOrders((prev) =>
-        prev.map((o) => (o.id === order.id ? { ...o, status: 'PAID' } : o))
-      );
-      toast.success(`Đã xác nhận thanh toán đơn #${order.code}!`);
-    }
+  const copyText = (text: string, label: string) => {
+    if (!text) return;
+    navigator.clipboard.writeText(text);
+    toast.success(`Đã sao chép ${label}`);
+  };
+
+  const formatBillingCycle = (cycle?: string, durationDays?: number | null) => {
+    if (cycle === 'YEARLY') return `Theo năm (${durationDays || 365} ngày)`;
+    if (cycle === 'LIFETIME') return 'Trọn đời';
+    return `Theo tháng (${durationDays || 30} ngày)`;
+  };
+
+  const formatExpiryDate = (createdAt?: string | null) => {
+    if (!createdAt) return '—';
+    const ts = new Date(createdAt).getTime();
+    if (isNaN(ts)) return '—';
+    return formatDate(new Date(ts + PENDING_EXPIRE_MINUTES * 60 * 1000).toISOString());
   };
 
   const handleOpenCancelModal = (order: OrderItem) => {
@@ -145,14 +168,42 @@ export default function AdminOrdersPage() {
     }
   };
 
-  // Danh sách tên gói/khóa học duy nhất để lọc nhanh
+  // Chuẩn hóa gói của từng hóa đơn về đúng danh sách gói dịch vụ hiện hành (gộp Tháng/Năm/tên cũ gọn gàng)
+  const paidPackages = React.useMemo(
+    () =>
+      packages
+        .filter((p) => Number(p.price || 0) > 0)
+        .sort((a, b) => Number(a.price || 0) - Number(b.price || 0)),
+    [packages]
+  );
+
+  const resolveOrderPackageKey = React.useCallback(
+    (order: OrderItem): string => {
+      if (order.subscription_id && paidPackages.some((p) => p.id === order.subscription_id)) {
+        return order.subscription_id;
+      }
+      const snap = String(order.item_name_snapshot || '').toLowerCase();
+      for (const pkg of paidPackages) {
+        const pkgName = String(pkg.name || '').toLowerCase();
+        const isVipPkg = pkgName.includes('vip') || pkgName.includes('thủ khoa');
+        const isProPkg = pkgName.includes('bứt phá') || pkgName.includes('pro');
+        if (pkgName && snap.includes(pkgName)) return pkg.id;
+        if (isVipPkg && (snap.includes('vip') || snap.includes('thủ khoa'))) return pkg.id;
+        if (isProPkg && (snap.includes('bứt phá') || snap.includes('pro'))) return pkg.id;
+      }
+      return 'OTHER';
+    },
+    [paidPackages]
+  );
+
   const packageOptions = React.useMemo(() => {
-    const names = new Set<string>();
-    orders.forEach((o) => {
-      if (o.item_name_snapshot) names.add(String(o.item_name_snapshot));
-    });
-    return Array.from(names);
-  }, [orders]);
+    const opts = paidPackages.map((p) => ({ id: p.id, label: p.name }));
+    const hasOther = orders.some((o) => resolveOrderPackageKey(o) === 'OTHER');
+    if (hasOther) {
+      opts.push({ id: 'OTHER', label: 'Gói cũ / Khác' });
+    }
+    return opts;
+  }, [paidPackages, orders, resolveOrderPackageKey]);
 
   // Reset trang về 1 mỗi khi đổi bộ lọc / từ khóa
   React.useEffect(() => {
@@ -177,7 +228,7 @@ export default function AdminOrdersPage() {
 
       const matchStatus = statusFilter === 'ALL' || order.status === statusFilter;
       const matchPackage =
-        packageFilter === 'ALL' || String(order.item_name_snapshot || '') === packageFilter;
+        packageFilter === 'ALL' || resolveOrderPackageKey(order) === packageFilter;
 
       let matchTime = true;
       if (timeRange !== 'ALL') {
@@ -206,7 +257,7 @@ export default function AdminOrdersPage() {
 
       return matchSearch && matchStatus && matchPackage && matchTime;
     });
-  }, [orders, search, statusFilter, packageFilter, timeRange, customDate, customStartDate, customEndDate]);
+  }, [orders, search, statusFilter, packageFilter, resolveOrderPackageKey, timeRange, customDate, customStartDate, customEndDate]);
 
   const totalPages = Math.max(1, Math.ceil(filteredOrders.length / ORDERS_PER_PAGE));
   const safePage = Math.min(currentPage, totalPages);
@@ -235,12 +286,36 @@ export default function AdminOrdersPage() {
     setCurrentPage(1);
   };
 
-  // Số liệu tổng hợp
+  // Số liệu tổng hợp từ dữ liệu thật
   const paidOrders = orders.filter((o) => o.status === 'PAID');
   const pendingOrders = orders.filter((o) => o.status === 'PENDING');
   const cancelledOrders = orders.filter((o) => o.status === 'CANCELLED');
   const totalRevenuePaid = paidOrders.reduce((sum, o) => sum + Number(o.item_price_snapshot || 0), 0);
-  const pendingAmount = pendingOrders.reduce((sum, o) => sum + Number(o.item_price_snapshot || 0), 0);
+
+  const { thisMonthRevenue, thisMonthPaidCount, todayRevenue } = React.useMemo(() => {
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+    let monthRev = 0;
+    let monthCnt = 0;
+    let dayRev = 0;
+    for (const o of paidOrders) {
+      const ts = new Date(o.created_at).getTime();
+      if (isNaN(ts)) continue;
+      const price = Number(o.item_price_snapshot || 0);
+      if (ts >= startOfMonth) {
+        monthRev += price;
+        monthCnt += 1;
+      }
+      if (ts >= startOfToday) {
+        dayRev += price;
+      }
+    }
+    return { thisMonthRevenue: monthRev, thisMonthPaidCount: monthCnt, todayRevenue: dayRev };
+  }, [paidOrders]);
+
+  const avgOrderValue = paidOrders.length > 0 ? Math.round(totalRevenuePaid / paidOrders.length) : 0;
+  const successRate = orders.length > 0 ? Math.round((paidOrders.length / orders.length) * 100) : 0;
 
   return (
     <div className="space-y-6 pb-12 max-w-7xl mx-auto font-sans text-slate-900 dark:text-slate-100">
@@ -256,7 +331,7 @@ export default function AdminOrdersPage() {
             </span>
           </div>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Theo dõi dòng tiền nạp gói luyện thi, trạng thái thanh toán VietQR / PayOS và duyệt đơn tự động.
+            Theo dõi dòng tiền nạp gói luyện thi VietQR / PayOS. Đơn chưa thanh toán tự động hết hạn sau {PENDING_EXPIRE_MINUTES} phút.
           </p>
         </div>
 
@@ -274,36 +349,48 @@ export default function AdminOrdersPage() {
         </div>
       </div>
 
-      {/* 2. Thẻ KPI Tóm Tắt */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      {/* 2. Thẻ KPI Tóm Tắt (Responsive 1 / 2 / 4 cột) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card className="p-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs">
-          <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">Tổng Thu Thực Tế (PAID)</div>
+          <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">Tổng Doanh Thu</div>
           <div className="text-2xl font-bold text-slate-900 dark:text-white mt-1">
             {formatVND(totalRevenuePaid)}
           </div>
-          <p className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1 flex items-center gap-1 font-semibold">
-            <CheckCircle2 className="w-3.5 h-3.5" /> {paidOrders.length} đơn hàng đã hoàn tất
+          <p className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1.5 flex items-center gap-1 font-semibold">
+            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+            <span>{paidOrders.length} đơn thanh toán thành công</span>
           </p>
         </Card>
 
         <Card className="p-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs">
-          <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">Đơn Hàng Chờ Xác Nhận</div>
-          <div className="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-1">
-            {pendingOrders.length}{' '}
-            <span className="text-xs font-normal text-slate-400">({formatVND(pendingAmount)})</span>
+          <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">Doanh Thu Tháng Này</div>
+          <div className="text-2xl font-bold text-[#007D99] dark:text-[#00B8DD] mt-1">
+            {formatVND(thisMonthRevenue)}
           </div>
-          <p className="text-[11px] text-slate-400 mt-1">
-            Chờ quét VietQR hoặc chờ Admin duyệt thủ công
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5">
+            {thisMonthPaidCount} đơn tháng này • Hôm nay: <strong className="text-slate-700 dark:text-slate-200">{formatVND(todayRevenue)}</strong>
           </p>
         </Card>
 
         <Card className="p-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs">
-          <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">Tỷ Lệ Chuyển Đổi Thành Công</div>
-          <div className="text-2xl font-bold text-[#00B8DD] mt-1">
-            {orders.length ? Math.round((paidOrders.length / orders.length) * 100) : 100}%
+          <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">Giá Trị Trung Bình / Đơn</div>
+          <div className="text-2xl font-bold text-slate-900 dark:text-white mt-1">
+            {formatVND(avgOrderValue)}
           </div>
-          <p className="text-[11px] text-slate-400 mt-1">
-            Tự động kích hoạt gói và cấp điểm ngay khi khớp giao dịch
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5">
+            Tỷ lệ hoàn tất: <strong className="text-[#007D99] dark:text-[#00B8DD]">{successRate}%</strong> ({paidOrders.length}/{orders.length} đơn)
+          </p>
+        </Card>
+
+        <Card className="p-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs">
+          <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">Tổng Quan Giao Dịch</div>
+          <div className="text-2xl font-bold text-slate-900 dark:text-white mt-1">
+            {orders.length} <span className="text-sm font-medium text-slate-400">đơn</span>
+          </div>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5 flex items-center gap-2 flex-wrap">
+            <span className="text-amber-600 dark:text-amber-400 font-semibold">{pendingOrders.length} đang chờ</span>
+            <span>•</span>
+            <span>{cancelledOrders.length} hết hạn / hủy</span>
           </p>
         </Card>
       </div>
@@ -315,9 +402,9 @@ export default function AdminOrdersPage() {
           <div className="flex flex-wrap items-center gap-1 bg-slate-100 dark:bg-slate-800/80 p-0.5 rounded-xl border border-slate-200/60 dark:border-slate-700/60 text-xs w-fit">
             {[
               { id: 'ALL', label: `Tất cả (${orders.length})` },
-              { id: 'PENDING', label: `Chờ duyệt (${pendingOrders.length})` },
               { id: 'PAID', label: `Đã thu (${paidOrders.length})` },
-              { id: 'CANCELLED', label: `Đã hủy (${cancelledOrders.length})` },
+              { id: 'PENDING', label: `Đang chờ (${pendingOrders.length})` },
+              { id: 'CANCELLED', label: `Hết hạn / Đã hủy (${cancelledOrders.length})` },
             ].map((tab) => (
               <button
                 key={tab.id}
@@ -368,9 +455,9 @@ export default function AdminOrdersPage() {
               className="h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-xs font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:border-[#00B8DD] max-w-[190px] truncate cursor-pointer"
             >
               <option value="ALL">Tất cả gói dịch vụ</option>
-              {packageOptions.map((pkgName) => (
-                <option key={pkgName} value={pkgName}>
-                  {pkgName}
+              {packageOptions.map((opt) => (
+                <option key={opt.id} value={opt.id}>
+                  {opt.label}
                 </option>
               ))}
             </select>
@@ -444,6 +531,8 @@ export default function AdminOrdersPage() {
               const isPaid = order.status === 'PAID';
               const isCancelled = order.status === 'CANCELLED';
               const isPending = order.status === 'PENDING';
+              const isExpired = isAutoExpiredOrder(order);
+              const minsLeft = isPending ? getPendingMinutesLeft(order.created_at) : null;
               return (
                 <div key={order.id} className="p-4 space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -466,7 +555,15 @@ export default function AdminOrdersPage() {
                       ) : (
                         <Clock className="w-3 h-3" />
                       )}
-                      {isPaid ? 'ĐÃ THU TIỀN' : isCancelled ? 'ĐÃ HỦY' : 'CHỜ XÁC NHẬN'}
+                      {isPaid
+                        ? 'ĐÃ THU TIỀN'
+                        : isExpired
+                          ? 'HẾT HẠN QR'
+                          : isCancelled
+                            ? 'ĐÃ HỦY'
+                            : minsLeft !== null
+                              ? `CHỜ THANH TOÁN (${minsLeft}P)`
+                              : 'CHỜ THANH TOÁN'}
                     </span>
                   </div>
 
@@ -496,23 +593,14 @@ export default function AdminOrdersPage() {
                       Chi tiết
                     </Button>
                     {isPending && (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => handleOpenCancelModal(order)}
-                          className="h-8 px-2.5 text-xs font-semibold border-slate-200 dark:border-slate-700 text-slate-600 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50/70 dark:text-slate-300 dark:hover:text-rose-400 cursor-pointer"
-                        >
-                          Hủy
-                        </Button>
-                        <Button
-                          size="sm"
-                          onClick={() => handleConfirmOrder(order)}
-                          className="h-8 px-3 text-xs font-semibold bg-[#00B8DD] hover:bg-[#009BBD] text-white cursor-pointer"
-                        >
-                          <Check className="w-3 h-3 mr-1" /> Duyệt
-                        </Button>
-                      </>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleOpenCancelModal(order)}
+                        className="h-8 px-2.5 text-xs font-semibold border-slate-200 dark:border-slate-700 text-slate-600 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50/70 dark:text-slate-300 dark:hover:text-rose-400 cursor-pointer"
+                      >
+                        Hủy
+                      </Button>
                     )}
                   </div>
                 </div>
@@ -545,6 +633,8 @@ export default function AdminOrdersPage() {
                   const isPaid = order.status === 'PAID';
                   const isCancelled = order.status === 'CANCELLED';
                   const isPending = order.status === 'PENDING';
+                  const isExpired = isAutoExpiredOrder(order);
+                  const minsLeft = isPending ? getPendingMinutesLeft(order.created_at) : null;
                   return (
                     <TableRow
                       key={order.id}
@@ -605,7 +695,15 @@ export default function AdminOrdersPage() {
                           ) : (
                             <Clock className="w-3 h-3 shrink-0" />
                           )}
-                          {isPaid ? 'ĐÃ THU TIỀN' : isCancelled ? 'ĐÃ HỦY' : 'CHỜ XÁC NHẬN'}
+                          {isPaid
+                            ? 'ĐÃ THU TIỀN'
+                            : isExpired
+                              ? 'HẾT HẠN QR'
+                              : isCancelled
+                                ? 'ĐÃ HỦY'
+                                : minsLeft !== null
+                                  ? `CHỜ THANH TOÁN (${minsLeft}P)`
+                                  : 'CHỜ THANH TOÁN'}
                         </span>
                       </TableCell>
 
@@ -621,23 +719,14 @@ export default function AdminOrdersPage() {
                             Chi tiết
                           </Button>
                           {isPending && (
-                            <>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => handleOpenCancelModal(order)}
-                                className="h-7 px-2 text-xs font-semibold border-slate-200 dark:border-slate-700 text-slate-600 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50/70 dark:text-slate-300 dark:hover:text-rose-400 cursor-pointer"
-                              >
-                                Hủy
-                              </Button>
-                              <Button
-                                size="sm"
-                                onClick={() => handleConfirmOrder(order)}
-                                className="h-7 px-2.5 text-xs font-semibold bg-[#00B8DD] hover:bg-[#009BBD] text-white cursor-pointer"
-                              >
-                                <Check className="w-3 h-3 mr-1" /> Duyệt
-                              </Button>
-                            </>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => handleOpenCancelModal(order)}
+                              className="h-7 px-2 text-xs font-semibold border-slate-200 dark:border-slate-700 text-slate-600 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50/70 dark:text-slate-300 dark:hover:text-rose-400 cursor-pointer"
+                            >
+                              Hủy
+                            </Button>
                           )}
                         </div>
                       </TableCell>
@@ -687,9 +776,11 @@ export default function AdminOrdersPage() {
               >
                 {selectedOrder.status === 'PAID'
                   ? 'Đã Thanh Toán'
-                  : selectedOrder.status === 'CANCELLED'
-                    ? 'Đã Hủy'
-                    : 'Chờ Xác Nhận'}
+                  : isAutoExpiredOrder(selectedOrder)
+                    ? 'Hết Hạn QR'
+                    : selectedOrder.status === 'CANCELLED'
+                      ? 'Đã Hủy'
+                      : 'Chờ Thanh Toán'}
               </Badge>
             </div>
           ) : undefined
@@ -698,87 +789,182 @@ export default function AdminOrdersPage() {
       >
         {selectedOrder && (
           <div className="space-y-4 text-xs font-sans pt-1">
-            {/* Thông tin khách hàng & Giao dịch */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 dark:bg-slate-800/50 p-4 rounded-xl border border-slate-100 dark:border-slate-800">
-              <div className="space-y-1">
-                <span className="text-slate-400 text-[11px] block">Khách hàng</span>
+            {/* 1. Thông tin khách hàng & Đối soát giao dịch */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 dark:bg-slate-800/50 p-4 rounded-xl border border-slate-200/70 dark:border-slate-800">
+              <div className="space-y-1.5">
+                <span className="text-slate-400 text-[11px] font-medium block">Khách hàng</span>
                 <p className="font-bold text-slate-900 dark:text-white text-sm">
                   {selectedOrder.buyer_name || 'Học sinh'}
                 </p>
                 {selectedOrder.buyer_email && (
-                  <p className="text-slate-500 dark:text-slate-400 text-xs">
-                    {selectedOrder.buyer_email}
-                  </p>
+                  <button
+                    type="button"
+                    onClick={() => copyText(selectedOrder.buyer_email!, 'email khách hàng')}
+                    className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400 hover:text-[#007D99] dark:hover:text-[#00B8DD] text-xs cursor-pointer transition-colors"
+                    title="Bấm để sao chép email"
+                  >
+                    <span className="truncate max-w-[210px]">{selectedOrder.buyer_email}</span>
+                    <Copy className="w-3 h-3 shrink-0 opacity-60" />
+                  </button>
+                )}
+                {selectedOrder.buyer_phone && (
+                  <button
+                    type="button"
+                    onClick={() => copyText(selectedOrder.buyer_phone!, 'số điện thoại')}
+                    className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400 hover:text-[#007D99] dark:hover:text-[#00B8DD] text-xs cursor-pointer transition-colors"
+                    title="Bấm để sao chép số điện thoại"
+                  >
+                    <Phone className="w-3 h-3 shrink-0 text-slate-400" />
+                    <span>{selectedOrder.buyer_phone}</span>
+                    <Copy className="w-3 h-3 shrink-0 opacity-60" />
+                  </button>
                 )}
               </div>
 
-              <div className="space-y-1 sm:border-l sm:border-slate-200/60 dark:sm:border-slate-700/60 sm:pl-3">
-                <span className="text-slate-400 text-[11px] block">Hình thức thanh toán</span>
-                <div className="flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-200">
-                  <CreditCard className="w-3.5 h-3.5 text-[#00B8DD]" />
-                  <span>Chuyển khoản VietQR / PayOS</span>
+              <div className="space-y-1.5 sm:border-l sm:border-slate-200/70 dark:sm:border-slate-700/70 sm:pl-3.5">
+                <span className="text-slate-400 text-[11px] font-medium block">Đối soát &amp; Thanh toán</span>
+                <div className="flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-200">
+                  <CreditCard className="w-3.5 h-3.5 text-[#00B8DD] shrink-0" />
+                  <span>{selectedOrder.payment_method === 'BANK' ? 'Chuyển khoản VietQR / PayOS' : 'Thanh toán trực tiếp'}</span>
                 </div>
-                <p className="text-[11px] text-slate-400">Tự động kích hoạt gói khi khớp lệnh</p>
+                <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                  <span>Mã đơn:</span>
+                  <button
+                    type="button"
+                    onClick={() => copyText(selectedOrder.code, 'mã đơn hàng')}
+                    className="inline-flex items-center gap-1 font-mono font-bold text-slate-800 dark:text-slate-200 hover:text-[#00B8DD] cursor-pointer"
+                  >
+                    <span>#{selectedOrder.code}</span>
+                    <Copy className="w-3 h-3 opacity-70" />
+                  </button>
+                </div>
+                {selectedOrder.payos_order_code && (
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                    <span>Mã PayOS:</span>
+                    <button
+                      type="button"
+                      onClick={() => copyText(selectedOrder.payos_order_code!, 'mã PayOS')}
+                      className="inline-flex items-center gap-1 font-mono text-slate-700 dark:text-slate-200 hover:text-[#00B8DD] cursor-pointer"
+                    >
+                      <span>{selectedOrder.payos_order_code}</span>
+                      <Copy className="w-3 h-3 opacity-70" />
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
 
-            {/* Chi tiết gói mua & Tổng tiền */}
-            <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 space-y-3">
-              <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
-                <span className="text-slate-500 font-medium">Nội dung gói ôn thi</span>
-                <span className="font-bold text-slate-900 dark:text-white">
+            {/* 2. Chi tiết gói mua, chu kỳ & Voucher */}
+            <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 space-y-2.5">
+              <div className="flex items-center justify-between gap-3 pb-2 border-b border-slate-100 dark:border-slate-800">
+                <span className="text-slate-500 font-medium">Gói dịch vụ</span>
+                <span className="font-bold text-slate-900 dark:text-white text-right">
                   {selectedOrder.item_name_snapshot}
                 </span>
               </div>
 
-              <div className="flex items-center justify-between pt-1">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-slate-500 font-medium">Chu kỳ &amp; thời hạn</span>
+                <span className="font-semibold text-slate-700 dark:text-slate-200">
+                  {formatBillingCycle(selectedOrder.billing_cycle, selectedOrder.duration_days)}
+                </span>
+              </div>
+
+              {selectedOrder.voucher_code && (
+                <>
+                  {selectedOrder.original_price != null && (
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-slate-500 font-medium">Giá gốc</span>
+                      <span className="text-slate-400 line-through">
+                        {formatVND(selectedOrder.original_price)}
+                      </span>
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-slate-500 font-medium">Voucher áp dụng</span>
+                    <span className="inline-flex items-center gap-1.5 font-mono font-bold text-[#007D99] dark:text-[#00B8DD] bg-[#00B8DD]/10 px-2 py-0.5 rounded-md">
+                      {selectedOrder.voucher_code}
+                      {selectedOrder.discount_pct ? ` (-${selectedOrder.discount_pct}%)` : ''}
+                    </span>
+                  </div>
+                </>
+              )}
+
+              <div className="flex items-center justify-between pt-2.5 border-t border-slate-100 dark:border-slate-800">
                 <div>
                   <span className="font-semibold text-slate-700 dark:text-slate-300 block">
                     Tổng tiền thanh toán
                   </span>
-                  <span className="text-[11px] text-slate-400">Đã bao gồm đầy đủ quyền lợi</span>
+                  <span className="text-[11px] text-slate-400">
+                    {selectedOrder.status === 'PAID'
+                      ? 'Số tiền thực thu qua PayOS'
+                      : 'Giá trị đơn hàng'}
+                  </span>
                 </div>
                 <span className="font-extrabold text-xl text-[#00B8DD]">
                   {formatVND(Number(selectedOrder.item_price_snapshot || 0))}
                 </span>
               </div>
+            </div>
 
-              {selectedOrder.status === 'CANCELLED' && selectedOrder.cancel_reason && (
-                <div className="pt-2 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300">
-                  <span className="font-semibold text-slate-500 dark:text-slate-400">Lý do hủy: </span>
-                  {selectedOrder.cancel_reason}
+            {/* 3. Mốc thời gian & Kết quả xử lý */}
+            <div className="bg-slate-50/80 dark:bg-slate-800/40 p-3.5 rounded-xl border border-slate-200/70 dark:border-slate-800 space-y-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                <div className="flex items-center justify-between sm:block">
+                  <span className="text-slate-400 block">Tạo đơn lúc</span>
+                  <span className="font-semibold text-slate-700 dark:text-slate-200">
+                    {formatDate(selectedOrder.created_at)}
+                  </span>
                 </div>
-              )}
+                <div className="flex items-center justify-between sm:block">
+                  <span className="text-slate-400 block">
+                    {selectedOrder.status === 'PAID'
+                      ? 'Hoàn tất lúc'
+                      : selectedOrder.status === 'CANCELLED'
+                        ? isAutoExpiredOrder(selectedOrder)
+                          ? 'Hết hạn lúc'
+                          : 'Đã hủy lúc'
+                        : 'Hạn thanh toán QR'}
+                  </span>
+                  <span className="font-semibold text-slate-700 dark:text-slate-200">
+                    {selectedOrder.status === 'PENDING'
+                      ? formatExpiryDate(selectedOrder.created_at)
+                      : formatDate(selectedOrder.updated_at || selectedOrder.created_at)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="pt-2 border-t border-slate-200/60 dark:border-slate-700/60 text-[11px]">
+                <span className="font-semibold text-slate-500 dark:text-slate-400">Ghi chú xử lý: </span>
+                <span className="text-slate-700 dark:text-slate-200">
+                  {selectedOrder.status === 'PAID'
+                    ? 'Đã khớp giao dịch VietQR / PayOS và tự động kích hoạt gói cho khách hàng.'
+                    : selectedOrder.status === 'PENDING'
+                      ? `Đang chờ khách hàng quét mã QR (còn ${getPendingMinutesLeft(selectedOrder.created_at) ?? 0} phút trước khi tự động hết hạn).`
+                      : selectedOrder.cancel_reason || 'Đã hủy thủ công bởi Admin (không ghi chú lý do).'}
+                </span>
+              </div>
             </div>
 
             {/* Actions */}
-            <div className="pt-3 flex items-center justify-end gap-2 border-t border-slate-100 dark:border-slate-800">
+            <div className="pt-2 flex items-center justify-end gap-2 border-t border-slate-100 dark:border-slate-800">
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => setSelectedOrder(null)}
-                className="h-9 px-4 text-xs font-semibold"
+                className="h-9 px-4 text-xs font-semibold cursor-pointer"
               >
                 Đóng
               </Button>
               {selectedOrder.status === 'PENDING' && (
-                <>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handleOpenCancelModal(selectedOrder)}
-                    className="h-9 px-4 text-xs font-semibold border-rose-200 text-rose-600 hover:bg-rose-50 dark:border-rose-800 dark:text-rose-400 cursor-pointer"
-                  >
-                    <XCircle className="w-3.5 h-3.5 mr-1.5" /> Hủy đơn
-                  </Button>
-                  <Button
-                    size="sm"
-                    onClick={() => handleConfirmOrder(selectedOrder)}
-                    className="h-9 px-4 text-xs font-semibold bg-[#00B8DD] hover:bg-[#009BBD] text-white shadow-xs cursor-pointer"
-                  >
-                    <Check className="w-3.5 h-3.5 mr-1.5" /> Xác nhận thanh toán & Kích hoạt gói
-                  </Button>
-                </>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleOpenCancelModal(selectedOrder)}
+                  className="h-9 px-4 text-xs font-semibold border-rose-200 text-rose-600 hover:bg-rose-50 dark:border-rose-800 dark:text-rose-400 cursor-pointer"
+                >
+                  <XCircle className="w-3.5 h-3.5 mr-1.5" /> Hủy đơn
+                </Button>
               )}
             </div>
           </div>

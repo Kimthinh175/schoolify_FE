@@ -7,6 +7,7 @@ import {
 } from '@/types';
 import { DifficultyLevel, QuestionType } from '@/types/exam';
 import { MOCK_QUESTION_BANKS } from './mock/data';
+import { getAuthHeaders } from './exam-snapshot.service';
 import mammoth from 'mammoth';
 import {
   extractDocxWithMtefAndOmml,
@@ -201,6 +202,10 @@ export const questionBankService = {
 
       const res = await fetch(`/api/v1/exams/questions?${qs.toString()}`, {
         method: 'GET',
+        headers: {
+          ...getAuthHeaders(),
+        },
+        credentials: 'include',
         cache: 'no-store',
       });
       if (!res.ok) return { items: [], total: 0 };
@@ -216,12 +221,63 @@ export const questionBankService = {
     }
   },
 
+  /** Tải trọn vẹn toàn bộ câu hỏi thật từ PostgreSQL (tự động nối trang, không trộn mock) */
+  async fetchAllPostgresQuestions(params?: {
+    subject?: string;
+    grade?: number;
+    bloomLevel?: string;
+    search?: string;
+    pageSize?: number;
+  }): Promise<{ items: Question[]; total: number }> {
+    const pageSize = Math.min(5000, Math.max(100, params?.pageSize || 1000));
+    const seen = new Set<string>();
+    const collected: Question[] = [];
+    let total = 0;
+
+    for (let page = 1; page <= 20; page++) {
+      const res = await this.fetchPostgresQuestions({
+        page,
+        limit: pageSize,
+        subject: params?.subject,
+        grade: params?.grade,
+        bloomLevel: params?.bloomLevel,
+        search: params?.search,
+      });
+
+      if (page === 1) {
+        total = res.total;
+      }
+
+      if (res.items.length === 0) break;
+
+      for (const item of res.items) {
+        if (!seen.has(item.id)) {
+          seen.add(item.id);
+          collected.push(item);
+        }
+      }
+
+      if (collected.length >= total || res.items.length < pageSize) {
+        break;
+      }
+    }
+
+    return {
+      items: collected,
+      total: Math.max(total, collected.length),
+    };
+  },
+
   /** Tạo câu hỏi mới trong PostgreSQL (`POST /api/v1/exams/questions`) */
   async createPostgresQuestion(question: Partial<Question>): Promise<Question | null> {
     try {
       const res = await fetch('/api/v1/exams/questions', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeaders(),
+        },
+        credentials: 'include',
         body: JSON.stringify({
           subject: question.subject || 'Toán Học',
           grade: Number(question.grade_level || 12),
@@ -257,7 +313,11 @@ export const questionBankService = {
     try {
       const res = await fetch(`/api/v1/exams/questions/${encodeURIComponent(id)}`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeaders(),
+        },
+        credentials: 'include',
         body: JSON.stringify({
           question: question.content,
           explanation: question.explain,
@@ -289,6 +349,10 @@ export const questionBankService = {
     try {
       const res = await fetch(`/api/v1/exams/questions/${encodeURIComponent(id)}`, {
         method: 'DELETE',
+        headers: {
+          ...getAuthHeaders(),
+        },
+        credentials: 'include',
       });
       return res.ok;
     } catch (err) {

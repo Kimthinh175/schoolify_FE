@@ -37,6 +37,54 @@ export interface ExamPointLogItem {
   createdAt: string;
 }
 
+export interface AdminPointAdjustmentItem {
+  id: string;
+  actionType: string;
+  currency: 'TIA_SANG' | 'NGOC_TRI_THUC';
+  pointsBefore: number;
+  pointsDelta: number;
+  pointsAfter: number;
+  adminActor: string;
+  reason: string;
+  rawNote: string;
+  createdAt: string;
+  student: {
+    userId: string;
+    studentProfileId: string;
+    fullname: string;
+    email: string;
+    phone?: string | null;
+    avatarUrl?: string | null;
+    gradeLevel?: string | null;
+    activePackage?: string | null;
+    currentExamPoints: number;
+    currentDiamonds: number;
+  };
+}
+
+export interface AdminPointAdjustmentsSummary {
+  totalAdjustments: number;
+  todayAdjustments: number;
+  uniqueStudentsHelped: number;
+  totalTiaSangAdded: number;
+  totalTiaSangDeducted: number;
+  netTiaSang: number;
+  totalNgocAdded: number;
+  totalNgocDeducted: number;
+  netNgoc: number;
+}
+
+export interface AdminPointAdjustmentsResponse {
+  summary: AdminPointAdjustmentsSummary;
+  items: AdminPointAdjustmentItem[];
+  pagination: {
+    totalItems: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  };
+}
+
 export interface DiagnosticPromptInfo {
   shouldPrompt: boolean;
   reason: 'FIRST_TIME' | 'INACTIVE_30_DAYS' | null;
@@ -332,8 +380,11 @@ export const examPointsService = {
     if (json?.data?.currentPoints !== undefined || json?.data?.diamonds !== undefined) {
       notifyExamPointsUpdated(json.data.currentPoints, json.data.diamonds);
     }
-    if (res.ok && Array.isArray(json?.data?.unlockedAchievements) && json.data.unlockedAchievements.length > 0) {
-      notifyUnlockedAchievements(json.data.unlockedAchievements as UnlockedAchievementPayload[]);
+    if (res.ok && typeof window !== 'undefined') {
+      useNotificationsStore.getState().syncFromBackend({ silent: true }).catch(() => {});
+      if (Array.isArray(json?.data?.unlockedAchievements) && json.data.unlockedAchievements.length > 0) {
+        notifyUnlockedAchievements(json.data.unlockedAchievements as UnlockedAchievementPayload[]);
+      }
     }
     return json;
   },
@@ -508,6 +559,49 @@ export const examPointsService = {
     ) {
       notifyExamPointsUpdated(json?.data?.currentPoints, json?.data?.diamonds);
     }
-    return { ok: res.ok, ...json };
+    return {
+      ok: res.ok,
+      ...json,
+      message: Array.isArray(json?.message) ? json.message.join(', ') : json?.message,
+    };
+  },
+
+  /**
+   * Dành cho SUPER_ADMIN: Tra cứu toàn bộ nhật ký bù / hoàn Tia Sáng & Ngọc Tri Thức (CSKH)
+   */
+  async getAdminAdjustments(params?: {
+    page?: number;
+    limit?: number;
+    search?: string;
+    userId?: string;
+    currency?: 'ALL' | 'TIA_SANG' | 'NGOC_TRI_THUC';
+    direction?: 'ALL' | 'CREDIT' | 'DEBIT';
+  }): Promise<AdminPointAdjustmentsResponse | null> {
+    try {
+      const headers = getAuthHeaders();
+      const qs = new URLSearchParams();
+      if (params?.page) qs.set('page', String(params.page));
+      if (params?.limit) qs.set('limit', String(params.limit));
+      if (params?.search?.trim()) qs.set('search', params.search.trim());
+      if (params?.userId?.trim()) qs.set('userId', params.userId.trim());
+      if (params?.currency && params.currency !== 'ALL') qs.set('currency', params.currency);
+      if (params?.direction && params.direction !== 'ALL') qs.set('direction', params.direction);
+
+      const res = await fetch(`/api/v1/exams/points/admin-adjustments?${qs.toString()}`, {
+        method: 'GET',
+        headers,
+        credentials: 'include',
+        cache: 'no-store',
+      });
+      if (!res.ok) return null;
+      const json = await res.json().catch(() => null);
+      if (json?.success && json?.data) {
+        return json.data as AdminPointAdjustmentsResponse;
+      }
+      return null;
+    } catch (err) {
+      console.warn('[examPointsService.getAdminAdjustments] Failed:', err);
+      return null;
+    }
   },
 };

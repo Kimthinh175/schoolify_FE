@@ -529,7 +529,7 @@ export const LiveKatexEditor = React.forwardRef<LiveKatexEditorHandle, LiveKatex
         onPaste={handlePaste}
         className={cn(
           'w-full min-h-[144px] max-h-[320px] overflow-y-auto px-3.5 py-3 rounded-xl',
-          'border border-[#E7E1D5] dark:border-slate-700/80 bg-[#FCFBF8] dark:bg-[#17202E]',
+          'border border-slate-200 dark:border-slate-700/80 bg-slate-50/60 dark:bg-[#17202E]',
           'text-sm leading-7 text-[#1D2B3A] dark:text-[#F2EEE6] whitespace-pre-wrap break-words outline-none',
           'focus:border-[#00A8CC] focus:ring-2 focus:ring-[#00A8CC]/20 transition-all',
           'empty:before:content-[attr(data-placeholder)] empty:before:text-[#727E8C] dark:empty:before:text-slate-500 empty:before:pointer-events-none',

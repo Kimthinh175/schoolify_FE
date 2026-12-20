@@ -185,12 +185,14 @@ export function buildVariantSocraticHint(
   variantStep: number = 1
 ): string {
   const rawExp = (original.explanation || '').trim();
-  // Loại bỏ các câu chốt đáp án trực tiếp như "Chọn đáp án A", "Vậy chọn B", "Đáp án đúng là..."
+  // Loại bỏ các câu chốt đáp án trực tiếp như "Chọn đáp án A", "Vậy chọn B", "Đáp án đúng là...", "Đáp số...", Đúng/Sai
   const cleanedLines = rawExp
     .split('\n')
     .map((line) =>
       line
-        .replace(/(?:Vậy\s*)?(?:chọn|đáp án(?:\s*đúng)?(?:\s*là)?)\s*(?:phương án\s*)?[A-D]\.?/gi, '')
+        .replace(/(?:Vậy\s*|Suy\s+ra\s*|Do\s+đó\s*)?(?:chọn|khoanh|đáp án(?:\s*(?:đúng|chuẩn))?(?:\s*là)?|phương án(?:\s*đúng)?(?:\s*là)?)\s*:?\s*(?:phương án\s*|đáp án\s*)?[A-D]\.?/gi, '')
+        .replace(/^(?:[-*•]\s*)?(?:Đáp\s+số|Kết\s+quả\s*cuối(?:\s*cùng)?|Kết\s+luận)\s*:.*$/gim, '')
+        .replace(/\b(?:ý|mệnh\s+đề)?\s*[a-d]\s*[\)\:\.-]\s*(?:ĐÚNG|SAI|Đúng|Sai)\b/gi, '')
         .trim()
     )
     .filter(Boolean);
@@ -200,7 +202,7 @@ export function buildVariantSocraticHint(
     cleanedLines.length > 1
       ? cleanedLines.slice(0, Math.max(1, cleanedLines.length - 1)).join('\n')
       : cleanedLines[0]
-      ? cleanedLines[0].slice(0, Math.max(80, Math.floor(cleanedLines[0].length * 0.65))) + '...'
+      ? cleanedLines[0].slice(0, Math.max(60, Math.floor(cleanedLines[0].length * 0.55))) + '...'
       : 'Áp dụng công thức trọng tâm của chuyên đề và kiểm tra kỹ điều kiện xác định.';
 
   const trapNote = original.trapTag
@@ -224,7 +226,9 @@ export function buildSharedPatternHint(original: ExamQuestion): string {
     .split('\n')
     .map((line) =>
       line
-        .replace(/(?:Vậy\s*)?(?:chọn|đáp án(?:\s*đúng)?(?:\s*là)?)\s*(?:phương án\s*)?[A-D]\.?/gi, '')
+        .replace(/(?:Vậy\s*|Suy\s+ra\s*|Do\s+đó\s*)?(?:chọn|khoanh|đáp án(?:\s*(?:đúng|chuẩn))?(?:\s*là)?|phương án(?:\s*đúng)?(?:\s*là)?)\s*:?\s*(?:phương án\s*|đáp án\s*)?[A-D]\.?/gi, '')
+        .replace(/^(?:[-*•]\s*)?(?:Đáp\s+số|Kết\s+quả\s*cuối(?:\s*cùng)?|Kết\s+luận)\s*:.*$/gim, '')
+        .replace(/\b(?:ý|mệnh\s+đề)?\s*[a-d]\s*[\)\:\.-]\s*(?:ĐÚNG|SAI|Đúng|Sai)\b/gi, '')
         .trim()
     )
     .filter(Boolean);
@@ -233,7 +237,7 @@ export function buildSharedPatternHint(original: ExamQuestion): string {
     cleanedLines.length > 1
       ? cleanedLines.slice(0, Math.max(1, cleanedLines.length - 1)).join('\n')
       : cleanedLines[0]
-      ? cleanedLines[0].slice(0, Math.max(80, Math.floor(cleanedLines[0].length * 0.65))) + '...'
+      ? cleanedLines[0].slice(0, Math.max(60, Math.floor(cleanedLines[0].length * 0.55))) + '...'
       : 'Xác định điều kiện xác định và áp dụng công thức trọng tâm của chuyên đề để biến đổi về dạng chuẩn.';
 
   const trapNote = original.trapTag
@@ -311,7 +315,7 @@ export function generateQuestionVariant(original: ExamQuestion, indexInExam: num
       `• Bước 2 (Thay số liệu biến thể ${indexInExam}): Tính toán và đối chiếu điều kiện xác định.\n` +
       `• Bước 3 (Kết luận): Đáp án chính xác ứng với bộ số liệu mới là phương án ${newCorrectChoice || newShortAnswer}.`
     : `💡 Lời giải phân tích câu biến thể ${indexInExam}:\n` +
-      `• Phân tích ngữ cảnh mới: ${textTransformer(original.explanation)}\n` +
+      `• Phân tích ngữ cảnh mới: ${textTransformer(original.explanation || '')}\n` +
       `• Đáp án chính xác được xác định là phương án ${newCorrectChoice || newShortAnswer}.`;
 
   return {

@@ -14,7 +14,6 @@ import {
   Unlock,
   KeyRound,
   UserCheck,
-  Sliders,
   Crown,
   Bell,
   Eye,
@@ -49,7 +48,6 @@ import {
   type AppNotificationType,
   type NotificationCategory,
 } from '@/store/notifications.store';
-import { AdminPointsEditModal } from '@/components/features/admin/AdminPointsEditModal';
 import { TiaSangIcon, NgocIcon } from '@/components/ui/point-icons';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
@@ -114,6 +112,8 @@ export default function AdminUsersPage() {
     (authUser?.role as string) === 'ADMIN';
 
   const [users, setUsers] = React.useState<AdminUserItem[]>([]);
+  const [usersLoadError, setUsersLoadError] = React.useState<string | null>(null);
+
   const [search, setSearch] = React.useState('');
   const [roleFilter, setRoleFilter] = React.useState<'ALL' | 'SUPER_ADMIN' | 'STUDENT'>('ALL');
   const [gradeFilter, setGradeFilter] = React.useState<string>('ALL');
@@ -129,9 +129,6 @@ export default function AdminUsersPage() {
   const [phone, setPhone] = React.useState('');
   const [password, setPassword] = React.useState('123456');
   const [selectedRole, setSelectedRole] = React.useState<'SUPER_ADMIN' | 'STUDENT'>('STUDENT');
-
-  // Modal chỉnh sửa điểm Tia Sáng & Ngọc Tri Thức trực tiếp cho học sinh
-  const [pointsEditTarget, setPointsEditTarget] = React.useState<AdminUserItem | null>(null);
 
   // Modal Xem Chi Tiết Hồ Sơ 360° (users + student_profile)
   const [detailUserTarget, setDetailUserTarget] = React.useState<AdminUserItem | null>(null);
@@ -168,7 +165,7 @@ export default function AdminUsersPage() {
     }
     setIsSendingNotif(true);
     try {
-      await useNotificationsStore.getState().sendSystemNotification({
+      const ok = await useNotificationsStore.getState().sendSystemNotification({
         userId: notifTargetUser ? notifTargetUser.id : 'ALL',
         type: notifType,
         category: notifCategory,
@@ -176,12 +173,18 @@ export default function AdminUsersPage() {
         message: notifMessage.trim(),
         link: notifLink.trim() || undefined,
       });
+      if (!ok) {
+        toast.error('Không thể gửi thông báo tới máy chủ. Vui lòng kiểm tra quyền quản trị và thử lại.');
+        return;
+      }
       toast.success(
         notifTargetUser
           ? `Đã gửi thông báo tới ${notifTargetUser.name || notifTargetUser.fullname}!`
           : 'Đã phát thông báo tới toàn bộ người dùng trên hệ thống!'
       );
       setNotifModalOpen(false);
+    } catch {
+      toast.error('Lỗi kết nối khi phát thông báo hệ thống.');
     } finally {
       setIsSendingNotif(false);
     }
@@ -189,11 +192,14 @@ export default function AdminUsersPage() {
 
   const loadUsers = React.useCallback(async () => {
     setIsLoading(true);
+    setUsersLoadError(null);
     try {
       const res = await usersService.getUsers({ limit: 500 });
-      if (res.items.length > 0) {
-        setUsers(res.items);
+      if (res.ok === false) {
+        setUsersLoadError(res.error || 'Không thể tải danh sách người dùng từ máy chủ.');
+        return;
       }
+      setUsers(res.items);
     } finally {
       setIsLoading(false);
     }
@@ -266,27 +272,31 @@ export default function AdminUsersPage() {
       return;
     }
 
-    const created = await usersService.createUser({
-      fullname: fullname.trim(),
-      email: email.trim(),
-      phone: trimmedPhone || undefined,
-      password: password.trim(),
-      role: selectedRole,
-    });
-    if (created) {
-      setUsers((prev) => [
-        {
-          ...created,
-          name: created.fullname || fullname.trim(),
-          appRole: selectedRole,
-          status: Boolean(created.status ?? true),
-        },
-        ...prev,
-      ]);
-      toast.success(`Đã cấp tài khoản nội bộ "${fullname.trim()}" thành công!`);
-      setIsModalOpen(false);
-    } else {
-      toast.error('Không thể tạo tài khoản (Email có thể đã được sử dụng).');
+    try {
+      const created = await usersService.createUser({
+        fullname: fullname.trim(),
+        email: email.trim(),
+        phone: trimmedPhone || undefined,
+        password: password.trim(),
+        role: selectedRole,
+      });
+      if (created) {
+        setUsers((prev) => [
+          {
+            ...created,
+            name: created.fullname || fullname.trim(),
+            appRole: selectedRole,
+            status: Boolean(created.status ?? true),
+          },
+          ...prev,
+        ]);
+        toast.success(`Đã cấp tài khoản "${fullname.trim()}" thành công!`);
+        setIsModalOpen(false);
+      } else {
+        toast.error('Không thể tạo tài khoản. Vui lòng thử lại.');
+      }
+    } catch (err: any) {
+      toast.error(err?.message || 'Không thể tạo tài khoản (Email hoặc SĐT có thể đã được sử dụng).');
     }
   };
 
@@ -381,7 +391,23 @@ export default function AdminUsersPage() {
         </div>
       </div>
 
-      {/* 2. Thẻ KPI Tóm Tắt */}
+      {usersLoadError && (
+            <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 flex flex-wrap items-center justify-between gap-2 text-xs text-rose-700 dark:text-rose-300">
+              <span className="font-semibold">{usersLoadError}</span>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={loadUsers}
+                className="h-7 text-xs font-semibold border-rose-300 text-rose-700 hover:bg-rose-100 cursor-pointer"
+              >
+                <RefreshCw className="w-3 h-3 mr-1" />
+                Thử lại
+              </Button>
+            </div>
+          )}
+
+          {/* 2. Thẻ KPI Tóm Tắt */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Card className="p-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs">
           <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">Học Sinh (Student)</div>
@@ -561,34 +587,16 @@ export default function AdminUsersPage() {
                               <span>{u.activePackage}</span>
                             </span>
                           )}
-                          {isSuperAdmin ? (
-                            <button
-                              type="button"
-                              onClick={() => setPointsEditTarget(u)}
-                              className="inline-flex items-center gap-1.5 cursor-pointer hover:opacity-90 active:scale-95 transition-all"
-                              title="Hỗ trợ CSKH: Bù / hoàn Tia Sáng & Ngọc (có ghi Audit Log)"
-                            >
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800/60">
-                                <TiaSangIcon className="w-3.5 h-3.5" flat />
-                                <span>{u.examPoints ?? 9}</span>
-                              </span>
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-cyan-50 text-cyan-700 dark:bg-cyan-950/40 dark:text-cyan-300 border border-cyan-200/60 dark:border-cyan-800/60">
-                                <NgocIcon className="w-3.5 h-3.5" flat />
-                                <span>{new Intl.NumberFormat('vi-VN').format(u.points ?? 100)}</span>
-                              </span>
-                            </button>
-                          ) : (
-                            <div className="inline-flex items-center gap-1.5">
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800/60">
-                                <TiaSangIcon className="w-3.5 h-3.5" flat />
-                                <span>{u.examPoints ?? 9}</span>
-                              </span>
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-cyan-50 text-cyan-700 dark:bg-cyan-950/40 dark:text-cyan-300 border border-cyan-200/60 dark:border-cyan-800/60">
-                                <NgocIcon className="w-3.5 h-3.5" flat />
-                                <span>{new Intl.NumberFormat('vi-VN').format(u.points ?? 100)}</span>
-                              </span>
-                            </div>
-                          )}
+                          <div className="inline-flex items-center gap-1.5">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800/60">
+                              <TiaSangIcon className="w-3.5 h-3.5" flat />
+                              <span>{u.examPoints ?? 0}</span>
+                            </span>
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-cyan-50 text-cyan-700 dark:bg-cyan-950/40 dark:text-cyan-300 border border-cyan-200/60 dark:border-cyan-800/60">
+                              <NgocIcon className="w-3.5 h-3.5" flat />
+                              <span>{new Intl.NumberFormat('vi-VN').format(u.points ?? 0)}</span>
+                            </span>
+                          </div>
                         </>
                       )}
                     </div>
@@ -610,17 +618,6 @@ export default function AdminUsersPage() {
                           {u.status ? 'HOẠT ĐỘNG' : 'ĐÃ KHÓA'}
                         </span>
                       </button>
-                      {isStudent && isSuperAdmin && (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => setPointsEditTarget(u)}
-                          className="h-8 px-2.5 text-xs font-semibold text-slate-600 hover:text-[#00B8DD] hover:bg-[#00B8DD]/10 dark:text-slate-300"
-                          title="Hỗ trợ CSKH: Bù / hoàn Tia Sáng & Ngọc (có Audit Log)"
-                        >
-                          <Sliders className="w-3.5 h-3.5" />
-                        </Button>
-                      )}
                       <Button
                         size="sm"
                         variant="ghost"
@@ -724,37 +721,14 @@ export default function AdminUsersPage() {
                       <TableCell className="py-3.5 px-4">
                         {isStudent ? (
                           <div className="inline-flex items-center gap-1.5 flex-wrap">
-                            {isSuperAdmin ? (
-                              <button
-                                type="button"
-                                onClick={() => setPointsEditTarget(u)}
-                                className="inline-flex items-center gap-1.5 flex-wrap cursor-pointer hover:opacity-85 active:scale-95 transition-all"
-                                title="Hỗ trợ CSKH: Bù / hoàn Tia Sáng & Ngọc (có ghi Audit Log)"
-                              >
-                                {/* Tia Sáng */}
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800/60">
-                                  <TiaSangIcon className="w-3.5 h-3.5" flat />
-                                  <span>{u.examPoints ?? 9}</span>
-                                </span>
-
-                                {/* Ngọc Tri Thức */}
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-cyan-50 text-cyan-700 dark:bg-cyan-950/40 dark:text-cyan-300 border border-cyan-200/60 dark:border-cyan-800/60">
-                                  <NgocIcon className="w-3.5 h-3.5" flat />
-                                  <span>{new Intl.NumberFormat('vi-VN').format(u.points ?? 100)}</span>
-                                </span>
-                              </button>
-                            ) : (
-                              <div className="inline-flex items-center gap-1.5 flex-wrap">
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800/60">
-                                  <TiaSangIcon className="w-3.5 h-3.5" flat />
-                                  <span>{u.examPoints ?? 9}</span>
-                                </span>
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-cyan-50 text-cyan-700 dark:bg-cyan-950/40 dark:text-cyan-300 border border-cyan-200/60 dark:border-cyan-800/60">
-                                  <NgocIcon className="w-3.5 h-3.5" flat />
-                                  <span>{new Intl.NumberFormat('vi-VN').format(u.points ?? 100)}</span>
-                                </span>
-                              </div>
-                            )}
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800/60">
+                              <TiaSangIcon className="w-3.5 h-3.5" flat />
+                              <span>{u.examPoints ?? 0}</span>
+                            </span>
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-cyan-50 text-cyan-700 dark:bg-cyan-950/40 dark:text-cyan-300 border border-cyan-200/60 dark:border-cyan-800/60">
+                              <NgocIcon className="w-3.5 h-3.5" flat />
+                              <span>{new Intl.NumberFormat('vi-VN').format(u.points ?? 0)}</span>
+                            </span>
                             {u.activePackage && u.activePackage !== 'FREE' && (
                               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/60">
                                 <Crown className="w-3 h-3 text-amber-500" />
@@ -809,17 +783,6 @@ export default function AdminUsersPage() {
                           >
                             <Bell className="w-3.5 h-3.5" />
                           </Button>
-                          {isStudent && isSuperAdmin && (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => setPointsEditTarget(u)}
-                              className="h-7 px-2 text-xs font-semibold text-slate-600 hover:text-[#00B8DD] hover:bg-[#00B8DD]/10 dark:text-slate-300"
-                              title="Hỗ trợ CSKH: Bù / hoàn Tia Sáng & Ngọc (có Audit Log)"
-                            >
-                              <Sliders className="w-3.5 h-3.5" />
-                            </Button>
-                          )}
                         </div>
                       </TableCell>
                     </TableRow>
@@ -944,37 +907,7 @@ export default function AdminUsersPage() {
           </form>
       </Dialog>
 
-      {/* 6. Modal Hỗ Trợ CSKH: Bù / Hoàn Tia Sáng & Ngọc (Bắt buộc Lý do + Audit Log) */}
-      {isSuperAdmin && (
-        <AdminPointsEditModal
-          isOpen={Boolean(pointsEditTarget)}
-          onClose={() => setPointsEditTarget(null)}
-          currentTokenBalance={pointsEditTarget?.examPoints ?? 9}
-          currentDiamondsBalance={pointsEditTarget?.points ?? 100}
-          userId={pointsEditTarget?.id}
-          userName={pointsEditTarget?.name || pointsEditTarget?.fullname}
-          onUpdated={(newExamPoints, newDiamonds, auditNote) => {
-            if (!pointsEditTarget) return;
-            setUsers((prev) =>
-              prev.map((u) =>
-                u.id === pointsEditTarget.id
-                  ? { ...u, examPoints: newExamPoints, points: newDiamonds }
-                  : u
-              )
-            );
-            useNotificationsStore.getState().addNotification({
-              id: `admin-pts-${Date.now()}`,
-              type: 'success',
-              category: 'REWARD',
-              title: `Hỗ trợ CSKH số dư cho ${pointsEditTarget.name || pointsEditTarget.fullname}`,
-              message: `Tia Sáng: ${newExamPoints} tia • Ngọc: ${new Intl.NumberFormat('vi-VN').format(newDiamonds)} ngọc.${auditNote ? ` Lý do: ${auditNote}` : ''}`,
-              link: '/student/rewards',
-            });
-          }}
-        />
-      )}
-
-      {/* 7. Modal Xem Hồ Sơ Chi Tiết 360° (Đầy đủ các cột bảng users & student_profile) */}
+      {/* 6. Modal Xem Hồ Sơ Chi Tiết 360° (Đầy đủ các cột bảng users & student_profile) */}
       <Dialog
         isOpen={Boolean(detailUserTarget)}
         onClose={() => setDetailUserTarget(null)}
@@ -1037,8 +970,10 @@ export default function AdminUsersPage() {
                     <p className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                       <Calendar className="w-3.5 h-3.5 text-[#00B8DD]" />
                       <span>
-                        {detailUserTarget.gradeLevel || 'Lớp 12'} •{' '}
-                        {detailUserTarget.dateOfBirth || '2008-05-15'}
+                        {detailUserTarget.gradeLevel || 'Chưa cập nhật'} •{' '}
+                        {detailUserTarget.dateOfBirth
+                          ? new Date(detailUserTarget.dateOfBirth).toLocaleDateString('vi-VN')
+                          : 'Chưa cập nhật'}
                       </span>
                     </p>
                   </div>
@@ -1058,15 +993,13 @@ export default function AdminUsersPage() {
 
                   <div className="p-3 rounded-xl border border-amber-200/70 dark:border-amber-900/50 bg-amber-50/40 dark:bg-amber-950/20 space-y-1">
                     <span className="text-[10px] font-semibold text-amber-700 dark:text-amber-400 uppercase">
-                      Số Dư Tia Sáng & Cấp Hàng Ngày
+                      Số Dư Tia Sáng Hiện Tại
                     </span>
                     <p className="font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
                       <TiaSangIcon className="w-3.5 h-3.5" flat />
                       <span>
-                        {detailUserTarget.examPoints ?? 9} Tia Sáng (Cấp gần nhất:{' '}
-                        {detailUserTarget.lastDailyGrantDate ||
-                          new Date().toISOString().slice(0, 10)}
-                        )
+                        {detailUserTarget.examPoints ?? 0} Tia Sáng (Cấp đầu ngày:{' '}
+                        {detailUserTarget.lastDailyGrantDate || 'Chưa ghi nhận'})
                       </span>
                     </p>
                   </div>
@@ -1078,7 +1011,7 @@ export default function AdminUsersPage() {
                     <p className="font-bold text-[#007D99] dark:text-[#00B8DD] flex items-center gap-1.5">
                       <NgocIcon className="w-3.5 h-3.5" flat />
                       <span>
-                        {new Intl.NumberFormat('vi-VN').format(detailUserTarget.points ?? 100)} Ngọc
+                        {new Intl.NumberFormat('vi-VN').format(detailUserTarget.points ?? 0)} Ngọc
                         • Gói: {detailUserTarget.activePackage || 'FREE'}
                       </span>
                     </p>
@@ -1096,22 +1029,6 @@ export default function AdminUsersPage() {
                   : '2026'}
               </span>
               <div className="flex items-center gap-2">
-                {detailUserTarget.appRole === 'STUDENT' && isSuperAdmin && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      const target = detailUserTarget;
-                      setDetailUserTarget(null);
-                      setPointsEditTarget(target);
-                    }}
-                    className="h-8 text-xs font-semibold border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-[#00B8DD] hover:text-[#00B8DD] gap-1"
-                  >
-                    <Sliders className="w-3.5 h-3.5" />
-                    Bù / Hoàn điểm (CSKH)
-                  </Button>
-                )}
                 <Button
                   type="button"
                   size="sm"

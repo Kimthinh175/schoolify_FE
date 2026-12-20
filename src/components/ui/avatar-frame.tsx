@@ -1,11 +1,13 @@
 'use client';
 
 import * as React from 'react';
+import { Lock } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/auth.store';
 import { getStoreAvatarFrame, STORE_FRAME_AVATAR_OVERSCAN } from '@/lib/avatar-frames';
 
-export type AvatarFrameTier = 'DEFAULT' | 'FREE' | 'STUDENT_50K' | '50K' | 'STUDENT_100K' | '100K' | 'VIP' | 'GALAXY';
+export type AvatarFrameTier = 'DEFAULT' | 'FREE' | 'STUDENT_50K' | '50K' | 'STUDENT_100K' | '100K' | 'VIP';
+export type NormalizedAvatarFrameTier = 'DEFAULT' | 'STUDENT_50K' | 'STUDENT_100K';
 
 export interface AvatarFrameProps extends React.HTMLAttributes<HTMLDivElement> {
   tier?: AvatarFrameTier | string;
@@ -19,32 +21,86 @@ export interface AvatarFrameProps extends React.HTMLAttributes<HTMLDivElement> {
   children: React.ReactNode;
 }
 
-// Chuẩn hóa tier về 4 loại chính
-export function normalizeTier(tier?: string | null): 'DEFAULT' | 'STUDENT_50K' | 'STUDENT_100K' | 'GALAXY' {
+// Chuẩn hóa tier về 3 cấp bậc gói chính
+export function normalizeTier(tier?: string | null): NormalizedAvatarFrameTier {
   if (!tier) return 'DEFAULT';
   const upper = String(tier).toUpperCase();
-  if (upper.includes('GALAXY')) return 'GALAXY';
-  if (upper.includes('100K') || upper.includes('VIP')) return 'STUDENT_100K';
-  if (upper.includes('50K')) return 'STUDENT_50K';
+  if (
+    upper.includes('100K') ||
+    upper.includes('VIP') ||
+    upper.includes('THỦ KHOA') ||
+    upper.includes('THU_KHOA')
+  ) {
+    return 'STUDENT_100K';
+  }
+  if (
+    upper.includes('50K') ||
+    upper.includes('BỨT PHÁ') ||
+    upper.includes('BUT_PHA') ||
+    upper.includes('PRO')
+  ) {
+    return 'STUDENT_50K';
+  }
   return 'DEFAULT';
 }
 
+export function getAvatarTierRank(tier?: string | null): number {
+  const norm = normalizeTier(tier);
+  if (norm === 'STUDENT_100K') return 2;
+  if (norm === 'STUDENT_50K') return 1;
+  return 0;
+}
+
+export function isAvatarTierUnlocked(
+  targetTier?: string | null,
+  activePackage?: string | null
+): boolean {
+  return getAvatarTierRank(targetTier) <= getAvatarTierRank(activePackage);
+}
+
+export function getSubscriptionBadgeLabel(activePackage?: string | null): string {
+  const norm = normalizeTier(activePackage);
+  if (norm === 'STUDENT_100K') return 'Gói Thủ Khoa VIP (100K)';
+  if (norm === 'STUDENT_50K') return 'Gói Bứt Phá (50K)';
+  return 'Gói Tân Binh (Miễn phí)';
+}
+
 /**
- * Hook để lấy và cập nhật khung avatar hiện tại của người dùng
- * Tự động đồng bộ qua localStorage và CustomEvent 'avatar-frame-updated'
+ * Hook để lấy và cập nhật khung avatar hiện tại của người dùng.
+ * Luôn ràng buộc và đồng bộ khung hiển thị theo gói đăng ký đang sử dụng (activePackage):
+ * - Tự động cập nhật mặc định khung tương ứng mỗi khi gói đang sử dụng thay đổi (nâng cấp hoặc hết hạn chuyển về gói thấp hơn).
+ * - Chỉ cho phép chọn khung có cấp bậc bằng hoặc thấp hơn gói đang sử dụng.
  */
-export function useActiveAvatarFrame(defaultTier?: string) {
-  const [frameTier, setFrameTier] = React.useState<AvatarFrameTier>('DEFAULT');
+export function useActiveAvatarFrame(activePackage?: string | null) {
+  const maxUnlockedTier = normalizeTier(activePackage);
+  const [frameTier, setFrameTier] = React.useState<NormalizedAvatarFrameTier>(maxUnlockedTier);
 
   React.useEffect(() => {
     const readTier = () => {
       if (typeof window === 'undefined') return;
       const stored = localStorage.getItem('schoolify_avatar_frame');
-      if (stored) {
-        setFrameTier(normalizeTier(stored));
-      } else if (defaultTier) {
-        setFrameTier(normalizeTier(defaultTier));
+      const prevPkg = localStorage.getItem('schoolify_avatar_pkg_tier');
+      const maxRank = getAvatarTierRank(maxUnlockedTier);
+
+      // Khi gói đang sử dụng thay đổi (nâng cấp lên gói cao hơn hoặc đổi tài khoản / hạ gói khi hết hạn)
+      // -> tự động cập nhật khung avatar tương ứng với gói đang sử dụng
+      if (prevPkg !== maxUnlockedTier) {
+        localStorage.setItem('schoolify_avatar_pkg_tier', maxUnlockedTier);
+        localStorage.setItem('schoolify_avatar_frame', maxUnlockedTier);
+        setFrameTier(maxUnlockedTier);
+        return;
       }
+
+      if (stored) {
+        const normStored = normalizeTier(stored);
+        if (getAvatarTierRank(normStored) <= maxRank) {
+          setFrameTier(normStored);
+          return;
+        }
+        // Nếu khung từng lưu cao hơn gói hiện tại -> tự động hạ về đúng gói đang sở hữu
+        localStorage.setItem('schoolify_avatar_frame', maxUnlockedTier);
+      }
+      setFrameTier(maxUnlockedTier);
     };
 
     readTier();
@@ -52,7 +108,12 @@ export function useActiveAvatarFrame(defaultTier?: string) {
     const handleUpdate = (e: Event) => {
       const customEvt = e as CustomEvent<{ tier: AvatarFrameTier }>;
       if (customEvt.detail?.tier) {
-        setFrameTier(normalizeTier(customEvt.detail.tier));
+        const normIncoming = normalizeTier(customEvt.detail.tier);
+        if (getAvatarTierRank(normIncoming) <= getAvatarTierRank(maxUnlockedTier)) {
+          setFrameTier(normIncoming);
+        } else {
+          setFrameTier(maxUnlockedTier);
+        }
       } else {
         readTier();
       }
@@ -64,18 +125,27 @@ export function useActiveAvatarFrame(defaultTier?: string) {
       window.removeEventListener('avatar-frame-updated', handleUpdate);
       window.removeEventListener('storage', readTier);
     };
-  }, [defaultTier]);
+  }, [maxUnlockedTier]);
 
-  const setTier = React.useCallback((tier: AvatarFrameTier) => {
-    const normalized = normalizeTier(tier);
-    setFrameTier(normalized);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('schoolify_avatar_frame', normalized);
-      window.dispatchEvent(new CustomEvent('avatar-frame-updated', { detail: { tier: normalized } }));
-    }
-  }, []);
+  const setTier = React.useCallback(
+    (tier: AvatarFrameTier): boolean => {
+      const normalized = normalizeTier(tier);
+      if (!isAvatarTierUnlocked(normalized, maxUnlockedTier)) {
+        return false;
+      }
+      setFrameTier(normalized);
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('schoolify_avatar_frame', normalized);
+        window.dispatchEvent(
+          new CustomEvent('avatar-frame-updated', { detail: { tier: normalized } })
+        );
+      }
+      return true;
+    },
+    [maxUnlockedTier]
+  );
 
-  return { frameTier, setTier };
+  return { frameTier, setTier, maxUnlockedTier };
 }
 
 /**
@@ -162,11 +232,15 @@ export function AvatarFrame({
   }[size];
 
   if (storeFrameDef) {
-    // Khung Cửa hàng: avatar nằm trong lỗ, ảnh khung phóng to quanh avatar (không ảnh hưởng layout)
+    // Khung Cửa hàng: ảnh khung đặt absolute khớp kích thước avatar gốc để không kéo giãn layout,
+    // sau đó scale đúng tỉ lệ lỗ khung quanh tâm avatar.
     const scale = 1 / (storeFrameDef.hole * STORE_FRAME_AVATAR_OVERSCAN);
     return (
-      <div className={cn('relative inline-grid shrink-0 place-items-center', className)} {...props}>
-        <div className="col-start-1 row-start-1 relative rounded-full overflow-hidden flex items-center justify-center">
+      <div
+        className={cn('relative inline-flex items-center justify-center shrink-0', className)}
+        {...props}
+      >
+        <div className="relative rounded-full overflow-hidden flex items-center justify-center">
           {children}
         </div>
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -175,7 +249,7 @@ export function AvatarFrame({
           alt=""
           aria-hidden="true"
           draggable={false}
-          className="col-start-1 row-start-1 z-10 h-full w-full max-w-none select-none pointer-events-none"
+          className="pointer-events-none absolute inset-0 z-10 h-full w-full max-w-none object-contain select-none"
           style={{ transform: `scale(${scale})` }}
         />
       </div>
@@ -250,37 +324,7 @@ export function AvatarFrame({
         </>
       )}
 
-      {/* ── 3. GÓI DẢI NGÂN HÀ TRI THỨC (Reward Store Exclusive Aurora Galaxy) ── */}
-      {normalizedTier === 'GALAXY' && (
-        <>
-          <div
-            className={cn(
-              'relative rounded-full bg-gradient-to-tr from-[#00B8DD] via-indigo-500 to-fuchsia-500 shadow-[0_0_14px_rgba(99,102,241,0.35)] ring-1 ring-cyan-400/50',
-              sizeConfig.wrapPadding
-            )}
-          >
-            <div className={cn('rounded-full bg-white dark:bg-slate-950', sizeConfig.gapPadding)}>
-              <div className="relative rounded-full overflow-hidden flex items-center justify-center">
-                {children}
-              </div>
-            </div>
-          </div>
-
-          {showBadge && (
-            <div
-              className={cn(
-                'absolute z-10 flex items-center justify-center rounded-full bg-gradient-to-tr from-[#00B8DD] via-indigo-500 to-fuchsia-500 text-white ring-1.5 ring-white dark:ring-slate-900 shadow-sm select-none',
-                sizeConfig.badgeSize
-              )}
-              title="Dải Ngân Hà Tri Thức"
-            >
-              <FourPointStar className={sizeConfig.iconSize} />
-            </div>
-          )}
-        </>
-      )}
-
-      {/* ── 4. GÓI MẶC ĐỊNH: TIÊU CHUẨN (Minimalist Clean Hairline) ── */}
+      {/* ── 3. GÓI MẶC ĐỊNH: TIÊU CHUẨN (Minimalist Clean Hairline) ── */}
       {normalizedTier === 'DEFAULT' && (
         <div
           className={cn(
@@ -306,10 +350,14 @@ export function AvatarFrame({
  */
 export function AvatarFrameSelector({
   currentTier,
+  unlockedPackage,
   onSelectTier,
+  onLockedClick,
 }: {
   currentTier: AvatarFrameTier;
+  unlockedPackage?: string | null;
   onSelectTier: (tier: AvatarFrameTier) => void;
+  onLockedClick?: (frame: { id: AvatarFrameTier; name: string; badge: string }) => void;
 }) {
   const normalized = normalizeTier(currentTier);
 
@@ -317,25 +365,22 @@ export function AvatarFrameSelector({
     {
       id: 'DEFAULT' as AvatarFrameTier,
       name: 'Tiêu Chuẩn',
-      badge: 'Miễn phí',
+      badge: 'Gói Tân Binh (Miễn phí)',
       desc: 'Viền hairline tối giản, thanh lịch và sạch sẽ.',
-      tagColor: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
       price: '0đ',
     },
     {
       id: 'STUDENT_50K' as AvatarFrameTier,
       name: 'Bứt Phá',
-      badge: 'Gói 50K',
+      badge: 'Gói Bứt Phá (50K)',
       desc: 'Viền gradient hiện đại, chuyển sắc năng động.',
-      tagColor: 'bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-200/60 dark:border-rose-900/60',
       price: '50.000đ',
     },
     {
       id: 'STUDENT_100K' as AvatarFrameTier,
       name: 'Thủ Khoa VIP',
-      badge: 'Gói 100K VIP',
+      badge: 'Gói Thủ Khoa VIP (100K)',
       desc: 'Viền hoàng kim ánh kim và hào quang quý phái.',
-      tagColor: 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200/60 dark:border-amber-900/60 font-semibold',
       price: '100.000đ',
     },
   ];
@@ -343,29 +388,45 @@ export function AvatarFrameSelector({
   return (
     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
       {FRAMES_CONFIG.map((frame) => {
-        const isSelected = normalized === frame.id;
+        const isUnlocked = isAvatarTierUnlocked(frame.id, unlockedPackage);
+        const isSelected = isUnlocked && normalized === frame.id;
+
         return (
           <button
             key={frame.id}
             type="button"
-            onClick={() => onSelectTier(frame.id)}
+            aria-disabled={!isUnlocked}
+            onClick={() => {
+              if (!isUnlocked) {
+                onLockedClick?.({ id: frame.id, name: frame.name, badge: frame.badge });
+                return;
+              }
+              onSelectTier(frame.id);
+            }}
             className={cn(
-              'flex flex-col items-center text-center p-3.5 sm:p-4 rounded-xl border transition-all cursor-pointer relative group text-left',
+              'flex flex-col items-center text-center p-3.5 sm:p-4 rounded-xl border transition-all relative group text-left',
               isSelected
-                ? 'border-[#00B8DD] bg-[#E6F8FC]/30 dark:bg-cyan-950/20 ring-1 ring-[#00B8DD]/40 shadow-xs'
-                : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700 hover:bg-slate-50/50 dark:hover:bg-slate-800/30'
+                ? 'border-[#00B8DD] bg-[#E6F8FC]/25 dark:bg-cyan-950/20 ring-1 ring-[#00B8DD]/40 shadow-2xs cursor-pointer'
+                : isUnlocked
+                  ? 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700 hover:bg-slate-50/50 dark:hover:bg-slate-800/30 cursor-pointer'
+                  : 'border-slate-200/80 dark:border-slate-800/80 bg-slate-50/60 dark:bg-slate-900/50 opacity-75 hover:opacity-90 cursor-not-allowed'
             )}
           >
-            {/* Active check pill */}
-            {isSelected && (
+            {/* Active check pill hoặc Khóa chưa mở */}
+            {isSelected ? (
               <span className="absolute top-2.5 right-2.5 inline-flex items-center px-1.5 py-0.5 rounded-md text-[9px] font-bold bg-[#00B8DD] text-white">
                 Đang chọn
               </span>
-            )}
+            ) : !isUnlocked ? (
+              <span className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-semibold bg-slate-200/80 text-slate-600 dark:bg-slate-800 dark:text-slate-400">
+                <Lock className="w-2.5 h-2.5" />
+                Chưa mở
+              </span>
+            ) : null}
 
             {/* Avatar Preview */}
-            <div className="my-2 flex items-center justify-center">
-              <AvatarFrame tier={frame.id} size="lg">
+            <div className={cn('my-2 flex items-center justify-center', !isUnlocked && 'grayscale-[35%]')}>
+              <AvatarFrame tier={frame.id} size="lg" storeFrame={null}>
                 <div className="w-12 h-12 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center font-bold text-slate-600 dark:text-slate-300 text-xs">
                   HS
                 </div>
@@ -380,12 +441,12 @@ export function AvatarFrameSelector({
                 </h4>
               </div>
               <div className="mt-1 flex justify-center">
-                <span className={cn('text-[10px] px-2 py-0.5 rounded-full font-medium', frame.tagColor)}>
+                <span className="text-[10px] px-2 py-0.5 rounded-full font-medium bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 border border-slate-200/70 dark:border-slate-700/70">
                   {frame.badge}
                 </span>
               </div>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed line-clamp-2">
-                {frame.desc}
+                {isUnlocked ? frame.desc : `Cần nâng cấp ${frame.badge} để mở khóa khung này.`}
               </p>
             </div>
           </button>

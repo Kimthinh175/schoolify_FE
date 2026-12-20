@@ -7,6 +7,7 @@ import { DifficultyLevel, ExamVariant, Question, QuestionType } from '@/types/ex
 import { ArrowLeft, Database, Loader2, Wand2 } from 'lucide-react';
 import { ExamMatrixBuilder } from '@/components/features/admin/exams/ExamMatrixBuilder';
 import { Badge } from '@/components/ui/badge';
+import { getAuthHeaders } from '@/services/exam-snapshot.service';
 import { toast } from 'sonner';
 
 function mapDbQuestionToUiQuestion(row: any, idx: number): Question {
@@ -68,6 +69,10 @@ export default function AdminExamCreateMatrixPage() {
       setIsLoadingPool(true);
       try {
         const res = await fetch('/api/v1/exams/questions?page=1&limit=1000', {
+          headers: {
+            ...getAuthHeaders(),
+          },
+          credentials: 'include',
           cache: 'no-store',
         });
         const json = await res.json().catch(() => null);

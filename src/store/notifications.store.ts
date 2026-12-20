@@ -258,7 +258,10 @@ export function resolveNotificationLink(
   ) {
     return '/student/practice';
   }
-  if (text.includes('điểm danh') || text.includes('tia sáng') || text.includes('ngọc') || text.includes('cửa hàng')) {
+  if (text.includes('tia sáng')) {
+    return '/student/exams';
+  }
+  if (text.includes('điểm danh') || text.includes('ngọc') || text.includes('cửa hàng')) {
     return '/student/rewards';
   }
   if (text.includes('diễn đàn') || text.includes('bình luận') || text.includes('câu hỏi')) {
@@ -291,8 +294,15 @@ export function mapRawNotificationToItem(
   isRemote = true
 ): AppNotificationItem {
   const n = raw || {};
-  const title = String(n.title || 'Thông báo hệ thống').trim();
-  const textBody = String(n.message ?? n.description ?? '').trim() || undefined;
+  const normalizePointText = (val: string) =>
+    val
+      .replace(/Kim Cương|Điểm Xịn/gi, 'Ngọc Tri Thức')
+      .replace(/Điểm Free/gi, 'Tia Sáng')
+      .replace(/\s*\(⚡\)/g, '')
+      .replace(/⚡/g, '✨');
+  const title = normalizePointText(String(n.title || 'Thông báo hệ thống').trim());
+  const rawBody = String(n.message ?? n.description ?? '').trim();
+  const textBody = rawBody ? normalizePointText(rawBody) : undefined;
   const isRead = Boolean(n.is_read ?? n.read ?? false);
   const createdIso = String(n.created_at || n.createdAt || new Date().toISOString());
   const rawType = String(n.type || 'info');
@@ -709,14 +719,28 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
       ].filter((it) => isAdmin || !isAdminOnlyNotification(it));
 
       const existingIds = new Set(get().items.map((it) => it.id));
+      const newRemoteItems = syncedRemote.filter((it) => !existingIds.has(it.id));
       const hasNewForumReportNotification =
         isAdmin &&
-        syncedRemote.some(
+        newRemoteItems.some(
           (it) =>
-            !existingIds.has(it.id) &&
-            (Boolean(it.link?.includes('/admin/forum')) ||
-              it.title.toLowerCase().includes('báo cáo vi phạm'))
+            Boolean(it.link?.includes('/admin/forum')) ||
+            it.title.toLowerCase().includes('báo cáo vi phạm')
         );
+
+      const hasNewBalanceNotification = newRemoteItems.some((it) => {
+        if (it.category === 'REWARD') return true;
+        const txt = `${it.title || ''} ${it.message || ''} ${it.description || ''}`.toLowerCase();
+        return (
+          txt.includes('tia sáng') ||
+          txt.includes('ngọc') ||
+          txt.includes('điểm danh') ||
+          txt.includes('cskh') ||
+          txt.includes('số dư') ||
+          txt.includes('thưởng') ||
+          txt.includes('đổi quà')
+        );
+      });
 
       const merged = deduplicateNotifications(
         [...syncedRemote, ...localCandidates].sort(
@@ -735,8 +759,15 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
         set({ items: merged, mutedCategories: nextMuted, hydrated: true });
       }
 
-      if (hasNewForumReportNotification && typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('schoolify:forum-reports-updated'));
+      if (typeof window !== 'undefined') {
+        if (hasNewForumReportNotification) {
+          window.dispatchEvent(new CustomEvent('schoolify:forum-reports-updated'));
+        }
+        if (hasNewBalanceNotification) {
+          window.dispatchEvent(
+            new CustomEvent('tokens-updated', { detail: { refreshFromBackend: true } })
+          );
+        }
       }
     } catch {
       // ignore offline
