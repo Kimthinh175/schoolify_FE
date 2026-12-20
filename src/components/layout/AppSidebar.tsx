@@ -106,6 +106,12 @@ const NAV_ITEMS: NavItem[] = [
     roles: ['SUPER_ADMIN'],
   },
   {
+    label: 'Quản Lý Vật Phẩm',
+    href: '/admin/items',
+    icon: <ShoppingBag className="w-5 h-5 text-[#00B8DD]" />,
+    roles: ['SUPER_ADMIN'],
+  },
+  {
     label: 'Hóa Đơn',
     href: '/admin/orders',
     icon: <CreditCard className="w-5 h-5" />,

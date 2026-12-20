@@ -627,6 +627,50 @@ export const catalogService = {
     return { ok: res.ok, status: res.status, ...json };
   },
 
+  /** Tạo mới vật phẩm Cửa hàng (`POST /api/v1/catalog/store-items`) */
+  async createStoreItem(payload: Record<string, any>): Promise<any> {
+    const res = await fetch('/api/v1/catalog/store-items', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json', ...getCatalogAuthHeaders() },
+      body: JSON.stringify(payload),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(json?.message || 'Không thể tạo vật phẩm');
+    }
+    return json?.data ?? json;
+  },
+
+  /** Cập nhật vật phẩm Cửa hàng (`PATCH /api/v1/catalog/store-items/:id`) */
+  async updateStoreItem(id: string, payload: Record<string, any>): Promise<any> {
+    const res = await fetch(`/api/v1/catalog/store-items/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json', ...getCatalogAuthHeaders() },
+      body: JSON.stringify(payload),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(json?.message || 'Không thể cập nhật vật phẩm');
+    }
+    return json?.data ?? json;
+  },
+
+  /** Xóa vật phẩm Cửa hàng (`DELETE /api/v1/catalog/store-items/:id`) */
+  async deleteStoreItem(id: string): Promise<boolean> {
+    const res = await fetch(`/api/v1/catalog/store-items/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      credentials: 'include',
+      headers: { ...getCatalogAuthHeaders() },
+    });
+    if (!res.ok) {
+      const json = await res.json().catch(() => ({}));
+      throw new Error(json?.message || 'Không thể xóa vật phẩm');
+    }
+    return true;
+  },
+
   /** Trang bị / gỡ khung avatar đã sở hữu (`POST /api/v1/catalog/inventory/equip-frame`), frame = null để gỡ */
   async equipAvatarFrame(frame: string | null): Promise<{ ok: boolean; message?: string; equippedAvatarFrame: string | null }> {
     try {
