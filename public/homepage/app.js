@@ -4237,6 +4237,17 @@
             gm.textContent = `${formatGems(pts)} Ngọc Tri Thức`;
           }
         }
+        const podiumEl = document.querySelector(`.cyl-podium--${rankIdx}`);
+        if (podiumEl && !podiumEl.dataset.pyramidApplied) {
+          const stage = podiumEl.querySelector('.cyl-stage, .cyl-pedestal, .cyl-drum');
+          if (stage) {
+            const accent = rankIdx === 1 ? '#F59E0B' : rankIdx === 2 ? '#00B8DD' : '#94A3B8';
+            const w = rankIdx === 1 ? 208 : 176;
+            const h = rankIdx === 1 ? 144 : 120;
+            stage.innerHTML = `<svg viewBox="0 0 200 130" width="${w}" height="${h}" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:block;margin:0 auto;filter:drop-shadow(0 4px 10px rgba(15,23,42,0.08))"><ellipse cx="100" cy="98" rx="86" ry="20" stroke="${accent}" stroke-opacity="0.35" stroke-width="1.5"/><polygon points="100,10 18,92 100,108" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1"/><polygon points="100,10 182,92 100,108" fill="#E2E8F0" stroke="#CBD5E1" stroke-width="1"/><polygon points="100,10 76,98 100,112" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="0.8"/><polygon points="100,10 124,98 100,112" fill="#CBD5E1" stroke="#94A3B8" stroke-width="0.8"/><polygon points="100,10 92,32 100,36 108,32" fill="${accent}"/></svg>`;
+            podiumEl.dataset.pyramidApplied = '1';
+          }
+        }
       });
     };
 

@@ -543,3 +543,34 @@ html.compact-subtab footer {
     animation: none;
   }
 }
+
+/* ── Reward Store Theme: Cyber Neon (item-08) ── */
+html.cyber-neon,
+html[data-reward-theme="cyber-neon"] {
+  --background: #060914;
+  --foreground: #e2f8ff;
+  --primary: #00e5ff;
+  --primary-hover: #00b8dd;
+}
+
+html.cyber-neon body {
+  background: radial-gradient(circle at 12% 10%, rgba(0, 184, 221, 0.12), transparent 36%),
+              radial-gradient(circle at 88% 18%, rgba(168, 85, 247, 0.12), transparent 38%),
+              #060914 !important;
+  color: #e2f8ff;
+}
+
+html.cyber-neon.dark body,
+html.cyber-neon main {
+  background-color: transparent;
+}
+
+html.cyber-neon .cyber-neon-card,
+html.cyber-neon [class*="rounded-2xl"][class*="border"] {
+  box-shadow: 0 0 0 1px rgba(0, 229, 255, 0.14), 0 8px 28px -12px rgba(0, 184, 221, 0.22);
+}
+
+html.cyber-neon header,
+html.cyber-neon aside {
+  border-color: rgba(0, 229, 255, 0.18) !important;
+}

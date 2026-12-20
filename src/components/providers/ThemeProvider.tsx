@@ -59,6 +59,20 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
     setThemeState(initialTheme);
     applyTheme(initialTheme);
+
+    // Khôi phục giao diện phần thưởng (Cyber Neon) nếu học sinh đã kích hoạt
+    try {
+      const authRaw = localStorage.getItem('auth-storage');
+      const userId = authRaw ? JSON.parse(authRaw)?.state?.user?.id : null;
+      const rewardRaw = localStorage.getItem(`schoolify_reward_effects_${userId || 'guest'}`);
+      if (rewardRaw) {
+        const parsed = JSON.parse(rewardRaw);
+        if (parsed?.cyberNeonEnabled) {
+          document.documentElement.setAttribute('data-reward-theme', 'cyber-neon');
+          document.documentElement.classList.add('cyber-neon');
+        }
+      }
+    } catch {}
   }, [applyTheme]);
 
   // Listen to system preference changes (Auto change when browser/OS theme changes)
