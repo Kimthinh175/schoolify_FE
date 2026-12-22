@@ -204,6 +204,9 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
 
   const [isMounted, setIsMounted] = React.useState(false);
   const [isPointsLoading, setIsPointsLoading] = React.useState(true);
+  const hasLoadedPointsRef = React.useRef(false);
+  const isLoadingPointsRef = React.useRef(false);
+  const loadedPointsUserIdRef = React.useRef<string | null>(null);
   const [tokenBalance, setTokenBalance] = React.useState<number>(() => {
     if (typeof window === 'undefined') return 9;
     try {
@@ -260,94 +263,121 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
     };
   }, [isAuthenticated, fetchMe]);
 
-  const loadPointsFromBackend = React.useCallback(async () => {
-    if (!isAuthenticated || !user?.id) {
-      setIsPointsLoading(false);
-      return;
-    }
-    setIsPointsLoading(true);
-    try {
-      const normalizedRole = String(user.role || '').toUpperCase();
-      if (normalizedRole !== 'SUPER_ADMIN' && normalizedRole !== 'ADMIN') {
-        const achRes = await achievementsService
-          .getMyAchievements(user.id)
-          .catch(() => null);
-        if (achRes?.newlyUnlocked && achRes.newlyUnlocked.length > 0) {
-          notifyUnlockedAchievements(achRes.newlyUnlocked);
-        } else {
-          useNotificationsStore.getState().syncFromBackend().catch(() => {});
-        }
+  const loadPointsFromBackend = React.useCallback(
+    async (options?: { silent?: boolean; skipNotificationSync?: boolean }) => {
+      if (!isAuthenticated || !user?.id) {
+        hasLoadedPointsRef.current = false;
+        loadedPointsUserIdRef.current = null;
+        setIsPointsLoading(false);
+        return;
       }
 
-      const balanceData = await examPointsService.getBalance(user.id);
-      if (balanceData) {
-        if (typeof balanceData.currentPoints === 'number') {
-          setTokenBalance(balanceData.currentPoints);
-          try {
-            window.localStorage.setItem('schoolify_user_tokens', String(balanceData.currentPoints));
-          } catch {}
+      if (loadedPointsUserIdRef.current !== user.id) {
+        loadedPointsUserIdRef.current = user.id;
+        hasLoadedPointsRef.current = false;
+      }
+
+      if (isLoadingPointsRef.current) return;
+      isLoadingPointsRef.current = true;
+
+      // Chỉ hiện skeleton ở lần tải đầu tiên; các lần đồng bộ ngầm cập nhật số trực tiếp để không bị giật/nhấp nháy
+      if (!hasLoadedPointsRef.current && !options?.silent) {
+        setIsPointsLoading(true);
+      }
+
+      try {
+        const normalizedRole = String(user.role || '').toUpperCase();
+        const balanceData = await examPointsService.getBalance(user.id);
+        if (balanceData) {
+          if (typeof balanceData.currentPoints === 'number') {
+            setTokenBalance(balanceData.currentPoints);
+            try {
+              window.localStorage.setItem('schoolify_user_tokens', String(balanceData.currentPoints));
+            } catch {}
+          }
+          if (typeof balanceData.diamonds === 'number') {
+            setDiamondsBalance(balanceData.diamonds);
+            try {
+              window.localStorage.setItem('schoolify_user_diamonds', String(balanceData.diamonds));
+            } catch {}
+          }
+          if (balanceData.activePackage) {
+            setActivePackage(balanceData.activePackage);
+          }
         }
-        if (typeof balanceData.diamonds === 'number') {
-          setDiamondsBalance(balanceData.diamonds);
-          try {
-            window.localStorage.setItem('schoolify_user_diamonds', String(balanceData.diamonds));
-          } catch {}
-        }
-        if (balanceData.activePackage) {
-          setActivePackage(balanceData.activePackage);
-        }
-        // Tự động điểm danh mỗi ngày khi học sinh truy cập vào web (cộng dồn +9 Tia Sáng, BE idempotent 1 lần/ngày VN)
-        if (!balanceData.alreadyClaimedToday && normalizedRole !== 'SUPER_ADMIN' && normalizedRole !== 'ADMIN') {
-          const vnDay = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
-          const guardKey = `${user.id}_${vnDay}`;
-          if (!autoCheckinGuardRef.current.has(guardKey)) {
-            autoCheckinGuardRef.current.add(guardKey);
-            const res = await examPointsService
-              .claimDailyPoints({ userId: user.id, forceReset: false })
-              .catch(() => null);
-            if (res?.success && res?.data?.claimed) {
-              const nextTia =
-                typeof res.data.currentPoints === 'number'
-                  ? res.data.currentPoints
-                  : undefined;
-              const nextNgoc =
-                typeof res.data.diamonds === 'number' ? res.data.diamonds : undefined;
-              if (nextTia !== undefined) {
-                setTokenBalance(nextTia);
-                try {
-                  window.localStorage.setItem('schoolify_user_tokens', String(nextTia));
-                } catch {}
+
+        hasLoadedPointsRef.current = true;
+        setIsPointsLoading(false);
+
+        if (balanceData) {
+          // Tự động điểm danh mỗi ngày khi học sinh truy cập vào web (cộng dồn +9 Tia Sáng, BE idempotent 1 lần/ngày VN)
+          if (!balanceData.alreadyClaimedToday && normalizedRole !== 'SUPER_ADMIN' && normalizedRole !== 'ADMIN') {
+            const vnDay = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+            const guardKey = `${user.id}_${vnDay}`;
+            if (!autoCheckinGuardRef.current.has(guardKey)) {
+              autoCheckinGuardRef.current.add(guardKey);
+              const res = await examPointsService
+                .claimDailyPoints({ userId: user.id, forceReset: false })
+                .catch(() => null);
+              if (res?.success && res?.data?.claimed) {
+                const nextTia =
+                  typeof res.data.currentPoints === 'number'
+                    ? res.data.currentPoints
+                    : undefined;
+                const nextNgoc =
+                  typeof res.data.diamonds === 'number' ? res.data.diamonds : undefined;
+                if (nextTia !== undefined) {
+                  setTokenBalance(nextTia);
+                  try {
+                    window.localStorage.setItem('schoolify_user_tokens', String(nextTia));
+                  } catch {}
+                }
+                if (nextNgoc !== undefined) {
+                  setDiamondsBalance(nextNgoc);
+                  try {
+                    window.localStorage.setItem('schoolify_user_diamonds', String(nextNgoc));
+                  } catch {}
+                }
+                const added = typeof res.data.pointsDelta === 'number' ? res.data.pointsDelta : 9;
+                window.dispatchEvent(
+                  new CustomEvent('tokens-updated', {
+                    detail: {
+                      points: nextTia,
+                      diamonds: nextNgoc,
+                    },
+                  })
+                );
+                useNotificationsStore.getState().syncFromBackend({ silent: true }).catch(() => {});
+                toast.success('Đã tự động điểm danh hôm nay', {
+                  description: `Cộng dồn +${added} Tia Sáng vào tài khoản của bạn!`,
+                });
               }
-              if (nextNgoc !== undefined) {
-                setDiamondsBalance(nextNgoc);
-                try {
-                  window.localStorage.setItem('schoolify_user_diamonds', String(nextNgoc));
-                } catch {}
-              }
-              const added = typeof res.data.pointsDelta === 'number' ? res.data.pointsDelta : 9;
-              window.dispatchEvent(
-                new CustomEvent('tokens-updated', {
-                  detail: {
-                    points: nextTia,
-                    diamonds: nextNgoc,
-                  },
-                })
-              );
-              useNotificationsStore.getState().syncFromBackend().catch(() => {});
-              toast.success('Đã tự động điểm danh hôm nay', {
-                description: `Cộng dồn +${added} Tia Sáng vào tài khoản của bạn!`,
-              });
             }
           }
         }
+
+        if (!options?.skipNotificationSync && normalizedRole !== 'SUPER_ADMIN' && normalizedRole !== 'ADMIN') {
+          const achRes = await achievementsService
+            .getMyAchievements(user.id)
+            .catch(() => null);
+          if (achRes?.newlyUnlocked && achRes.newlyUnlocked.length > 0) {
+            notifyUnlockedAchievements(achRes.newlyUnlocked);
+          } else {
+            useNotificationsStore.getState().syncFromBackend({ silent: true }).catch(() => {});
+          }
+        }
+      } finally {
+        isLoadingPointsRef.current = false;
+        hasLoadedPointsRef.current = true;
+        setIsPointsLoading(false);
       }
-    } finally {
-      setIsPointsLoading(false);
-    }
-  }, [isAuthenticated, user?.id, user?.role]);
+    },
+    [isAuthenticated, user?.id, user?.role]
+  );
 
   React.useEffect(() => {
     if (!isAuthenticated || !user?.id) {
+      hasLoadedPointsRef.current = false;
       setIsPointsLoading(false);
       return;
     }
@@ -378,13 +408,13 @@ export function Navbar({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
         }
       }
       if (customEvt?.detail?.refreshFromBackend) {
-        loadPointsFromBackend();
+        loadPointsFromBackend({ silent: true, skipNotificationSync: true });
       }
     };
 
     const handleVisibilityRefresh = () => {
       if (document.visibilityState === 'visible') {
-        loadPointsFromBackend();
+        loadPointsFromBackend({ silent: true, skipNotificationSync: true });
       }
     };
 
