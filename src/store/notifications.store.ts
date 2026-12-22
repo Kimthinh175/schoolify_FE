@@ -543,6 +543,9 @@ function persistNotifications(items: AppNotificationItem[]) {
 }
 
 let isBackendSyncInFlight = false;
+let seenRemoteForUserId = '';
+let seenRemoteNotificationIds = new Set<string>();
+let hasCompletedInitialRemoteSync = false;
 
 function getNotificationStateSignature(
   items: AppNotificationItem[],
@@ -633,13 +636,21 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
   syncFromBackend: async (options) => {
     if (typeof window === 'undefined' || isBackendSyncInFlight || get().isSyncing) return;
     const silent = Boolean(options?.silent);
-    const { isAuthenticated, isAdmin } = getCurrentAuthMeta();
+    const { isAuthenticated, isAdmin, userId } = getCurrentAuthMeta();
     if (!isAuthenticated) {
+      seenRemoteForUserId = '';
+      seenRemoteNotificationIds = new Set<string>();
+      hasCompletedInitialRemoteSync = false;
       const cur = get();
       if (cur.items.length || cur.mutedCategories.length || !cur.hydrated || cur.isSyncing) {
         set({ items: [], mutedCategories: [], hydrated: true, isSyncing: false });
       }
       return;
+    }
+    if (seenRemoteForUserId !== userId) {
+      seenRemoteForUserId = userId;
+      seenRemoteNotificationIds = new Set<string>();
+      hasCompletedInitialRemoteSync = false;
     }
 
     isBackendSyncInFlight = true;
@@ -719,34 +730,48 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
       ].filter((it) => isAdmin || !isAdminOnlyNotification(it));
 
       const existingIds = new Set(get().items.map((it) => it.id));
-      const newRemoteItems = syncedRemote.filter((it) => !existingIds.has(it.id));
+      const merged = deduplicateNotifications(
+        [...syncedRemote, ...localCandidates].sort(
+          (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        )
+      ).slice(0, MAX_ITEMS);
+
+      // Chỉ coi là thông báo mới nếu tồn tại sau dedupe VÀ chưa từng thấy ở cả state lẫn lịch sử sync phiên này
+      // (tránh vòng lặp vô hạn khi 2 thông báo remote bị deduplicateNotifications gộp bỏ)
+      const newRemoteItems = merged.filter(
+        (it) => it.remote && !existingIds.has(it.id) && !seenRemoteNotificationIds.has(it.id)
+      );
+      for (const it of syncedRemote) {
+        seenRemoteNotificationIds.add(it.id);
+      }
+
+      const hadPriorRemoteSync = hasCompletedInitialRemoteSync;
+      hasCompletedInitialRemoteSync = true;
+
       const hasNewForumReportNotification =
         isAdmin &&
+        hadPriorRemoteSync &&
         newRemoteItems.some(
           (it) =>
             Boolean(it.link?.includes('/admin/forum')) ||
             it.title.toLowerCase().includes('báo cáo vi phạm')
         );
 
-      const hasNewBalanceNotification = newRemoteItems.some((it) => {
-        if (it.category === 'REWARD') return true;
-        const txt = `${it.title || ''} ${it.message || ''} ${it.description || ''}`.toLowerCase();
-        return (
-          txt.includes('tia sáng') ||
-          txt.includes('ngọc') ||
-          txt.includes('điểm danh') ||
-          txt.includes('cskh') ||
-          txt.includes('số dư') ||
-          txt.includes('thưởng') ||
-          txt.includes('đổi quà')
-        );
-      });
-
-      const merged = deduplicateNotifications(
-        [...syncedRemote, ...localCandidates].sort(
-          (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-        )
-      ).slice(0, MAX_ITEMS);
+      const hasNewBalanceNotification =
+        hadPriorRemoteSync &&
+        newRemoteItems.some((it) => {
+          if (it.category === 'REWARD') return true;
+          const txt = `${it.title || ''} ${it.message || ''} ${it.description || ''}`.toLowerCase();
+          return (
+            txt.includes('tia sáng') ||
+            txt.includes('ngọc') ||
+            txt.includes('điểm danh') ||
+            txt.includes('cskh') ||
+            txt.includes('số dư') ||
+            txt.includes('thưởng') ||
+            txt.includes('đổi quà')
+          );
+        });
 
       const curState = get();
       const unchanged =
